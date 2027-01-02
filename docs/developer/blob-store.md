@@ -197,7 +197,7 @@ validates what the configuration says (R-STOR-050), `config.ResolveConnections` 
 (`bucket_file`, `region_file`, `endpoint_file`) and checks the location rule again where the clients are built
 ([Q-STOR-251](../spec/storage.md#q-stor-251--the-files-of-a-connections-location-are-read-when-the-clients-are-built-not-when-the-configuration-is-loaded)),
 and `config.ClientConfig(position, element, objectStore)` is the `config.StorageS3` of one connection's client, the type the backup target and the
-Bastion's bucket use as well. The backup, the restore, the journal and the platform check reach every connection (package E,
+Bastion's bucket use as well. The backup, the restore, the journal and the platform check reach every connection (
 [backup.md](backup.md)); `quader admin storage verify`, `restore-versions` and the post-restore's check build a client for every
 connection (`connectionClients` in [admin_storage.go](../../cmd/quader/admin_storage.go)). An error that names a setting of a connection has the form of the validation,
 `storage.connections[<n>] (<id>): <key>` (`StorageS3.Names`, filled by `ClientConfig`, and `Connection.Element` in the blob store);
@@ -762,17 +762,17 @@ the storage summary's ([below](#the-storage-summary-and-the-connections-list-r-s
 worker. The copies of a run share the replica's object-store clients and their breakers, so a run's failures open a connection's circuit for
 the uploads of that replica as well.
 
-**Contracts with the other packages.** A copy row in state `deleting` whose blob is live is the drain's claim: collection (package B) claims
+**What the drain, the collection and the scrub agree on.** A copy row in state `deleting` whose blob is live is the drain's claim: collection claims
 copies only of a blob it claimed. The drain checks the backup hold of R-STOR-024 step 2b under the blob's lock (`BackupBlobHeld` in
 `claim` of [drain.go](../../internal/blob/reconcile/drain.go)), so a running backup never finds the copy it reads gone.
-The scrub (package D) is what verifies a server-side copy: it reads never-verified copies first and stamps `verified_at`, the stamp
+The scrub is what verifies a server-side copy: it reads never-verified copies first and stamps `verified_at`, the stamp
 `verifiedSurvivor` reads, so a drain beside such copies waits up to about two hours (the next hourly scrub run, then the drain's next
 walk, Q-STOR-259).
 
 ## The storage summary and the connections' list (R-STOR-028, R-STOR-061)
 
-[internal/blob/summary](../../internal/blob/summary/) is package F's: the task `storage-summary` that counts the stored content once an hour,
-the read of the object-store connections for `GET /api/v1/system/storage-connections`, and since W-37's package P1 the copies of the
+[internal/blob/summary](../../internal/blob/summary/) holds the task `storage-summary` that counts the stored content once an hour,
+the read of the object-store connections for `GET /api/v1/system/storage-connections`, the copies of the
 installation (R-STOR-106) and the storage overview (R-STOR-107, [overview.go](../../internal/blob/summary/overview.go)). It is infrastructure like the store's other
 packages: sqlc statements ([storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql)) and no domain package.
 
@@ -951,32 +951,10 @@ An object-store response without `Content-Length` has `object.Info.Size == -1` (
 of a download is skipped and the digest at the end of the body decides. A caller's own deadline ending a store call
 (`context.DeadlineExceeded` that is not a transient `StoreError`) is no answer for the circuit breaker.
 
-## Several connections: the build plan
-
-Stage 1 of the owner's topic on the stored content ([storage.md](../spec/storage.md#several-object-store-connections) R-STOR-050 to
-R-STOR-063, R-STOR-026, R-STOR-027; [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-072; [backup-and-restore.md](../spec/backup-and-restore.md)
-R-BAK-030; [api-and-ui.md](../spec/api-and-ui.md) R-UI-196, R-UI-197;
-[ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy)).
-The sections above describe what is built: packages A to F. The build came in six packages; each is a whole feature for one
-builder, the directories (or, inside `internal/app` and `internal/api/v1`, the files) of packages that run at the same time are disjoint,
-and at most four run at once. Package A left the hooks of B, C and D in [wire_storage_sweep.go](../../internal/app/wire_storage_sweep.go),
-[wire_storage_reconcile.go](../../internal/app/wire_storage_reconcile.go) and [wire_storage_scrub.go](../../internal/app/wire_storage_scrub.go):
-`register<X>(r *jobs.Registry)`, called by `jobRegistry`, and `wire<X>(ctx, blobArea) error`, called at the end of `wireBlob`; packages C
-and D filled those of the reconciliation and the scrub. B's registers the kind and the task `orphan-sweep`; its `wire` has nothing to
-build, the sweep runs on the collector of `wireBlob`.
-
-| Package | After | What it builds | Owns |
-|---|---|---|---|
-| **A · Connections and copies** (built) | — | The configuration (`storage.connections`, `storage.object_store`, `storage.replication`, `storage.reconcile`, `storage.scrub`; `storage.s3` removed) and its validation (R-STOR-050); one client and one guard per connection, the ordered set with its naming function and `Servable` (R-STOR-062); object metadata on the interface, the S3 adapter and `blobtest`; the migrations (`storage_connections`, `blob_copies`, `blob_copy_queue`, `revocation_outbox_shipped`, `upload_sessions.connection_id`; `deep_checked_at` and `blobs_check` dropped); the commit writing copy rows and queue rows (R-STOR-053); reads over the copies (R-STOR-055); the fixed properties, the marker and `forget-connection` (R-STOR-051); the start check and the conformance check per connection with the capabilities (R-STOR-035); the breaker, the metrics with `connection`, readiness and the replica registry's object-store view (R-STOR-060); every size check on `stored_size`; empty registration files for B, C and D in `internal/app` | `internal/config`, `internal/blob` (all files but `gc*.go` and the new packages of B to D), `internal/blob/s3`, `internal/blob/blobtest`, `internal/meta/postgres/migrations` and `queries`, `internal/app/wire_blob.go`, `internal/app/wire_jobs.go`, `internal/cluster/replica_registry.go`, `cmd/quader/admin_storage.go` (`check`) |
-| **B · Sessions, collection, orphan sweep** (built) | A | Sessions on their connection (R-STOR-054); collection per copy with the release (R-STOR-057); the orphan sweep per connection with the adoption, the marker's check and the staging step (R-STOR-026); decisions Q-STOR-260 to Q-STOR-264 | `internal/uploads`, `internal/blob/gc.go`, `gc_uploads.go`, `gcjob.go`, `internal/blob/sweep.go` (new), `internal/app/wire_storage_sweep.go`, `test/integration/blob/gc_*`, `sweep_test.go` |
-| **C · Reconciliation** (built) | A | The job with queue, pass, server-side and streamed copies, insert bound, drain, retire, journal pass and its metrics (R-STOR-056); the integration case against two real buckets (R-STOR-063) | `internal/blob/reconcile/` (new), `internal/app/wire_storage_reconcile.go`, `test/integration/blob/reconcile_test.go`, `connections_s3_test.go` |
-| **D · Scrub, damaged blobs, operator commands** (built, [above](#the-scrub-r-stor-027)) | A | The scrub per copy with repair (R-STOR-027); the damaged-blobs API with its two scopes; `admin storage verify` and `restore-versions` per connection (R-STOR-058); the renames that make R-STOR-027's evidence true (Q-STOR-240) | `internal/blob/scrub/` (new), `internal/blob/verify`, `internal/blob/restoreversions`, `internal/app/wire_storage_scrub.go`, `internal/api/v1` (the damaged-blobs files and their paths in `openapi.yaml`), `cmd/quader/admin_storage*.go` (but `check`), `cmd/quader/admin_restoreversions.go`, the five test files that name R-STOR-027, `docs/coverage/implemented.txt`, `test/integration/storageverify` |
-| **E · Chart, backup and restore, journal** (built) | A | The chart's list and Secrets with the refusals and the alerts (R-HA-072, R-HA-045); the backup reading one copy per blob and the restore into the first connection with its fix-up (R-BAK-030), `backup.source.connections` and the journal credentials file of one element per connection in the binary and the chart, the platform check per connection (R-HA-023); the journal shipped per connection through the guards and replayed from every connection (R-STOR-059); the development profile and the integration stack's `QUADER_STORAGE_CONNECTIONS` ([backup.md](backup.md)) | `deploy/helm/quader`, `test/chart`, `deploy/dev`, `test/integration/testenv`, `internal/backup`, `internal/journal`, `internal/app/wire_journal.go`, `internal/app/wire_backup_check.go`, `cmd/quader/backup_*.go`, `admin_postrestore.go`, `admin_backupcheck.go`, `test/integration/backup` |
-| **F · The surface and the manual** (built, [above](#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061)) | C, D | The connections' API and the system information (R-STOR-061); the storage summary per connection (R-STOR-028); the tab **Storage** and the dashboard's lines (R-UI-196, R-UI-197), rendered under rule 11; the operator manual, the README and the developer pages that describe a running installation (configuration, installation, backup and restore, TLS, the runbook, the chart, the local profile, observability, and this page's sections above) | `internal/api/v1` (the connections' files and paths), the storage summary's task, `web/src/app/features/system`, `docs/manual`, `README.md`, `docs/developer` |
+## Several connections: tests
 
 The tests and their cost are R-STOR-063's table (about 30 s added to CI, nothing per format, no end-to-end leg). Nothing of it needs the
 owner's provider; what only its real bucket can show is a run of `quader admin storage check` against it, which stays not verified until
 someone runs it.
 
-Stage 2, the encryption of stored content per connection, has its own build plan, which starts its packages after the packages of this
-table named there: [stored-content-encryption.md](stored-content-encryption.md).
+The encryption of stored content per connection is described in [stored-content-encryption.md](stored-content-encryption.md).

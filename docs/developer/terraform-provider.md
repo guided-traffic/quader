@@ -1,11 +1,11 @@
 # Terraform provider
 
-Status: built (TFP-3 to TFP-8): the provider, its client and the shared rules of every resource; `quader_project`,
-`quader_project_member`, `quader_repository` with its generated format blocks and write-only password, `quader_project_policy`,
-`quader_project_ci_mapping`, `quader_ci_mapping`, `quader_default_theme` and `quader_release_check`; the data sources
-`quader_project`, `quader_repository`, `quader_repository_defaults`, `quader_ci_issuer`, `quader_ci_pick` and `quader_format`; the
-release and the generated documentation (below); the module `quader-project` with its release archive and the provisioning snippet; and the marker of what a pipeline writes
-(below). Requirements: [terraform-provider.md](../spec/terraform-provider.md).
+The provider has the resources `quader_project`, `quader_project_member`,
+`quader_repository` with its generated format blocks and write-only password, `quader_project_policy`, `quader_project_ci_mapping`,
+`quader_ci_mapping`, `quader_default_theme` and `quader_release_check`; the data sources `quader_project`, `quader_repository`,
+`quader_repository_defaults`, `quader_ci_issuer`, `quader_ci_pick` and `quader_format`. Beside it
+stands the module `quader-project`, with its release archive and the provisioning snippet. Requirements:
+[terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
 

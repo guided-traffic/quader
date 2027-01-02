@@ -5711,7 +5711,7 @@ decide what it writes (R-AUTH-007, R-AUTH-008).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The provisioner reads the provider configuration | It imports the login area's types | Login passes less | The principal package would import the OIDC configuration, against the layer order of `m1-contracts.md` |
+| (a) The provisioner reads the provider configuration | It imports the login area's types | Login passes less | The principal package would import the OIDC configuration, against the layer order |
 | (b) The login flow passes the policy with the claims (chosen) | `LoginClaims` gains `Issuer`, `EmailVerified`, `GroupSync`, `ClaimState`, `KeepOnMissing`, `CreateGroups`, `JIT`, `SyncUsername` and `Source`; `Groups` are the Quader group names the mapping rules produced | The package stays below the login area; the unit of work is one call | The login flow applies the gates that need raw claims (`require_verified_email`, `login_requires_groups`, `on_missing_claim: deny`) before it calls |
 
 **Choice:** (b). This block states the one contract of the seam; Q-AUTH-36 only says where the mapping runs.
@@ -5932,8 +5932,7 @@ created"): no just-in-time user exists for an identity the provider entry refuse
 link, the race of a first login, the memberships of source `oidc:<provider>`, the `user.*` events). The development agent would
 revisit this if SCIM (R-AUTH-039) needs the same mapping; it would then move into a package both import.
 
-**Applied in the spec:** none; applied in the contract `principal.LoginClaims` (Q-AUTH-21) and
-[m1-contracts.md](../developer/m1-contracts.md).
+**Applied in the spec:** none; applied in the contract `principal.LoginClaims` (Q-AUTH-21).
 
 ### Q-AUTH-37 · The event of a local administrator unlock
 
@@ -6014,7 +6013,7 @@ keeps the unit tests of both packages free of a registry. The development agent 
 a component of the login before the identity area is wired.
 
 **Applied in the spec:** none; [login.md](../developer/login.md#seams-to-the-other-areas) and
-[m1-contracts.md](../developer/m1-contracts.md#wiring-order).
+[architecture.md](../developer/architecture.md#wiring-order).
 
 ### Q-AUTH-41 · The ETag of the runtime authentication settings
 

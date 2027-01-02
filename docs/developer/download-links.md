@@ -149,7 +149,7 @@ the number of formats outside a format's own leg; bytes to kilobytes. Every row 
 | Web unit | the page (12 cases) and the repository's section (6 cases) (Vitest) | 3 | measured: 0.24 s and 0.25 s | none |
 
 What each pipeline job gains: the unit job about 3 s (package 1's share measured: about 0.8 s; package 2's 0.17 s of tests and the
-compile of one package more; package 3's 0.16 s); the web unit job about 0.5 s (package 3); the job `ui-layout` the two screens' pictures
+compile of one package more; package 3's 0.16 s); the web unit job about 0.5 s; the job `ui-layout` the two screens' pictures
 (measured on a stack of the package's own with two browsers: `admin-settings-storage` 55 s as the administrator and 2 s as the auditor,
 `repository-settings-links` 39 s each as the Owner and the administrator, about 1.1 minutes of the job's wall time with its three
 browsers); `s3-conformance` under a second; the integration shard that holds

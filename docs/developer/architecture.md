@@ -242,6 +242,29 @@ The ops listener ([ops.go](../../internal/httpserver/ops.go)) serves `GET /healt
 `/metrics` through the same recovery and request-ID stages and an optional request log. It has no
 in-flight limit and no memory guard, so a probe is never refused because the request pool is busy.
 
+### From the caller to the decision
+
+```text
+stage 6  caller.Stage(authenticate(rt)) ── endpointRules ──► auth.Authenticator.Authenticate(r, rules)
+           1. NuGet API key (on a route that declares it)      2. Authorization: Bearer | Basic -> token.Validator
+           3. session cookie -> session.Validator (+ CSRF)     4. none -> anonymous, if allowed
+           a present credential that is invalid -> 401, never the next source
+         principalFromResult(res) ──► caller.Principal in the context
+handler  management API: authorization step -> v1.Access.Require   (v1.NewAccess(decider), one index per request)
+         files, formats: edge.SubjectFrom(r) -> Decider.DecideOn(ctx, idx, subject, Coordinate) -> Decision
+                         Allow | DenyUnauthenticated 401 | DenyHidden 404 | DenyVisible 403 | DenyStale 503 | DenyEpochUnknown 412
+```
+
+- **Two types, two converters.** The edge's value is `caller.Principal`, the domain's are `auth.Result` and `authz.Subject`. Only
+  `principalFromResult` ([m1_convert.go](../../internal/app/m1_convert.go)) and `edge.SubjectFrom`
+  ([subject.go](../../internal/api/edge/subject.go)) convert between them; a field added to one side is added there.
+- **No domain package imports `httpserver`**, and `authz` imports `auth/principal` and `auth/token`, never `auth`
+  ([internal/archtest](../../internal/archtest/layers.go) holds the layers).
+- **The principal carries no administrator flag.** `authz` decides a capability from role bindings, the token's scope and the kind of the
+  principal (the local administrator holds `admin` without a binding, R-AUTHZ-010). Its groups are resolved at request time (R-AUTHZ-002);
+  a token carries none.
+- **Hidden and missing are the same bytes.** Authorization runs before the lookup, and a missing resource answers `authz.NotFound()`.
+
 ### Stage 4 and the memory guard
 
 [memory.go](../../internal/httpserver/memory.go) holds `MemoryGuard`, which every endpoint's chain of a replica shares
@@ -431,7 +454,7 @@ the replica registry stores as `durationMs` ([coordination.md](coordination.md#r
 that is `health.Transient` (a connectivity failure, `postgres.IsOutage`; a check that timed out counts) shows as
 `degraded` and does not gate until it has lasted the grace (Q-OPS-31); a schema that is behind gates after the debounce.
 The run of failures starts at its first failing answer and ends only when the check passes again; one answer that is
-not transient ends the grace for the rest of the run (CR2-1), and the first readiness never gets a grace. `invalidation`
+not transient ends the grace for the rest of the run, and the first readiness never gets a grace. `invalidation`
 carries the same grace: `Changes.Check` reports a stale poll whose last error is an outage as transient, so it cannot gate
 before `database` does (Q-OPS-34).
 `Health.Serving()` is what `GET /api/v1/system/ping` answers from: no gating check other than `draining` fails, and a
@@ -494,7 +517,7 @@ start ──drain──▶ ReleaseAt ─▶ QuiesceAt ─▶ ServerBy ──comm
    serve is left running (`waitForTheRest`,
    [Q-ARCH-502](../spec/architecture.md#q-arch-502--a-worker-stops-when-its-jobs-are-released-and-says-what-it-waits-for)). In the dev
    profile (worker grace 60 s, drain delay 15 s, timeout 40 s) `ReleaseAt` is 29 s and `QuiesceAt` 35 s after the signal: the 35.0 s
-   stops of F-137 and F-146 were a worker that waited for running jobs until the release and then for the engines' instant.
+   stops were a worker that waited for running jobs until the release and then for the engines' instant.
    When step 3 ends, `Shutdown` stops the timer of this step, or waits for a callback that has started, up to `CloseBy`
    ([Q-ARCH-331](../spec/architecture.md#q-arch-331--the-quiesce-of-the-shutdown-is-stopped-when-the-server-phase-ends-or-waited-for)).
 5. At `ServerBy` the remaining requests are cut by closing their connections and counted in
@@ -573,6 +596,13 @@ area: `SubsystemsFor` asks it (`areasFor`).
   The trigger of the public catalogue takes the registrations over its `infra` and `identityArea` inputs for that reason
   (`catalogueRegistrations`, [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go)); its test puts parts while the
   trigger's first comparison runs and fails under `-race` if it reads one.
+
+### Wiring order
+
+The order is that of `wiringSteps()`. After the infrastructure the exposure ceiling comes first, because a deleted repository takes its rules with it; then the
+repository snapshot and service, the identity stores and the grant index, which needs both; the item store and the files service, which
+need the decision point; and on a replica with a client listener the limiters, the sessions, the login, the authentication stage and last
+the API stage.
 
 ### How to add a wiring step
 

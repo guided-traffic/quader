@@ -29,16 +29,16 @@ each owns, the order against the packages of the signed links ([download-links.m
   knowing a format. No format's code changes, and no test is per format.
 - **A data key leaves only for an encrypted copy, and only after its trace is written.** A plain copy is handed before an encrypted one; the
   transactional event `bastion.data_key.handed` is written before the answer, and a failed insert streams.
-- **The wire is built (package 1).** [handover.go](../../internal/bastion/iface/handover.go) holds the offer, the value, the data key's type
+- **The wire is built.** [handover.go](../../internal/bastion/iface/handover.go) holds the offer, the value, the data key's type
   and every check of R-BAS-073; [What package 1 left](#what-package-1-left) says what packages 2 and 3 take from it.
-- **The main installation hands plain copies over (package 2).** The registration's switch, the snapshot of it, the decision in
+- **The main installation hands plain copies over.** The registration's switch, the snapshot of it, the decision in
   [downloadlinks/handover.go](../../internal/downloadlinks/handover.go), the `200` without a body and the marking.
   [What package 2 left](#what-package-2-left) says what packages 3, 4 and 5 take from it.
-- **And encrypted copies with their data key (package 4).** Where no plain copy can serve, the first encrypted one is named; its link is
+- **And encrypted copies with their data key.** Where no plain copy can serve, the first encrypted one is named; its link is
   signed, then `CopyDataKey` opens that copy's record (one `HeadObject`, no statement), the value is encoded and the key destroyed, and
   `bastion.data_key.handed` is committed before the value is noted for the marking. [What package 4 left](#what-package-4-left) says what
   package 5 and the key destruction take from it.
-- **The Bastion's side is built (package 3).** A Bastion offers on every cold `GET` while its handshake says `handover: true`, reads a handed
+- **The Bastion's side is built.** A Bastion offers on every cold `GET` while its handshake says `handover: true`, reads a handed
   plain or encrypted copy with the link client of [internal/bastion/handover](../../internal/bastion/handover), and falls back or continues
   through the main installation when the read fails; [What package 3 left](#what-package-3-left) says what packages 2, 4 and 5 take from it.
   A Bastion offers only while its handshake says `handover: true`, which a main installation says once an administrator has switched the
@@ -47,14 +47,14 @@ each owns, the order against the packages of the signed links ([download-links.m
   runs them together with the stack's object store (2026-11-23): they meet as each expected the other; the look at the hosts' check found
   that a refused value did not start the cooldown, fixed on the Bastion's side
   ([Q-BAS-293](../spec/bastion.md#q-bas-293--a-value-the-bastion-refuses-starts-the-cooldown)).
-- **The surface is built (package 5).** The card's switch **Direct reads from the object store** in
+- **The surface is built.** The card's switch **Direct reads from the object store** in
   [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts), the connections a Bastion cannot read under it, the
   storage settings' test link of an encrypted connection and the manual's section
   [Direct reads from the object store](../manual/bastion/direct-reads.md); [What package 5 left](#what-package-5-left)
   says what package 4 changes there, and [What package 4 left](#what-package-4-left) what the join changed.
 - **What it builds on, all on `main`:** encrypted connections with their jobs, backup and restore (encryption, complete on 2026-11-23); the
   signed links (`internal/downloadlinks`, `Connection.Presign` with `PresignOptions`, `LinkCheck.Works`, `ConnectionState.HandoverUsable`);
-  `blob.Store.Servable` and the connections (several connections, package A); `blob.Store.CopyDataKey` with the architecture rule of its
+  `blob.Store.Servable` and the connections (several connections); `blob.Store.CopyDataKey` with the architecture rule of its
   callers (encryption, package 2; its signature changed by package 4, Q-STOR-470); the format's reader the Bastion uses (`blobcrypt.KeyFromBytes`,
   `blobcrypt.DataKey`, `blobcrypt.NewReader`).
 
@@ -87,7 +87,7 @@ the same time.
 | 3 content and gates | `ingest.go`, after `serveChecks`, as for links | the item row and the gates' outcome |
 | 4 conditionals and ranges, 6 `Admit` | `edge.ServeItem`, as today | the request, the row, the charge |
 | 5 size, 7 copy | `downloadlinks/handover.go` | the row's size, the links' snapshot, `blob.Store.Servable`, each connection's handover state |
-| 8 data key, 10 trace | `downloadlinks/handover.go` (package 4) | `blob.Store.CopyDataKey`, the audit store |
+| 8 data key, 10 trace | `downloadlinks/handover.go` | `blob.Store.CopyDataKey`, the audit store |
 | 9 credential and signature | `downloadlinks`, shared with the links | the connection's credential, `Presign` with its options |
 | 11 issue | `edge.ServeItem` (the `200` without a body), `formathost` and `rawfiles` (`Served`, `AddCached`), `bastionmark` (class, header) | |
 
@@ -197,9 +197,9 @@ kilobytes. Estimates, not measured; each package writes its measured times here.
 | Measurement, once before package 3 lands (not a test) — **made** on 2026-11-23 | a blob of 300 MiB below `/files/` read through a Bastion with a plain HTTP client, with the handover on and then, at another path of the same blob, with it off, against the stack's SeaweedFS through the relay of the joined case; the numbers below | 3 | 37 s once | one blob of 300 MiB, on the development machine only |
 
 What each pipeline job gains: the unit job about 4.2 s (package 1: 0.08 s measured; package 2: 0.90 s measured; package 3: 0.70 s of tests
-and one test binary, about 2.6 s, measured; package 4: 0.48 s measured, no test binary); the web unit job 0.76 s, measured (package 5, no new
+and one test binary, about 2.6 s, measured; package 4: 0.48 s measured, no test binary); the web unit job 0.76 s, measured (no new
 spec file); the job `ui-layout` about 11.3 s (package 5: 24 shots; the join: 6 shots of the audit log's traces); the chart test about 0.2 s (package 3: under 0.1 s); the integration shard
-that holds the area `bastion` 8.1 s for the joined case, measured, which replaced the two halves' 2.3 s (it ran 139 s), and 3.0 s for its encrypted twin (package 4, measured); the shard of the area `querybudget` nothing; every
+that holds the area `bastion` 8.1 s for the joined case, measured, which replaced the two halves' 2.3 s (it ran 139 s), and 3.0 s for its encrypted twin (measured); the shard of the area `querybudget` nothing; every
 end-to-end leg and the nightly nothing. With 25 formats the same: nothing of packages 4 and 5 is per format.
 
 **The measurement** (2026-11-23, once, not a test): a blob of 300 MiB (314,572,800 bytes) read through a Bastion (volume cache) by a plain HTTP

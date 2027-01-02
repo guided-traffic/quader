@@ -1,16 +1,15 @@
 # Authorization
 
-Status: implemented in M1 (WP1.3): the decision engine, the compiled grant index with its invalidation, the policy and
-role-binding store, the token-scope ceiling, the epochs of `Quader-Authz-Min-Epoch` and the decision audit, and the
-management operations over them (policies, role bindings, the checks of the caller; [below](#management-operations)). M2
-adds the populate check and `MemberUsable` ([below](#the-populate-check-and-memberusable)) and package ownership: the check
-and the claim in a writer's commit transaction, the owner operations of R-AUTHZ-019 with their HTTP operations, the
-deletion hook ([below](#package-ownership)). The callers are the remote engine's populate check, through
+The decision engine, the compiled grant index with its invalidation, the policy and role-binding store, the token-scope ceiling, the
+epochs of `Quader-Authz-Min-Epoch` and the decision audit, and the management operations over them (policies, role bindings, the checks of
+the caller; [below](#management-operations)); the populate check and `MemberUsable` ([below](#the-populate-check-and-memberusable)); and
+package ownership: the check and the claim in a writer's commit transaction, the owner operations of R-AUTHZ-019, the deletion hook
+([below](#package-ownership)). The callers are the remote engine's populate check, through
 [formathost/remote.go](../../internal/formathost/remote.go), the virtual engine's `MemberUsableOn` ([virtual/engine.go](../../internal/virtual/engine.go)),
-and the format writers' ownership check in their commit ([formathost/writer.go](../../internal/formathost/writer.go)). Phase 5a adds
-projects ([below](#projects)), phase 5 the CI inline grants and the CI project owner
-([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)); #113 the effective read of R-AUTHZ-024
-([below](#the-effective-read)) and its decision explanation ([below](#the-decision-explanation)); the delegated managers of a project's
+and the format writers' ownership check in their commit ([formathost/writer.go](../../internal/formathost/writer.go)). Further
+parts: projects ([below](#projects)), the CI inline grants and the CI project owner
+([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)), the effective read of R-AUTHZ-024
+([below](#the-effective-read)) and its decision explanation ([below](#the-decision-explanation)), and the delegated managers of a project's
 policies (R-AUTHZ-025, [below](#delegated-managers)).
 
 The specification is [authorization.md](../spec/authorization.md); this page says where each rule lives in the code. The
@@ -248,7 +247,7 @@ propagation bound of R-API-052.
 
 ## Policies, role bindings and the checks for the caller
 
-`Service` is the domain API behind the operations of wave 2. Its functions return what a handler needs and add no HTTP:
+`Service` is the domain API behind the management operations. Its functions return what a handler needs and add no HTTP:
 
 | Function | Result |
 |---|---|
@@ -342,8 +341,6 @@ a job). For a capability, a role or an action declaration the step takes the req
 (`Server.begin`, `v1.Beginner`) and stores the holder in the context, so the check and every question of the handler are answered
 on one index; a handler of a `public` or `authenticated` operation that decides begins the holder itself (`requestHolder`,
 Q-API-158; [http-api.md](http-api.md) "One index per request").
-
-The existing operations of M0 declare `settings:read` (formerly `system.read`).
 
 ## Projects
 
@@ -536,7 +533,7 @@ naming `manage` whether or not the repository or name exists. Both changes take 
 (`holdTarget`), and a repository that has gone answers as `noOwnership`; the permission is asked once before that wait (`mayChange`, in
 both changes). `AddOwner` on an unclaimed or released name creates the claim
 (`pre-assigned` without versions, `added` with); 409 `already_exists` for an existing owner; 422 with the reason `unknown` for an
-unknown reference, `anonymous`, `authenticated` and, until M4, a CI project. `RemoveOwner` of the last owner is 409
+unknown reference, `anonymous` and `authenticated`. `RemoveOwner` of the last owner is 409
 `last_owner` unless `release`, which sets the state `released`. `OwnedBy` lists the entries naming one principal by key
 order with an `OwnedCursor`; a caller without `policies:read` (the identity or a member of the group) sees only names of
 repositories it may read. It reads one row more than the page, and the cursor is the key of the last row read for the page,
@@ -669,7 +666,7 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
 | `authz.write.allowed` | transactional | the writer calls `Engine.RecordAllowed(ctx, tx, sub, coordinate, decision)` in the transaction of the change; a fill the shadowing check makes has the reason `shadow-check`, and `Decision.AskedBy` (`Subject.AskedBy`) puts who made the upload or the change into `askedBy` and `askedById`, with the trace ID of their request |
 | `authz.policy.created`, `.updated`, `.deleted`; `authz.role.bound`, `.unbound` | transactional | the writes of `Service`; updated, deleted and unbound are journaled |
 | `authz.project.created`, `.updated`, `.deleted`, `.admin_added`, `.admin_removed`, `.repository_assigned`, `.repository_unassigned` | transactional | the writes of the project service ([projects.md](projects.md)); updated, deleted, admin_removed and repository_unassigned are journaled |
-| `authz.settings.changed` | transactional, journaled | `SettingsHook`, called by the repository update when `hideExistence`, `cacheFillAction` or `packageOwnership` changed (and the levels, with the writes of work package 1b); the event and its journal entry name the changed settings, before and after |
+| `authz.settings.changed` | transactional, journaled | `SettingsHook`, called by the repository update when `hideExistence`, `cacheFillAction` or `packageOwnership` changed and when the levels changed; the event and its journal entry name the changed settings, before and after |
 | `authz.denied` with `deny.populate` or `deny.ownership` | async | `PopulateOn` and `CheckTx`/`ClaimTx`; recorded like a refused write, whatever `authz.audit.reads` says |
 | `authz.denied` with `deny.shadowing_withheld`, or `deny.capability` and a repository, project or policy | async | `RecordRefused`: a change refused with 403 after the decision. The refusal carries an [`audit.RefusedChange`](../../internal/audit/refused.go) as its cause: what the change is of (`OfRepository`, `OfFile`, `OfProject`, `OfPolicy`, or none where the caller may not be told of it) and the permission it lacks. A write of a repository attaches it with `Document.refusedFor`; `Service.WithShadowing` hands it to `Caller.Refused` after the last run rolled back, the batch delete for each refused key once its answer stands, and a write outside `WithShadowing` calls `Caller.RecordRefused`. Any other handler attaches it with `lacks` and calls `recordRefused` where it answers the error ([refused_change.go](../../internal/api/v1/refused_change.go)) (Q-AUTHZ-15550) |
 | `authz.ownership.claimed` | transactional | `ClaimTx`: the owners and the claim ID that `package_ownership.claim_event` stores (Q-AUTHZ-158) |
@@ -758,7 +755,7 @@ The handlers ([authz_api.go](../../internal/api/v1/authz_api.go)) do only what t
 the headers. `Service.List` and `Select` read PostgreSQL on every call (R-API-052); the page assembles the warnings of its own
 items. The list is not a keyset query (Q-AUTHZ-28).
 
-## Visibility levels (T-18)
+## Visibility levels
 
 The mechanism is specified in R-AUTHZ-030 and R-AUTHZ-033 to R-AUTHZ-036 and built in steps; the security view is
 [visibility.md](../security/visibility.md).
@@ -786,7 +783,7 @@ through the addressed repository (R-SIG-054);
 `TestR_AUTHZ_035_AReadShapeAllNeverMeetsARefusedRead` and `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint` hold the shape to the decision;
 `TestR_AUTHZ_035_WorkedRows` are the eight rows of the spec.
 
-### Restricted levels (W-11)
+### Restricted levels
 
 Who may *choose* a level is decided by the writes, not by the decision point: a level is read beside the grants, and the
 restriction of R-AUTHZ-037 binds the services that store a level. The security view is the section "Who may open" of

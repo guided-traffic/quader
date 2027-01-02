@@ -4902,7 +4902,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** R-AUTHZ-032 puts the header behind authentication; the wrapper is the smallest place that is. The development agent would revisit this if more per-request authorization hints appear, which would then travel together in one struct.
 
-**Applied in the spec:** none. Contract change recorded in [m1-contracts.md](../developer/m1-contracts.md).
+**Applied in the spec:** none.
 
 ### Q-AUTHZ-18 · Event names of the decision audit
 

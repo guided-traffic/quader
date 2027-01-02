@@ -1,7 +1,7 @@
 # Login and sessions
 
-The browser login through OpenID Connect, the server-side UI session, CSRF, logout and the local administrator (work package
-WP1.1). Requirements: R-AUTH-003 to R-AUTH-015 and R-AUTH-041 to R-AUTH-043 in
+The browser login through OpenID Connect, the server-side UI session, CSRF, logout and the local administrator.
+Requirements: R-AUTH-003 to R-AUTH-015 and R-AUTH-041 to R-AUTH-043 in
 [identity-and-authentication.md](../spec/identity-and-authentication.md); decisions Q-AUTH-30 to Q-AUTH-40 on the same page (the API operations: Q-AUTH-41 to Q-AUTH-48).
 The security view is [security/login-and-sessions.md](../security/login-and-sessions.md).
 

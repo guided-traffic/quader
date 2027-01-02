@@ -33,7 +33,7 @@ the tests and what they cost.
   re-encrypt task cover them; there is no second mechanism to build for the rotation.
 - **An unknown key is not damage.** Every other failure of the record or a segment marks the copy `corrupt`; `unknown_key` marks nothing,
   because the export's import can still bring the key back. A destroyed key is damage: `destroyed_key` marks, because nothing brings that key
-  back (package 7, R-STOR-101).
+  back (R-STOR-101).
 - **A key is destroyed only with its whole retired connection, and its row stays.** Nothing destroys a key by itself; the operator's command
   refuses while anything Quader still serves needs one, the pool of a retained backup included, which is why package 4 names an encrypted
   pool object by its key and copies it again from a connection that stays (R-STOR-097 to R-STOR-100, R-BAK-032).
@@ -128,7 +128,7 @@ kind: the unique constraints let the slower insert insert nothing, and it reads 
 its rows before it wraps anything under them, so its objects never look to another replica like those of an earlier database. A refusal
 (a used location, a key the ring cannot open) ends the start; a failure of the database or the store is retried. The infrastructure bundle
 then adds the holder as a listener of the change log ([wire_keys.go](../../internal/app/wire_keys.go)), which exists only after the blob area.
-Which encrypted connection gets keyed names is the element's `keyed_names` (`Connection.KeyedNames`, package 3).
+Which encrypted connection gets keyed names is the element's `keyed_names` (`Connection.KeyedNames`).
 
 **While it runs:** a change of the area `storage_keys` (payload `{"connection": "<id>"}`) marks the connection, and the next `Active` reads its
 rows again; a record that names an identifier the replica does not hold makes `Lookup` read them again, at once after a change and otherwise
@@ -635,7 +635,7 @@ R-STOR-091's table: about 2.9 s of Go unit tests, 0.5 s of chart tests, 10 s in 
 `backup` (one case), 3 s in `s3-conformance`, nothing in any end-to-end leg, and one nightly job of about 27 minutes for the five fuzz targets.
 With 25 formats the cost is the same: no format sees a connection or a key.
 
-The destruction of keys (package 7), estimated before it was built; its measured tests are in [its section](#package-7-destroying-a-retired-connections-keys-as-built) (package 4's are [above](#package-4-as-built)):
+The destruction of keys, estimated before it was built; its measured tests are in [its section](#package-7-destroying-a-retired-connections-keys-as-built) (package 4's are [above](#package-4-as-built)):
 
 | Test | Tier | Data | Run time (estimate) |
 |---|---|---|---|

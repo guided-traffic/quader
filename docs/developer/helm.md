@@ -3,13 +3,13 @@
 The format `helm` ([formats/helm.md](../spec/formats/helm.md)) serves chart repositories. It is registered with the class `local`: a
 repository takes ChartMuseum's upload API (`POST api/charts`, the push plugin's form or a raw body) and a deploy through `/files/`, stores
 the archive at `charts/<name>/<name>-<version>.tgz` beside its provenance file `<archive>.prov` and serves both; a version is published
-once, and its row stays as the tombstone of a deleted one. `index.yaml` is rendered from the rows at the request (HELM-3), and
+once, and its row stays as the tombstone of a deleted one. `index.yaml` is rendered from the rows at the request, and
 `DELETE api/charts/<name>/<version>` removes a version with its `.prov`. A version's page reads its facts and the archive's README and
-values, and the platform deprecates a version (HELM-7). A remote repository reads its upstream's `index.yaml` once per fill into rows
-and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). A virtual repository merges its members' rows into one
-index and sends uploads to its deploy target (HELM-6, [below](#the-virtual)). The screens are [below](#the-screens) (HELM-8). Four leaves
+values, and the platform deprecates a version. A remote repository reads its upstream's `index.yaml` once per fill into rows
+and serves Quader's index rendered from them ([below](#the-remote)). A virtual repository merges its members' rows into one
+index and sends uploads to its deploy target ([below](#the-virtual)). The screens are [below](#the-screens). Four leaves
 read a chart's name, its version and its `Chart.yaml` and
-write an index one way for the format, its data port and the remote's parse (HELM-1); they import nothing of the format host. The files
+write an index one way for the format, its data port and the remote's parse; they import nothing of the format host. The files
 of an archive, the image list and the provenance file are read by `internal/formats/chartarchive`, the leaf the format `oci` shares
 (Q-ARCH-1195, Q-ARCH-1210).
 
@@ -65,14 +65,14 @@ flowchart LR
   times what it parses at once (Q-HELM-3810).
 - **The purge of a restore** (`helm-remote` of [fixup/helm.go](../../internal/backup/fixup/helm.go)) empties each remote's stored files
   through the storage delete path, then its cache entries, its entry rows and its version rows, and raises the revision.
-- **Pulled forward from HELM-5**, because the class remote does not register without them: the probe (a `HEAD` of a listed archive), the
+- **What the class remote does not register without**: the probe (a `HEAD` of a listed archive), the
   catalogue's `Lookup` and `VersionProbe`, and the delivery rules on the index (the kit's check 23 with `Listings`).
 - **A row another fill changed** (Q-HELM-34): two fills of one remote can overlap, and the one whose document the engine keeps may not be
   the one that recorded an entry's URL map rows. `OnFill` writes a changed row whose addresses its own `PrepareFill` did not record with
   an empty sum, so the next fill finds it changed and records them.
 - **The cache view** (`<key>~cache/index.yaml`) reads `HelmIndexRows`, the versions the remote stores, and no entry of the upstream's.
 
-### Names, the shadowing check and the mirror (HELM-5)
+### Names, the shadowing check and the mirror
 
 Everything a remote knows by chart name is read from the rows of its stored index; nothing parses the index again.
 
@@ -238,7 +238,7 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 128 MiB and one byte is a counter, never a buffer | under 0.01 each |
 | the kit's remote checks 4, 22, 23, 24 and 28 in `TestR_HELM_001_Conformance` ([remote_conformance_test.go](../../internal/formats/helm/remote_conformance_test.go)) | kit, the same index and archives | part of its 0.11 |
 | `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
-| `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, ten remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), 22 versions of about 300 bytes on three host names | 3.4 to 3.5 warm with the first five remotes, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it; the two charts the index dropped (Q-HELM-15280) 2.0 on a loaded host |
+| `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, ten remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), 22 versions of about 300 bytes on three host names | 3.4 to 3.5 warm with the first five remotes, 10.1 on a cold first run; the five cases of the shadowing check and the mirror 0.6 to 1.3 of it; the two charts the index dropped (Q-HELM-15280) 2.0 on a loaded host |
 | `TestR_HELM_013_TheProvenanceFileOfAHeldArchive…`, `TestR_HELM_012_ACopyOfAChartItsUpstreamDropped…` of `helm` ([withdrawn_test.go](../../internal/formats/helm/withdrawn_test.go)) | unit over the twin: the gate of a remote after a refresh left a held chart out, the note of its copy; an index of three entries, archives of a few hundred bytes | under 0.01 each |
 | `TestR_HELM_017_*`, `TestR_HELM_018_*`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository` of `helm`; the kit's check 5 ([virtual_test.go](../../internal/formats/helm/virtual_test.go)) | unit over fakes of the port and the resolver: three members, seven rows; the kit over the twin, two members | under 0.01 each; part of the kit's 0.11 |
 | `TestR_HELM_020_*` of `helm` ([setup_test.go](../../internal/formats/helm/setup_test.go)); the kit's check 8 over the snippets and the guide | unit, the templates of three classes rendered with and without a token; the kit renders each template and guide section | under 0.01 each; check 8 about 0.1 of the kit |
@@ -248,8 +248,7 @@ All three cascade with their repository and are purged with a retired one (`upst
 ./test/integration/helmlocal/testdata/gen.go` makes the signed fixture again with a new key. The cases of Helm's YAML reading are what
 Helm 4.3.1's own decode returned for the same texts; that run is not a test (it needs Helm's module).
 
-<!-- HELM-9: the e2e set -->
-### The e2e set `helm` (HELM-9)
+### The e2e set `helm`
 
 `make e2e SET=helm` runs `helm` and its push plugin against one installation on kind ([the Helm tests](e2e.md#the-helm-tests)):
 

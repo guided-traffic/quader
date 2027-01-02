@@ -1,15 +1,9 @@
 # The CRAN format
 
-Status: the leaves and the class `local` are built (packages CRAN-1 to CRAN-6 of
-[cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, names, versions and dependencies, R's serialization, the reader of a package
-file, every path classified, the upload by `PUT` and from the screen with its checks, the three indexes, `Meta/archive.rds` and `Archive/`
-rendered from the rows for the caller's view, delete, restore, copy and move, and R 4.6's package signature. Built too is what the
-screens and the scanners know of a package: a version's facts, its dependencies, its ranges and release lines, an endpoint's exposure
-and OSV's `CRAN` advisories. The class `remote` with its presets, probe, catalogue, connection test and mirror is built (CRAN-7,
-CRAN-8), and so is the class `virtual` (CRAN-9). The setup for R, renv and pak, the guide, and the package and version pages are built
-(CRAN-11), and so is the e2e set `cran` (CRAN-12). The requirements are in [spec/formats/cran.md](../spec/formats/cran.md).
+The format `cran` serves R packages in the classes `local`, `remote` and `virtual`. The requirements are in
+[spec/formats/cran.md](../spec/formats/cran.md).
 
-Three facts to have in your head first:
+Four facts to have in your head first:
 
 - **R's code is the protocol.** Each leaf follows R 4.6.2's source (`src/main/dcf.c`, `base/R/version.R`, `tools:::.split_dependencies`)
   and is held to R's own answers, a table `testdata/make.R` wrote once with the pinned `r-base` image. No test runs R.

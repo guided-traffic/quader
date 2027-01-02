@@ -1,9 +1,6 @@
 # The apk format
 
-Status: the leaves (package APK-1 of [apk-plan.md](../projektplan/plans/apk-plan.md)) and the format with its class `local` (APK-2) are
-built: the descriptor, the routes, the upload by `PUT` and through `/files/`, the table `apk_packages` and its data port, delete and
-restore; so are the indexes of every architecture directory and the repository's key (APK-3), the class `remote` (APK-4) with OpenWrt's
-tree and preset (APK-9) and the class `virtual` (APK-5). The requirements are in
+The format `apk` serves Alpine and OpenWrt packages in the classes `local`, `remote` and `virtual`. The requirements are in
 [spec/formats/alpine.md](../spec/formats/alpine.md).
 
 ## The format
@@ -164,7 +161,7 @@ place; a test pins every key id.
 
 | Key | Taken from | Checked at |
 |---|---|---|
-| `openwrt-25.12.pem`, ECDSA P-256, key id `026c4bef63b5dcffaf46115a5f610f76` | `apk/` of `https://git.openwrt.org/keyring.git` at `f0670054fd3a`, the commit `PKG_SOURCE_VERSION` of `package/system/openwrt-keyring/Makefile` on OpenWrt's branch `openwrt-25.12` pins ([fetch.sh](../../internal/formats/apk/openwrtkeys/fetch.sh)) | byte for byte the `/etc/apk/keys/openwrt-25.12.pem` of `openwrt/rootfs:x86-64-25.12.6` (APK-1's [fixture](../../internal/formats/apk/adb/testdata/openwrt-25.12.pem)); the signature of release 25.12.6's indexes, below |
+| `openwrt-25.12.pem`, ECDSA P-256, key id `026c4bef63b5dcffaf46115a5f610f76` | `apk/` of `https://git.openwrt.org/keyring.git` at `f0670054fd3a`, the commit `PKG_SOURCE_VERSION` of `package/system/openwrt-keyring/Makefile` on OpenWrt's branch `openwrt-25.12` pins ([fetch.sh](../../internal/formats/apk/openwrtkeys/fetch.sh)) | byte for byte the `/etc/apk/keys/openwrt-25.12.pem` of `openwrt/rootfs:x86-64-25.12.6` (the [fixture](../../internal/formats/apk/adb/testdata/openwrt-25.12.pem)); the signature of release 25.12.6's indexes, below |
 | `openwrt-snapshots.pem`, ECDSA P-256, key id `51137f08ad577844d5fcfffda85dfb2f` | the same commit and directory | the signature of the snapshots' index, below |
 
 OpenWrt's key page (`openwrt.org/docs/guide-user/security/signatures`) answered a bot challenge, not the page, so it is no second place.

@@ -1,12 +1,6 @@
 # The Conda format
 
-Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektplan/plans/conda-plan.md)), the format with its class
-`local` (CONDA-6) and the read path of the class `remote` (CONDA-7) are built: the descriptor, the routes, the upload by `PUT` and through
-`/files/`, the record and the name's shard written at the commit, the shard index and the classic index rendered per request and filtered
-by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
-connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10); the built classic index and the reindex
-(CONDA-9); the view data, the setup and guide, the runtime, the dependencies and the receipt attestation (CONDA-11); the screens
-(CONDA-12); the e2e set `conda` (CONDA-13). The requirements are in
+The format `conda` serves conda channels in the classes `local`, `remote` and `virtual`. The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class
@@ -213,7 +207,7 @@ flowchart LR
 | Unit, old packages | [condapkg](../../internal/formats/conda/condapkg): the files of conda-package-handling 1.7.0 and 2.0.1 that [old/make-fixtures.sh](../../internal/formats/conda/condapkg/testdata/old/make-fixtures.sh) writes in the client image, read, charged and stored (`TestR_CONDA_004_*`, `TestR_CONDA_014_AFileOfAnOlderToolIsStored`) | under 0.1 | two files of about 1 kB |
 | Unit, channel relations | [repodata](../../internal/formats/conda/repodata): `TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`, `FuzzR_CONDA_013_NoRelationPasses`; the format: `TestR_CONDA_013_ADocumentIsReadForRelationsOnce` | under 0.1 | indexes of about 300 bytes |
 | Unit, link scripts | [condapkg](../../internal/formats/conda/condapkg): `TestR_CONDA_11570_*` over `acme-tools-1.0.0-0` in both forms, written by conda-package-handling 2.6.0 ([make-fixtures.sh](../../internal/formats/conda/condapkg/testdata/make-fixtures.sh)); the format: the commit, a copy, the labels, kit checks 11 and 40 | under 0.1 | two files of 1,406 and 941 bytes, one of 349 written by Python's tarfile, packages built in the test |
-| Unit, CONDA-11 | the match spec and the numbers of a version ([version](../../internal/formats/conda/version)), `about.json` and `depends` ([condapkg](../../internal/formats/conda/condapkg)), the view data, the snippets of three classes (`TestR_CONDA_021_*`, `TestR_CONDA_023_*`), a version's facts through its files' life ([hooks_facts_test.go](../../internal/formats/conda/hooks_facts_test.go)), the runtime and the dependencies of [formatdata/conda](../../internal/formatdata/conda/facts_test.go), `formatbase` of [internal/formats](../../internal/formats/setup_test.go) | under 1 | literals |
+| Unit | the match spec and the numbers of a version ([version](../../internal/formats/conda/version)), `about.json` and `depends` ([condapkg](../../internal/formats/conda/condapkg)), the view data, the snippets of three classes (`TestR_CONDA_021_*`, `TestR_CONDA_023_*`), a version's facts through its files' life ([hooks_facts_test.go](../../internal/formats/conda/hooks_facts_test.go)), the runtime and the dependencies of [formatdata/conda](../../internal/formatdata/conda/facts_test.go), `formatbase` of [internal/formats](../../internal/formats/setup_test.go) | under 1 | literals |
 | Unit, the stub | [test/condastub](../../test/condastub): `TestR_CONDA_012_TheCountingStubServesAChannel` | about 0.25 | three packages |
 | Web unit | [conda-facts.spec.ts](../../web/src/app/views/packages/conda-facts.spec.ts): the rows, the groups, the links, the MD5; `repository-create.spec.ts`: the presets and the refused key; [conda-upload-dialog.spec.ts](../../web/src/app/features/repositories/content/conda-upload-dialog.spec.ts) and `repository-content.spec.ts`: **Upload package** | under 0.5 | one version's metadata |
 | Integration | [test/integration/condalocal](../../test/integration/condalocal): the routes, the publish through the authentication and the grants, a file once, the index at once, an old shard, the caller's filter, delete and restore, a version's facts after both, Bearer and Basic, the refused keys of the format catalog and the create's refusal | 4.6 and 10.8 in two local runs, 5.0 with the refused keys | `condatest` packages of 300 to 900 bytes |

@@ -1,7 +1,7 @@
 # npm format
 
-The npm registry format ([spec/formats/npm.md](../spec/formats/npm.md)). This page grows with the format: each work package adds
-its section. Built: the format itself (routes, classification, error shape, setup snippets), the local repository end to end
+The npm registry format ([spec/formats/npm.md](../spec/formats/npm.md)). It serves the classes
+`local`, `remote` and `virtual`. This page describes the format itself (routes, classification, error shape, setup snippets), the local repository end to end
 (publish, the package documents and their validators, tarball downloads, dist-tags, unpublish, whoami and ping, the serve-time check and the
 removal hooks), the remote class with its mirror ([mirror.md](mirror.md)) and the virtual class with the merge, the data port and its
 PostgreSQL implementation, the leaf libraries every part builds on, the exposure adapter with the filter of documents on endpoints with
@@ -44,7 +44,7 @@ internal/formats/npm/
 ├── tags.go          the dist-tag rules of R-NPM-016 on the SemVer order
 ├── exposure.go      the exposure adapter (ranges, dimensions) and the filter of rows and documents (R-NPM-048)
 ├── versions.go      filterOf: the endpoint's filter of a local document's rows (R-NPM-048)
-├── store.go         the data port (Store), with marked blocks for the work packages that add to it
+├── store.go         the data port (Store), with a marked block per area
 ├── bind.go          Format.Bind: the settings and the metrics of one replica, kept per Host
 ├── rev.go           Rev: the _rev of a document and the rev of a write (R-NPM-009)
 ├── setup.go         the client setup snippets (R-NPM-041)
@@ -82,7 +82,7 @@ with any other package of the format.
 
 ## The routes
 
-[routes.go](../../internal/formats/npm/routes.go) is the complete table of R-NPM-001, written once. Another work package adds a handler file and never edits it.
+[routes.go](../../internal/formats/npm/routes.go) is the complete table of R-NPM-001, written once. A new operation adds a handler file and a row there.
 
 | Route (`npm.` prefix) | Method, path below the registry URL | Kind, action | Handler | State |
 |---|---|---|---|---|

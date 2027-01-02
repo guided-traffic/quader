@@ -1,10 +1,7 @@
 # Backup, restore and the revocation journal
 
-Status: the contracts of the lane are built (phase 7, first step): the schema, the on-target format, the ports, the run record with
-its lease, the configuration, the command tree, the API operations, the metric families, the audit events and the registries.
-`create`, `list`, `verify`, `delete`, `prune`, `restore` and `admin post-restore` are built, and no constructor returns `backup.NotBuilt`
-any more, the restore onto existing blob stores (R-BAK-025, [reuse.go](../../internal/backup/restore/reuse.go)) with them. The
-specification is [backup-and-restore.md](../spec/backup-and-restore.md); the decisions behind the cut are
+The commands are `create`, `list`, `verify`, `delete`, `prune`, `restore` (also onto existing blob stores, R-BAK-025,
+[reuse.go](../../internal/backup/restore/reuse.go)) and `admin post-restore`. The specification is [backup-and-restore.md](../spec/backup-and-restore.md); the decisions behind the cut are
 [ADR-157](../decisions.md#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own)
 and [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
@@ -484,7 +481,7 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
   PostgreSQL with a replica serving the protocol routes on top, the purgers against the npm and NuGet test upstreams, and the restore bound of R-NPM-025. The restore-level client
   runs (`npm`, `dotnet`) are the end-to-end suite's.
 
-## The revocation journal (package D)
+## The revocation journal
 
 | File | Responsibility |
 |---|---|
@@ -559,7 +556,7 @@ works only together with the restore package's fix-ups.
   `TestR_AUTH_019_AClearedAutoJoinStaysClearedAfterARestore`.
 
 
-## Exposure and CI in the journal (package E)
+## Exposure and CI in the journal
 
 | File | Responsibility |
 |---|---|

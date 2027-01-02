@@ -160,7 +160,7 @@ rows. `commit` may run again (a restarted transaction), like every link function
 back, and the failed commit queues the written digests for collection. It writes no audit event but
 `file.link.revoked` and runs no storage hook. A quota check is not
 part of the store, so there is none. Writing into a virtual repository is allowed here; the rule that only the port may do it is the virtual
-class's (T-17 WP8).
+class's.
 
 A client cannot undo it: `linkFile` answers `GeneratedItem()` (409 `generated_item`) for an upload over a generated item unless the commit is a
 `Companion` marked `Generated`, and `Delete` answers it before queuing or removing when the subtree holds one it may not take

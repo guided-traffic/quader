@@ -9,10 +9,9 @@ and the first format, [formats/generic.md](../spec/formats/generic.md)), the sta
 over the functions below, in [repositories_api.go](../../internal/api/v1/repositories_api.go) (see "HTTP operations"); the
 `x-quader-permission` declaration, the ETag/`If-Match` headers, the cursor and the idempotency key are the API layer's, everything
 else is decided in the domain.
-Milestone M1 implements the local class of the generic format only. Since M2 the remote settings (R-REPO-024, R-REPO-033),
-their secrets and the upstream test are built for any format that registers the remote class (see "Remote settings"), and the
-virtual class (members, deploy target, pin rules, claims and their routing) is built and described in
-[virtual.md](virtual.md); the pull-through engine is built too ([proxy.md](proxy.md)). Which requirements of R-REPO-024 to R-REPO-049 it covers is in the [coverage checklist](../coverage/README.md).
+The remote settings (R-REPO-024, R-REPO-033), their secrets and the upstream test hold for any format that registers the remote class (see
+"Remote settings"). The virtual class (members, deploy target, pin rules, claims and their routing) is described in
+[virtual.md](virtual.md), the pull-through engine in [proxy.md](proxy.md). Which requirements of R-REPO-024 to R-REPO-049 it covers is in the [coverage checklist](../coverage/README.md).
 
 ## Files
 

@@ -1,14 +1,7 @@
 # The Composer format
 
-Status: the leaves (package COMPOSER-1 of [composer-plan.md](../projektplan/plans/composer-plan.md)) and the format with its class
-`local` (COMPOSER-2) are built: `packages.json`, a package's two metadata documents rendered from rows, the archives and their upload;
-COMPOSER-3 added `abandoned`, the delete with the trash can and the tombstone, the restore, copy and move, and the receipt attestation;
-COMPOSER-4 the class `remote`: the upstream's documents, the rewrite, the archives with their `shasum`, the held versions, the filter
-lists, the presets, the probe and the catalogue's lookup; COMPOSER-5 the search, the versions in display form, the connection test's
-hint and facts, the shadowing check and the mirror; COMPOSER-6 [the advisories](#the-advisories); COMPOSER-7
-[the view, the dependencies, the runtime and the exposure](#the-view-the-dependencies-the-runtime-and-the-exposure); COMPOSER-8
-[the virtual class](#the-virtual-class); COMPOSER-9 [the setup and the screens](#the-setup-and-the-screens); COMPOSER-10 the e2e set
-`composer` ([the Composer tests](e2e.md#the-composer-tests)). The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
+The format `composer` serves PHP packages in the classes `local`, `remote` and `virtual`. The requirements are in
+[spec/formats/composer.md](../spec/formats/composer.md), the end-to-end tests in [e2e.md](e2e.md#the-composer-tests).
 
 ## The local class
 

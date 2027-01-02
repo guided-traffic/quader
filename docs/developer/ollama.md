@@ -1,10 +1,9 @@
 # The Ollama format
 
-The format `ollama` ([formats/ollama.md](../spec/formats/ollama.md)) keeps and serves Ollama models. Package OL-1 built its frame with the
-class `local`, OL-3 the class `remote` of `registry.ollama.ai` and Hugging Face's Ollama view; both are reached by path at
-`/api/ollama/<project>/<key>/v2/`, and OL-2 serves them at `/v2/` of a host bound to the repository (`BoundRegistry`, R-EP-022), which is
-what an `ollama` client needs. The format imports no sibling: it stands on the platform's upload sessions, item store and package rows
-(Q-OLL-1, ADR-380).
+The format `ollama` ([formats/ollama.md](../spec/formats/ollama.md)) keeps and serves Ollama models in the classes `local` and `remote`
+(`registry.ollama.ai` and Hugging Face's Ollama view). Both are reached by path at `/api/ollama/<project>/<key>/v2/`, and at `/v2/` of a
+host bound to the repository (`BoundRegistry`, R-EP-022), which is what an `ollama` client needs. The format imports no sibling: it stands
+on the platform's upload sessions, item store and package rows (Q-OLL-1, ADR-380).
 
 ## Files
 

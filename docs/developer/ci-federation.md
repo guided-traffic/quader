@@ -1112,7 +1112,7 @@ only while its writer is known and not external. A mapping that records no write
 ## The CI entries of the revocation journal
 
 The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](../../internal/ci/journal_replay.go) (the backup lane's
-package E); [backup.md](backup.md#exposure-and-ci-in-the-journal-package-e) describes the handler, the comparators and their tests.
+package E); [backup.md](backup.md#exposure-and-ci-in-the-journal) describes the handler, the comparators and their tests.
 `ci.token.revoked` is replayed by `internal/auth/token`; its cause `contribution` is skipped, because the mapping's own entry ends the
 contribution again (Q-CI-70).
 

@@ -587,7 +587,7 @@ server it finds running keeps its own watch). Then Playwright with
    the format's well-known upstream) are offline through the seed and online after it, as configured, and stay empty: no render reaches a
    host outside this machine (below, **No render reaches the internet**). Four of the public registries of the project `upstream`, none of them a format's default preset, are switched on
    (`switchedOnRegistries`: `ghcr`, `quay`, `ubuntu`, `debian-security`), so that its page shows some on and some off beside its two
-   system repositories (R-UI-192); switching on fetches nothing, and the plain user reads those four at their level Internal. The remote `platform/image-cache` has this installation as its upstream (`platform/image-source`, under the namespace `vendor`): the seed pushes an image of two platforms there and pulls through the remote one single-platform tag, one platform of an index and an index alone, so that its rows show a known size, a size of the platforms fetched so far and one that is not known (W-24, R-API-080). The malware
+   system repositories (R-UI-192); switching on fetches nothing, and the plain user reads those four at their level Internal. The remote `platform/image-cache` has this installation as its upstream (`platform/image-source`, under the namespace `vendor`): the seed pushes an image of two platforms there and pulls through the remote one single-platform tag, one platform of an index and an index alone, so that its rows show a known size, a size of the platforms fetched so far and one that is not known (R-API-080). The malware
    verdicts ([malware.ts](../../web/e2e/renders/malware.ts)) mark every stored part of `images`, `image-cache` and `image-source` clean
    under the seed's signatures, with no download since and one rank, so an image is decided by its lowest digest; before them, a verdict
    a real malware scanner wrote (a backend of `make ui-dev-backend` runs one) goes back to waiting and every request for a check ends. A part
@@ -826,7 +826,7 @@ server it finds running keeps its own watch). Then Playwright with
    [Q-UI-1060](../spec/api-and-ui.md#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye),
    corrected by [Q-UI-1170](../spec/api-and-ui.md#q-ui-1170--the-render-checks-see-overlays-and-clipping-as-a-person-does-correcting-q-ui-1060)).
    A check is added when a defect of its shape is seen, with the fixture of that defect; each shape the record of 2026-11-12 to
-   2026-11-25 showed has one now: an overlay past the window or its content past the overlay (`overlay-out`, W-12), a text cut at the
+   2026-11-25 showed has one now: an overlay past the window or its content past the overlay (`overlay-out`), a text cut at the
    start of a wrapped line (`cut`, "ov 18, 2026"), a separator at a line's start (`separator-start`; a separator drawn by CSS is
    measured through a span in its place, as a stacked cell's column name is). What stays to the eye:
    - **An offset of 1 px or less** passes: the threshold is R-UI-175's ("within 1 px"), which the fixtures hold from both sides
@@ -840,7 +840,7 @@ server it finds running keeps its own watch). Then Playwright with
    - **Colour** (the pale tooltip in dark): the checks measure the light scheme's layout.
    - **What CSS draws that never was wrong:** the letter of a project's mark (`attr(data-letter)`), a code window's line numbers and
      prompts.
-   - **Room between columns** (the address field that took all of a list's room, T-20), beyond what `cramped` measures.
+   - **Room between columns** (the address field that took all of a list's room), beyond what `cramped` measures.
    - **A stacked label off its control** in a form (no defect seen; `label-apart`, `stacked-offset` and `stacked-place` hold a stacked
      row's facts), **two words for one thing** (vocabulary, not layout), and **the states the set does not open** (screens, not checks:
      a walk in `screens.ts`, or a state of `make ui-states`).

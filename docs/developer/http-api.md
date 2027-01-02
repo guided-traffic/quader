@@ -28,7 +28,7 @@ The contract is [api/openapi.yaml](../../api/openapi.yaml) (OpenAPI 3.1, R-API-0
 | Paths | Full path in the document (`/api/v1/system/ping`), so the generated ServeMux pattern is `GET /api/v1/system/ping` |
 | Errors | `httpserver.Problem(w, r, err)` with an `*errs.Error`; never write an error body by hand. The wire members are those of `errs.Problem`: `type`, `title`, `status`, `detail`, `instance`, `code`, `requestId`, `errors` |
 | JSON | `writeJSON` in `handlers.go`: `application/json; charset=utf-8`, UTC times with `Z`, empty collections as `[]`, "no value" as `null` |
-| Caller | `caller.PrincipalFrom(ctx)`: kind, ID, name, groups and the credential that proved it (method, token ID and type, scope ceiling, endpoint binding); never read credentials from headers. Ask authorization with `edge.SubjectFrom(r)` (`v1.SubjectFrom(ctx)` delegates): it carries the principal, the epoch and the listener's endpoint, see [m1-contracts.md](m1-contracts.md) |
+| Caller | `caller.PrincipalFrom(ctx)`: kind, ID, name, groups and the credential that proved it (method, token ID and type, scope ceiling, endpoint binding); never read credentials from headers. Ask authorization with `edge.SubjectFrom(r)` (`v1.SubjectFrom(ctx)` delegates): it carries the principal, the epoch and the listener's endpoint, see [architecture.md](architecture.md#from-the-caller-to-the-decision) |
 | Permission check | done before the handler by the authorization step of [authorize.go](../../internal/api/v1/authorize.go), from the operation's declaration; a handler adds a check only where the decision depends on the request body (R-API-008) |
 | Authorization index | one per request (R-AUTHZ-015, Q-API-158): for a capability, a role or an action declaration the step calls `Beginner.Begin` ([access.go](../../internal/api/v1/access.go)) before it checks the declaration and stores the `edge.Access` holder in the request's context; the handler asks every further question through `edge.AccessFrom(ctx)` or `requestHolder`. See "One index per request" below |
 | Base URL | `httpserver.InfoFrom(ctx).BaseURL`, never `Host` |
@@ -43,7 +43,7 @@ so start-up stops before an operation can run with a declaration nobody checks):
 | `{public: true}` | none | ping, the document, the problem catalog |
 | `{authenticated: true}` | anonymous → 401 with `WWW-Authenticate: Bearer` | — |
 | `{authenticated: true, publicSwitch: system.public_version}` | as above, unless the switch is on (`Options.PublicVersion`); the switch names are fixed in `publicSwitches()` | version |
-| `{permission: <capability>}` | `Options.Access.Require(ctx, name)`: 401 for an anonymous caller who needs credentials, 403 without the capability; with `Access` nil: 401 anonymous, 403 otherwise; the name must be a capability of R-AUTHZ-010 | info, replicas (`settings:read`, `system.read` in M0) |
+| `{permission: <capability>}` | `Options.Access.Require(ctx, name)`: 401 for an anonymous caller who needs credentials, 403 without the capability; with `Access` nil: 401 anonymous, 403 otherwise; the name must be a capability of R-AUTHZ-010 | info, replicas (`settings:read`) |
 | `{permission: <capability>, project: path.<n>, projectRole: owner \| maintainer \| reader}` (`project` may be left out with `reader`) | the holder of the capability passes. Otherwise a member of the project the path names passes when its role is high enough: `reader` admits any member, `maintainer` a Maintainer or an Owner by the role in force of its credential (the project's CI operations, Q-CI-97), `owner` an Owner through a session or an `admin: true` token (`ProjectAccess.Owns`), decided as a question without an audit event (`projectRoleAdmits`). A refused caller gets the refusal of the capability (403 and its audit event); when it is no member of the addressed project that refusal becomes the 404 of a project that does not exist (`hideProject`, R-AUTHZ-016, R-AUTHZ-026), so a project the caller cannot see is indistinguishable from a missing one, while a member whose role is too low keeps its 403 | the project, member, policy, service-account, CI-mapping and repository-configuration operations |
 | `{role: <role>}` | `Access.Require(ctx, "role:<role>")`: the caller holds the system role | — |
 | `{action: <action>, repository: query.<n> \| path.<n>, project: query.<n> \| path.<n>[, package: …][, path: …]}` | `ActionAccess.RequireAction` decides the action on the qualified coordinate `<project>/<repository>` built from the request (R-AUTHZ-015); the roles, policies and the token scope decide it in the engine | — |
@@ -344,7 +344,7 @@ declaration attests something and never for a Bastion: the snippet `<client>.ver
 written by the core (R-SIG-055, Q-SIG-188). Its marks are the example image or the placeholders `<digest>`, `<path>` and `<file>`, and for a
 file the token's reference by the credential mode.
 
-## Conventions every resource inherits (WP1.6)
+## Conventions every resource inherits
 
 The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls them; it never re-implements a rule.
 
@@ -692,10 +692,10 @@ per client address, burst 20). A test or script that polls `/api/v1/system/ping`
 faster than that gets `429`; set `api.rate_limits.enabled: false` (`QUADER_API_RATE_LIMITS_ENABLED=false`) in such an
 environment.
 
-## Not yet in M1
+## Not built
 
-`/api/v1/storage/gc-runs` (the domain view of runs) is not built: Q-API-9 chose one path per function, the job list filters by
-`kind` and carries each run's result, and no M1 screen needs more (Q-API-20). The audit event types are registered in
+`/api/v1/storage/gc-runs` (the domain view of runs) is not built: Q-API-9 chose one path per function, and the job list filters by
+`kind` and carries each run's result (Q-API-20). The audit event types are registered in
 [events_api.go](../../internal/audit/events_api.go); the recorder is the audit area's, and the composition root passes
 `audit.Nop` only in a shell without infrastructure (`auditRecorder` in `wire_api.go`). Response compression (R-API-017) and the 30 s bound on a
 synchronous handler are not implemented; the server-wide timeouts of R-ARCH-005 apply.

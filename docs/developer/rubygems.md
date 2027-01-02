@@ -1,10 +1,6 @@
 # The RubyGems format
 
-Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
-(GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5), the class `remote`
-(GEMS-6) with its connection test, search and mirror (GEMS-7), the view data, the dependencies, the advisories, the runtime and the
-exposure (GEMS-8), the class `virtual` with the built index (GEMS-9), the setup, the guide and the screens (GEMS-10) and the e2e set `rubygems`
-(GEMS-11) are built. The requirements are in
+The format `rubygems` serves gems in the classes `local`, `remote` and `virtual`. The requirements are in
 [spec/formats/rubygems.md](../spec/formats/rubygems.md).
 
 ## The local class

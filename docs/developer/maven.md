@@ -1,12 +1,7 @@
 # The Maven format
 
-The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout. Built so far are the
-class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), the class
-remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the class virtual (MVN-6,
-[below](#the-virtual-class)), the view and the extractors (MVN-7, [below](#the-view-and-the-extractors)), the exposure on an
-endpoint (MVN-8, [below](#exposure)), the sweep of superseded snapshot builds (MVN-9, [below](#the-sweep-of-superseded-snapshot-builds)),
-the setup, the guide and the screens (MVN-10, [below](#setup-guide-and-screens)), and the rule
-libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
+The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout, in the classes
+[local](#the-local-class), [remote](#the-remote-class) and [virtual](#the-virtual-class). Five leaves under `internal/formats/maven/` read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
 themselves leaves in [layers.go](../../internal/archtest/layers.go).
@@ -262,7 +257,7 @@ A rule's range is one or more of Maven's ranges, read by `version.ParseConstrain
 
 ## Setup, guide and screens
 
-The clients `maven` and `gradle` (MVN-10, R-MVN-020) name one credential, `quader`, in every block (Q-MVN-45): Maven's `<server>`, the
+The clients `maven` and `gradle` (R-MVN-020) name one credential, `quader`, in every block (Q-MVN-45): Maven's `<server>`, the
 mirror, the profile's repositories and `distributionManagement`; Gradle's repository, from which `credentials(PasswordCredentials)` reads
 `quaderUsername` and `quaderPassword` out of `~/.gradle/gradle.properties`. The token is the setup's `${QUADER_TOKEN}`, which Maven 3
 expands from the environment in `settings.xml`, so the API's credential modes apply unchanged and the format contract stays as it is.

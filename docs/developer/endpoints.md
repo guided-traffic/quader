@@ -2,9 +2,9 @@
 
 Several client listeners ("endpoints") on one binary: the default endpoint on `:8080` and any number of further
 ones, each with its own port, hosts, certificates, surface and chain. Requirements: R-EP-001 to R-EP-006,
-R-EP-008 and R-EP-009 of [spec/endpoints.md](../spec/endpoints.md) (M0), and R-EP-010 to R-EP-016 with the API side
-of R-EP-017 (M1, WP1.9): the credential rules per endpoint, endpoint-bound tokens, exposure rules as the ceiling of the
-decision point, the rate-limit class, and the endpoint and exposure-rule operations. M2 (WP2.9) adds the package formats
+R-EP-008 and R-EP-009 of [spec/endpoints.md](../spec/endpoints.md), and R-EP-010 to R-EP-016 with the API side
+of R-EP-017: the credential rules per endpoint, endpoint-bound tokens, exposure rules as the ceiling of the
+decision point, the rate-limit class, and the endpoint and exposure-rule operations; the package formats
 on an endpoint ([R-EP-018, R-EP-019](#package-formats-on-an-endpoint-r-ep-018-r-ep-019)): the exposure view in the request's
 endpoint facts, npm's exposure adapter and the filter of its local documents, member names on endpoints with rules, and
 the cache-fill refusal in the remote and the virtual engine. The endpoint screen (`web/src/app/features/endpoints`) and the filter of

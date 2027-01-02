@@ -1,16 +1,9 @@
 # The VS Code extension format
 
-Status: the rule leaves (package VSX-1 of [vsx-plan.md](../projektplan/plans/vsx-plan.md)), the readers of a `.vsix` and its signature
-(VSX-2), the format with the class remote (VSX-3), the gallery (VSX-4), Open VSX's read API (VSX-5), the signatures and advisories (VSX-6),
-the curation (VSX-7), the connection test, the catalogue and the mirror (VSX-8), the screens and the setup (VSX-9), the class local
-(VSX-11), the class virtual (VSX-12) and the screens and the setup of both (VSX-13) are built: every route declared, a remote's documents, pages of versions and fills with their checks, the query,
-`latest`, `item`, the assets and `unpkg`, the extension's documents, the REST queries and search, a version's files, the store's check of
-Open VSX's signature, OSV's `VSCode` records, the malware gate's answers, the minimum release age, the control manifest, the connection
-test's stages, the upstream search, the mirror, the setup, the extension's page and the e2e set `vsx`; a local's publish, removal,
-restore, copy, answers and search, the wiki level of a readme; a virtual's merge, search, control manifest and publish to its deploy
-target; the page's upload. The requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
+The format `vsx` serves extensions of VS Code and of editors that use Open VSX, in the classes `local`, `remote` and `virtual`. The
+requirements are in [spec/formats/vsx.md](../spec/formats/vsx.md).
 
-Three facts to have in your head first:
+Four facts to have in your head first:
 
 - **Open VSX's server decides what a name, a version and a platform are** (Q-VSX-38), not VS Code: a remote serves what Open VSX holds,
   and a local's extension can go to Open VSX as it is. Each leaf names the file and the commit its rule was read from.

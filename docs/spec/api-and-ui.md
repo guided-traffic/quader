@@ -19108,7 +19108,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** Q-API-9 and the storage decision made the job list the one listing. The development agent would revisit this when a screen needs per-run columns the job list lacks.
 
-**Applied in the spec:** none; [m1-contracts.md](../developer/m1-contracts.md) drops the prefix.
+**Applied in the spec:** none.
 
 ### Q-API-21 · How the job and system operations declare their permission
 

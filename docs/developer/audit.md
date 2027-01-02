@@ -249,13 +249,13 @@ are a function of the stored events, so the same events form the same rows on ev
 - **The actor's filter** is an ID (a UUID, `actor_id`) or a name (`actor_name`), never both (`queryArgs.actorID`, `actorName`), so that it
   is an index condition of the events, the rows and the export: `audit_event_actor_idx` of 00006 and `audit_event_actor_name_idx` of
   00144 (Q-OPS-452).
-- **Measured once** (2026-11-26, W33's measurement repeated with the acts of R-OPS-056: the integration stack's PostgreSQL on the
+- **Measured once** (2026-11-26, with the acts of R-OPS-056: the integration stack's PostgreSQL on the
   development machine while other builders' tests ran on it, 3.0 million events in the last 24 hours: 1.8 million downloads (120,000 pulls
   of 15 items by 2,000 callers of 300 images in 50 repositories), 420,000 events of 20,000 pushes of 11 files with their writes by 500
   callers, 40,000 events of 10,000 deletes of three files and their version by 200 callers, and 740,000 other events by 3,000 actors; the
   medians of seven reads through `Store.Rows` and `Store.Query`):
 
-  | Read | 00142 (W33's numbers, an idle machine) | 00144 with the name's index | without it |
+  | Read | 00142 (an idle machine) | 00144 with the name's index | without it |
   |---|---|---|---|
   | rows, first page of 100 | 6.6 ms | 43 ms (`EXPLAIN ANALYZE`: 11 ms, 1,158 events scanned, 1,158 probes) | 37 ms |
   | rows, two pages of 100 | 2.6 to 4.5 ms for the second | 69 ms | 123 ms |
@@ -271,7 +271,7 @@ are a function of the stored events, so the same events form the same rows on ev
 
   The two runs with and without the index were minutes apart on a machine whose load changed (the events list's first page took 5 and
   30 ms), so only the order of magnitude compares; what is stable is that a page of rows scans every event of its range down to its last
-  row's first event and probes the index once per grouped event, so a page costs its events, about twelve per row of this mix (W33's 6.6 ms
+  row's first event and probes the index once per grouped event, so a page costs its events, about twelve per row of this mix (6.6 ms
   were of the same shape). The indexes at 3 million events: `audit_event_row_idx` 183 MB (00142's held the downloads alone: 129 MB),
   `audit_event_actor_name_idx` 143 MB, `audit_event_actor_idx` 165 MB, the primary key 155 MB. The write cost of the name's index: 100,000
   events in batches of 1,000 took 1.44 s without it and 2.16 s with it (about 7 µs more per event, under the same load). The measurement
@@ -332,8 +332,8 @@ the primary key's 303 MB. The measurement is not a test.
 
 ## How an area adds an event type
 
-1. Add the name to the domain table of [m1-contracts.md](m1-contracts.md#audit-event-naming) if it is new: `<domain>.<event>` or
-   `<domain>.<object>.<event>`, lower snake case, past tense last.
+1. Choose the name: `<domain>.<event>` or `<domain>.<object>.<event>`, lower snake case, at most three segments, past tense last
+   (R-OPS-014).
 2. In `internal/audit/events_<area>.go` call `Register` from `init`: category, mode (`Transactional` for state changes, `Async` for
    access), the webhook flag, the data schema (every array with `maxItems` of at most 1,000). A member the schema does not name fails the
    integration tests of the producer; a schema that means to be open says `"additionalProperties": true`. Add `Journal: audit.JournalRevocation` when

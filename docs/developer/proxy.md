@@ -885,7 +885,7 @@ A cached item whose object is gone from the store, or failed verification, is a 
 
 ### A probe starts the download
 
-A request that names exactly one version or file of a remote without fetching its content (R-REPO-065, W-25) runs this path:
+A request that names exactly one version or file of a remote without fetching its content (R-REPO-065) runs this path:
 
 ```text
 format handler (a declared probe, answered with success; remote or virtual)

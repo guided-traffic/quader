@@ -21,7 +21,7 @@ fill it, is worse than a list that is shorter than the reference's ([Q-UI-214](.
 
 ## Simple by default, details on demand
 
-The owner's product rules of 2026-11-12 ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand), T-21)
+The owner's product rules of 2026-11-12 ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand))
 come before every other rule of this page that is about what a
 screen shows. Quader is for people who keep and fetch their artifacts, not for people who configure a repository manager; the
 three kinds of user they serve are [R-UI-067](../spec/api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator).
@@ -378,7 +378,7 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 - An error appears only after the field was touched and left, or after a submit of its form was attempted (the form's `submit`,
   or a click on its submit or confirm button). `<quader-text-field>` and `<quader-select-field>` hold this rule
   (`revealRule` in [fields.ts](../../web/src/app/shared/access/fields.ts)), so a form passes its errors in and keeps no state of
-  its own; a field outside a form shows its error at once. An error says in words what to type, never the pattern (UI-A-42). Once
+  its own; a field outside a form shows its error at once. An error says in words what to type, never the pattern. Once
   the person changes the value, the answer's error leaves for good and the form's own check shows at once (`[refusal]` and `pointer`,
   [Q-UI-2558](../spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes),
   [Q-UI-2562](../spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer),
@@ -540,7 +540,7 @@ No list shows an address field ([Q-UI-426](../spec/api-and-ui.md#q-ui-426--a-pro
   A hash (digest, fingerprint) is not an address either, and never what names a thing: a detail, whole in `<code>` with its copy
   action, in the tab **Details**, a disclosure or the card of `<quader-hash-details>` (R-UI-283).
 - **A repository's address on Set up client only** ([R-UI-169](../spec/api-and-ui.md#r-ui-169--a-repositorys-address-stands-in-a-field-on-set-up-client-only),
-  the owner's rule of W-20). The header of the page Set up client shows the client address, beside the snippets that use it. The
+  the owner's rule). The header of the page Set up client shows the client address, beside the snippets that use it. The
   repository's own page leads there with **Set up client**, first of its header's actions, and has no address field in its header;
   the start page, the side bar and the repository's settings show no address. The one further address, **Address for downloads by
   path (curl, wget)**, stays on the repository page's tab **Details** with its visible label, because Set up client does not show it;

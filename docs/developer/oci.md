@@ -950,7 +950,7 @@ Quader, not against the stub.
 
 ## Signatures on the wire (signatures.md R-SIG-023 to R-SIG-027)
 
-What OCI does with the signatures package 1's detector names ([signatures.go](../../internal/formats/oci/signatures.go)); the store and
+What OCI does with the signatures its detector names ([signatures.go](../../internal/formats/oci/signatures.go)); the store and
 the job are [signatures.md](signatures.md)'s.
 
 | What | Where |
@@ -1117,7 +1117,7 @@ discovery through a virtual one), the counting stub registry, and the end-to-end
 (`docker`, `podman`, Buildx, Kubernetes with an image pull secret, the Docker Engine mirror on a bound host, the drain during a push;
 [e2e.md](e2e.md#the-oci-tests)).
 
-Built since OC-6: the exposure rules ([above](#exposure-rules-r-oci-057)). The
+Built: the exposure rules ([above](#exposure-rules-r-oci-057)). The
 redirect of a blob download to a signed link of the object store is built at the core's serve point ([download-links.md](download-links.md)).
 
 ## What this page does not cover

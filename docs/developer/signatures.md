@@ -10,7 +10,7 @@ ones build on, and what each format's detector hands over. The security perspect
 
 - **Detect, read, verify are three steps in two places.** Detection runs in the transaction that stores the content (the commit of an
   item, the fill of a remote's document) and only names candidates; the read, the integrity check and the trust step run later in the
-  worker's job (package 2).
+  worker's job.
 - **A detector is pure.** `formats.SignatureAdapter.Detect` reads the bytes it is handed, bounded, and runs no SQL. What it cannot know
   (the blob of a file beside the signature, the tarball of a bundle) it names by a path of the event's repository; the core resolves it
   there and nowhere else, and drops a candidate whose path holds nothing (Q-SIG-47). The other side's commit names it again.
@@ -143,7 +143,7 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
 
 ### The flow
 
-1. A commit or a fill records candidates (package 1) and wakes `signature-verify` in its transaction.
+1. A commit or a fill records candidates and wakes `signature-verify` in its transaction.
 2. The job (queue `signatures`, one at a time in the installation) runs discovery from its cursor, removes orphans, makes `failed` rows due
    once a day, then checks the due rows by priority and time with `signatures.concurrency` in flight: a row whose subject is not stored waits
    `subject_missing`; a row whose object has no bytes of its own and no blob row, of a known scheme, could not run (Q-SIG-496); otherwise
@@ -677,8 +677,8 @@ Q-SIG-191, those of the second half of the screens Q-SIG-233 to Q-SIG-239.
 | Write work in the commit's transaction (an npm publish: `WorkNPM`, priority 0, reason `upload`; an attestation subject: `WorkAttestation`, priority 1 or 2) | `(*store.Store).Enqueue(ctx, tx, kind, reason, priority, itemIDs, delay)`; it wakes the job |
 | Sign one row | register a `job.Kind{Name, Sign, Discover}` in `job.Options.Kinds` ([wire_signing.go](../../internal/app/wire_signing.go)); `Sign(ctx, tx, session, work)` runs in a transaction that holds the current identity's row, with `session.Identity` and `session.Key.Signer()`; return an `internal/errs` error to spend an attempt with its code |
 | Find what lacks a signature | `Kind.Discover(ctx, current, after, limit)`: write work for the items after the cursor, answer the last item id |
-| Follow a change of the identities in what is served (package 2) | `Kind.Served(ctx, ids)`: called once per run before any work, whatever the identity's state and `signing.enabled` |
-| Write a signature of Quader's (package 2) | `(*sigstore.Store).RecordIssued(ctx, tx, sigstore.Issued{…})` in the operation's transaction; `DetachRetiredIssued` before it for a version signed again |
+| Follow a change of the identities in what is served | `Kind.Served(ctx, ids)`: called once per run before any work, whatever the identity's state and `signing.enabled` |
+| Write a signature of Quader's | `(*sigstore.Store).RecordIssued(ctx, tx, sigstore.Issued{…})` in the operation's transaction; `DetachRetiredIssued` before it for a version signed again |
 | npm's keys document of a local repository | `signing.NPMKeys(identities)` over `(*store.Snapshot).Identities` |
 | The identity a stored signature was made with | `signatures.identity_id` (migration 00101), counted by a retirement |
 | The trusted root and the chain | `signing.TrustedRoot`, `signing.ChainPEM` (served at `/api/v1/signing/trusted-root.json` and `/chain.pem`) |

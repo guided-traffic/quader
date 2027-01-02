@@ -1,11 +1,9 @@
 # The NuGet format
 
-Status: the package screens, the setup snippets and the guide of the format are written (phase 4, WP3.1h; see "The package view, the setup snippets and the guide" below). The format is registered with its skeleton (phase 4, WP3.1c): the route table of the whole NuGet v3 protocol, the matching
-and the classification of paths, the service index, the error shape, the settings and the configuration section, and the data port interface.
-The push, the unlist, the relist and the delete are built ([the write side](#the-write-side)). The symbol push is built ([symbol packages](#symbol-packages)). The embedded files of a version are built
-([the embedded files](#the-embedded-files)). Autocomplete (R-NUGET-011) runs on the search's road, and the symbol server and the
-symbol proxy (R-NUGET-021, R-NUGET-022) serve the PDBs the job `nuget-symbol-index` extracts ([symbol packages](#symbol-packages)): every
-route of the table has its handler.
+The format `nuget` serves .NET packages over the NuGet v3 protocol and the v2 feed, in the classes `local`, `remote` and `virtual`: the
+push, the unlist, the relist and the delete ([the write side](#the-write-side)), the symbol push, the symbol server and the symbol proxy
+([symbol packages](#symbol-packages)), the files of a version ([the embedded files](#the-embedded-files)) and the package screens, the
+setup snippets and the guide. Every route of the table has its handler.
 The requirements are in [spec/formats/nuget.md](../spec/formats/nuget.md); the contract the format implements is in [formats.md](formats.md).
 
 ## The format
@@ -102,7 +100,7 @@ The member `nuget` of a repository document holds `deleteMode` (`unlist` default
 
 ### The package view, the setup snippets and the guide
 
-**The view** (WP3.1h) is `Format.View()`. It reads through `viewPort`, an interface of its own that the bound data port also implements, as npm's does: `ViewSummaries`, `ViewDetails`, `ViewFind`
+**The view** is `Format.View()`. It reads through `viewPort`, an interface of its own that the bound data port also implements, as npm's does: `ViewSummaries`, `ViewDetails`, `ViewFind`
 and `ViewStored`, written in [formatdata/nuget/view.go](../../internal/formatdata/nuget/view.go) over [nuget_view.sql](../../internal/meta/postgres/queries/nuget_view.sql). The README is not a column:
 `ViewDetails` opens the version's `.nupkg` through `Options.Blobs` (a `BlobReader`, ranged reads over the blob; [wire_nuget_blobs.go](../../internal/app/wire_nuget_blobs.go) binds it to the blob store) and
 reads the file the `.nuspec` names with the `nupkg` leaf. A missing file, one over 1 MiB and one that is not UTF-8 are no README; a failing object store is an error, so that it is not cached as an absent README.
@@ -341,7 +339,7 @@ The tests that drive them against the local, remote and virtual repositories and
 
 ## The write side
 
-Push, unlist, relist and delete, the tombstones and the serve check (WP3.1d, WP3.1e; R-NUGET-005 to R-NUGET-007, R-NUGET-032, Q-NUGET-36 to Q-NUGET-40).
+Push, unlist, relist and delete, the tombstones and the serve check (R-NUGET-005 to R-NUGET-007, R-NUGET-032, Q-NUGET-36 to Q-NUGET-40).
 The order of the checks and what each refusal answers is on [the security page](../security/nuget-publish.md).
 
 | File | Responsibility |
@@ -391,7 +389,7 @@ concurrent pushes, a push racing a delete), and `lockorder_test.go` (a push and 
 
 ## Symbol packages
 
-The symbol push `PUT v3/symbolpackage` (WP3.3; R-NUGET-020, Q-NUGET-11, Q-NUGET-60, Q-NUGET-61), the indexing job and the symbol server
+The symbol push `PUT v3/symbolpackage` (R-NUGET-020, Q-NUGET-11, Q-NUGET-60, Q-NUGET-61), the indexing job and the symbol server
 `GET v3/symbols/{key...}` (R-NUGET-021, R-NUGET-022, Q-NUGET-176 to Q-NUGET-179), the reindex, the task `describe`'s entry and the lag
 gauge (R-NUGET-025, R-NUGET-028, Q-NUGET-181).
 

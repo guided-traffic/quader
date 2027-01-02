@@ -174,4 +174,4 @@ fingerprints of `deb.upstreamKeys` with the ones Debian publishes before you tru
 these steps. The local path (upload with `curl` from the client, the index wait, the rendered snippets, `apt-get update --error-on=any`
 and `apt-get install`) runs in the e2e set `deb` on Debian 13 and 12 and Ubuntu 24.04 and 22.04 ([e2e.md](e2e.md#the-debian-tests));
 so does the virtual repository over a local and a remote member (`TestDebVirtual`) against the counting stub archive. The read-only check of a remote of `deb.debian.org` against the real archive is `TestDebClosingPublic` of the set `deb-closing`
-([e2e.md](e2e.md#the-debian-tests)); it ran green on kind (`linux/arm64`) at the closing of T-17 (2026-11-09), with 3 upstream requests.
+([e2e.md](e2e.md#the-debian-tests)); it costs 3 upstream requests.

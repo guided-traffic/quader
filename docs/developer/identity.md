@@ -1,6 +1,6 @@
 # Identity: principals, tokens, the authentication stage
 
-Work package WP1.2 (area `identity`) of milestone M1. The requirements are R-AUTH-016 to R-AUTH-032, R-AUTH-033,
+The requirements are R-AUTH-016 to R-AUTH-032, R-AUTH-033,
 R-AUTH-037, R-AUTH-038, R-AUTH-040 to R-AUTH-043 in [identity-and-authentication.md](../spec/identity-and-authentication.md);
 the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48 on that page. The security view is
 [security/tokens-and-credentials.md](../security/tokens-and-credentials.md). The management API operations are described in
@@ -172,7 +172,6 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   `Route.AuthScheme`. `credentialHeader` asks it at most once (`schemeAnswer`), only for the scheme `Token` (Galaxy, method `galaxy_token`) or a
   value without a space (the bare token of Cargo and RubyGems, method `bare_token`, ADR-740); the bare value goes through `token.Check` in `byToken` before any lookup.
   Everywhere else both forms are `unsupported_scheme` without a lookup (Q-AUTH-693).
-- Not built: the GitLab job-token extension point (M4).
 - Last use (R-AUTH-031, Q-AUTH-178): the stage calls `Service.NoteUse` through its explicit `auth.Options.Uses` (Q-AUTH-183) once the whole
   authentication succeeded, after the endpoint binding and the owner's groups, cache hit or not; `Check` notes nothing
   ([lastused.go](../../internal/auth/token/lastused.go)). The buffer is a map from token ID to the latest time and address, under
@@ -274,9 +273,9 @@ and the check of the Bastion interface calls the same stage function as a direct
 | Integration, HTTP | `test/integration/identity/api_*_test.go` | the same replicas serving the real handlers ([test/integration/idapi](../../test/integration/idapi): the production chain, the real stage and decision point), every answer validated against the document: `TestAPIOperations` reaches every identity operation and asserts `Uncovered` is empty; E1.2 over HTTP with Valkey running and stopped; concurrent idempotent creates on three replicas; E1.8 for Bearer and Basic across three replicas (cluster limiter, and the per-replica share without Valkey); the flow-start budget of the revocation by value; `audit_event` rows for token creation and revocation (E1.5) |
 
 Run the integration area from the checkout root with the stack up (see [build-and-test.md](build-and-test.md)):
-`set -a; . /Users/hfi/repos/quader/.dev/integration/env; set +a; go test -count=1 -tags integration ./test/integration/identity/...`
+`set -a; . .dev/integration/env; set +a; go test -count=1 -tags integration ./test/integration/identity/...`
 
-## Journaled narrowings (F-72)
+## Journaled narrowings
 
 Three identity changes that a restore would undo are journaled and replayed (R-AUTH-041, R-HA-054). The replay of each only removes or
 narrows, and every entry is read strictly: a missing key, a wrong type or a list over 1000 entries is `skipped`.
@@ -393,7 +392,7 @@ them: `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external
 and the rotation of a service account's token and every CI mapping write ask it too (Q-AUTHZ-428). `token.Service.Create`
 and `CreateTx` refuse a SAT without a technical token (`notTechnical`), so a secret is never issued outside these calls. The
 stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/caller/principal.go)),
-the subject of the download budgets of package 2 ([usage-and-limits.md](usage-and-limits.md)).
+the subject of the download budgets ([usage-and-limits.md](usage-and-limits.md)).
 
 `CreateTechnicalTx` and `NewSecretTx` pass the request through `scopeForAccount` ([scim.go](../../internal/auth/token/scim.go)): a secret
 of the SCIM connector's account gets the empty scope, and a request that names one is `422 invalid_scope` (Q-AUTH-1360). A new path that

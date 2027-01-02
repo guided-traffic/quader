@@ -113,8 +113,8 @@ defaults):
 | *Since version 43 (Q-BAS-182335):* the document `packages/<id>/state` of the public catalogue (`CataloguePackageStateDocument`: `unread`, `withheld`), and `unread` in a version's state | [iface/catalogue.go](../../internal/bastion/iface/catalogue.go) (`CataloguePackageState`) | `packageState` of [catalogue/failure.go](../../internal/bastionmain/catalogue/failure.go) writes it; [package-state.ts](../../web/src/bastion/data/package-state.ts) reads it after a `404`, [gui/seo.go](../../internal/bastion/gui/seo.go) for a search engine |
 | `RegistryTokenPrefix`, `MaxRegistryTokenBytes`, `RegistryTokenWellFormed`, `RegistryTokenAnonymous` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | C's credential step below `/v2/` (Q-BAS-185; built, `parseCredential`) |
 | *Since version 26 (RS-21, Q-BAS-563):* `Handshake.BoundFormat` and `Handshake.ValidateBinding`; `SignedTokenRequestWellFormed`; `DownloadGrantPresent`, `DownloadGrantExpiry` | [iface/wire.go](../../internal/bastion/iface/wire.go), [iface/signedrequest.go](../../internal/bastion/iface/signedrequest.go), [iface/downloadgrant.go](../../internal/bastion/iface/downloadgrant.go) | the link's handshake check, the engine's `classify`, `signedRequest` and `grantCredential`; `TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints` holds the grant's form equal to `downloadgrant`'s |
-| *Since version 27 (FC-45, Q-BAS-570):* `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
-| *Since version 28 (LO-90, Q-MVN-51):* `HandshakeFormat.MatrixParameters` | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake's `BastionFormatTable` sets it from `catalog.Facts.MatrixParameters`; the engine's `cutMatrix` ([request.go](../../internal/bastion/engine/request.go)) reads an address of such a format without its matrix parameters before `classify` (`TestR_BAS_018_AnAddressWithMatrixParametersIsReadAsTheAddressWithoutThem`) |
+| *Since version 27 (Q-BAS-570):* `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
+| *Since version 28 (Q-MVN-51):* `HandshakeFormat.MatrixParameters` | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake's `BastionFormatTable` sets it from `catalog.Facts.MatrixParameters`; the engine's `cutMatrix` ([request.go](../../internal/bastion/engine/request.go)) reads an address of such a format without its matrix parameters before `classify` (`TestR_BAS_018_AnAddressWithMatrixParametersIsReadAsTheAddressWithoutThem`) |
 | `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | C's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (Q-BAS-181, built by C) |
 | The OpenAPI schema `BastionHandshake` with `formats` (required) and `boundRepository`, `BastionHandshakeFormat`, `x-quader-bastion-interface: 4` | [api/openapi.yaml](../../api/openapi.yaml) | B's handshake answers it |
 
@@ -329,7 +329,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 
 | Seam | Declared in | Implemented by | Used by |
 |---|---|---|---|
-| Recognition result in the request context | [bastionmain/recognition.go](../../internal/bastionmain/recognition.go) | package 2 (the Recognize stage) | package 3, the shared authorization step ([authorize.go](../../internal/api/v1/authorize.go), built), the interface handlers (package 2) |
+| Recognition result in the request context | [bastionmain/recognition.go](../../internal/bastionmain/recognition.go) | package 2 (the Recognize stage) | package 3, the shared authorization step ([authorize.go](../../internal/api/v1/authorize.go), built), the interface handlers |
 | `TokenAuthenticator` (raw token → enabled registration, token ID, expiry) | [bastionmain/auth.go](../../internal/bastionmain/auth.go) | package 1 (query `BastionTokenBySecret`, the token cache and revocation bound of R-AUTH-023) | package 2 |
 | `ShapeResolver` (subject × repositories → full, partial, none, status) | [bastionmain/shape.go](../../internal/bastionmain/shape.go) | **package 3** (Q-BAS-51): `NewShapeResolver(engine)`, wired by `App.bastionShapes` | package 3 (marking), package 2 (check) |
 | Route kind and coarse action to a middleware | `RouteObserver` in [bastionmain/route.go](../../internal/bastionmain/route.go); called by [dispatcher.go](../../internal/api/dispatch/dispatcher.go) after the match and after the decision and by [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) (`routeOf`, `decided`) | package 3 ([bastionmark](../../internal/api/bastionmark/mark.go)) | package 3 |
@@ -355,7 +355,7 @@ first line. `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion` fails when the
 raise `InterfaceVersion`, then `go test ./internal/bastion/iface -run TestR_BAS_009 -update-interface`; the regeneration refuses to write
 a changed surface under an unchanged version. The OpenAPI document must name the new version in `x-quader-bastion-interface`
 (`LoadDocument` checks it), and the release notes announce it. The interface is at version 6 since the wire of the handover per blob
-([bastion-handover.md](bastion-handover.md), package 1): `Quader-Bastion-Handover` as the offer on a forward and as the value on an answer,
+([bastion-handover.md](bastion-handover.md)): `Quader-Bastion-Handover` as the offer on a forward and as the value on an answer,
 the class `handover`, the handshake's `handover`, and the types `HandoverOffer`, `Handover` and `HandoverKey` with every check of R-BAS-073
 in [handover.go](../../internal/bastion/iface/handover.go). Version 5 was the read shapes per package
 ([bastion-package-shapes.md](bastion-package-shapes.md), P1). The interface is a leaf that imports nothing of the module: where a check needs a
@@ -937,7 +937,7 @@ What the two questions the planner left open came to:
 ## What a client's command costs through a Bastion (measured 2026-11-26)
 
 The measurement W34-E4 of [bastion-limits.md](bastion-limits.md#e4--the-measurement-run-once), run once; it is not a test. Its numbers set
-the figures of the two Bastion profiles (package E8, [R-LIM-046](../spec/usage-and-limits.md#r-lim-046--the-bastions-profiles-and-presets)),
+the figures of the two Bastion profiles ([R-LIM-046](../spec/usage-and-limits.md#r-lim-046--the-bastions-profiles-and-presets)),
 the anonymous ceiling's default (E9a, [R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation))
 and the throughput cap's (E10, [R-BAS-097](../spec/bastion.md#r-bas-097--the-throughput-between-the-main-installation-and-a-bastion)). The
 scripts that produced them, and how to run them again, are [hack/bastion-measure](../../hack/bastion-measure/README.md). *Measured* is a number
@@ -1110,7 +1110,7 @@ What it costs, measured and derived:
   the rendition it kept) and 2.7 MiB of transfer, once per cache key and period, which a caller who sent the `GET` would cause as well.
   Above 64 MiB a `HEAD` stays one forward per request ([Q-BAS-477](../spec/bastion.md#q-bas-477--the-get-of-a-head-is-sent-only-for-a-document-the-bastion-keeps-in-memory)).
 
-**No download at the main installation (W34-E19, [interface version 9](../spec/bastion.md#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)).** Every `GET` the read flow sends for a
+**No download at the main installation ([interface version 9](../spec/bastion.md#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)).** Every `GET` the read flow sends for a
 `HEAD` (`rq.asGet`: the fill and the conditional `GET`) goes out with `mainclient.Forward.ForHead`, which the client writes as
 `Quader-Bastion-For-Head: true` after the caller's headers ([Q-BAS-479](../spec/bastion.md#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request)). At the main installation:
 
@@ -1705,7 +1705,7 @@ its last listing (`relist`, `estimate.dirty`) and deletes nothing. A test that n
 
 **Errors.** Every backend error except a missing key, an invalid name, a cancelled context and an object the stored format refused is
 counted in `quader_bastion_cache_errors_total{op}` (`get`, `put`, `delete`, `list`, `spool`) where it happens, so a caller only has to turn
-an error into a miss. **Audit spool** (package 7): `SpoolWrite(ctx, replica, jsonl)` names the file `audit-spool/<replica>/<unix ms>.jsonl`
+an error into a miss. **Audit spool**: `SpoolWrite(ctx, replica, jsonl)` names the file `audit-spool/<replica>/<unix ms>.jsonl`
 (raised by a millisecond on a clash in the process); `SpoolList` is oldest first; names that do not match the form are refused or
 skipped, so no input becomes a path. **Markers of the running replicas** (R-BAS-140): `RunMark` writes or renews one, `RunList`, `RunUnmark`;
 the eviction leaves them alone, and the sweep of other layouts takes those of another key.
@@ -1802,7 +1802,7 @@ Adding a lookup that decides a `404` in the core (a new engine, a new host store
 independent of the subject and of state that can change without the item changing; otherwise `NoteUnknown`. Both are no-ops outside a Bastion
 request. Do not note a lookup whose empty result is not an answer (an optional row).
 
-**Every format (package B).** What the stage does for the registry root and for the formats a Bastion serves since 2026-11-22:
+**Every format.** What the stage does for the registry root and for the formats a Bastion serves since 2026-11-22:
 
 - **Below `/v2/`.** The dispatcher's registry handler calls the observer for the repository routes as for `/api/<format>/`. The token service and
   the catalog call it themselves (`tellRoute` in [registry/bastion.go](../../internal/api/registry/bastion.go)) as `Volatile` reads, for the methods
@@ -1942,7 +1942,7 @@ set's mix is 15.2 KiB compressed *(derived)*, so `bastion.gui.max_bytes`' defaul
 
 ## The size of the public catalogue (measured 2026-11-26)
 
-The Bastion's web interface (W-35) serves anonymous visitors from a **public catalogue**: documents the main installation builds per
+The Bastion's web interface serves anonymous visitors from a **public catalogue**: documents the main installation builds per
 registration and the Bastion mirrors whole, with a change list as the cursor ([the interface version 8](../spec/bastion.md#the-interface-version-8-the-shared-wire)).
 This section (W-35's P1, before the catalogue was built) measures the documents it is made of, read from the reads the main installation
 already had, so that the builder (P6), the wire (P5) and the store at the Bastion (P7) were sized from numbers; the builder's own time in

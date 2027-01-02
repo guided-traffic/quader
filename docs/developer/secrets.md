@@ -56,9 +56,6 @@ row or column makes `Open` fail with `ErrAuthentication`. Errors: `ErrMalformed`
 envelope names a key the ring lacks), `ErrAuthentication`, `ErrUnregistered`, `ErrRowKey` (the row key has a
 different number of parts than the column has primary key columns; checked before any cryptography).
 
-This layout replaced a single row-key string in the M0 fix round. Nothing was sealed in any database before
-(no sealed column is registered in M0), so `Open` has no compatibility path for the old layout.
-
 ## Sealed-column registry
 
 Every column that holds sealed values is registered once, at start-up, by the package that owns the table:
@@ -101,8 +98,8 @@ the composition root calls before it serves.
 | `file_link.sealed_secret` ([filelinks.go](../../internal/filelinks/filelinks.go)) | `id` | the secret of a file link | `filelinks.Reseal` ([reseal.go](../../internal/filelinks/reseal.go)): the same walk, called by the same task handler |
 | `upstream_account_fingerprint_key.sealed_key` ([upstream_credentials.go](../../internal/repository/upstream_credentials.go)) | `singleton` | the key of the upstream accounts' fingerprints (Q-REPO-495), one row | `repository.ResealFingerprintKey` ([upstream_credentials.go](../../internal/repository/upstream_credentials.go)), called by the same task handler |
 | `break_glass_fingerprint_key.sealed_key` ([breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)) | `singleton` | the key of the break-glass password fingerprints (Q-AUTH-610), one row | `oidc.ResealFingerprintKey` ([breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)), called by the same task handler |
-| `storage_keys.sealed_key` ([columns.go](../../internal/blob/keys/columns.go)) | `key_id` | a storage key or name key of an encrypted connection (R-STOR-083); NULL once its connection's keys are destroyed (package 7 of the encryption, R-STOR-097: the row stays, `state` `destroyed`), which the walk skips and the registry's counts do not count; never deleted | `keys.Reseal` ([reseal.go](../../internal/blob/keys/reseal.go)): the same walk over both columns of the storage keys, called by the same task handler through `resealStorageKeys` ([wire_storage_keys.go](../../internal/app/wire_storage_keys.go)) |
-| `upload_sessions.sealed_data_key` ([columns.go](../../internal/blob/keys/columns.go)) | `id` | the data key of an open upload session on an encrypted connection (R-STOR-081), sealed and opened with `keys.SealSessionKey` and `keys.OpenSessionKey`; NULL on a plain connection, and nothing writes it before package 3 of the encryption | `keys.Reseal`, as above |
+| `storage_keys.sealed_key` ([columns.go](../../internal/blob/keys/columns.go)) | `key_id` | a storage key or name key of an encrypted connection (R-STOR-083); NULL once its connection's keys are destroyed (R-STOR-097: the row stays, `state` `destroyed`), which the walk skips and the registry's counts do not count; never deleted | `keys.Reseal` ([reseal.go](../../internal/blob/keys/reseal.go)): the same walk over both columns of the storage keys, called by the same task handler through `resealStorageKeys` ([wire_storage_keys.go](../../internal/app/wire_storage_keys.go)) |
+| `upload_sessions.sealed_data_key` ([columns.go](../../internal/blob/keys/columns.go)) | `id` | the data key of an open upload session on an encrypted connection (R-STOR-081), sealed and opened with `keys.SealSessionKey` and `keys.OpenSessionKey`; NULL on a plain connection | `keys.Reseal`, as above |
 
 The handler fails the job permanently, naming the column, when a column is registered without a walk of its own; the job's
 result `columns` is the number of registered columns (eleven, `secrets.Register` in the code).

@@ -29,7 +29,7 @@ indexes while the other formats' rows are filled and counted; Debian's rows come
 [deb_test.go](../../test/integration/querybudget/deb_test.go)).
 
 The vulnerability scanning adds none: its block is a lateral join of the same statement ([vulnerabilities.md](vulnerabilities.md#the-download-policy)).
-At the scale of the performance run of R-VULN-028 (100,000 stored versions, 10,000 findings), V-5b counts the same in the replicas by request ID
+At the scale of the performance run of R-VULN-028 (100,000 stored versions, 10,000 findings), a report counts the same in the replicas by request ID
 (`testenv.RequestTransactions`, [Q-VULN-98](../spec/vulnerability-scanning.md#q-vuln-98--v-5b-is-counted-in-the-replicas-by-request-not-from-the-databases-commit-counter)):
 2,000 downloads of an npm tarball of a local repository from a replica with the scanning on and 2,000 from one with it off, one statement
 (`GetLiveItem`) and one transaction each, except the one or two downloads per replica and about 15 s that refill the authentication caches.

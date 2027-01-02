@@ -209,7 +209,7 @@ latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012)
 | npm | SemVer: the three numbers, one line ([cleanup.go](../../internal/formats/npm/cleanup.go)) | every dist-tag target, local only | tarball (lead) and provenance bundle |
 | NuGet | the first three numbers, a missing one `0`, a fourth below the patch | none | `.nupkg` (lead), `.nuspec`, `.snupkg` |
 | OCI | a tag with two or three numbers; a variant is its line, a pre-release its release's; every other tag (`latest`, `20`, a date, four numbers) none | none: the tag is the version's only file, the manifest goes by the untagged retention | the tag item `_tags/<tag>` (lead) only |
-| Debian | none: the upstream part is free text (the owner's answer to O3 of W-82) | the newest version per suite, component and architecture, local only | the package file of every architecture |
+| Debian | none: the upstream part is free text (the owner's answer) | the newest version per suite, component and architecture, local only | the package file of every architecture |
 | Ansible | SemVer: the three numbers | none | the collection archive (lead) |
 | ClamAV | none (a system repository takes no rules) | none | – |
 | Terraform | SemVer 2.0.0: the three numbers as stored | none | the module archive (lead); a provider version's zips, `SHA256SUMS` and its signature |

@@ -274,7 +274,7 @@ commit. The composition root builds the indexer on a replica that claims jobs (`
 
 ### Publication, builds and the reindex
 
-What the index builder stands on (T-17 WP4a):
+What the index builder stands on:
 
 | What | Where |
 |---|---|
@@ -696,7 +696,7 @@ control fields, the relations parsed and the long description of R-DEB-038, the 
 [guide/](../../internal/formats/deb/guide) are the guide sections. The client list names the APT series 2.4, 2.6, 2.7 and 3.0; Ubuntu 24.04 ships 2.8
 ([e2e.md](e2e.md#the-apt-clients)).
 
-The Angular side (T-17 WP11) is described in [web-ui.md](web-ui.md#the-debian-screens): the sections **Signing keys** and **Indexes** of a local or virtual repository, the
+The Angular side is described in [web-ui.md](web-ui.md#the-debian-screens): the sections **Signing keys** and **Indexes** of a local or virtual repository, the
 read-only fingerprints of a remote's upstream keys, the list controls of the settings, the client `apt`, the icon and the "Package details" block. It
 talks to the five key operations of the shared panel ([repokeys.md](repokeys.md)), the shared `GET …/index` and `POST …/reindex` (`index-state-api.ts`, [index-builds.md](index-builds.md)) and the upload route (`publish`, Upload package) through the generated types
 (`web/src/app/api/deb-api.ts`); the decisions are Q-DEB-100 to Q-DEB-104, Q-UI-200 to Q-UI-202 and Q-DEB-152. When you add a field to `DebIndexUnit` or the `metadata` of the view, change the panel
@@ -851,12 +851,7 @@ In a Go test, `debstub.New(cfg)`, `stub.Start("127.0.0.1:0", ss.ServerConfig())`
 
 ## What is built and what is not
 
-Built, by work package of the plan of T-17: the contracts and the schema (WP0), the libraries (WP1), the signing
-keys and the OpenPGP library (WP2), the local class (WP3), the publication port and the index builder with its metrics (WP4), the counting stub archive
-(WP5), the remote class (WP6), the mirror (WP7), the virtual class (WP8), the integration rows of the local and the virtual class (WP9), the e2e set `deb`
-and its CI job `e2e-deb` (WP10), the UI (WP11), the documentation (WP12) and the background upstream (WP13).
-
-Not built, or not proven:
+The classes `local`, `remote` with the mirror, and `virtual` are built. Not built, or not proven:
 
 - `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
@@ -868,8 +863,7 @@ Not built, or not proven:
   `WWW-Authenticate: Basic realm="quader"`, is asserted for a Debian repository at the integration tier
   (`TestR_DEB_027_TheGateAndTheMemberPaths`). Whether apt sends the credential of `auth.conf` before the challenge or after it is apt's
   behaviour and was not checked; what apt prints for a 401 is the client's.
-- No Debian rows in the e2e sets `mirror` and `mirror-long`, and none is to be built: no sets of those names exist any more
-  ([e2e.sh](../../deploy/dev/e2e.sh) and the workflows name none); the set `deb` runs a mirror repository with `apt-get update` and `apt-get install`
+- No e2e set of its own for the mirror: the set `deb` runs a mirror repository with `apt-get update` and `apt-get install`
   (`TestDebMirror`), and a drain under a client's load is behaviour of the drain, the same for every format, held once by the legs of npm and NuGet
   (`npm-ha`: drain variant A under the npm load; `drain-load-b`, `-c`, `-e`: variants B, C and E under the npm and NuGet load). A Debian pass under a
   drain would add a kind leg for what those show ([CLAUDE.md](../../CLAUDE.md), a format adds a constant).

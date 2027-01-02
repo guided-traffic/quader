@@ -142,7 +142,7 @@ and for a remote the stored documents beside it: `collection.json`, `versions.js
 `Classify` maps a name or a version that does not parse to metadata of no version, so it costs a refetch and never freezes a list. The
 package name is `<ns>.<name>`, each part `[a-z0-9_]{1,64}`, not starting with `_`, with a letter. `Names.Normalize` folds upper case (a remote may
 serve what the client's grammar `[a-zA-Z0-9_]` accepts) and a publish refuses it (`invalid_name`). `classifyRole` in [paths.go](../../internal/formats/ansible/paths.go)
-is the one place the remote class's work package may refine when it settles whether the name machinery takes `role/<id>` (R-ANS-020).
+is the one place that decides whether the name machinery takes `role/<id>` (R-ANS-020).
 
 ## Errors
 

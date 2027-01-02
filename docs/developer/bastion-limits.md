@@ -1,6 +1,6 @@
 # A Bastion's limits, configuration and throughput: the build plan
 
-Status: specified on 2026-11-26 (W-34; the owner's answers to the working paper of W-34 and W-35, stored at 11:51). Packages E1, E2, E3
+Status: specified on 2026-11-26 (the owner's answers to the working paper of W-34 and W-35, stored at 11:51). Packages E1, E2, E3
 and E5 are **built** (the cache bounded at every commit and the bytes counted, R-BAS-089, R-BAS-090; the format's cap of the wait and the
 figures that let one normal command through, R-BAS-091, R-BAS-092, interface version 7), and so are E16, E14a (the anonymous token and
 the anonymous documents of R-BAS-094), E13 (the addresses a Bastion connects from), E7 (the shared wire, interface version 8, with

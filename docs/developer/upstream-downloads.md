@@ -5,9 +5,8 @@ and the last 100 finished with their duration and average speed ([operations-and
 R-OPS-049 to R-OPS-053, [ADR-279](../decisions.md#adr-279--administrators-see-the-downloads-from-upstreams-live-and-the-last-100-finished)).
 A download is the unit a person asked for, an image, a version's package, a queue row's run, never one of its files
 ([ADR-295](../decisions.md#adr-295--a-download-is-the-unit-a-person-asked-for-not-one-of-its-files), the owner's rule of 2026-11-26).
-The security view is [security/upstream-downloads.md](../security/upstream-downloads.md). Status: the backend and the API are built (T-26
-package A), and so are the top bar's button and its panel (T-26 package B, [api-and-ui.md](../spec/api-and-ui.md) R-UI-210 to
-R-UI-212), which read the schemas named below through `web/src/app/api/upstream-downloads-api.ts`.
+The security view is [security/upstream-downloads.md](../security/upstream-downloads.md). The top bar's button and its panel
+([api-and-ui.md](../spec/api-and-ui.md) R-UI-210 to R-UI-212) read the schemas named below through `web/src/app/api/upstream-downloads-api.ts`.
 
 ## What has to be in your head first
 
@@ -155,7 +154,7 @@ QUADER_TEST_MEASURE_UPSTREAM_DOWNLOADS=4x500 test/integration/run.sh -run TestMe
 ([upstream_downloads_load_test.go](../../test/integration/proxy/upstream_downloads_load_test.go); without the variable it is skipped). The set-up:
 instance 1 of the integration stack (PostgreSQL 18 in its container, the stack's SeaweedFS), the development host of 20 cores at a load average
 of 10 rising to 20 during the run (two other builders), two in-process replicas of the area `proxy` on one upstream stub: one without the
-overview (no tracker: the engine's path before T-26, `beginDownload` returns at once) and one with its tracker and its publisher at the default
+overview (no tracker: `beginDownload` returns at once) and one with its tracker and its publisher at the default
 interval of 2 s, a remote repository each. The reference load of [R-ARCH-027](../spec/architecture.md#r-arch-027--performance-targets) names no
 rate of misses; P-10 asks 500 concurrent transfers of a replica. The run takes both ends: 2,000 misses of distinct 1 KiB artifacts per replica,
 32 at a time, in four rounds alternating the two replicas, and then 300 downloads held open at once (64 KiB each, 1 KiB every 100 ms).

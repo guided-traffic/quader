@@ -34,7 +34,7 @@ The page was the contract between the eight work packages that built the scannin
   repository member, the policy and the verdict, the ports, the job names) and imports no other domain package, so that `internal/repository` can decode
   its member and every work package can import it; its ports speak ids, keys and names, never a `repository.Repository` or an `items` type (Q-VULN-23).
 - **The format contract grows by one optional interface** ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)):
-  `formats.VulnerabilityAdapter` (npm and NuGet implement it, work package B), found by `CapabilitiesOf`; and one Host service, `Host.Vulnerabilities()`,
+  `formats.VulnerabilityAdapter` (npm and NuGet implement it), found by `CapabilitiesOf`; and one Host service, `Host.Vulnerabilities()`,
   through which a format's audit route reads the scanning's data. The scanning's domain never imports the contract: `match.Adapter` has the same method set
   and the adapter is taken by structural typing.
 - **The block check is one query.** A download keeps the one-query budget: the verdict is read in the item lookup with the repository's policy as
@@ -922,7 +922,7 @@ R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_Th
 - `vuln_source_state.full_evaluation_requested_at` is set in the transaction of the first complete import and of a raised `match.MatcherVersion`, and `vuln-evaluate` is enqueued in the same transaction; the
   sync never clears it. The kind `vuln-evaluate` is registered in every build, so an enqueue that finds it unknown is a wiring error and fails the run.
 - A run that fails leaves the data as it was: `last_error` is a problem object with `at`, `eventAt` and `attemptedAt` (the attempt that failed; the API leaves it out), `failures` counts consecutive failures. A run that its context ended (other than by a drain) or whose handler panicked fails too, on the ecosystem it was syncing; a cancel records `sync_cancelled` without raising `failures` (Q-VULN-80). A run whose worker died is recorded by the reaper's hook (Q-VULN-16510). The metrics are `quader_vuln_sync_runs_total` and
-  `quader_vuln_sync_records_total`; the gauges of R-VULN-024 (work package G) read the same columns.
+  `quader_vuln_sync_records_total`; the gauges of R-VULN-024 read the same columns.
 - The package's goroutines: the eight record fetches of an incremental run end with the batch; nothing outlives a run.
 | File | Change |
 | [formats/untrusted/zip.go](../../internal/formats/untrusted/zip.go) | `NewZipDeclared`: `NewZip` with limits used as given instead of tightened against the defaults (R-ARCH-028 asks a pass outside `Inspect` to declare its own finite bounds; the advisory archive needs 1,000,000 entries and 4 GiB), every bound required to be set; `NewZip` is unchanged |
@@ -937,8 +937,8 @@ R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_Th
 | [vulnsync](../../test/integration/vulnsync) | every criterion of R-VULN-003 to R-VULN-008 that the integration tier reaches, against [test/osvstub](../../test/osvstub) with a worker and a web replica: the requests of the first and the second run, three changed records, the source without `Range`, the change file in parts, the turn to a full sync, the guards and the override, the digest mismatch, the archive too large, `egress_denied` and the failure record, a run that loses its lease, panics or is cancelled and what it records, a run that lost its lease to a newer one (`ended_test.go`), one OSV sync at a time, the sources off, mode `repository` (the upload, the same bytes again, the shrunken archive, the catalog, the repository that is not generic), the records of R-VULN-006, the severities of R-VULN-007, the catalog flag of R-VULN-008, the matcher version of R-VULN-011, a web replica following the worker (R-VULN-027), the release of a job and its resumption |
 Not reachable in the integration tier, and why: the drain of a node ("`queued` again with `attempt` unchanged, another worker completes it", R-VULN-004) is the e2e wave's; the test releases the job with
 `jobs.ErrReleased` and resumes it with a run handle that keeps the checkpoint, which is what the job table does, and `Service.SetBatchHook` is the seam. The advisory detail naming
-"OpenSSF malicious-packages, Apache-2.0" (R-VULN-003) is the API's (work package E, tested in vulnapi); `advisory.SourceOf` is pinned by the contract tests. The finding that returns to `needs_triage` with the event `reopened`
-(R-VULN-008) is the evaluation's (work package B, tested in vulnfindings). The alert `QuaderVulnerabilitySyncFailing` and the readiness of the replicas (R-VULN-024) are work package G's, in the chart tests.
+"OpenSSF malicious-packages, Apache-2.0" (R-VULN-003) is the API's (tested in vulnapi); `advisory.SourceOf` is pinned by the contract tests. The finding that returns to `needs_triage` with the event `reopened`
+(R-VULN-008) is the evaluation's (tested in vulnfindings). The alert `QuaderVulnerabilitySyncFailing` and the readiness of the replicas (R-VULN-024) are work package G's, in the chart tests.
 The worker of the package's tests has no worker on the default queue (`QUADER_JOBS_WORKERS_DEFAULT=0`): the `vuln-evaluate` job stays queued, which is what the tests read; the evaluation that consumes it is run by vulnfindings, vulnrestore and vulnflow.
 
 ### H · End to end (R-VULN-029)

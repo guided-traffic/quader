@@ -423,16 +423,16 @@ Rules that hold for all of them:
 
 | Migration | Area (work package) | Tables |
 |---|---|---|
-| [00006_audit](../../internal/meta/postgres/migrations/00006_audit.sql) | audit (WP1.7) | `audit_event`, `audit_policy`, `revocation_outbox` |
-| [00007_identity](../../internal/meta/postgres/migrations/00007_identity.sql) | identity (WP1.2) | `principal`, `app_user`, `user_group`, `group_membership`, `service_account`, `api_token`, `auth_settings` |
-| [00008_login](../../internal/meta/postgres/migrations/00008_login.sql) | login (WP1.1) | `user_identity`, `ui_session`, `oidc_login_flow` (dropped by 00186), `cli_login`, `auth_lockout` |
-| [00009_api](../../internal/meta/postgres/migrations/00009_api.sql) | api (WP1.6) | `api_idempotency_keys`, `user_preferences`, `secret_key_canary`; `job.ran_by` and two job indexes |
-| [00010_repositories](../../internal/meta/postgres/migrations/00010_repositories.sql) | repository (WP1.4) | columns of `repositories` |
-| [00011_authz](../../internal/meta/postgres/migrations/00011_authz.sql) | authz (WP1.3) | `authz_policy`, `authz_policy_selector`, `authz_policy_pattern`, `authz_policy_entry`, `authz_role_binding` |
-| [00012_endpoints](../../internal/meta/postgres/migrations/00012_endpoints.sql) | endpoints (WP1.9) | `endpoint_exposure_rule` |
+| [00006_audit](../../internal/meta/postgres/migrations/00006_audit.sql) | audit | `audit_event`, `audit_policy`, `revocation_outbox` |
+| [00007_identity](../../internal/meta/postgres/migrations/00007_identity.sql) | identity | `principal`, `app_user`, `user_group`, `group_membership`, `service_account`, `api_token`, `auth_settings` |
+| [00008_login](../../internal/meta/postgres/migrations/00008_login.sql) | login | `user_identity`, `ui_session`, `oidc_login_flow` (dropped by 00186), `cli_login`, `auth_lockout` |
+| [00009_api](../../internal/meta/postgres/migrations/00009_api.sql) | api | `api_idempotency_keys`, `user_preferences`, `secret_key_canary`; `job.ran_by` and two job indexes |
+| [00010_repositories](../../internal/meta/postgres/migrations/00010_repositories.sql) | repository | columns of `repositories` |
+| [00011_authz](../../internal/meta/postgres/migrations/00011_authz.sql) | authz | `authz_policy`, `authz_policy_selector`, `authz_policy_pattern`, `authz_policy_entry`, `authz_role_binding` |
+| [00012_endpoints](../../internal/meta/postgres/migrations/00012_endpoints.sql) | endpoints | `endpoint_exposure_rule` |
 | [00013_identity_revisions](../../internal/meta/postgres/migrations/00013_identity_revisions.sql) | identity (Q-AUTH-50) | `principal.revision` and `auth_settings.revision` (registered revision columns, R-BAK-022) and the triggers that bump a principal's revision when a member of its representation changes |
 
-Files (WP1.5) need no migration: `items`, `item_properties`, `item_download_stats`, `blobs` and the usage counters
+Files need no migration: `items`, `item_properties`, `item_download_stats`, `blobs` and the usage counters
 of 00002 and 00003 carry R-STOR-007, R-STOR-012, R-STOR-013, R-STOR-016 and R-STOR-018. Jobs (R-OPS-019, R-OPS-020)
 are the `job` table of 00004: `created_by` is the starter, `created_at` the enqueue time, `locked_by` the replica.
 
@@ -556,9 +556,9 @@ change. `repositories.claims_version` is registered there with `meta.RegisterRev
 
 | Migration | Area (work package) | Tables and columns | Requirements |
 |---|---|---|---|
-| [00014_remote_proxy](../../internal/meta/postgres/migrations/00014_remote_proxy.sql) | remote engine (WP2.2) | `remote_cache_entries`, `remote_url_map`, `remote_upstream_state`, `remote_cache_invalidations`, `repository_secrets`; seeds the `cluster_epoch` rows of `cache_invalidation` and `upstream_state` | R-REPO-025, R-REPO-029, R-REPO-033, R-REPO-043, R-REPO-045 |
-| [00015_virtual_claims_ownership](../../internal/meta/postgres/migrations/00015_virtual_claims_ownership.sql) | virtual engine, ownership (WP2.3, WP-OWN) | `repositories.claims_version`, `virtual_members`, `virtual_deploy_targets`, `namespace_claims`, `virtual_pin_rules`, `virtual_pin_members`, `package_ownership`, `package_owner`; seeds the row of `claims` | R-REPO-017, R-REPO-021, R-REPO-023, R-AUTHZ-018 |
-| [00016_npm](../../internal/meta/postgres/migrations/00016_npm.sql) | npm (WP2.4, WP2.5) | `npm_packages`, `npm_versions`, `npm_tombstones`, `npm_remote_packages`, `npm_remote_versions` | R-NPM-006, R-NPM-008, R-NPM-024 |
+| [00014_remote_proxy](../../internal/meta/postgres/migrations/00014_remote_proxy.sql) | remote engine | `remote_cache_entries`, `remote_url_map`, `remote_upstream_state`, `remote_cache_invalidations`, `repository_secrets`; seeds the `cluster_epoch` rows of `cache_invalidation` and `upstream_state` | R-REPO-025, R-REPO-029, R-REPO-033, R-REPO-043, R-REPO-045 |
+| [00015_virtual_claims_ownership](../../internal/meta/postgres/migrations/00015_virtual_claims_ownership.sql) | virtual engine, ownership (WP-OWN) | `repositories.claims_version`, `virtual_members`, `virtual_deploy_targets`, `namespace_claims`, `virtual_pin_rules`, `virtual_pin_members`, `package_ownership`, `package_owner`; seeds the row of `claims` | R-REPO-017, R-REPO-021, R-REPO-023, R-AUTHZ-018 |
+| [00016_npm](../../internal/meta/postgres/migrations/00016_npm.sql) | npm | `npm_packages`, `npm_versions`, `npm_tombstones`, `npm_remote_packages`, `npm_remote_versions` | R-NPM-006, R-NPM-008, R-NPM-024 |
 
 Where a migration differs from the specification's sketch, a decision says why: the surrogate `id` of
 `remote_cache_entries` (Q-REPO-86), `remote_cache_invalidations.folded_at` (Q-REPO-87), the omitted `search_vector`
@@ -927,7 +927,7 @@ canonicalizes the entries first (`ParseEgress`, Q-BAS-431), so the cast never se
 column: the recognition reads every replica's snapshot. Expand phase only.
 
 **00147_bastion_configuration** ([bastion.md](../spec/bastion.md) R-BAS-093, [usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-043 to
-R-LIM-046; package E8): a registration's configuration. `bastion` gains `gui`, `docs`, `limits_mode`, `limits_preset` (the preset last
+R-LIM-046): a registration's configuration. `bastion` gains `gui`, `docs`, `limits_mode`, `limits_preset` (the preset last
 applied: `internet`, `partnerNetwork` or `internal`) and the `jsonb` members `limits_flood`, `limits_slots`, `limits_throughput` and
 `limits_ceiling` in the interface's shapes, each with a new registration's value as its default (`bastionmain.DefaultLimits`, which an
 integration test compares); `bastion_revision` covers them. `limit_assignment` gains the place kind `bastion` with `bastion_id`
@@ -2110,9 +2110,9 @@ the way a service account is a principal plus a `service_account` row; `principa
 The guards of `authz_role_binding` and `group_membership` name the kinds they admit and `bastion` is none of them (`AI001`). The
 feed needs no new index: it reads `audit_event` by `(occurred_at, id)`, the primary key, within a window of minutes (an index on the
 partitioned table cannot be built `CONCURRENTLY`). The queries are in three files of their own, so the work packages never edit a
-shared one: [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql) (package 1),
+shared one: [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql),
 [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql) (package 2 writes, 1 and 8 read) and
-[bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql) (package 2). Registrations of the export classes are in
+[bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql). Registrations of the export classes are in
 [tables_bastion.go](../../internal/meta/postgres/tables_bastion.go). Tested by
 [bastion_test.go](../../test/integration/postgres/bastion_test.go).
 

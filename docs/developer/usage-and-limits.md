@@ -1,6 +1,6 @@
 # Usage and limits
 
-The download limits of [spec/usage-and-limits.md](../spec/usage-and-limits.md) (walk item W-26): who a request is charged to,
+The download limits of [spec/usage-and-limits.md](../spec/usage-and-limits.md): who a request is charged to,
 which rule applies, the counters in Valkey, the decisions at stage 7, before a download and before an upstream exchange, the pacing of
 a body, the usage store behind the overview, the API and the screens. The technical tokens the limits charge are identity's
 ([identity.md](identity.md)); their limit and their last 24 hours are columns of the token list, described here.
@@ -188,11 +188,11 @@ The busiest second held 105 to 166 unsafe requests in every run: the rate of 10 
 names the class (`RateLimit: "package_write";r=0;t=30`, `RateLimit-Policy: "package_write";q=400;w=40`); the profile's request figures
 (Standard, 4,000 in 20 s) had room left in each run. What it meant: with the burst of 400, docker's first run of a push of an image of two
 platforms with 66 or more distinct layers each failed, and a second run or a client that waits finished within a minute. The burst is
-1,600 since [Q-LIM-292](../spec/usage-and-limits.md#q-lim-292--the-burst-of-package_write-holds-the-push-of-the-largest-image-on-four-platforms):
+1,600 ([Q-LIM-292](../spec/usage-and-limits.md#q-lim-292--the-burst-of-package_write-holds-the-push-of-the-largest-image-on-four-platforms)):
 four platforms of the largest image docker builds. Not measured: the real clients against the new default (the kind cluster's case of
 Q-LIM-56 pushes one platform of 40 layers), and whether a client other than docker retries a 429 of a push.
 
-Since 2026-12-26 the class counts a push by its manifests ([Q-LIM-4170](../spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)):
+The class counts a push by its manifests ([Q-LIM-4170](../spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)):
 each push of the table spends one unit per platform and one for the index, so a run of the measurement now meets no 429. The numbers above
 are what a push sends. Which requests are steps is said by the formats' routes
 ([Q-LIM-34980](../spec/usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)), so an Ollama push below
@@ -235,11 +235,8 @@ files and a Maven deploy of many files against the request figures.
 
 **Which row a request lands in is tested at the unit tier, with a flush between its steps.** On the integration stack the charge
 buffer flushes every 200 ms at whatever moment of a request, so a row that depends on the flush's timing passes most runs there and
-fails a few: `TestR_LIM_001_ARegistryTokenOfATechnicalTokenIsChargedToTheTechnicalToken` and
-`TestR_LIM_027_AWellKnownMemberServedThroughATeamsVirtualRepositoryRecordsTheVirtualRepository` did until 2026-11-22, when the flush
-recorded the request before `Retarget` or `ServedThrough`. A test that counts requests asserts the exact count: a lower bound
-(`n < 2` fails) let a token request counted twice pass. How wide that window was on the runners was never measured, and it no longer
-matters: a request's count and the limits it met reach the usage buffer only at the first flush after it ended (`Engine.Flush` takes
+fails a few. A test that counts requests asserts the exact count: a lower bound (`n < 2` fails) lets a token request counted twice pass.
+A request's count and the limits it met reach the usage buffer only at the first flush after it ended (`Engine.Flush` takes
 `pendRequests` and the events of an ended charge only), so no flush, whenever it falls, records a request before `Retarget` or
 `ServedThrough`. `TestR_LIM_027_ARequestIsRecordedInTheRowOfTheRepositoryThatServedIt` and
 `TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthenticated` hold that with a flush between the steps; the

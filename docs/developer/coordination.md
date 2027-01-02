@@ -540,7 +540,7 @@ go test -tags integration -race ./test/integration/coordination/...
 | `registry_test.go` | registration, heartbeat, lost (no leases listed), replacement, draining, prune; `TestReplicaSignOff`: a replica killed while draining (`Drain`, then `StopHeartbeat`) leaves the list and the fetch share's count once stale and is pruned at the next run, one killed while ready stays listed as lost; `TestReplicaRegistryRoles`: every role value stored as given with its pool, the fetch share's count; `TestReplicaLostWithDefaults` waits 30 s with the shipped values |
 | `scheduler_test.go` | one scheduler, no duplicate slot across a hand-over, retention exception, postponed slot, drain releases the lease |
 | `drain_test.go` | E0.14 on two replicas: cursor every 100 ms, graceful shutdown, resume with `attempt` unchanged |
-| `shutdown_failover_test.go` | `TestShutdownThroughASwitchover` (F-146, F-137): a job that only waits is released at the drain and finishes on the other worker; the replica's connections are ended and new ones refused for 2 s (`ALTER DATABASE … ALLOW_CONNECTIONS false`, `pg_terminate_backend`) inside the drain step and inside the close phase, and the row is `draining` when the step returns and gone after `Stop` |
+| `shutdown_failover_test.go` | `TestShutdownThroughASwitchover`: a job that only waits is released at the drain and finishes on the other worker; the replica's connections are ended and new ones refused for 2 s (`ALTER DATABASE … ALLOW_CONNECTIONS false`, `pg_terminate_backend`) inside the drain step and inside the close phase, and the row is `draining` when the step returns and gone after `Stop` |
 | `watchdog_test.go` | claim held by `pg_sleep` past the watchdog bound |
 
 ## Not covered here

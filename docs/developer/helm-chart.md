@@ -855,7 +855,7 @@ spool gauges are `quader_spool_used_bytes`, summed over its label `kind`, and `q
 [internal/app/wire_gauges.go](../../internal/app/wire_gauges.go), the queue ages in the `JobQueueGauges` query, the storage summary's gauges
 (`quader_storage_copies` and the backlog and fill per connection) in [internal/blob/summary/gauges.go](../../internal/blob/summary/gauges.go).
 `TestR_HA_045_PrometheusRule` ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go)) fails for an expression that reads a
-`quader_*` name no code under `internal/` registers; since package F of the several connections registered the last of the object-store
+`quader_*` name no code under `internal/` registers; since the storage summary registered the last of the object-store
 alerts' series, it has no exception.
 
 - `QuaderReplicasNotReady` reads kube-state-metrics: `min by (deployment)` of `kube_deployment_status_replicas_available` for the Deployments
@@ -1078,7 +1078,7 @@ the message names the value and says to list the controller's pod CIDRs), the sp
 https ingress peer (an empty list means "anywhere"), one trust bundle key, an `ingress.annotations` key the chart renders, a name in `disabledAlerts` that
 is no alert, autoscaling bounds and metric, `highAvailability.enforce` (two replicas, a PDB, host spreading `DoNotSchedule` with
 `nodeTaintsPolicy: Honor`, no standalone Valkey, three Sentinels), and the managed keys. The flood figures, the blocking and the slots are
-no values of the chart since W34-E9a: they are the Bastion's registration at the main installation (R-BAS-093), and the schema refuses
+no values of the chart: they are the Bastion's registration at the main installation (R-BAS-093), and the schema refuses
 `config.bastion.limits`, `failed_auth`, `blocking` and `main.max_concurrent`, `anonymous_share`, `queue_timeout`.
 
 **The spool and the volumes** ([Q-BAS-131](../spec/bastion.md#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)).

@@ -1,13 +1,9 @@
 # The Hex format
 
-Status: the leaves of the term formats, the registry, the names, versions and requirements and the package tarball (packages HEX-2 to
-HEX-5 of [hex-plan.md](../projektplan/plans/hex-plan.md)), the format with the classes local (HEX-6, HEX-7), remote (HEX-8; its
-connection test, search and mirror HEX-9) and virtual (HEX-10) are built: every route, the publish and the deploy by path, the registry
-rendered from rows and signed with the repository's key once per input (HEX-CACHE), `public_key`, the installs file, documentation, retirement, revert, the package's
-information, copies; advisories, dependents, release lines and exposure (HEX-11) for every class; the setup, the guide and the screens
-(HEX-12); the e2e set `hex` with Mix and rebar3 (HEX-13); a tarball by a signed link of the object store (HEX-14). The requirements are in [spec/formats/hex.md](../spec/formats/hex.md).
+The format `hex` serves packages for Elixir and Erlang in the classes `local`, `remote` and `virtual`. The requirements are in
+[spec/formats/hex.md](../spec/formats/hex.md).
 
-Two facts to have in your head first:
+Three facts to have in your head first:
 
 - **Hex speaks two Erlang term forms.** The API's bodies are the binary external term format (`application/vnd.hex+erlang`), a tarball's
   `metadata.config` is terms as text. Both are untrusted, and neither is ever handed to an Erlang runtime: Quader has none.

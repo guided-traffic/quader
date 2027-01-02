@@ -12,10 +12,10 @@ specified in [operations-and-observability.md](../spec/operations-and-observabil
 |---|---|
 | [config.go](../../internal/config/config.go) | the root struct `Config`, one field per section; the `go:generate` line |
 | [process.go](../../internal/config/process.go), [server.go](../../internal/config/server.go) with [tls.go](../../internal/config/tls.go) (`server.tls`, `server.ops_tls`), [database.go](../../internal/config/database.go), [migrate.go](../../internal/config/migrate.go), [runtime.go](../../internal/config/runtime.go), [valkey.go](../../internal/config/valkey.go), [storage.go](../../internal/config/storage.go), [jobs.go](../../internal/config/jobs.go), [cluster.go](../../internal/config/cluster.go), [cache.go](../../internal/config/cache.go), [secrets.go](../../internal/config/secrets.go), [system.go](../../internal/config/system.go), [health.go](../../internal/config/health.go), [log.go](../../internal/config/log.go), [metrics.go](../../internal/config/metrics.go), [trace.go](../../internal/config/trace.go), [audit.go](../../internal/config/audit.go), [maintenance.go](../../internal/config/maintenance.go), [outbound.go](../../internal/config/outbound.go) | one section each (`Process`, `Server`, `Database`, `Migrate`, `Runtime`, `Valkey`, `Storage`, `Jobs`, `Cluster`, `Cache`, `Secrets`, `System`, `Health`, `Log`, `Metrics`, `Tracing`, `Audit`, `Maintenance`, `Proxy` with `Outbound`); the owner of a subsystem edits only its file |
-| [outbound.go](../../internal/config/outbound.go), [npm.go](../../internal/config/npm.go), [nuget.go](../../internal/config/nuget.go) (M3: `nuget.archive`, `nuget.registration`, `nuget.search`), [ui.go](../../internal/config/ui.go), [config_as_code.go](../../internal/config/config_as_code.go) | the sections of M2: `proxy.*` (inside the `>>> M2 proxy` markers of `Proxy`), `npm`, `ui` (README rendering and client setup) and `config_as_code.secrets_dir`, see [M2 keys](#m2-keys) |
+| [outbound.go](../../internal/config/outbound.go), [npm.go](../../internal/config/npm.go), [nuget.go](../../internal/config/nuget.go) (`nuget.archive`, `nuget.registration`, `nuget.search`), [ui.go](../../internal/config/ui.go), [config_as_code.go](../../internal/config/config_as_code.go) | the sections `proxy.*` (inside the `>>> M2 proxy` markers of `Proxy`), `npm`, `ui` (README rendering and client setup) and `config_as_code.secrets_dir`, see [M2 keys](#m2-keys) |
 | [schema.go](../../internal/config/schema.go) | `Describe`: flattens the tree into `Key`s, checks tags, derives environment names |
 | [load.go](../../internal/config/load.go) | `Load`: defaults, file, environment, flags; strict matching; secret resolution; validation |
-| [m1.go](../../internal/config/m1.go), [login.go](../../internal/config/login.go), [auth_identity.go](../../internal/config/auth_identity.go), [authz.go](../../internal/config/authz.go) | the sections of the M1 areas (`auth`, `authz`, `api`, `repositories`); in `auth` the login keys `auth.oidc`, `auth.login_page`, `auth.sessions`, `auth.break_glass` ([login.md](login.md#configuration)). `auth.oidc.providers` is a map of nested structs whose keys left out are filled by `AuthOIDCProvider.Defaulted`, not by `default` tags |
+| [m1.go](../../internal/config/m1.go), [login.go](../../internal/config/login.go), [auth_identity.go](../../internal/config/auth_identity.go), [authz.go](../../internal/config/authz.go) | the sections `auth`, `authz`, `api`, `repositories`; in `auth` the login keys `auth.oidc`, `auth.login_page`, `auth.sessions`, `auth.break_glass` ([login.md](login.md#configuration)). `auth.oidc.providers` is a map of nested structs whose keys left out are filled by `AuthOIDCProvider.Defaulted`, not by `default` tags |
 | [endpoints.go](../../internal/config/endpoints.go) | `server.endpoints` and `server.endpoint_rate_limits`: the endpoint entries, their defaults (`ResolveEndpoints`) and validation, see [endpoints.md](endpoints.md) |
 | [rules.go](../../internal/config/rules.go), [value.go](../../internal/config/value.go), [units.go](../../internal/config/units.go) | `validate` tag rules, text and YAML value parsing, `ByteSize` |
 | [secret.go](../../internal/config/secret.go), [report.go](../../internal/config/report.go) | the `Secret` type; `Report`, `Validator`, `CommandValidator`, `Command`, `Error` |
@@ -177,7 +177,7 @@ token file and applies the map ([migrate_bastions.go](../../internal/app/migrate
 **The role's tree** ([bastion_role.go](../../internal/config/bastion_role.go)): a second root struct `BastionConfig` with the sections `server`
 (listen, ops_listen, base_url, trusted_proxies, forwarded_header, max_in_flight, tls, ops_tls), `bastion` (main, answers, feed, cache,
 audit, token, gui (the public catalogue of the web interface, R-BAS-109 to R-BAS-111), edge_limit, replicas, signing_key_file; the flood figures, the blocking and the slots are the handshake's configuration since
-W34-E9a, R-BAS-093), `valkey` (the main section's keys with `mode: none` as the default),
+R-BAS-093), `valkey` (the main section's keys with `mode: none` as the default),
 `log`, `metrics` (`auth` and `bearer_token_file` alone, R-BAS-040), `tracing` (without `incoming_context` and `trusted_peers`: the role never continues a caller's trace context) and `runtime`.
 `ValidateFor` asks for `bastion.signing_key_file` with every backend (R-BAS-032). It is
 loaded by `config.LoadBastion`, which reuses the loader with `Options.Role` set: a key of any other section, in the file or the
@@ -329,8 +329,8 @@ maintenance:
 
 ## M2 keys
 
-The keys of the remote engine (`proxy.*` beside `proxy.outbound`), the virtual engine, the npm format and, from M3, the NuGet format
-([nuget.go](../../internal/config/nuget.go), `Config.validateNuGetCoupling`; the symbol and vulnerability keys arrive with R-NUGET-021 and R-NUGET-023). The per-repository
+The keys of the remote engine (`proxy.*` beside `proxy.outbound`), the virtual engine, the npm format and the NuGet format
+([nuget.go](../../internal/config/nuget.go), `Config.validateNuGetCoupling`). The per-repository
 settings of a remote repository (timeouts, cache periods, `limits.*`) are in the repository document
 ([repositories.md](repositories.md)); the keys here are the system-wide values and bounds. Ranges are enforced by the
 `validate` tags; the rules across keys are in `Proxy.Validate` and in `Config.validateNPMCoupling`.

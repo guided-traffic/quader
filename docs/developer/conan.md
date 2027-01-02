@@ -1,10 +1,7 @@
 # The Conan format
 
-Status: the classes `local`, `remote` and `virtual` are built (packages CONAN-1 to CONAN-11 of
-[conan-plan.md](../projektplan/plans/conan-plan.md)): the uploads, the reads, the deletes with the trash can, copy and move; another Conan
-remote's answers and files, the copy out of it, its connection test, its catalogue and its mirror; the merge of both behind one URL; what a
-version's page knows (the recipe's facts, the revisions with their binaries by configuration, the unfinished uploads, the dependencies, the
-deprecation), the client setup with its guide, the cleanup's version lines, the exposure on an endpoint and the e2e set `conan`. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+The format `conan` serves C and C++ packages in the classes `local`, `remote` and `virtual`. The requirements are in
+[spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
