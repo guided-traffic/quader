@@ -1688,8 +1688,7 @@ flowchart LR
 | (c) A local repository relays the database itself | — | A local repository that sends lookups out, against R-GO-014 |
 
 **Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014. It holds with `local.autoClaim` on, the default, since a copy of a fetched
-version claims no name ([Q-REPO-5380](../repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)); before, the
-claim kept the relaying remote from the module. Which database a record is of, and which record a copy brings:
+version claims no name ([Q-REPO-5380](../repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)). Which database a record is of, and which record a copy brings:
 [Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it),
 [Q-GO-23371](#q-go-23371--a-copy-brings-a-record-only-of-the-target-versions-own-hashes-and-replaces-the-one-held).
 

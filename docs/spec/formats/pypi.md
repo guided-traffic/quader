@@ -1749,8 +1749,9 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 
 A delete of a folder refuses the whole subtree with `409 generated_item` when it holds an item Quader generated
-([storage.md](../storage.md) R-STOR-018 [V]), so a companion marked generated made `packages/<project>/` undeletable (measured in
-`pypilocal` on 2026-12-12). NuGet's `.nuspec` was marked so until [Q-NUGET-185](nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused).
+([storage.md](../storage.md) R-STOR-018 [V]), so a companion marked generated makes `packages/<project>/` undeletable (measured in
+`pypilocal` on 2026-12-12). NuGet's `.nuspec` is an ordinary item for that
+reason ([Q-NUGET-185](nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused)).
 
 | Option | For | Against |
 |---|---|---|
@@ -2154,8 +2155,7 @@ the name besides. The largest heap a read held, measured once on a development m
 | `.tar.gz` | 19 MiB | 19 MiB | 32 MiB | 48 MiB |
 | wheel | 31 MiB | 87 MiB, 16 MiB of comments among it | 62 MiB | 131 MiB, 16 MiB of comments among it |
 
-One thing a zip's reader keeps had no bound: the extra field and the comment of every entry, up to 128 KiB each. Comments of 62 MiB held 125 MiB.
-They are now held to 16 MiB together, for every format, before the standard library reads the directory. None of the 26 wheels with
+A zip's reader also keeps the extra field and the comment of every entry, up to 128 KiB each; comments of 62 MiB hold 125 MiB. They are held to 16 MiB together, for every format, before the standard library reads the directory. None of the 26 wheels with
 1,000 entries or more has any.
 
 **Applied in the spec:** R-PYPI-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).

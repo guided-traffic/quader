@@ -2475,8 +2475,7 @@ pattern is asked of every reference of the repository.
 | (a) A set compiled once into 128 bits, case fold and negation included (chosen) | No new bound and no refusal; Conan's rule stays exact; the cost per reference does not depend on the query | Holds for ASCII alone, which every reference is (R-CONAN-003) |
 | (b) A bound on the pattern's length | One line | One more number to document; a wrong answer for a long valid set, and hundreds of comparisons a character within the bound |
 
-**Choice:** (a). The pattern is compiled in one pass: a text of many `[` without a `]` was read to its end for each. A set whose dropped
-range leaves `!-` at its start (`[b-a!-z]`, which Python reads as neither `-` nor `z`) answered `500` and is read as Python reads it.
+**Choice:** (a). The pattern is compiled in one pass, so a text of many `[` without a `]` is not read to its end for each. A set whose dropped range leaves `!-` at its start (`[b-a!-z]`, which Python reads as neither `-` nor `z`) is read as Python reads it.
 Measured once on a developer machine, a query of 60,000 characters:
 
 | Query | Before | After |
@@ -2493,8 +2492,7 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 the owner objects.
 
 Context: the search guard also holds the stem of a protected prefix, `boost` of `boost-*`, since a typed word may be the start of a
-protected name. A virtual repository judged a pattern of one name and each hit by it too: a claim of `boost-*` kept the version range
-`boost/*` from the upstream and the recipe `boost` out of the answer, although nothing protects `boost`.
+protected name. A pattern of one name and a hit are whole names: judged by the stem, a claim of `boost-*` would keep the version range `boost/*` from the upstream and the recipe `boost` out of the answer, although nothing protects `boost`.
 
 | Option | For | Against |
 |---|---|---|

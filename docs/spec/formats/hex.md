@@ -2380,8 +2380,7 @@ lists at once; also bound a stale list by its signed freshness. How it is built 
 [upstream_evidence.go](../../../internal/app/upstream_evidence.go). A release that changes the preset's keys drops the lists in
 `quader migrate` alike (integration `upstream`, `TestR_REPO_067_Reconcile`).
 
-Context: a package and the key lists are kept 600 s and served stale while the upstream fails (H-4645 before). A new key in the settings
-left them served.
+Context: a package and the key lists are kept 600 s and served stale while the upstream fails . What a new key in the settings makes of them has to be decided.
 
 | Option | For | Against |
 |---|---|---|

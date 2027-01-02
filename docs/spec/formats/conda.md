@@ -2822,9 +2822,8 @@ biopython, torchaudio and pytorch 2.8 to 2.12 among them [V-live].
 | (b) 128 MiB for the package reader alone | They are read | The scanner cannot read what the repository has just stored; an old package that states no size is charged 130 MiB instead of 66 |
 | (c) 128 MiB for both, here | Complete | The scanner's pods are sized for 64 MiB; nothing of it is measured |
 
-**Choice:** (a), (a) and (a). The 64 MiB protected no memory: the walk keeps three files and the names, and the decoder's window is bounded
-and charged on its own. They bounded work, and the other form of the same package was allowed 2 GiB of it all along, with the slower
-decoder. The bound of entries moves with it, or the same packages meet the next rule.
+**Choice:** (a), (a) and (a). A bound of 64 MiB protects no memory: the walk keeps three files and the names, and the decoder's window is bounded
+and charged on its own. It bounds work, and the other form of the same package is allowed 2 GiB of it, with the slower decoder. The bound of entries moves with it, or the same packages meet the next rule.
 
 Read by Quader's reader on 2026-12-24 [V-live]: 99 files of 48 names from the three channels, chosen among those counted and their
 neighbours.
@@ -3031,8 +3030,7 @@ Status: **Decided by the development agent on 2026-12-28** — selected from the
 the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
 to this format. **Built:** [readings.go](../../../internal/formats/conda/readings.go).
 
-Context: the format kept shard indexes, classic files and choices in three caches of its own, bounded by counts of names and files. The
-replica's reading cache weighs bytes, so each reading has to say what it holds.
+Context: the format keeps shard indexes, classic files and choices. The replica's reading cache weighs bytes, so each reading has to say what it holds.
 
 | Reading | Made from | Key beside the document's digest | Weight |
 |---|---|---|---|

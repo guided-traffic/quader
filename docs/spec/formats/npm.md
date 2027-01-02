@@ -3651,8 +3651,7 @@ read on 2026-10-28). A publish `PUT` whose answer is lost is therefore sent agai
 delivers the retry to any replica. [architecture.md](../architecture.md) R-ARCH-024 keeps Quader's
 own shutdown from cutting a publish between its commit and its status line. An answer can still be
 lost after Quader has sent it: at an edge proxy instance on a drained node, through a reset between
-edge and client, or by npm's `fetch-timeout` on a large publish whose commit completed. R-NPM-008
-then answered the retry with 409, although the publish had succeeded.
+edge and client, or by npm's `fetch-timeout` on a large publish whose commit completed. By R-NPM-008 alone the retry would be a 409, although the publish succeeded.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3760,9 +3759,7 @@ A restore returns `npm_remote_versions` and the core's gone marks to the backup'
 every other table (INV-19). A version the upstream withdrew after the snapshot is `listed` again,
 and its cached tarball, which the backup holds, would be served until a refresh of its document
 marks it again. Lockfile installs (`npm ci`) request tarballs without documents, so they never
-trigger that refresh. The same blind spot exists without a restore: a cached tarball was served on
-its stored marks however old the document was, so a takedown reached lockfile installs only after
-someone else requested the document, which Q-NPM-2 assumed would happen.
+trigger that refresh. The same blind spot exists without a restore: served on its stored marks however old the document is, a cached tarball outlives a takedown for lockfile installs until someone else requests the document.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4248,8 +4245,7 @@ because the column is a non-null UUID; the journal entry then carries it as `act
 there, removes the version all the same.
 
 **Rationale:** (a) is the only option in which the rule of R-NPM-017 "ownership and the current `{rev}` inside the write transaction" and the rule of R-NPM-008 "the tombstone is written with the
-removal" hold together, and it gives `/files/` the road for free. The item store's hook already ran inside the removal transaction, so the hook of a format needed no new place to run. The
-contract is not frozen before the end of M3 (Q-ARCH-213), so the method was added to every implementation of the writer in the same change. Ownership for a raw delete is the generic layer's
+removal" hold together, and it gives `/files/` the road for free. The item store's hook runs inside the removal transaction, so the hook of a format needs no place of its own to run. Ownership for a raw delete is the generic layer's
 (a coordinate with a package name is checked there); the hook decides none.
 The development agent would revisit this if a second format needs to remove items outside a package it owns, or when the trash can (R-STOR-022) lands and restores need the path of the removal.
 
@@ -4724,7 +4720,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: E2.8 requires the configure step to use the snippets of R-NPM-041 as they are. The clients
 need more than the snippets give: a cache directory of their own, no telemetry, Yarn 4's release-age
 quarantine (`npmMinimalAgeGate`, which refuses a package published a moment ago), and a place for the
-file. The first run showed that pnpm 11 and 12 ignore a credential with an environment variable in a
+file. pnpm 11 and 12 ignore a credential with an environment variable in a
 project `.npmrc` (their warning: "environment variables are not expanded in registry credentials that
 come from a project .npmrc"), and that pnpm 10 runs an `npm` from its `PATH` for `whoami`, `view` and the
 upload of `publish`.
@@ -5100,7 +5096,7 @@ replica's memory; an installation that needs more raises it per remote. The deve
 `npm_too_large` answers to audits show up in real use, or if a memory bound per replica for all request bodies arrives
 (then (c) or a shared budget).
 
-**Applied in the spec:** R-NPM-038 (the bounds and the configuration block; the default was 10 MiB, proposed). Code:
+**Applied in the spec:** R-NPM-038 (the bounds and the configuration block). Code:
 `internal/formats/npm/{settings.go,settings.schema.json,handlers_audit.go}`; the residual cost is
 [H-301](../../security/data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory).
 

@@ -5069,7 +5069,7 @@ Status: **Decided by the development agent on 2026-12-10** — selected from the
 R-DEB-006; it closes what Q-DEB-152 left to `curl`.
 
 The upload route takes several suites and components in one request (comma-separated or repeated, at most 16 of each and 32
-combinations), stores the file once and lists it in every combination. The dialog had one name per field.
+combinations), stores the file once and lists it in every combination. The dialog has a field for each of the two.
 
 | Option | For | Against |
 |---|---|---|
@@ -6062,7 +6062,7 @@ reads only `control` of the archive that holds them, and a cached file has no up
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Max` of [scripttext.go](../../../internal/formats/scripttext/scripttext.go), the bound of every format's scripts.
 
-Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60 packages picked as those most likely to carry long scripts,
+Context: how large the bound has to be. Of a sample of a public mirror on 2026-12-26, 60 packages picked as those most likely to carry long scripts,
 59 could be measured; they hold 241 scripts:
 
 | Script | Count | Median | Largest | Over 32 KiB | Over 64 KiB |
@@ -6476,8 +6476,7 @@ Context: the indexes of a suite grow with the repository; what a build holds in 
 
 **Choice:** (a) for each.
 
-**Rationale:** the stream writer (Q-DEB-38), the spooled body of the publication port and the paragraph's size were there; what was missing
-is the loop between them. Compressing takes the time of a build, so the paragraphs are read outside the snapshot; a file's control data
+**Rationale:** the stream writer (Q-DEB-38), the spooled body of the publication port and the paragraph's size exist; what the build adds is the loop between them. Compressing takes the time of a build, so the paragraphs are read outside the snapshot; a file's control data
 never changes, so one read later is the same. A small index takes the spool room of its bytes and no more (`indexjob.SpoolFile`), because
 the budget is shared with the replica's other jobs.
 

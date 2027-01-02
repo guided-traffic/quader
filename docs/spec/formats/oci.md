@@ -4318,12 +4318,11 @@ must not cost the image its layers.
   look untagged, those of an index in the trash can lie there with it.
 - **What it says:** one line at `warn` per name and run with the repository, the name, the number of manifests and what helps, and one entry of
   `held` per repository. No metric: `quader_oci_sweep_blobs_removed_total` counts what went. The scrub (R-STOR-027) reads bytes, not rows.
-- **A push writes the row.** A push of bytes that are stored is an identical commit, which runs no hook, so it
-  answered 201 and the image stayed `MANIFEST_UNKNOWN`. `recordStored` of
+- **A push writes the row.** A push of bytes that are stored is an identical commit, which runs no hook: by itself it would answer 201 and leave the image `MANIFEST_UNKNOWN`. `recordStored` of
   [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go) writes the row beside it, by tag and by digest
   (`TestR_OCI_007_APushWritesTheRowAStoredManifestLost`, unit).
 - **Cost** [V, PostgreSQL 18, 860,000 items, 100,000 of them in the trash can]: 0.1 ms for a name of 20 manifests, 7 ms where the trash can is
-  asked too (before [Q-STOR-860](../storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path)), 27 to 31 ms for a name of 20,000. Once per name that has something to remove, not per layer.
+  asked too, 27 to 31 ms for a name of 20,000. Once per name that has something to remove, not per layer.
 
 **Applied in the spec:** R-OCI-019.
 
@@ -5381,7 +5380,7 @@ content that only that member holds answers `404` (R-AUTHZ-009 rule 8); Debian a
 the case behind it: a member that the plan admits and that refuses the read when it is asked again (OCI decides a remote member's name
 on both spellings, Q-OCI-129) is a miss in every format, where the engine answered its `403`.
 
-**Rationale:** the risk was a refusal nobody added; an allow-list fails closed, and the requirements already name both lists. The
+**Rationale:** the risk is a refusal nobody adds; an allow-list fails closed, and the requirements already name both lists. The
 development agent would revisit it if a new failure of reaching a member gets a code of its own: it is then added to `errs.IsMemberFailure`.
 
 **Applied in the spec:** R-OCI-027, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-019 steps 4 and 7. Code:
@@ -6118,7 +6117,7 @@ for the untagged retention (90 days by default) [V], but no screen names it, so 
 | (b) A count of kept revisions per tag (PKG-DOCKER-029) | The catalog's setting | A second bound beside the retention and the cleanup rules, which the owner declined |
 | (c) Nothing | — | Kept bytes nobody can name |
 
-**Choice:** (a). **Rationale:** the retention already decides how long; only the way to the kept image was missing. **Applied in the spec:**
+**Choice:** (a). **Rationale:** the retention already decides how long; what is added is only the way to the kept image. **Applied in the spec:**
 R-OCI-058.
 
 ### Q-OCI-319 · Exposure: the tags are the versions, a digest is exposed by what reaches it
@@ -6502,8 +6501,7 @@ cleanup job.
 | (b) Parse the stored manifest at each serve | Sees every descriptor | Reads the manifest's bytes from the object store before every answer |
 | (c) Mark the rows by a migration | One read | A migration and a job the brief rules out; a restore from an older backup would bring unmarked rows back |
 
-**Choice:** (a), query `OCIServeFacts` over `oci_manifests.blobs`. A local pull costs no statement more (the second item
-lookup of the serve was folded into the first); a remote's pull and each copied or restored manifest one more.
+**Choice:** (a), query `OCIServeFacts` over `oci_manifests.blobs`. A local pull costs no statement more (one item lookup of the serve); a remote's pull and each copied or restored manifest one more.
 
 - **Pull:** local 400, a remote's cache 502, a virtual repository answers what its member answers.
 - **Copy** (R-STOR-119): the manifest is refused with `oci_manifest_invalid` naming the layer, the copy's existing refusal; its blobs

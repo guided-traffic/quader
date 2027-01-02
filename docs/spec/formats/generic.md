@@ -1656,9 +1656,8 @@ way to take a header than an argument (`--header`, `-e`) or a configuration file
 | (d) A configuration file the reader keeps (`~/.wgetrc` with the header, `WGETRC`) | wget reads it itself | No function | A file with the token in plain text that stays, which the owner ruled out for curl's `.netrc` (Q-GENERIC-9) |
 
 **Choice:** (a). The configuration replaces the reader's own `.wgetrc` for these calls (a CA certificate a reader keeps there is not
-read; `--ca-certificate` passes one to `quader_wget`). The anonymous variant first kept the function's shape with an empty
-configuration, as curl's does; [Q-GENERIC-14](#q-generic-14--an-anonymous-readers-wget-runs-without-a-configuration-file) replaced it
-by a function that writes no file. The same run found the check of curl and wget failing on macOS:
+read; `--ca-certificate` passes one to `quader_wget`). The anonymous variant is a function that writes no file
+([Q-GENERIC-14](#q-generic-14--an-anonymous-readers-wget-runs-without-a-configuration-file)). The same run found the check of curl and wget failing on macOS:
 its `sha256sum` printed its usage for `-c` without a file, so the check names standard input, `sha256sum -c -`, which GNU coreutils,
 BusyBox and macOS read alike (measured on Debian 13, Alpine 3.22 and macOS 27).
 
@@ -2172,7 +2171,7 @@ path in it gives up between 2,676 and 2,685 bytes. Measured on PostgreSQL 18.7 w
 | (e) 2,560 bytes | 512 bytes more | About 120 bytes left beside a path in a key, of which one key uses 45 |
 | (f) Folders as rows of their own, an item keyed by its folder's ID and its name | No index bounds a path | Rewrites nearly every statement on the largest table; a subtree becomes a recursive read |
 
-**Choice:** (a). The question was which bound to make true, not whether to lower one that worked. The longest real path of about 7.3
+**Choice:** (a). The question is which bound holds for every path. The longest real path of about 7.3
 million measured (Debian packages, Go modules, source trees, an npm tree, models) has 304 bytes. The bound holds for every format, since
 all store their files in `items`, and for every request path below a repository (R-ARCH-005). **Applied in the spec:** R-GENERIC-002,
 [storage.md](../storage.md) R-STOR-003 and R-STOR-017, [architecture.md](../architecture.md) R-ARCH-005 and R-ARCH-010,

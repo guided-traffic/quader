@@ -1608,8 +1608,7 @@ Context: R-UI-288 asks a test that shows its stages and ends with the protocol's
 | (a) `GET src/contrib/PACKAGES.gz` (else `PACKAGES`), parsed; then `HEAD` of the first entry's file, naming the host of a redirect (chosen) | The file host to add is named before the first install fails | One request more |
 | (b) The index alone | Fewer requests | An R-universe remote passes the test and fails at every file |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-019. The `HEAD` became a `GET` held to the entry's sum (Q-CRAN-76), and no host has to be
-added (Q-CRAN-78).
+**Choice:** (a). **Applied in the spec:** R-CRAN-019. The request is a `GET` held to the entry's sum (Q-CRAN-76), and no host has to be added (Q-CRAN-78).
 
 ### Q-CRAN-25 · The catalogue reads the stored source index
 
@@ -1766,8 +1765,7 @@ the repository's name into `renv.lock` [V-run]; R asks for a mirror when `CRAN` 
 | (b) A name of Quader's own (`QUADER`) | Says where it points | pak adds a public `CRAN` beside it |
 | (c) pak's defaults | Fewer lines | pak sends requests outside Quader |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023. The set `cran` showed later that pak still fetches one file of
-github.com at every metadata update, which no option turns off (H-4614); its repositories and metadata stay with Quader.
+**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023. pak still fetches one file of github.com at every metadata update, which no option turns off (H-4614); its repositories and metadata stay with Quader.
 
 ### Q-CRAN-36 · The e2e set: three cases in the official `r-base` 4.6.2 image with renv, remotes and pak pinned
 
@@ -2660,8 +2658,7 @@ Status: **Decided by the development agent on 2026-12-28** — selected from the
 the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
 to this format. **Built:** `readingKey`, `loadIndex` and `chargedReader` of [upstream.go](../../../internal/formats/cran/upstream.go).
 
-Context: a replica keeps the parsed form of a remote's lists, because every file a client fetches needs its entry. The format kept them in
-caches of its own, bounded by counts. The replica's reading cache weighs bytes.
+Context: a replica keeps the parsed form of a remote's lists, because every file a client fetches needs its entry. The replica's reading cache weighs bytes.
 
 | Reading | Made from | Key beside the document's digest | Weight |
 |---|---|---|---|

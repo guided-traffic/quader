@@ -3258,9 +3258,7 @@ with `CGO_ENABLED=0`.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
-A Bastion's model page is the main installation's view (R-UI-228) over the catalogue's list of the package's versions, which the builder
-read without `include=refs`: every commit was named "Commit stored …", undated, and the list opened on **Fetched** (Q-HF-55). The page of a
-version and the package's **Latest** carried the names already, from the version's metadata and `latestRefs`.
+A Bastion's model page is the main installation's view (R-UI-228) over the catalogue's list of the package's versions. Read without `include=refs` it names every commit "Commit stored …", undated, and the list opens on **Fetched** (Q-HF-55). The page of a version and the package's **Latest** have the names from the version's metadata and `latestRefs`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3579,8 +3577,7 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
-`huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token of its own. The question was whether plain
-HTTP is the simplest correct answer.
+`huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token of its own. The question is whether plain HTTP is the simplest correct answer.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3629,7 +3626,7 @@ a Bastion copies that URL's path into its `contentUrl`.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
-A local model's commit is a version (R-HF-020), but `package.published` was written for the model's create alone.
+A local model's commit is a version (R-HF-020), and the model's create is an act of its own: which of the two writes `package.published`?
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3676,9 +3673,7 @@ Status: **Decided by the development agent on 2026-12-14** — selected from the
 objects.
 
 R-AUTHZ-034 and R-HF-018 call the card's body wiki content, and every surface that shows it asks the wiki (the README answer and
-`hasReadme` through `Scope.MayReadWiki`, the tab Upstream through `mayReadUpstreamWiki`, a Bastion's catalogue through the public wiki),
-while the format's facts said `Wiki: false`: a repository's settings offered no wiki level, and kit check 15 was skipped. No surface
-showed the body to a caller who reads the artifacts and not the wiki (kit check 15 run over the format's content cases, 2026-12-14).
+`hasReadme` through `Scope.MayReadWiki`, the tab Upstream through `mayReadUpstreamWiki`, a Bastion's catalogue through the public wiki). The format's fact `Wiki` decides whether a repository's settings offer a wiki level and whether kit check 15 runs over the format's content cases.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3793,10 +3788,8 @@ spec:** R-HF-025, R-HF-038.
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
-`delete_repo` took a model's commits that hold no file beside the removal of its files (Q-HF-126). The screen removes a model by deleting
-its folder, and a backup's replay withholds a deletion by its files (storage.md Q-STOR-792): both pass only the storage hook
-(`onLocalItemsRemoved`), which took the commits whose files went, so the empty commits stayed live with `main` and the tags on them. A model
-whose `main` named one still answered its model info, with no file.
+`delete_repo` takes a model's commits that hold no file beside the removal of its files (Q-HF-126). The screen removes a model by deleting
+its folder, and a backup's replay withholds a deletion by its files (storage.md Q-STOR-792): both pass only the storage hook (`onLocalItemsRemoved`). If it takes only the commits whose files go, the empty commits stay live with `main` and the tags on them, and a model whose `main` names one still answers its model info, with no file.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

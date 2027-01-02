@@ -2129,7 +2129,7 @@ of dart-lang/pub-dev].
 | (a) The numbers and the spelling together (chosen) | The canonical form is made by the number rule | None |
 | (b) The numbers first, then the spelling | Each half is smaller | One requirement and its tests changed twice |
 
-**Choice:** (a) in each. The local was the one place left with a second spelling; removing it costs one assignment where every write into a
+**Choice:** (a) in each. One spelling in the local costs one assignment where every write into a
 local passes, and refuses no package. The `409` of other bytes keeps the sentence of the spelling they came in. What a remote of another
 upstream and a copy from it still carry is H-5018. With `dart pub` 3.14.4 a publish of `2026.01.05`, the same publish again, an install and
 an install from the lock file succeed, also through a virtual, and the lock file holds `2026.01.05` [V-run, 2026-12-24].

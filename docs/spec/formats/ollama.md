@@ -1228,7 +1228,7 @@ Context: the cluster's Quader resolves to a private address, so Ollama reads a G
 | (c) As (a), and `ollama run` of a real small model | Proves loading | 271 MB for `smollm2:135m`, CPU minutes; the digest check already proves the bytes |
 
 **Choice:** (a). **Applied in the spec:** R-OLL-021. Built: the proxy is the test upstream's, which opens every tunnel at the
-cluster's edge; the set took 5.3 to 5.7 s, not the 30 s estimated.
+cluster's edge; the set takes 5.3 to 5.7 s.
 
 ### Q-OLL-16 · The client image carries the release's `ollama` binary alone
 
@@ -1854,8 +1854,7 @@ owner objects. Supersedes [Q-OLL-36](#q-oll-36--a-manifest-is-journaled-when-its
 **Built:** `StoredJournal` in the descriptor ([format.go](../../../internal/formats/ollama/format.go)), the format's `ItemLinker`
 ([linker.go](../../../internal/formats/ollama/linker.go), [architecture.md](../architecture.md) Q-ARCH-1533, Q-ARCH-1539). R-OLL-020.
 
-Context: the replay marked a deleted manifest in place, moved none out of the trash can, and knew neither a deleted tag of a kept model nor a
-moved one. Measured through `quader admin post-restore` on copies of the database, replay margin 1 s and 10 min: sequences of pushes,
+Context: a replay has to know a deleted manifest, one that came out of the trash can, a deleted tag of a kept model and a moved one. Measured through `quader admin post-restore` on copies of the database, replay margin 1 s and 10 min: sequences of pushes,
 deletions, restores, purges, copies and moves of models and lists, after which a client's view (each tag, each manifest by digest, every
 blob) differs from the source's.
 

@@ -3990,8 +3990,7 @@ own roots name no database (Q-RPM-5).
 | (b) The row of `TestR_RPM_016_AListThatIsNoXMLIsRefused` alone | Nothing to add | Placeholder text; no compression, no checksum |
 | (c) `dnf reposync` in the e2e set | The real command | Seconds of a leg for what the unit tier shows |
 
-**Choice:** (a), (a) and (a). The question was who reads the form, and no client Quader serves does. The zchunk form was the opposite case, so it
-got a reader (Q-RPM-214). Options (b) and (c) take away something that works today; (d) is a large reader for a client Quader does not serve. A
+**Choice:** (a), (a) and (a). The question is who reads the form, and no client Quader serves does. The zchunk form is the opposite case, so it has a reader (Q-RPM-214). Options (b) and (c) take away something that works today; (d) is a large reader for a client Quader does not serve. A
 decision to serve clients older than RHEL 8 would change the answer, and would start at Q-RPM-5.
 
 What each client made a remote store, run once on 2026-12-24 through Quader against a root of one package that `createrepo_c --database` wrote

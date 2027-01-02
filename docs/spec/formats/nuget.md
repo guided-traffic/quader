@@ -4383,7 +4383,7 @@ version declares ([Q-NUGET-27250](#q-nuget-27250--a-search-shows-the-id-as-the-l
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (c) to (d). Requests now reach replicas at random, and replicas are drained and replaced at any time. The NuGet clients repeat a push on their own after a transport failure (R-NUGET-032). Under (c), a repeat whose first attempt had committed failed with 409, so a lost answer failed a CI job although its package was stored. Under (d), a protocol push of the identical `.nupkg` to a stored version answers 201 without change; everything else of (c) stays. A restore's effect on version numbers is the separate question Q-NUGET-10.
+Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (c) to (d). Requests now reach replicas at random, and replicas are drained and replaced at any time. The NuGet clients repeat a push on their own after a transport failure (R-NUGET-032). Under (c), a repeat whose first attempt committed fails with 409, so a lost answer fails a CI job although its package is stored. Under (d), a protocol push of the identical `.nupkg` to a stored version answers 201 without change; everything else of (c) stays. A restore's effect on version numbers is the separate question Q-NUGET-10.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4524,9 +4524,8 @@ R-ARCH-032's state table.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-NUGET-002 gave rendered documents a strong ETag derived from `rev_seq` or the stored upstream
-digest, the hive and the base URL. Requests now reach any replica at random, including replicas of
-the previous release during every rolling upgrade (R-ARCH-025). The gzip hives also send the same
+A strong ETag could be derived from `rev_seq` or the stored upstream digest, the hive and the base URL. Requests reach any replica at random, including replicas of
+the previous release during every rolling upgrade (R-ARCH-025). The gzip hives would also send the same
 value with and without content coding. RFC 9110 calls a validator weak if it is shared by
 representations with different bytes, naming gzip explicitly
 ([section 8.8.1](https://www.rfc-editor.org/rfc/rfc9110#section-8.8.1)).
@@ -4664,9 +4663,8 @@ the worker spool note in [ha-and-helm.md](../ha-and-helm.md).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-The first sketch of `nuget_version` had `nuget_version_id_trgm`, a GIN index on `lower_id` with
-`gin_trgm_ops`, to answer a search term that is the middle of an ID. The operator class belongs to
-the `pg_trgm` extension. No migration of Quader creates an extension today, and an installation on a
+A GIN index on `lower_id` with `gin_trgm_ops` would answer a search term that is the middle of an ID. The operator class belongs to
+the `pg_trgm` extension. No migration of Quader creates an extension, and an installation on a
 managed PostgreSQL may run the application's migrations with a role that is not allowed to.
 
 | Option | What it means | For | Against |
@@ -5116,7 +5114,7 @@ Context: R-NUGET-028 names eleven handlers for the HTTP metrics. The route name 
 | (b) One route per handler name, dispatching inside | A matcher per resource and a handler that looks at the path | Exactly the names of the table | The route table stops being the list of operations; the coarse check, `Kind` and `Action` differ per operation and a route has one of each |
 | (c) Free names and a mapping to the eleven for the metric | The metric label is derived | Both lists as they are | A second list to keep in step |
 
-**Choice:** (a). Every operation of the table is one route with its own kind and action; the handlers are methods named in the table and live in `handlers_stub.go` until the package that builds them moves them into a file of its own, so the table is written once. Since autocomplete and the symbol server were built (2026-12-07) every route has its handler, and the file is gone.
+**Choice:** (a). Every operation of the table is one route with its own kind and action; the handlers are methods named in the table, each in the file of its operation, so the table is written once.
 
 **Applied in the spec:** R-NUGET-028 (the handler names). Code: [routes.go](../../../internal/formats/nuget/routes.go). Tests: `TestR_NUGET_028_RouteNamesAreTheHandlerNames`.
 
@@ -5154,7 +5152,7 @@ Context: the skeleton routes every operation of the table and serves the service
 
 **Rationale:** the window is one phase on a development branch. The development agent revisits this if a release is cut with a handler still a stub, which the roadmap does not plan.
 
-**Applied in the spec:** R-NUGET-002 (the note on the resources). Code: [format.go](../../../internal/formats/nuget/format.go) `Inspect`, [errors.go](../../../internal/formats/nuget/errors.go) `notImplemented`. The route stubs and their test `TestR_NUGET_001_AnOperationThatIsNotBuiltAnswers501` went when the last two routes were built (2026-12-07). The `Inspect` clause is replaced by [Q-NUGET-38](#q-nuget-38--the-roads-around-the-push-route-inspect-reads-the-package-the-commit-refuses-it): `Inspect` reads the package, and the 501 moved to the commit of an upload that is not a push; the push, the unlist, the relist and the delete are built.
+**Applied in the spec:** R-NUGET-002 (the note on the resources). Code: [format.go](../../../internal/formats/nuget/format.go) `Inspect`, [errors.go](../../../internal/formats/nuget/errors.go) `notImplemented`. The `Inspect` clause is replaced by [Q-NUGET-38](#q-nuget-38--the-roads-around-the-push-route-inspect-reads-the-package-the-commit-refuses-it): `Inspect` reads the package, and the 501 stands at the commit of an upload that is not a push.
 
 ### Q-NUGET-33 · The clients image: one .NET SDK, and nuget.exe on Mono
 
@@ -5827,11 +5825,8 @@ exactly that. The development agent would revisit this if another suite runs in 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-The first real push of the e2e suite (`dotnet nuget push` of the .NET 10 SDK) was answered 404: the service index names
-`PackagePublish/2.0.0` as `<feed>/v3/package`, and the client sends `PUT <feed>/v3/package/`, with a slash it appends to the
-address. The route table matched `v3/package` and `v3/symbolpackage` exactly, and `segments` refuses a trailing slash (only the
-service index tolerates one), so every push of the SDK ended in `nuget_v2_unsupported`. The integration tests PUT to the exact
-address and did not see it.
+The service index names
+`PackagePublish/2.0.0` as `<feed>/v3/package`, and `dotnet nuget push` of the .NET 10 SDK sends `PUT <feed>/v3/package/`, with a slash it appends to the address. `segments` refuses a trailing slash (only the service index tolerates one), so `v3/package` and `v3/symbolpackage` have to take it themselves.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6257,7 +6252,7 @@ Context: `packages.rev_seq` and the merge fingerprint (R-NUGET-002, Q-NUGET-9) r
 
 **Choice:** (a). The variant of a virtual value carries the lower-case ID, as the remote's does.
 
-**Rationale:** the bytes the endpoint shows are the one input that may move the value there, and hashing them is the one definition that cannot drift from the renderer; the cost falls on endpoints with rules only, and only after a write. The new inputs change the value of every virtual document and of every document on an endpoint with rules once: during the rolling upgrade a client may get a 200 where a 304 was possible, never a 304 for other bytes. The remote class first kept the digest of the stored upstream documents (Q-NUGET-52), which an upstream change of a hidden version moves; the development agent applied the same choice to it (`serveRemoteFiltered` in `serveRemote`), and the stored digests stay in the rendition key only. The development agent revisits this if the renderings on endpoints with rules show in the request latency.
+**Rationale:** the bytes the endpoint shows are the one input that may move the value there, and hashing them is the one definition that cannot drift from the renderer; the cost falls on endpoints with rules only, and only after a write. The new inputs change the value of every virtual document and of every document on an endpoint with rules once: during the rolling upgrade a client may get a 200 where a 304 was possible, never a 304 for other bytes. An upstream change of a hidden version moves the digest of the stored upstream documents (Q-NUGET-52), so the same choice holds for the remote class (`serveRemoteFiltered` in `serveRemote`), and the stored digests stay in the rendition key only. The development agent revisits this if the renderings on endpoints with rules show in the request latency.
 
 **Applied in the spec:** R-NUGET-002 (the inputs of the value), R-NUGET-034 (Validators). Code: [documents.go](../../../internal/formats/nuget/documents.go), [handlers_virtual.go](../../../internal/formats/nuget/handlers_virtual.go), [handlers_remote.go](../../../internal/formats/nuget/handlers_remote.go), [document.go](../../../internal/formats/nuget/document/document.go). Tests: `TestR_NUGET_034_TheValidatorOnAnEndpointWithRulesFollowsOnlyWhatTheEndpointShows`, `TestR_NUGET_034_TheValidatorOfAVirtualDocumentOnAnEndpointWithRulesFollowsOnlyWhatItShows`, `TestR_NUGET_034_TheValidatorOfARemoteDocumentOnAnEndpointWithRulesFollowsOnlyWhatItShows`, `TestR_NUGET_002_TheValidatorOfAVirtualDocumentNamesThePackage`, `TestR_NUGET_002_AnEmptyContentKeepsTheValueOfEarlierReleases`.
 
@@ -6424,9 +6419,7 @@ no writer of the product sends one. The version is the row's `config_version` af
 write: a create writes 1, an update and the mark for deletion raise it, and a write of a delivery rule leaves it and sends the one
 it found, so it drops no copy ([remote-curation.md](../remote-curation.md) R-CUR-006).
 
-**Rationale:** the key was chosen self-validating so that change messages only evict early; the cache did not use that and
-paid for every change twice on every replica, and the fill rule, which protects caches filled from PostgreSQL, kept answers
-of the upstream out whenever anything in the installation changed a repository. The development agent revisits this if a
+**Rationale:** the key is self-validating, so change messages only evict early and a change need not be paid for twice on every replica; the fill rule protects caches filled from PostgreSQL, and for answers of the upstream it would only keep them out whenever anything in the installation changes a repository. The development agent revisits this if a
 setting outside `config_version` starts to decide what an upstream answers, which the key would then have to carry.
 
 **Applied in the spec:** R-NUGET-016 (the key and the change of the remote's configuration),
@@ -7253,8 +7246,7 @@ through a remote, and one that tightened a limit would have its remote accept wh
 
 **Choice:** (a), an addition to the frozen contract that keeps `ContractVersion`
 ([ADR-326](../../decisions.md#adr-326--a-remote-adapter-call-carries-the-replicas-data-port)). No setting is added. Of the other formats
-whose fill hook reads an archive, none reads it within configurable limits: Ansible and Debian read pushes and fills within the format's
-fixed bounds, OCI a manifest within `MaxDocumentBytes`; the gap was NuGet's alone.
+whose fill hook reads an archive, none reads it within configurable limits: Ansible and Debian read pushes and fills within the format's fixed bounds, OCI a manifest within `MaxDocumentBytes`.
 **Applied in the spec:** R-NUGET-015. Code: `InspectFill` of [remote_fill.go](../../../internal/formats/nuget/remote_fill.go),
 `context` and `remoteContext` of [remote.go](../../../internal/formathost/remote.go).
 
@@ -8687,7 +8679,7 @@ What each forged entry does, measured before and after (a forger holds the runti
 | `artifact.restored` of a genuine deletion, after it | a version deleted before or after the backup | served, with its own bytes | the same |
 | `artifact.deployed` with a stored file | any | nothing (NuGet journals none) | the same |
 
-None gives a number to bytes the source did not serve under it, and none does what it did not do before.
+None gives a number to bytes the source did not serve under it.
 
 The replay's own deletions record `package.deleted` with the restore as their actor and without a journal entry: the journal holds the
 source's, and a replay does not feed the journal from the journal

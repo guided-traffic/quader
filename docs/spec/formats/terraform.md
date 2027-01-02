@@ -2398,7 +2398,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-TF-018 gave the OpenTofu Registry the modes `pullThrough` and `mirror`. A mirror mode lists every provider of the upstream; the
+The OpenTofu Registry could have the modes `pullThrough` and `mirror` (R-TF-018). A mirror mode lists every provider of the upstream; the
 provider registry protocol has no list of providers (the registry's own search API is not part of it), and the format declares no
 lister.
 

@@ -2174,7 +2174,7 @@ Priority: **P1** · Covers: quader-only
   version that names a `version_added` and no collection counts in the collection being published
   ([Q-ANS-93](#q-ans-93--an-anchor-is-parameter--or-return--and-the-path-of-names-and-a-generated-version_added-counts-in-its-own-collection)). An
   upstream's entry that names none keeps the plain number.
-- `docgen.Version` was 2 for this; it is 3 since R-ANS-051 to R-ANS-053: the reindex rebuilds the rows of a generated version (R-ANS-044). An upstream's rows are stored as received and need no
+- A change of what the generator makes raises `docgen.Version`: the reindex rebuilds the rows of a generated version (R-ANS-044). An upstream's rows are stored as received and need no
   rebuild.
 
 Acceptance criteria:
@@ -3745,8 +3745,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Accept only raw parts | | Nothing to build | No real client can publish |
 | (c) Ask the client to change | | | Not in our hands |
 
-**Choice:** (a). **Rationale:** the integration tests of the local class sent raw parts, the way the specification described the request; the real
-client was first seen by the e2e set. Revisit if a client sends another transfer encoding (the multipart reader of the standard library decodes
+**Choice:** (a). **Rationale:** what a client sends is what the real client sends, which the e2e set shows; raw parts are read as well. Revisit if a client sends another transfer encoding (the multipart reader of the standard library decodes
 quoted-printable by itself).
 
 **Applied in the spec:** R-ANS-008.
@@ -4427,8 +4426,7 @@ Status: **Decided by the development agent** on 2026-11-25 — selected from the
 
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
-Context: before R-ANS-056, a cached role archive got no package (R-ANS-020 recorded none), and nothing kept a lookup's facts. Quader has no
-installation that must keep working (pre-alpha). The task `describe` describes npm and Debian versions cached earlier from what is
+Context: a cached role archive has its package and a lookup's facts from the lookup (R-ANS-056). Quader has no installation that must keep working (pre-alpha). The task `describe` describes npm and Debian versions cached earlier from what is
 stored; a role's facts are the upstream's lookup, which a maintenance task would have to ask the upstream for.
 
 | Option | What it means | For | Against |
@@ -5904,10 +5902,8 @@ realm only. Dormant until a remote is pointed at the hub; real the first time it
 
 **Read from the service without an account on 2026-11-24** (02:29 UTC, curl, a dummy token): the realm's token endpoint of R-ANS-019
 answers the refresh-token grant with `client_id=cloud-services` `400` `{"error":"invalid_grant","error_description":"Invalid refresh
-token"}`, and with a client it does not know `401` `invalid_client`, so the address and the default client id are the service's. The
-stub's realm answers both as the service does since then, and `TestR_ANS_019_TheRealmsRecordedRefusalsAreUpstreamAuthFailedAndNameTheRealm`
-(unit, `internal/proxy`, milliseconds) holds the recorded answers: the `401` had been classified as the upstream's refusal, whose detail
-named the upstream instead of the realm. The hub's API root and the root `content/published/` that Ansible's documentation names answer
+token"}`, and with a client it does not know `401` `invalid_client`, so the address and the default client id are the service's. The stub's realm answers both as the service does, and `TestR_ANS_019_TheRealmsRecordedRefusalsAreUpstreamAuthFailedAndNameTheRealm`
+(unit, `internal/proxy`, milliseconds) holds the recorded answers: the `401` is the realm's refusal, and its detail names the realm. The hub's API root and the root `content/published/` that Ansible's documentation names answer
 `401` "Missing Authentication" without a token and "JWT token header is malformed." with a token that is no JWT, as JSON of the hub's
 gateway: the discovery of R-ANS-016 is behind the token there.
 
