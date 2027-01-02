@@ -1173,8 +1173,7 @@ codes are those of R-IMP-001 to R-IMP-008, and nothing in the runner, the report
   local repository, R-ANS-014; the report names the role count when the source's v1 API answers).
 - **The source's API.** The importer speaks the Galaxy v3 documents of R-ANS-004 (the public Galaxy's own shape, also the galaxy_ng
   shape) at the API root it is given; for a source whose `v3` collection routes are served below a prefix (`content/<repo>/`), the
-  operator passes that prefix as part of `--from`. The importer does not guess. The owner's instance, galaxy_ng 4.12
-  at `https://galaxy.wds18.de/api/galaxy/`, was read with `--dry-run` on 2026-11-11: the API root as `--from`, `--source-auth token`
+  operator passes that prefix as part of `--from`. The importer does not guess. A Galaxy server, galaxy_ng 4.12, was read with `--dry-run` on 2026-11-11: the API root as `--from`, `--source-auth token`
   (galaxy_ng takes Basic and its own `Token` scheme and answers Bearer as "credentials were not provided"), the 302 of `v3/collections/`
   to the distribution `published` followed with the credential on the same origin; 3 collections, 7 versions would import, no conflict,
   nothing left out.

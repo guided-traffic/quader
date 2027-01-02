@@ -8787,7 +8787,7 @@ Acceptance criteria: the tests above exist and run in `make web-test`; the journ
 Priority: **MVP** · Covers: quader-only
 
 The owner's task of 2026-11-11 (T-20): the column **Client address** of the repository list cut the address with an ellipsis
-(`https://quader.k8s-main.…`), so it could not be read. Every address that Quader shows for a client to put into its
+(`https://quader.teams.…`), so it could not be read. Every address that Quader shows for a client to put into its
 configuration looks like the field **Clone with SSH** of the owner's GitLab: the whole address in a read-only, bordered field
 in a monospace font, with the copy button joined to the field's right edge. It is one shared component,
 `<quader-address-field>` ([ui-style-guide.md](../developer/ui-style-guide.md#address-field)); no screen draws its own
@@ -8823,13 +8823,13 @@ the list showed a field of a different width in every row and scrolled sideways.
 - **No address, no field.** An empty address renders nothing; the caller decides what stands in its place (a server without a
   configured base URL shows no address, R-REPO-002).
 - **Scope (Q-UI-272, Q-UI-320).** The field holds one line to copy: an address (a URL, or a registry host with a path,
-  `quader.k8s-main.wds18.de/docker-hub-remote`) or a command of one line (the install command of a package). A configuration
+  `quader.teams.example.com/docker-hub-remote`) or a command of one line (the install command of a package). A configuration
   file or a snippet of several lines keeps the code block with its copy button.
 
 Acceptance criteria:
 
-- Component unit tests: the field's value is the full address for `https://quader.k8s-main.wds18.de/api/npm/npm-internal/`,
-  for `quader.k8s-main.wds18.de/docker-hub-remote` and for a 300-character address; the input is `readonly` and has an
+- Component unit tests: the field's value is the full address for `https://quader.teams.example.com/api/npm/npm-internal/`,
+  for `quader.teams.example.com/docker-hub-remote` and for a 300-character address; the input is `readonly` and has an
   accessible name; no element of the component has `text-overflow: ellipsis`; the field sets no width of its own from its
   address; a field shorter than its address shows its start; a click on the button writes exactly the address to the clipboard
   and sets the status message; a failed write sets the alert; focus in the field selects all of its text; an empty address
@@ -22542,7 +22542,7 @@ and scrolled sideways at about 1540 px). Kept for its record; nothing in the UI 
 
 Context: the list is `<quader-data-table>`: a bordered region that scrolls in both directions (`.table-scroll`, `overflow: auto`)
 with a sticky header; the address was capped at 24 ch with an ellipsis. The longest realistic addresses are
-`https://quader.k8s-main.wds18.de/api/npm/npm-internal/` (53 characters) and `quader.k8s-main.wds18.de/docker-hub-remote` (40);
+`https://quader.teams.example.com/api/npm/npm-internal/` (53 characters) and `quader.teams.example.com/docker-hub-remote` (40);
 at 0.875rem monospace (about 8.4 px per character) the field is about 450 px plus the 32 px button.
 
 | Option | What happens | For | Against |
@@ -22644,7 +22644,7 @@ activity and the row actions out of view. The requirement: one width per list; t
 to a cap that keeps the list free of sideways scrolling at 1280 px and wider with its usual columns; the field fills the cell;
 a longer address scrolls inside the field, never an ellipsis, the copy button attached. The coordinator's look at the first
 renders (2026-11-12) added: the address is the plain user's main value in the list, so at 1440 px an address of the length of
-the owner's (`https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`, 57 characters) is shown whole, and a field shows the
+`https://quader.office.example.com/api/ansible/test/galaxy/` (57 characters) is shown whole, and a field shows the
 address from its start, never its tail.
 
 | Option | What happens | For | Against |
@@ -23318,7 +23318,7 @@ development agent revisits it if power users without a system role also prefer t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: UI-A-30 after fix wave 2. The measure is the owner's own address, `https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`,
+Context: UI-A-30 after fix wave 2. The measure is an address such as `https://quader.office.example.com/api/ansible/test/galaxy/`,
 57 characters: in the field's face (0.875 rem monospace, about 8.4 px a character) with its padding, border and copy button the
 field needs about 537 px. The admin area's list at 1280 px is about 937 px wide (the sidebar open). With the columns repository
 (16 rem), format and class (5.5 rem), Last activity (7.5 rem) and the menu (2 rem), and each column's padding, the other columns took
@@ -23493,7 +23493,7 @@ width), and the list sets the address's share to its longest address.
 
 **Revised in the second follow-up (the coordinator, 2026-11-12), a third case: the search results.** With the project list's rule
 the search results at 1440 px gave the address field 31 characters, `https://localhost:4200/api/npm/` on every row, so the field
-showed nothing that told the rows apart; with a real host (`https://quader.k8s-main.wds18.net/`, 32 characters before the path) it
+showed nothing that told the rows apart; with a real host (`https://quader.office.example.com/`, 32 characters before the path) it
 would be the same. Judged by purpose: who searches wants to find a repository and open it, and copying is secondary there. So the
 search results take the admin area's pattern: **Repository** (key and description), **Project**, **Format**, **Class**, and the
 quiet copy button whose name and tooltip carry the address, alone at the end of the row because a result has no menu; no
@@ -44637,7 +44637,7 @@ picture at 1,440 px; nothing per format.
 ### Q-UI-2230 · The assistant's empty panel names the service and tells a visitor what needs a sign-in
 
 Status: **Reversed in part by the owner on 2026-12-17**: the service's sentence of (a) is removed, "Hier wird mit:
-"litellm.k8s-main.wds18.net" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig."; the panel names no service
+"[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig."; the panel names no service
 ([agent.md](agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)
 Q-AGENT-60). The rest was decided by the development agent on 2026-12-16 (package AG-11) from the options below and stands until the
 owner objects. Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests: the `R-AGENT-013` tests of

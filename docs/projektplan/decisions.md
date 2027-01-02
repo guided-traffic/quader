@@ -997,7 +997,7 @@ built ("Ich möchte aber dass du mich bezüglich dieses Vorhabens interviews und
 
 ## 2026-12-14 · The small runners' Docker containers in the pod's budget
 
-Asked whether the small runner class (`wds18-small`, `runs-on: self-hosted`) should run its Docker containers in the pod's cgroup
+Asked whether the small runner class (`runs-on: self-hosted`) should run its Docker containers in the pod's cgroup
 as the large class does since 2026-11-18, with two CPUs requested instead of one, the owner chose that option ("(a) small wie large").
 Applied in his flux-runner as 88a6df1 (`runners/app/scale-set-small.yml`, its README): `dockerd` with `--cgroup-parent` set to the
 pod's cgroup, the Docker containers' `cpu.weight` 200 inside the pod, `runner` and `dind` one CPU each. By request
@@ -1058,7 +1058,7 @@ catalog, malware advisories, EPSS and KEV; its costs: a database of 3.8 GB impor
 seconds per process, a silent zero on a foreign analysis without a distro hint) and the options (a) an alternative per installation, (b)
 both at once, (c) one Syft analysis that both tools match, (d) a choice per repository, the owner: "Opton A: Alternative pro
 Installation". Asked then whether a scanner per format would be better, and shown that only OCI images go to a scanner, the owner: "grype
-wird neuer standard wenn der Nutzer nichts festlegt. Auch unser quader.k8s-main.wds18.net wechselt den scanner. trivy wird nicht
+wird neuer standard wenn der Nutzer nichts festlegt. Auch unser […] wechselt den scanner. trivy wird nicht
 gedroppt." Package VULN-GRYPE builds `vuln-scanner-grype` beside `vuln-scanner-trivy`; the operator picks one, Grype is the default,
 Trivy stays selectable, and scans are kept per tool so that both at once stays a configuration change. The owner's installation runs
 Grype after the release.

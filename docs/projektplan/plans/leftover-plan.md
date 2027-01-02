@@ -188,7 +188,7 @@ software a measurement package fetches itself (LO-4, LO-13).
 |---|---|---|---|
 | 15 | Renovate's weekly run (`renovate.json:8-10`, "before 6am on monday": next 2026-12-21) | the pull requests of the groups `internal-secrets-operator` (1.6.21), `haproxy-ingress` (0.16.4) and `envoy-gateway` (v1.10.1) | the development agent edits `DEV_HAPROXY_INGRESS_CHART_SHA256` and `DEV_ENVOY_GATEWAY_CHART_SHA256` in `tools/versions.env` in those pull requests (the secret generator has no archive pin) |
 | 46 | Ollama's registry: no upstream lists a name's tags (R-OLL-016) | a registry API that lists a model's tags | the development agent, at Q-OLL-63's check |
-| 60 | the node `k8s-main-delta` of his cluster (NotReady since 2026-12-12, with Valkey, Sentinel and PostgreSQL pods stuck terminating) | the node Ready, or he says it is gone | the development agent pins Valkey and PostgreSQL to the dev pins' digests in `apps/quader` of his Flux repository. If the node needs his hands, that part is his act |
+| 60 | one node of his cluster (NotReady since 2026-12-12, with Valkey, Sentinel and PostgreSQL pods stuck terminating) | the node Ready, or he says it is gone | the development agent pins Valkey and PostgreSQL to the dev pins' digests in `apps/quader` of his Flux repository. If the node needs his hands, that part is his act |
 | 83 | an upstream Debian release that names other bytes for one path in `SHA256` and `SHA512` (Q-DEB-164) | such a release seen on a remote | the development agent reads it; Quader keeps the SHA-256 copy |
 | 91 | PyPI provenance carrying a Rekor v2 entry (inclusion proof, no promise) or a signed timestamp | the first such provenance from `pypi.org`, or a release of the attestation format with a timestamp field | the development agent accepts an RFC 3161 timestamp as the time source, with `sigstore-go`'s verifier already in `go.mod:49`. **Not verified:** whether PEP 740's attestation object can carry a timestamp at all |
 
@@ -204,7 +204,7 @@ software a measurement package fetches itself (LO-4, LO-13).
   for written permission, or the development agent replaces one line of `FORMAT_ICONS` with Quader's own icon.
 - P60 (Yarn 4 and a rewritten tarball URL, R-NPM-034): ends with a Yarn release whose `plugin-http` sends a registry's credential; then
   the development agent removes the manual's "leave the list empty for Yarn 4" and adds a Yarn case to the npm set.
-- Q34 (runner capacity at two thirds): ends when his node `k8s-main-delta` is back (about 2026-12-19); then the §3 line goes.
+- Q34 (runner capacity at two thirds): ends when his node is back (about 2026-12-19); then the §3 line goes.
 
 ## Every point, as the planners found it
 
@@ -320,7 +320,7 @@ Classes: **C** closed · **B** build · **M** measure · **OD** owner decision �
 | 57 | 941 | What a replay withholds expires with the trash can's retention (development agent, H-11) | C | the reason holds by H-11 (`storage.md:14966`): the credential that could forge a journal entry deletes the blobs directly, so a longer hold protects nothing [V] | delete |
 | 58 | 943 | SW-12's V-5b failed once locally; issues #58 and #59 close with the first green `vuln-perf` link | M | `8abef214e` not in any nightly; "Vulnerability scanning performance" red on 12-13 and 12-14 [R] | LO-57 |
 | 59 | 943 | The seed's package rows lack the fold columns | B | the seed is to store "as the product stores them" (`8abef214e`) [V] | LO-56 |
-| 60 | 946 | The owner's installation runs Valkey 9.2.0 and an older PostgreSQL 18.7 by moving tags; pin them once `k8s-main-delta` is back | X | open.md:946-949; delta NotReady since 2026-12-12 [R: open.md] | §4 |
+| 60 | 946 | The owner's installation runs Valkey 9.2.0 and an older PostgreSQL 18.7 by moving tags; pin them once the node is back | X | open.md:946-949; delta NotReady since 2026-12-12 [R: open.md] | §4 |
 | 61 | 946 | The Valkey operator and the SeaweedFS pin are one version each | C | SW-26 `368b6c0d5` [V] | delete |
 | 62 | 946 | Not run: the dev profile and the kind legs on the minimal PostgreSQL image and Valkey 9.2 | C | push run 49488284809 (`d70fd816c`, carries `c34806cec`): `e2e (push)`, `access-long`, `ci`, `vuln`, `npm`, `pypi` green [R]; the legs start the dev profile [I] | delete |
 | 63 | 953 | `deb.index_wait_max` stays 30 s, so a wait ends at about 27 s | C | the doc tag says it: `internal/config/deb.go:12` "The wait ends at nine tenths of api.handler_timeout" [V] | delete |
@@ -552,7 +552,7 @@ Green-job medians before and after, from the last 100 runs [R] (`LO-jobs.tsv`, d
 | Q31 | KillNine step 4 has about 0.4 s to catch the restore's load | B | a race the builder estimated under 1 %; never seen [R]; a step that races a clock is fixed, not watched | LO-96 |
 | Q32 | OCI behind an endpoint tested for a local repository only | C | FC-39 (virtual, R-OCI-057), SW-15 (tags lists of every class) | delete |
 | Q33 | Code Linting passed 25 min under load (49022972770) | C | Q15, Q20 | delete |
-| Q34 | Four runs of `main` overran the runners; one PostgreSQL "SSL error" | E | runner capacity at two thirds until node `k8s-main-delta` is back (about 2026-12-19, his cluster); the SSL line never recurred [R] | §5 |
+| Q34 | Four runs of `main` overran the runners; one PostgreSQL "SSL error" | E | runner capacity at two thirds until one node is back (about 2026-12-19, his cluster); the SSL line never recurred [R] | §5 |
 | Q35 | Ollama and Hugging Face nightly minutes derived | B | = P7i | LO-99 |
 | Q36 | A Debian publish's commit step runs one at a time; "left until a run at R-DEB-010's reference load" (#101 parked) | M | the nightly's `Latency` runs R-DEB-010 and failed (Q29) [R] | LO-101 |
 | Q37 | The first publish's `503 shadow_check_unavailable`: Go e2e helpers and `ansible-galaxy` do not retry; `ensureRepo` does not wait after a `PATCH` | B | open.md [V]; `test/e2e/vuln_env_test.go` | LO-96 |

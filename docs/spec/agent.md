@@ -2007,7 +2007,7 @@ under the size of one tool result. The development agent would revisit this if u
 ### Q-AGENT-60 · The panel names the service the questions go to: a name of the setting, the endpoint's host by default
 
 Status: **Reversed by the owner on 2026-12-17**, on his installation, where the panel named an internal host: "Hier wird mit:
-"litellm.k8s-main.wds18.net" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now (package
+"[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now (package
 AG-13): the panel names no service; the setting's `serviceName` (migration `00295_agent_no_service_name` drops its column) and the
 status's `service` are removed. Where the questions go is the installation's to say in its privacy notice (R-UI-226, H-3900). The
 decision as it stood:

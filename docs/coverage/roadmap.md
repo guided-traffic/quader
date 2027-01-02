@@ -2070,7 +2070,7 @@ proves nothing about the reference size.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Hold the beta until a reference environment exists | E5.3 stays open | The criterion as written | Blocks the beta on infrastructure Quader does not own; nothing in the product changes by waiting |
-| (b) Run the load on the owner's installation | k6 against wds18-k8s-main | A real cluster | It shares nodes with the owner's own apps and is not sized like the reference; a load test there is a cost outside this mandate |
+| (b) Run the load on the owner's installation | k6 against it | A real cluster | It shares nodes with the owner's own apps and is not sized like the reference; a load test there is a cost outside this mandate |
 | (c) Close E5.3 on what the nightly gates and reports, and keep the reference gate as an open gap (chosen) | P-13, P-14 and V-1 to V-9 gated nightly; P-1, P-3, P-5, P-7, P-8 reported; P-2, P-4, P-6, P-9 to P-12 and P-15 to P-17 not measured | The beta is not held by a missing environment; nothing is claimed that was not measured | The scale-out (P-16) and the Valkey-outage latency (P-17) stay unmeasured until the environment exists |
 
 **Choice:** (c). E5.3 counts as met for the beta in this reduced form: the nightly gates hold, and every target not measured is listed

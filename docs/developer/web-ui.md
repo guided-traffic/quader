@@ -572,7 +572,7 @@ server it finds running keeps its own watch). Then Playwright with
    ([older-seed.ts](../../web/e2e/renders/older-seed.ts)). As the local administrator: the projects `web-frontend`, `platform`, the empty `sandbox` and `customer-portal-release-delivery` (a long key and a long name); repositories of every
    format and class with short and long keys, some with a description, an empty one (`scratch`); the address of
    `platform/collections`, `https://localhost:4200/api/ansible/platform/collections/` (56 characters), is as long as an
-   installation's with a real host name (`https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`, 57), and the long keys give
+   installation's with a real host name (`https://quader.office.example.com/api/ansible/test/galaxy/`, 57), and the long keys give
    addresses of 89 and 96; the memberships, the role `admin`
    of `ada`, the role `auditor` of `noor`, a group and two service accounts. Through the formats' own routes, with a token of the power user that is revoked
    afterwards: npm packages with versions and a README (the longest name with three versions), generic files in folders, two OCI
