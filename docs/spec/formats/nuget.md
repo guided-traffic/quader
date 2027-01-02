@@ -3,14 +3,7 @@
 Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195,
-H-4199, H-4201, H-4202) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built, R-NUGET-048's
-kinds and what R-NUGET-049 stores are built, the v2 feed of a local repository is built (R-NUGET-040, R-NUGET-042 to
-R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built, and the v2
-feed of every remote and every virtual repository is built (R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the presets,
-advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (R-NUGET-046, R-NUGET-051, R-NUGET-045's mirror),
-so are their clients' setup and screens (R-NUGET-048), the v2 cases of the end-to-end set (R-NUGET-052) and the screens, the
-`.nuspec` and the fills of a v2 remote as a v3 remote's (NV2-FOLLOW: R-NUGET-045); not built is `LastEdited` of R-NUGET-041: every
-requirement names the package of [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were
+H-4199, H-4201, H-4202) is built for every class but `LastEdited` of R-NUGET-041, which is always null; facts marked [V] were
 read in the code at `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
 This page specifies how Quader serves NuGet packages: the NuGet v3 server API for local, remote
@@ -3531,7 +3524,7 @@ Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
 Status: **Built** (the routes `nuget.v2.push` and `nuget.v2.delete` of
 [routes.go](../../../internal/formats/nuget/routes.go) on the handlers of v3's push and delete; a remote's and a virtual's by the same
-handlers and the engine's routing of an upload and a delete, tested through v2 by NV2-5).
+handlers and the engine's routing of an upload and a delete, tested through v2).
 
 - **Push** is `PUT <v2feed>/` or `PUT <v2feed>/package/` (each also without its trailing slash), a `multipart/form-data` body whose file part is the `.nupkg` (every client
   names it `package`, file name `package.nupkg`, type `application/octet-stream`, sent with `Transfer-Encoding: chunked` [V-run]),
@@ -3559,7 +3552,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-NUGET-004
 
 Status: **Built** (the route `nuget.v2.download` on the flat container's handler, which serves a remote
-and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4; the probe `HEAD nuget.v2.download` of
+and a virtual repository as it serves v3; the probe `HEAD nuget.v2.download` of
 R-REPO-065 in [format.go](../../../internal/formats/nuget/format.go), and the remote's and the virtual's cases tested).
 
 `GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
@@ -3718,7 +3711,7 @@ them whatever the upstream speaks, from what the remote stores.
 | The job `nuget-remote-describe` (R-NUGET-036) | queued by each fill, writes the deprecation the registration states | not queued: a v2 feed states no deprecation |
 | The tab Upstream (R-NUGET-035) | the version list, the registration, the search resource | the ID's feed and `Search()` (Q-NUGET-252 to Q-NUGET-255), an answer read within 8 MiB |
 | A screen's renewal (R-UI-213) | the registration index and the version list (Q-NUGET-215) | the feed's first page and each next page the remote stores; a feed of more pages read whole records every version the upstream offers ([Q-NUGET-257](#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores)) |
-| The `.nuspec` (R-NUGET-008) | the upstream's, cached as an item of its own (Q-NUGET-54) | the entry of the cached `.nupkg`, read out of it and never stored; a version not cached is a 404 ([Q-NUGET-256](#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg)) |
+| The `.nuspec` (R-NUGET-008) | the upstream's, cached as an item of its own (Q-NUGET-54) | the entry of the cached `.nupkg`, read out of it and never stored; a version not cached is a 404 ([Q-NUGET-256](#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg)); through a virtual repository a v2 member answers a 404 for every version |
 
 **Mirror discovery** of a v2 upstream offers the method `names` alone
 ([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
@@ -3796,7 +3789,7 @@ Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 Status: **Built**: [presets.go](../../../internal/formats/nuget/presets.go), `TermsNoteChocolatey` of
 [catalog.go](../../../internal/formats/catalog/catalog.go), the three texts of
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts). Each preset's service document answered
-200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`). The pace: SRF-UPSTREAMPACE-1.
+200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`).
 
 The format gains two upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)); nuget.org
 stays the default:
@@ -3901,7 +3894,7 @@ Status: **Built** (the kinds, `kindOf` of [view.go](../../../internal/formats/nu
 row, `rows.IsChocolatey`; the clients and their templates, `v2Templates` of
 [setup.go](../../../internal/formats/nuget/setup.go), the guide's v2 texts `configure-v2.md` and `install-v2.md` beside the client
 branches of [guide/](../../../internal/formats/nuget/guide/), the clients and their forms in
-[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8; the Bastion's page Set up client
+[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052; the Bastion's page Set up client
 offers the five from the catalogue's document `formats` ([bastion.md](../bastion.md) Q-BAS-590), web unit `R-BAS-129 R-NUGET-048 …` of
 `visitor.spec.ts`).
 
@@ -4013,7 +4006,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
 Status: **Built** (the challenge of `WriteError` in [errors.go](../../../internal/formats/nuget/errors.go) and the API-key routes
-of R-NUGET-043; the client cases by NV2-8).
+of R-NUGET-043).
 
 - A read accepts what R-NUGET-012 accepts. Every v2 client sends a read first without a credential and repeats it with Basic only
   after a 401 that carries `WWW-Authenticate: Basic` [V-run: PSResourceGet 1.2.0 with `-Credential`, the Chocolatey CLI 2.8.0 with
@@ -4091,8 +4084,7 @@ The client pod of Chocolatey runs `chocolatey/choco:v2.8.0-linux` by digest (`sh
 not part of the clients images that other legs load. On arm64 the image runs emulated and its Mono needs `MONO_ENV_OPTIONS=--interpreter`
 [V-run]. Copying the CLI into the NuGet clients image was tried: on that image's Mono 6.8 the CLI 2.8.0 hangs after an authenticated
 service document [V-run]. The NuGet stub's v2 face (`test/nugetstub`) serves the remote; it publishes a module (the manifest, the
-script and the tag `PSModule`) and reads the tag conditions of a `Search()` `$filter`. Cost: [test-cost.md](../../developer/test-cost.md)
-§ 55.
+script and the tag `PSModule`) and reads the tag conditions of a `Search()` `$filter`.
 
 Acceptance criteria:
 
@@ -4575,11 +4567,9 @@ same-answer rule and its criterion across three replicas. R-NUGET-033: ETags aft
 
 ### Q-NUGET-10 · Versions changed after a backup's snapshot
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
-2026-12-22**: (b) stands for a number the restored database does not hold. A version it holds is no longer left and
-reported `revived`; its files follow the platform's journal into the trash can and back
-([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). What stood
-against (c), that nothing undoes a forged deletion, ended with the trash can.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. (b) stands for a number the
+restored database does not hold. The files of a version it holds follow the platform's journal into the trash can and back
+([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
 
 A restore (INV-19, MVP) returns an installation to its backup's snapshot. Versions pushed after the
 snapshot are gone, and their numbers have no tombstone. A pipeline that runs again then pushes the
@@ -4595,7 +4585,7 @@ PostgreSQL and replays them after every restore (R-BAK-024).
 | (c) As (b), and replay deletes revived versions again | Removals are applied | No revived versions | Whoever holds the runtime object-store credential could forge entries that delete package versions during a restore and tombstone their numbers. The MVP has no trash can to undo that (R-STOR-022, P1); R-HA-054 disables principals instead of deleting them for the same reason. |
 | (d) Recover lost versions from the old blob store | The restore copies post-snapshot packages from the source bucket | Nothing is lost | The source may be what was lost, and INV-19 restores into an empty installation; it would need the old database to know what to copy |
 
-**Choice:** (b) — publishes and deletions on local NuGet repositories are journaled; replay reserves the numbers of lost versions for their exact bytes and reports revived versions without deleting them. Since 2026-12-22 the second half is Q-NUGET-259's.
+**Choice:** (b) — publishes and deletions on local NuGet repositories are journaled; replay reserves the numbers of lost versions for their exact bytes and reports revived versions without deleting them. The second half is Q-NUGET-259's.
 
 **Rationale:**
 - Restore is an MVP operation now, so the window in which a lost version number is reused is no
@@ -5239,7 +5229,7 @@ filesystem is read-only. NuGet keeps a package folder (`NUGET_PACKAGES`) and an 
 |---|---|---|---|
 | (a) The entrypoint builds the trust at pod start | `entrypoint.sh` writes `$SSL_CERT_FILE` (the system roots plus the mounted CA), runs `cert-sync --user` on it, writes a `ready` file that the readiness probe checks, then becomes `fwd` | Every `kubectl exec` of every test finds the trust done; the CA is mounted, never baked; the pod is not ready before both runtimes trust the CA | A pod start takes a few seconds longer (the sync of about 120 roots) |
 | (b) The CA is mounted and each test passes options | `-p:...`/`--ca` flags per call | No start step | `dotnet` and nuget.exe have no option for an extra CA; it would be a wrapper per call, with the sync cost on every Mono invocation |
-| (c) The CA in the image | Built per cluster | No start step | The CA of a recreated cluster differs from the image's; a stale CA looks like a client bug (a stale copy of `.dev/pki/ca.crt` in a checkout showed exactly that while this was built: the clients failed on the certificate of a cluster that had been recreated) |
+| (c) The CA in the image | Built per cluster | No start step | The CA of a recreated cluster differs from the image's; a stale CA looks like a client bug (with a stale copy of `.dev/pki/ca.crt` in a checkout the clients fail on the certificate of a cluster that was created again) |
 
 **Choice:** (a). A test gives every run its own `NUGET_PACKAGES` and `NUGET_HTTP_CACHE_PATH` below `/work`, because the
 default folders are shared by all tests of a pod: a package already unpacked there, or a metadata document in the HTTP cache,
@@ -5637,7 +5627,7 @@ Context: the forwarded search of a remote (R-NUGET-016) is a later work package.
 
 **Applied in the spec:** none. Code: [remote.go](../../../internal/formats/nuget/remote.go) `UpstreamQuery`, [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `SearchURL`. Tests: `TestR_NUGET_016_TheQuerySeamMapsAPassThroughSearchWhenTheIndexIsResolved`, `TestR_NUGET_015_SearchURLSortsTheParameters`, `TestR_NUGET_015_APackageIsCachedWithItsRowsAndServedWhenTheUpstreamIsDown` (the cache-only search).
 
-Revisited on 2026-11-02, when the forwarded search was built (finding F-20 of the phase 4 review): the choice stands, and the condition it named has come. The host resolves the service index on the road of `Query` the way `fetcher.discover` does and hands it to `UpstreamQuery` ([architecture.md](../architecture.md) Q-ARCH-282); the seam needed no change of the frozen contract. `forwardSearch: true` now forwards, and the sentence "the setting has no effect yet" of the choice no longer holds. What a forwarded answer becomes is Q-NUGET-78, when a remote forwards Q-NUGET-79, the names the withheld-query rule asks about Q-NUGET-80, and a remote member's part of the merged search Q-NUGET-81.
+The forwarded search is built: the host resolves the service index on the road of `Query` the way `fetcher.discover` does and hands it to `UpstreamQuery` ([architecture.md](../architecture.md) Q-ARCH-282); the seam needed no change of the contract. `forwardSearch: true` forwards. What a forwarded answer becomes is Q-NUGET-78, when a remote forwards Q-NUGET-79, the names the withheld-query rule asks about Q-NUGET-80, and a remote member's part of the merged search Q-NUGET-81.
 
 ### Q-NUGET-56 · What the members of a virtual repository hand to the merge, and what the merge hands back
 
@@ -5725,16 +5715,13 @@ Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-inde
 
 **Choice:** (b).
 
-**Rationale:** it keeps the one property that matters for the later work, that `indexed_at IS NULL` means "not yet indexed", and it makes the transactional enqueue and the worker path a tested fact now. The handler is idempotent and reads one row. The development agent revisits this when R-NUGET-021 is built: the handler then gains the extraction and sets `indexed_at`, and the data migration enqueues the packages with `indexed_at` unset.
+**Rationale:** it keeps the one property that matters for the later work, that `indexed_at IS NULL` means "not yet indexed", and it makes the transactional enqueue and the worker path a tested fact now. The handler is idempotent and reads one row.
 
 **Applied in the spec:** R-NUGET-020 (the job paragraph and the acceptance criteria). Code: [symbols.go](../../../internal/formatdata/nuget/symbols.go), [handlers_symbols.go](../../../internal/formats/nuget/handlers_symbols.go). Tests: `TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound`, `TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing`.
 
-Revisited on 2026-12-07, when R-NUGET-021 was built: the handler extracts and sets `indexed_at` as the rationale said, and the data
-migration it named is not written. Quader is pre-alpha and keeps no migration path (the owner's rule of 2026-11-06, CLAUDE.md), so a
-symbol package an installation stored before is not indexed by the upgrade
+The handler extracts and sets `indexed_at` (R-NUGET-021). The task `describe` queues the job of every package that waits without one, also one
+whose job failed after its attempts (Q-NUGET-181); there is no data migration
 ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
-Since Q-NUGET-181 the task `describe` queues the job of every such package: not a migration path, but the road of every package
-that waits without a job, also one whose job failed after its attempts.
 
 ### Q-NUGET-61 · How deep a symbol push looks, and what it writes
 
@@ -6026,7 +6013,7 @@ Context: R-NUGET-010 matches a package by the row of its latest visible version 
 | (c) Test the terms again in Go on the latest readable version | Fetch that version's metadata and match in Go | No new statement | A second matcher (prefix words, phrases, ID tokens, folding) that must agree with PostgreSQL's forever; the count needs the metadata of every candidate |
 | (d) Record the leak as a gap | Keep the code | Nothing to build | Breaks R-NUGET-034 ("only exposed IDs and versions") and E3.7 on every customer endpoint |
 
-**Choice:** (a). The flag covers every term but `version:`, whose test is an equality on the URL form that the format applies to the readable list. A version the store gave no flag matches nothing, so a store that does not answer the question lists nothing rather than everything. The rank follows the same rule since 2026-12-27: it is the tier of the latest version the caller may read ([Q-NUGET-27240](#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read)).
+**Choice:** (a). The flag covers every term but `version:`, whose test is an equality on the URL form that the format applies to the readable list. A version the store gave no flag matches nothing, so a store that does not answer the question lists nothing rather than everything. The rank follows the same rule: it is the tier of the latest version the caller may read ([Q-NUGET-27240](#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read)).
 
 **Rationale:** the terms must be applied where the caller's reads are, and only the decision point knows those. Flags per version keep the matcher in one place, PostgreSQL, and the decision in another, the decision point. The development agent revisits this when profiling shows that the per-version scan dominates a replica (the scan would then become option (b) with keyset paging), or when autocomplete (R-NUGET-011) is built and needs the same scan.
 
@@ -6121,7 +6108,7 @@ Context: R-NUGET-016 said "Forwarding needs `read` on the remote. It stores noth
 | (b) `read` alone, as the old sentence says | A contact that bypasses the populate check | Forwarding for every reader | A second road for what may leave the replica; a read-only endpoint's search would reach the upstream, which R-EP-019 forbids |
 | (c) Cache-only for every caller who may not fill, also when an answer is cached | The format needs the caller's fill right for a remote addressed directly | Consistent with the merge's rule that a caller who may not fill sees only cached versions (R-AUTHZ-008) | The contract gives that right only for the members of a plan (`PlannedMember.MayFill`); a remote addressed directly would need a new member of the frozen contract and an ADR |
 
-**Choice:** (a), and R-NUGET-016's sentence is corrected. An upstream failure, an open circuit, an upstream that announces no search resource and an answer that is no search document fall back to the cache-only search with 200 and are counted in `quader_nuget_search_forward_failures_total`; `ErrOffline` (no contact allowed and no cached answer) falls back without being counted; an internal error is answered as one.
+**Choice:** (a). An upstream failure, an open circuit, an upstream that announces no search resource and an answer that is no search document fall back to the cache-only search with 200 and are counted in `quader_nuget_search_forward_failures_total`; `ErrOffline` (no contact allowed and no cached answer) falls back without being counted; an internal error is answered as one.
 
 **Rationale:** the pass-through is the same act as a fetch minus the store, and Q-ARCH-270 gave it the fetch's rules for a contact; repeating a weaker rule in the format would let a search leave where a fetch may not. The cached answer a caller who may not fill receives is the upstream's public answer, filtered for that caller like every other use; a listed package that is not cached is refused at download as any uncached package is for that caller. The path names no package because a query names none, as R-NUGET-015 already says of search ("repository-level"); `v3/search` can never be a stored path of a package `v3`, so nothing is lost. The development agent revisits this when the owner wants option (c), or when the contract gains the fill right of a request for formats anyway.
 
@@ -6177,7 +6164,7 @@ Context: Q-NUGET-56 wanted a remote member to hand the merge its upstream index 
 
 **Choice:** (a). `merge.Part` carries `Entries` for a remote member and `merge.FromRemote` converts the remote's versions, keeping the members the remote keeps (`Entry.Other`). A member the caller may not fill contributes the leaves of the pages it has stored: a page it would have to fetch is left out, since the merge lists only its cached versions anyway (R-AUTHZ-008). One budget bounds the reading of every remote member of a merge (Q-NUGET-83). The bridge counts a version as cached only when the artifact the format's fill hook inspects is cached, NuGet's `.nupkg` (`formathost` `CachedVersion`, a format without a hook keeps its classification). The virtual engine's merge fingerprint ends with the SHA-256 of the merged bytes, so it changes whenever the bytes do: a format may read more than the documents the engine handed it.
 
-**Rationale:** a remote and a virtual repository that disagree about one version are two answers to one question; reading through the member keeps the populate right and the engine's collapsing on every page. The fingerprint was "changes whenever the merged bytes could", which a format that reads further documents falsifies; hashing the bytes makes it exact at the cost of one SHA-256 per merge. The development agent revisits this when the contract can mark a member partial from inside a merge (then a page failure becomes a partial merge and H-348 closes). Revisited on 2026-12-03: [Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) leaves such a member out.
+**Rationale:** a remote and a virtual repository that disagree about one version are two answers to one question; reading through the member keeps the populate right and the engine's collapsing on every page. A fingerprint that "changes whenever the merged bytes could" does not hold for a format that reads further documents; hashing the bytes makes it exact at the cost of one SHA-256 per merge. [Q-REPO-500](../repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) leaves a member whose page fails out of the merge.
 
 **Applied in the spec:** R-NUGET-017 (member documents); Q-NUGET-56 superseded in part. Code: [virtual_remote.go](../../../internal/formats/nuget/virtual_remote.go), [virtual.go](../../../internal/formats/nuget/virtual.go), [merge/upstream.go](../../../internal/formats/nuget/merge/upstream.go), [handlers_remote.go](../../../internal/formats/nuget/handlers_remote.go), [formathost/virtual.go](../../../internal/formathost/virtual.go), [virtual/metadata.go](../../../internal/virtual/metadata.go). Tests: `TestR_NUGET_017_AGzipCodedRemoteMemberIsMerged`, `TestR_NUGET_017_ARemoteMemberWithPagesByAddressIsMergedWhole`, `TestR_AUTHZ_008_ARestrictedRemoteMemberContributesTheCachedVersionsOfTheStoredPages`, `TestR_NUGET_017_ARemoteEntryShowsTheSameThroughTheVirtualRepository`, `TestR_NUGET_017_ARemoteEntryIsTheRemotesOwnConversion`, `TestR_AUTHZ_008_AVersionCountsAsCachedOnlyWhenTheArtifactItsFillRecordsIsCached`, `TestR_REPO_020_TheMergeFingerprintFollowsTheMergedBytes`, and the integration tests `TestR_AUTHZ_008_AVersionWhoseOnlyCachedFileIsItsNuspecIsNotListedToACallerWhoMayNotFill`.
 
@@ -6252,7 +6239,7 @@ Context: the request that fetches an artifact streams the upstream's body to its
 |---|---|---|---|
 | (a) A body whose announced length fits in the withheld tail (64 KiB) is not streamed: the stored entry answers it with every header of a stored answer; a longer body streams with `Accept-Ranges` and the `Cache-Control` of a stored answer, which the host names (`proxy.Request.Headers`) (chosen) | No byte of a body within the tail leaves before the commit anyway, so serving it from the entry costs nothing; a long body keeps its early first byte | Small files (a `.nuspec`, most documents of a package) answer the same on the first request as later; a streamed answer differs only in the validators the whole body decides | A body longer than 64 KiB still has no `ETag`, `Last-Modified` or `Repr-Digest` on its first answer |
 | (b) Never stream: the leader is answered from the stored entry | Q-REPO-94 (c) | Every first answer is a stored one | Q-REPO-94 refused it: a large artifact sends nothing for minutes and meets idle timeouts of the edge |
-| (c) Keep the stream as it was | — | No change | The difference E3.6 found |
+| (c) Keep the stream as it was | — | No change | The first answer and the stored one differ |
 
 **Choice:** (a). With the object store unavailable, a body that was held back (the fill hook, or a body within the tail) is replayed to the leader from the spool, verified, with the same headers. npm and every other format follow the same rule; their tarballs above 64 KiB stream as before.
 
@@ -6313,7 +6300,7 @@ Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-ce
 
 **Rationale:** the reader's promise is that what was checked is what is served; refusing the ambiguous archive keeps that without following any reader's guess. The price is the refusal of a package whose comment holds the signature where a record fits. The development agent revisits this if a package from a real client is refused for a signature in its comment.
 
-**One condition more since 2026-12-23** ([Q-ARCH-1573](../architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins)): the central directory ends where its end record begins. Before, the readers were compared after `archive/zip` had parsed every header it found behind the directory, however many.
+**One condition more** ([Q-ARCH-1573](../architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins)): the central directory ends where its end record begins.
 
 **Applied in the spec:** R-NUGET-005 step 1. Tests: `TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused`, `TestR_NUGET_005_TheDirectoryEndsWhereItsEndRecordBegins`, `TestR_NUGET_005_EveryEntryIsReadFromTheOffsetTheScanChecked`; the seed and the corpus entry `second-end-record` of `FuzzInspect`.
 
@@ -6452,7 +6439,7 @@ setting outside `config_version` starts to decide what an upstream answers, whic
 
 **Applied in the spec:** R-NUGET-016 (the key and the change of the remote's configuration),
 [repositories-and-proxy.md](../repositories-and-proxy.md) (the payload of `repo_config`, in the preamble of the management
-API), [architecture.md](../architecture.md) Q-ARCH-270 (amended). Code: `changePayload` in
+API), [architecture.md](../architecture.md) Q-ARCH-270. Code: `changePayload` in
 [service.go](../../../internal/repository/service.go), `registerQueries`, `repository.ChangeEviction` (the reader of the payload, shared with the client cache) and `Query` in
 [query.go](../../../internal/proxy/query.go). Tests: `TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange` in
 [query_test.go](../../../test/integration/proxy/query_test.go), `TestChangeEviction` in
@@ -6678,7 +6665,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The entries of the version list are decoded one at a time and a list of more than `MaxLeaves` (32,768) fails the plan (chosen) | The leaf limit of Q-NUGET-83 | Allocation is bounded by the limit whatever the document holds; the same number as the registration's, so what a client can render, a mirror can plan | An ID with more versions than that is not mirrored, as it is not served from a registration |
-| (b) Decode the list whole, cut it afterwards | What a client's request did until 2026-12-23 | One reader | A document of 32 MiB holds millions of entries, and `maxVersionsPerPackage` applies after they are built |
+| (b) Decode the list whole, cut it afterwards | One read, one count | One reader | A document of 32 MiB holds millions of entries, and `maxVersionsPerPackage` applies after they are built |
 | (c) Truncate to the newest 32,768 | Plan a part | The package is mirrored in part | A silent gap; the order to cut by needs every entry parsed |
 
 **Choice:** (a). `VersionListBounded` is the one reader of an upstream's version list: the fill, a client's request and a merge read it within the same
@@ -6766,34 +6753,28 @@ an archive than its manifest on push (a placeholder file under `lib/` would then
 
 ### Q-NUGET-112 · Two replayed additions of one version that name different bytes leave its number refusing every package
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
-2026-12-22**: the rule holds for a number whose version the restored database does not hold, live or in the trash
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule holds for a number
+whose version the restored database does not hold, live or in the trash
 can. A version it holds follows the platform's journal, which works by the order of its entries
-([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). The reason
-for this rule is unchanged: where nothing in the database tells the genuine entry apart, a rule over the order would let a forged earlier
+([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). The reason for
+this rule: where nothing in the database tells the genuine entry apart, a rule over the order would let a forged earlier
 entry take the number. For a version the database holds, the database itself says which bytes the number has, so no order can change them.
 
-Context: F-75. The replay of R-NUGET-033 applies the entries in the order of R-HA-054 (by `at`, then by ID). It reserved a lost number
-for the SHA-512 of the first `package.published` entry of the version it read, and reported every later entry of that version
-`already in effect` because the tombstone then existed, whatever bytes it named (then `published` in
-[journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go)). The `at` of a journal object is the writer's claim: the
-objects carry no MAC and no signature, and the reader checks their shape, their key and the day the key names
-([reader.go](../../../internal/journal/replay/reader.go)). Whoever holds the runtime S3 credential could therefore write an entry for a
-version the journal holds, with an earlier time after the restore point and the SHA-512 of a package of their own; after a restore the
-number was reserved for those bytes, and a holder of `deploy` and the ownership of the ID could push them under a number that held other
-bytes. In the old installation one number never holds two packages (a stored version refuses other bytes, a `reserved` tombstone admits
-only its own, Q-NUGET-6), so two SHA-512s for one number come from an entry somebody else wrote, or from a number that a restore without
-the journal let take other bytes (H-50). Nothing in the restored database tells the genuine entry apart: the version is absent from it,
-or the entry would be `already in effect`, and the blob store that might still hold either package is writable with the credential that
-forges the entry. F-72 and F-74 met the same dependence on order and removed it: a replayed block raises its finding to the stronger facts
+Context: the replay of R-NUGET-033 applies the entries in the order of R-HA-054 (by `at`, then by ID), and a `package.published` entry reserves
+a lost number for its SHA-512. Two entries of one version can name different bytes. In the installation the backup is of, one number never holds
+two packages (a stored version refuses other bytes, a `reserved` tombstone admits
+only its own, Q-NUGET-6), so two SHA-512s for one number come from a number that a restore without the journal let take other bytes (H-50), or
+from an entry that is not genuine. Nothing in the restored database tells the genuine entry apart: the version is absent from it,
+or the entry would be `already in effect`. The other replays do not depend on the order either: a replayed block raises its finding to the
+stronger facts
 of every copy, in whichever order the copies come ([Q-VULN-131](../vulnerability-scanning.md#q-vuln-131--a-replayed-block-names-its-repository-and-package-version-creates-the-finding-the-restored-database-lacks-and-leaves-the-shape-both-download-gates-read)),
 and a replayed claim that would take names from another repository disables its own repository instead
 ([Q-REPO-250](../repositories-and-proxy.md#q-repo-250--every-claims-change-carries-a-journal-entry-and-a-replayed-manual-claim-that-overlaps-another-repositorys-claim-disables-its-repository)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The first entry wins (as built) | The earliest addition reserves the number; later ones are `already in effect` | No change | An entry with an earlier time takes the number for its bytes |
-| (b) Keep every journaled SHA-512 reserved: the number admits any of them | The reservation holds a set of digests | The genuine package can still come back byte-identically | The forger's package is admitted too, which is the substitution F-75 is about; a set of digests per number is a schema change |
+| (a) The first entry wins | The earliest addition reserves the number; later ones are `already in effect` | No change | An entry with an earlier time takes the number for its bytes |
+| (b) Keep every journaled SHA-512 reserved: the number admits any of them | The reservation holds a set of digests | The genuine package can still come back byte-identically | The forger's package is admitted too, which the promise of Q-NUGET-6 excludes; a set of digests per number is a schema change |
 | (c) Keep every journaled SHA-512 refused: two digests leave the number refusing every package (chosen) | An addition that meets a `reserved` tombstone for other bytes turns it into `removed`; the replay warns with both digests | The end state is a function of the set of entries, not of their order, the rule of Q-VULN-131; no package one entry names can take a number another entry gives to other bytes; a forged entry gains nothing that a forged `package.deleted` does not already do (it turns a reservation into a removal); no schema change, the statement that turns a reservation into a removal exists | A genuine package whose number a forged entry also names cannot come back under it, not even byte-identically; the push answers `nuget_version_deleted` for a number that was disputed, not deleted |
 | (d) As (c), with a tombstone kind of its own (`disputed`) and its own push code | A third kind beside `removed` and `reserved` | The push answer names the dispute | A CHECK, an error code, and a case in every reader of tombstones (push, delete, replay, serve check) for a state that refuses exactly what `removed` refuses; the administrator who restored reads the warning already |
 | (e) Prefer the entry that matches the restored database | Keep the digest a row of the restored database confirms | The genuine package stays restorable | No such row exists: the version is absent from the restored database (a present version is `already in effect`), and the blob store is writable with the credential that forges the entry |
@@ -6826,8 +6807,8 @@ changed the tombstone between the read and the update) is reported `already in e
 marker of the restore rules a concurrent writer out during the restore, and the rule of Q-HA-161, which refuses the post-restore Job while
 replicas run, does after it; a manual `quader admin post-restore` while replicas serve is the exception.
 
-**Amended:** since 2026-12-23 only a signed entry is replayed ([Q-HA-588](../ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), option (f) of this decision for every format. An overwritten object can
-no longer reserve a number for its writer's bytes; the entry it replaced is lost where the replay reads no object versions
+Only a signed entry is replayed ([Q-HA-588](../ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)),
+option (f) of this decision for every format. An entry whose object was overwritten is lost where the replay reads no object versions
 ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)), and the number is then free (H-50). The rule
 of this decision stays for two signed entries that disagree.
 
@@ -6846,7 +6827,7 @@ of this decision stays for two signed entries that disagree.
 
 **Applied in the spec:** R-NUGET-033 (the replay table, the paragraph on the order, the acceptance criterion through the replayer, and the
 fourth case of H-50), the Security notes; [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (the table row and "Handlers check a
-signed entry all the same"); [nuget-publish.md](../../security/nuget-publish.md) (the `reserved` tombstone; H-581 is closed and removed),
+signed entry all the same"); [nuget-publish.md](../../security/nuget-publish.md) (the `reserved` tombstone),
 [backup-and-restore.md](../../security/backup-and-restore.md) (the format handlers, the table of what a wrong entry can do) and the gap
 index of [docs/security/README.md](../../security/README.md). Code: `numberStep` in
 [journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go); tests
@@ -6886,17 +6867,14 @@ each document lives. The development agent would revisit (b) if registration doc
 
 Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no grant hides a version of an ID the caller may read; the documents are filtered by the endpoint's exposure view alone, and the `.nuspec`, the embedded files, an unlist, a delete and a relist decide no caller's version view. The text below is the record.
 
-Context: finding F-83 ([authorization.md](../authorization.md) Q-AUTHZ-255). With `paths.exclude: ["acme.secret/2.0.0/**"]`
-the `.nupkg` and the `.nuspec` of 2.0.0 answered 404 while the version list listed 2.0.0, the registration index carried its
-description, its leaf answered 200 and the search found it by the words of that description (`q=TOPSECRET`).
+Context: a grant whose path patterns name the files of a version, and what the version list, the registration and the search say of that version.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Filter the local version list and the registration documents with the endpoint's view and the caller's versions, and decide the search per version (chosen) | `serveDocument` joins `formats.CallerVersions` to the exposure filter (`keep`); a document filtered for the caller goes the way of Q-NUGET-87: its validator follows the filtered bytes, its rendition key carries the hidden fingerprint, a rendering of rows read at another revision is served and not kept; the search's per-row decision (`ReadScope.MayRead`) decides the version's `.nupkg`; a `.nuspec` of a hidden version, an unlist, a delete and a relist of one answer as for a missing version, the writes decided in their transaction after the ownership claim and before the version is looked up | The documents, the search and the files agree; the validator does not move with hidden versions | Such a caller's document costs the version list of the revision (cached per replica) |
 | (b) Hide the ID when any version is hidden | All or nothing | No filter | The caller loses what it may read |
 
-**Choice:** (a). An ID whose every version is hidden answers like a missing one. Remote and virtual documents are filtered by
-the endpoint only (H-655 in [permissions.md](../../security/permissions.md)).
+**Choice:** (a). An ID whose every version is hidden answers like a missing one. Remote and virtual documents are filtered by the endpoint only.
 
 **Rationale:** a registration leaf and a search result are copies of the `.nuspec` the version's `.nupkg` carries. The
 development agent would revisit the remote and virtual classes with npm's (Q-NPM-82).
@@ -6912,8 +6890,8 @@ development agent would revisit the remote and virtual classes with npm's (Q-NPM
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: H-586 ([authorization.md](../authorization.md) Q-AUTHZ-256). A push was decided on the `.nupkg` and stored the
-generated `.nuspec`; a delete in mode delete was decided on the `.nupkg` and removed the `.nuspec` and the `.snupkg` too.
+Context: a push stores the `.nupkg` and the generated `.nuspec`; a delete in mode delete removes the `.nupkg`, the `.nuspec` and the `.snupkg`.
+The question is on which paths each is decided ([authorization.md](../authorization.md) Q-AUTHZ-256).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6970,7 +6948,7 @@ wiki as well, and check 15 holds it to that
 ### Q-NUGET-124 · The registration leaf, the .nuspec and a HEAD of the package are probes
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
-naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
+naming exactly one version without fetching it starts its download is the owner's (2026-11-19,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
 Context: of NuGet's requests the registration leaf of a version and the `.nuspec` name one version and fetch none of the `.nupkg`; a
@@ -7029,7 +7007,7 @@ was a `Download` route, which kit checks 16 and 17 hold to `Host.Serve`, a serve
 
 **Choice:** (a). The malware gate's own rule asks the gate on a `Download` route alone (R-MAL-013); `ItemStore.Check` asks it here as at
 Ansible Galaxy's version document (Q-SIG-241), a read of the package's bytes at a document. **Applied in the spec:** R-NUGET-024;
-[signatures.md](../signatures.md) Q-SIG-143 (revised for NuGet's embedded files); [usage-and-limits.md](../usage-and-limits.md) the NuGet
+[signatures.md](../signatures.md) Q-SIG-143; [usage-and-limits.md](../usage-and-limits.md) the NuGet
 table. Code: `embeddedIn` in [handlers_embedded.go](../../../internal/formats/nuget/handlers_embedded.go), the route kind in
 [routes.go](../../../internal/formats/nuget/routes.go), `classifyVersionFile` in [paths.go](../../../internal/formats/nuget/paths.go).
 Test: `TestR_NUGET_024_AnEmbeddedFileOfAPackageACheckHoldsBackIsNotServed`.
@@ -7062,7 +7040,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (a) The member `deprecation` of `nuget_version.metadata` (chosen) | No migration | The registration, the search and the view read the row they read anyway; a virtual repository's merge carries it in the entry's metadata; a remote's cached version takes the same member | The metadata is no longer only what the `.nuspec` says |
 | (b) A table of its own | Clean separation | — | One more join in every document; a migration |
 
-**Choice:** (a), as the plan of W-30 proposed. **Applied in the spec:** R-NUGET-036, R-NUGET-005 (the member).
+**Choice:** (a). **Applied in the spec:** R-NUGET-036, R-NUGET-005 (the member).
 
 ### Q-NUGET-141 · A remote reads a cached version's deprecation from the registration it fills
 
@@ -7145,11 +7123,9 @@ are not applied here, as for the README of the same page ([H-2230](../../securit
 
 ### Q-NUGET-158 · The file list is read from the central directory at ingestion, and by a job for a version stored before
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-**Revised on 2026-12-09** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
-pre-alpha keeps no data migration path ([CLAUDE.md](../../../CLAUDE.md)), so the job `nuget-contents` that read the file list of a version
-stored before the reader is removed with its entry in the task `describe`, its statements and its test; such a version shows none of the
-facts. The ingestion and a remote's fill read the list as before.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects. The ingestion
+and a remote's fill read the list; no job reads it for a stored version
+([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)).
 
 Context: R-NUGET-038, R-NUGET-039. The frameworks and what runs are facts of the archive's names; the ingestion opens the archive anyway.
 
@@ -7188,9 +7164,7 @@ Context: R-NUGET-038. A `.snupkg` is linked to its version (R-NUGET-020), so it 
 | (a) **Symbols** with the file's name and the sentence that no debugger reads them from Quader yet, from the version's files (chosen) | True today | No server change; the file is downloadable from the tab Files | A debugger's address only comes with R-NUGET-021 |
 | (b) "Symbols available" with the address `<feed>/symbols/` | nuget.org's promise | — | The address answers 501 today |
 
-**Choice:** (a). **Revisit** when R-NUGET-021 ships: the fact then names the address of Visual Studio's symbol location.
-
-Revisited on 2026-12-07, when R-NUGET-021 was built: the fact names the symbol server of the repository that holds the symbol package,
+**Choice:** (a). The fact names the symbol server of the repository that holds the symbol package,
 `<origin>/api/nuget/<projectKey>/<repoKey>/v3/symbols/`, the address taken from the file's content address and the page's origin;
 without a repository in that address it names the file alone. Code: `symbols` of
 [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts).
@@ -7654,8 +7628,7 @@ version without the symbol package the source holds, and a restore's replay may 
 
 ### Q-NUGET-193 · A version copied without its `.nuspec` gets it from its package in the copy's request or by a job
 
-Status: **Decided by the development agent** on 2026-12-14, revised on 2026-12-15 (the
-request extracts first) — selected from the options below; it stands until the owner objects. **Built.**
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. **Built.**
 
 Context: a remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
 [hooks.go](../../../internal/formats/nuget/hooks.go)), so a copy from a remote takes the `.nupkg` alone. A copy's transaction reads no
@@ -7809,7 +7782,7 @@ answered 404.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The view sends `hasIcon` and `licenseFile` by `rows.LinkedOf`, the registration's reading of the verdict, and `licenseFileNotServed` for a licence file the verdict says is outside; no verdict sends none (chosen)** | One reading of one stored fact for the protocol and the page; no read of the object store per view; the page's existing members keep their meaning, so the screen's offer changes in the format alone | A version stored before the verdict shows no icon and no licence file until the reindex re-reads it (H-1681's remainder) |
+| **(a) The view sends `hasIcon` and `licenseFile` by `rows.LinkedOf`, the registration's reading of the verdict, and `licenseFileNotServed` for a licence file the verdict says is outside; no verdict sends none (chosen)** | One reading of one stored fact for the protocol and the page; no read of the object store per view; the page's existing members keep their meaning, so the screen's offer changes in the format alone | A version stored before the verdict shows no icon and no licence file until the reindex re-reads it |
 | (b) The screen asks `…/icon` and `…/license` and hides what fails | No stored verdict needed | A request per view that answers 404, and the licence link still offered until it is followed |
 | (c) The view reads the files out of the stored package per view | Older versions keep their files | Up to two ranged reads of the object store per page view, beside the verdict the protocol already stored |
 
@@ -7905,10 +7878,9 @@ ID's words (`"contoso 00e3f8"`, no substring of `contoso.00e3f8`) and a field te
 `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. The substring of the ID and the similar words
 (Q-NUGET-180) are unchanged. **Applied in the spec:** R-NUGET-010. Code: `NuGetSearchCount`, `NuGetSearchPage` and `NuGetSearchScan` of
 [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Tests: `TestR_NUGET_010_IDTokensAndSubstringsMatch`
-(integration `nuget`). *Amended on 2026-12-16 by the development agent*
-([Q-NPM-124](npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)): the statements read `tsq` and `tsq_id` once
-per term with `prefix_tsquery`, which marks only the last part of a cut word as a prefix: `'00e3f8':*A` becomes
-`'00e3':A <-> 'f8':*A`, so `title:1e5x` no longer finds a title `1e55 xylophone`.
+(integration `nuget`). The statements read `tsq` and `tsq_id` once per term with `prefix_tsquery`, which marks only the last part of a cut word
+as a prefix ([Q-NPM-124](npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)): `'00e3f8':*A` becomes `'00e3':A <->
+'f8':*A`, so `title:1e5x` does not find a title `1e55 xylophone`.
 
 ### Q-NUGET-199 · The registration and the search link a licence file Quader does not serve at the version's page
 
@@ -8199,7 +8171,7 @@ service [V-doc].
 
 ### Q-NUGET-229 · The kind of a package is read from its tags and files; the galleries' own properties are not carried
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** for the kinds (R-NUGET-048); the v2 entry that carries none of the galleries' properties is NV2-1's.
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (R-NUGET-041, R-NUGET-048).
 
 Context: both PowerShell clients tag a module `PSModule` and a script `PSScript` when they pack it [V-run]; Chocolatey packages carry
 Chocolatey's `.nuspec` elements or its scripts below `tools/` [V-run, V-live]. The PowerShell Gallery adds properties it reads from a
@@ -8347,7 +8319,7 @@ within 32,768 leaves and its index lists at most 512 pages (Q-NUGET-83).
 **Choice:** (a). The page bound follows from the entry bound and the smallest page the galleries write. **Applied in the spec:**
 R-NUGET-045.
 
-*Amended on 2027-01-02 (Q-NUGET-81120):* the 32 MiB count what Quader keeps of the pages; the bytes an upstream sends are bounded at
+The 32 MiB count what Quader keeps of the pages (Q-NUGET-81120); the bytes an upstream sends are bounded at
 32 MiB a page and 256 MiB an ID. Through a virtual repository an ID past a bound is served from what the member holds, partial
 (Q-REPO-500).
 
@@ -8390,7 +8362,7 @@ Q-NUGET-222), so no status says whether it serves the ID.
 **Choice:** (a). The bound only has to hold one entry of the first page.
 **Applied in the spec:** R-NUGET-006, R-NUGET-045, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
 
-*Amended on 2027-01-02:* a page longer than the probe reads decides by the entries read whole: one of the ID says
+A page longer than the probe reads decides by the entries read whole: one of the ID says
 served; it never says not served. A page that came compressed and is cut stays undetermined.
 
 ### Q-NUGET-240 · A v2 search page asks the upstream at most 8 times
@@ -8605,8 +8577,7 @@ Status: **Decided by the development agent** on 2026-12-19; it stands until the 
 `TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds` (integration).
 
 Context: a v3 remote fetches a version's `.nuspec` from the upstream's flat container as an item of its own (Q-NUGET-54). A v2 upstream
-has no `.nuspec` resource: the remote answered `404` "A NuGet v2 upstream has no such resource" for every version, a cached one included
-(measured in the integration test before the change). The `.nuspec` is inside the `.nupkg`; the `.nuspec` request is a probe of the version
+has no `.nuspec` resource. The `.nuspec` is inside the `.nupkg`; the `.nuspec` request is a probe of the version
 (Q-NUGET-124), which fetches none of its content.
 
 | Option | For | Against |
@@ -8618,8 +8589,8 @@ has no `.nuspec` resource: the remote answered `404` "A NuGet v2 upstream has no
 **Choice:** (a). The read decides what a download of the `.nupkg` decides (the serve check, the malware gate, the vulnerability block, the
 signature gate) and the remote's delivery rules; its validator is the `.nupkg`'s SHA-256 with the suffix `.nuspec`, its type
 `application/xml`, and a successful answer is the probe it is on a v3 remote. NuGet's clients read the `.nupkg`, not the `.nuspec`, to
-restore, so a version not cached costs them nothing. A virtual repository's `.nuspec` resolves through its members as before: a v2
-remote member answers it 404. **Applied in the spec:** R-NUGET-015, R-NUGET-045.
+restore, so a version not cached costs them nothing. A virtual repository's `.nuspec` resolves through its members: a v2 remote member answers
+it 404, also for a cached version. **Applied in the spec:** R-NUGET-015, R-NUGET-045.
 
 ### Q-NUGET-257 · A v2 remote's screen renews every page of the feed the remote stores
 
@@ -8811,11 +8782,9 @@ package.
 
 Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** [reader.go](../../../internal/formats/nuget/remote/reader.go),
-[documents.go](../../../internal/formats/nuget/remote/documents.go). R-NUGET-015, R-ARCH-028. Closes SR-049.
-
-Context: a registration's pages and leaves were decoded whole and counted afterwards (Q-NUGET-83), a client's version list was not counted
-at all. 1 MB of empty entries allocated 48 MB as a page of leaves and 130 MB as an index of pages (measured), and a gzip-coded document of
-a few hundred KB can hold 128 MiB of them.
+[documents.go](../../../internal/formats/nuget/remote/documents.go). R-NUGET-015, R-ARCH-028. Context: 1 MB of empty entries takes 48 MB as a
+page of leaves and 130 MB as an index of pages when it is decoded whole (measured), and a gzip-coded document of a few hundred KB can hold 128
+MiB of them. A count after the decoding (Q-NUGET-83) bounds none of that.
 
 | Option | For | Against |
 |---|---|---|
@@ -9247,12 +9216,12 @@ the feed's requests would only meet again; a page past its period answers then, 
 caller's read, the exposure and the delivery rules are decided before the first request, so a version hidden from the caller is asked of
 nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
 
-*Amended on 2027-01-02:* where an exposure or the delivery rules narrow the ID's versions, a latest flag the
+Where an exposure or the delivery rules narrow the ID's versions, a latest flag the
 upstream states as false is decided over the feed, of the versions the request may see (R-NUGET-041). Such a question costs the feed
 beside the entry, and fails where the feed cannot be read; one about a version the upstream states as the latest by both flags costs the
 entry alone. Test: `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt` (unit).
 
-*Amended on 2027-01-02:* a version that no page of a feed held whole and within its period names is asked of the upstream
+A version that no page of a feed held whole and within its period names is asked of the upstream
 by its entry, since it may be published after the feed was read. The entry is kept for `cache.metadataTtlSeconds` and its `404` for
 `cache.notFoundTtlSeconds` (R-REPO-028), so a version nobody has costs one request a period, and the feed is not read again for it. Where the
 entry cannot be had (a rate limit, a failure, a caller who may not fill), the answer is the held feed's: no such version, or the one the
@@ -9415,7 +9384,7 @@ machines whose global packages folder holds the old bytes, use different content
 ### H-4725 · A restore forgets what no journal entry says of a NuGet version
 
 Stage: a restore with its replay (R-NUGET-033). Subject: every local NuGet repository; what was done after the backup and is in no entry
-(measured on 2026-12-22; listing and deprecation are repeated since 2026-12-27). **Live** at every restore:
+(measured on 2026-12-22). **Live** at every restore:
 
 | Done after the backup | After the restore | What brings it back |
 |---|---|---|
@@ -9429,7 +9398,7 @@ What makes it real: a debugger that asks for the symbols of such a build, or a b
 Stage: a Chocolatey package's install script on the client (R-NUGET-049, Q-NUGET-226). Subject: every package of a remote of
 Chocolatey's community repository whose `chocolateyInstall.ps1` downloads its software, which is most of them; 7zip.install 15.14
 downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Quader stores and serves the `.nupkg`; the installer the script fetches passes
-no Quader check (scanning, curation, egress rules), is not cached and is not seen. Live from NV2-4 on for every such package. Real when
+no Quader check (scanning, curation, egress rules), is not cached and is not seen. Live for every such package. Real when
 the vendor's site moves the file, is unreachable from the client's network, or serves something else: the install fails or installs
 what the vendor serves then, whatever Quader holds. A team that needs installs without the vendor packs the installer into its own
 package and publishes it to a local repository.
@@ -9439,7 +9408,7 @@ package and publishes it to a local repository.
 Stage: a remote of Chocolatey's community repository (R-NUGET-046). Subject: the installation's egress address, which every machine behind
 Quader shares. Chocolatey's documentation states about 20 package requests a minute per address, and about 100 installs an hour on average
 [V-live 2026-12-18]. **The preset's pace of 15 requests a minute** (R-NUGET-046) keeps the well-known repository and the NuGet remotes
-created on that host below the first figure together; the rest of the table is open. Live from NV2-6 on.
+created on that host below the first figure together; the rest of the table is open. Live.
 
 | What | Held by |
 |---|---|
@@ -9463,7 +9432,7 @@ right match.
 Stage: R-NUGET-052. Subject: the Chocolatey CLI on Windows (it runs install scripts there; on Linux it skips them and deploys the
 files [V-run]), PowerShellGet in Windows PowerShell 5.1, PSResourceGet's credential vault. No machine of this project runs Windows
 (R-NUGET-027's row Windows). Not known therefore: whether Windows PowerShell's .NET Framework sends other requests than PowerShell 7 on
-.NET 10, and how a script's download behaves behind Quader. Live from NV2-8 on.
+.NET 10, and how a script's download behaves behind Quader. Live.
 
 ### H-4475 · nuget.org's terms name Microsoft's own Offerings for Microsoft's products only
 

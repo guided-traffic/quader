@@ -1052,7 +1052,7 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built**: the tiers of the table, each case where it stands there; the e2e cases `TestR_MVN_026_MavenClients` and
 `TestR_MVN_026_MavenAndGradle` of [maven_test.go](../../../test/e2e/maven_test.go), run by the leg `e2e (maven)` and the nightly's
-`format-maven` ([e2e.md](../../developer/e2e.md)); the kit's `TestR_MVN_001_R_MVN_022_Conformance`; the integration tests
+`format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); the kit's `TestR_MVN_001_R_MVN_022_Conformance`; the integration tests
 `TestR_MVN_002_ALocalRepositoryOnOneInstallation` and those of `mavenremote` and `mavenvirtual`; the stub's
 `TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`. Measured on 2026-12-13: the format's unit tests 0.3 s (1.9 s with the race detector
 and coverage), the kit 0.08 s, `mavenlocal` about 5 s with its later cases at 1 to 1.5 s each, `mavenremote` 4.5 to 6.0 s, the e2e cases
