@@ -1272,7 +1272,7 @@ decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packa
 banner (Q-VSX-74), the title by the format's singular (Q-UI-2513 of [api-and-ui.md](../api-and-ui.md)); unit
 `TestR_VSX_025_ReadsTheAssetsTheManifestNames`, kit check 11, web unit `vsx-facts.spec.ts`, renders `package-vsx*`,
 `package-version-vsx*`, `new-vsx-remote`; the repository's wiki level decides who reads the readme, on the page and in the
-gallery (Q-VSX-73); PRE-MARK: **Pre-release** of Open VSX's flag in the lists, their filter, the latest version and the version's page
+gallery (Q-VSX-73); **Pre-release** of Open VSX's flag in the lists, their filter, the latest version and the version's page
 alike, by the stored flag (Q-VSX-114), integration `vsxremote`.
 
 - **New VS Code extension repository** (R-UI-067): the remote's plain path is the key, **Upstream URL** with `https://open-vsx.org/` in the
@@ -3530,7 +3530,7 @@ and updates are refused.
 Component: R-VSX-028. Subject: Open VSX 1.5.0's checks at a publish (secrets by gitleaks rules, similar names, namespace ownership,
 blocklists, malicious zips, the classes of `scanning/` [V-doc]). **Live**: a local's publish runs the untrusted reader, the
 identity's checks and, after the commit, the malware gate and OSV's records alone, so a `.vsix` with a leaked secret in it, or a name made
-to look like another's, is stored. ovsx's trusted publishing is served since VSX-TRUST (R-VSX-027).
+to look like another's, is stored. ovsx's trusted publishing is served (R-VSX-027).
 
 ### H-4684 · ovsx puts its token into the URL where it cannot read `api/version`
 

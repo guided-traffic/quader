@@ -80,9 +80,7 @@ ID's existence (used by the gone rule of R-REPO-029 and the shadowing probe of R
 request descriptors as in R-NUGET-015, where symbol files carry a routing name derived from the file
 name in the symbol key.
 
-The skeleton of the format (phase 4, WP3.1c) registers the class `local` alone; `virtual` joined with its
-adapter (WP3.2c, Q-NUGET-56) and `remote` joined with its adapter, each in the change that wrote the
-adapter (Q-NUGET-28), and the format enums of the management API follow the registry (Q-API-190). Two kinds of path meet in the format
+The format registers a class together with its adapter (Q-NUGET-28): `local`, `remote` and `virtual` (Q-NUGET-56). The format enums of the management API follow the registry (Q-API-190). Two kinds of path meet in the format
 and are never mixed: the *protocol path* a client requests below `/api/nuget/<projectKey>/<repoKey>/`
 (`v3/flatcontainer/acme.widgets/index.json`) and the *canonical path* of an item or a cache entry
 (`acme.widgets/index.json`, R-NUGET-005, R-NUGET-015). The routes match protocol paths; the descriptors
@@ -337,7 +335,7 @@ Package IDs:
   path a client sends; such a path is no resource (404) and asks nothing of the upstream, and a
   forwarded search result with such an ID is removed, because an upstream would lowercase it into
   another ID's while patterns, claims and pin rules compare the name character by character
-  (`id.ClientForm`; security audit of the fix wave). A client whose case table leaves such a
+  (`id.ClientForm`). A client whose case table leaves such a
   character unchanged cannot restore that legacy ID through Quader: the failure is closed, the
   direction Q-NUGET-3 accepts for a case-table difference. The declared ID MUST equal it once both
   are lowercased character by character with Unicode's simple lowercase mapping, as .NET's
@@ -3973,8 +3971,7 @@ Priority: **P2** · Covers: PKG-NUGET-038
 Status: **Built** (the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
 `rows.Metadata`, the scripts in the file list of [contents.go](../../../internal/formats/nuget/nupkg/contents.go), the view's members
 `packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; the version page's
-links, `chocolateyLinks` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts), and the note; NUGET-FOLLOW: the
-description as the README, `chocolateyView` of [view.go](../../../internal/formats/nuget/view.go)).
+links, `chocolateyLinks` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts), and the note; the description as the README, `chocolateyView` of [view.go](../../../internal/formats/nuget/view.go)).
 
 - The ingestion of R-NUGET-005 stores the `.nuspec`'s `owners` and Chocolatey's elements `packageSourceUrl`, `projectSourceUrl`,
   `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (an absolute `http` or `https` URL with a host, of at most 4 KiB each, another value
@@ -4550,8 +4547,7 @@ representations with different bytes, naming gzip explicitly
   ([section 13.1.2](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2)), so (c) keeps them at
   the cost of nothing a NuGet client uses.
 - (b) is correct but throws the 304s away at every upgrade and during every rollout.
-- Writing out the inputs of a virtual document's value fixes an ambiguity of the earlier text: a
-  value over the member fingerprint alone would have answered 304 after a push to a local member.
+- Writing out the inputs of a virtual document's value is needed: a value over the member fingerprint alone would answer 304 after a push to a local member.
   R-REPO-020's fingerprint covers permission filtering only, so the value takes it after the pin
   rules and claims of R-NUGET-017; otherwise a new claim, which removes a remote member's versions
   without any push, would have answered 304 with the old version list.
@@ -4705,19 +4701,19 @@ Migration `00017_nuget.sql` carries no `CREATE EXTENSION`.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-NUGET-005 let `PUT /files/<repoKey>/{lower_id}/{lower_version}/...nupkg` run the ingestion pipeline and answer 400 when path and declared identity differ. The file seam refuses a raw deploy into any repository whose format is not served at `/files/{key}/` before the body is read (Q-ARCH-223, `FilesSeam.RawDeploy`), and roadmap WP3.0h would have changed it: an admission of a deploy before the body, an inspection after the spool with the re-check of the declared name at the commit, and a veto of a delete of a derived item alone.
+Context: a `PUT /files/<repoKey>/{lower_id}/{lower_version}/...nupkg` could run the ingestion pipeline and answer 400 when path and declared identity differ. The file seam refuses a raw deploy into any repository whose format is not served at `/files/{key}/` before the body is read (Q-ARCH-223, `FilesSeam.RawDeploy`). The pipeline would need three things there: an admission of a deploy before the body, an inspection after the spool with the re-check of the declared name at the commit, and a veto of a delete of a derived item alone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A raw deploy answers 409 for every path; a raw delete of a derived file alone is refused by `OnItemsRemoved` (chosen) | Q-ARCH-223 stays as it is; the seam gets nothing | No contract addition at the freeze; one road in (push, upload, copy, move) for tombstone, ownership and shadowing rules; the generated files cannot be written by hand | `curl -T` of a `.nupkg` into `/files/` does not work; scripted uploads use the push, which MAY take a raw body (R-NUGET-006) |
-| (b) The seam runs the format's ingestion rules on the raw road (WP3.0h) | Admission before the body, inspection after the spool, re-check at the commit, a veto seam, `generated` items refuse raw writes | One more way in for scripts | Three additions to the frozen files seam for a second road to the same pipeline; every rule of R-NUGET-006 (tombstones, ownership, the shadowing check) must be right on two roads |
+| (b) The seam runs the format's ingestion rules on the raw road | Admission before the body, inspection after the spool, re-check at the commit, a veto seam, `generated` items refuse raw writes | One more way in for scripts | Three additions to the frozen files seam for a second road to the same pipeline; every rule of R-NUGET-006 (tombstones, ownership, the shadowing check) must be right on two roads |
 | (c) 409 for raw deploy now, the seam later | As (a), with (b) as an additive extension | Nothing is built twice | Same as (a); (b) stays available because a new seam is an optional interface (R-ARCH-025) |
 
 **Choice:** (a); (c) is how it is revisited. A raw delete of a `.nupkg` removes the version as a unit (`OnItemsRemoved`), and a raw delete of a derived file alone is a 409 from the same hook: an error of the hook rolls the removal back, so no veto seam is needed.
 
 **Rationale:** the push MAY take a raw `.nupkg` body (R-NUGET-006), so a script has a road; the files seam stays the generic layer's. The development agent would revisit it when a user needs `/files/` upload of NuGet packages (a seam as an optional interface, with the three additions above) or when a second format needs the admission before the body.
 
-**Applied in the spec:** R-NUGET-005 (the opening paragraph and the raw deploy bullet), R-NUGET-003 (the local rule), the immutability rule of R-NUGET-006. Code: none (the seam already behaves so); the test of the deviation is `TestR_STOR_007_RawDeployIntoAFormatRepositoryIsRefused`'s NuGet case, which belongs to the format's integration tests (roadmap WP3.4).
+**Applied in the spec:** R-NUGET-005 (the opening paragraph and the raw deploy bullet), R-NUGET-003 (the local rule), the immutability rule of R-NUGET-006. Code: none (the seam already behaves so); the test of the deviation is `TestR_STOR_007_RawDeployIntoAFormatRepositoryIsRefused`'s NuGet case, which belongs to the format's integration tests.
 
 ### Q-NUGET-16 · The forwarded-search cache is the engine's, sized by a proxy key
 
@@ -5076,7 +5072,7 @@ requirement). Elsewhere: [perf/README.md](../../../perf/README.md).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-NUGET-001 lists three classes. `formats.Validate` refuses a format that lists a class and returns no adapter for it, and conformance checks 4 (rewrite) and 5 (merge) run over the adapters a format has; a skip is refused once the adapter exists. The remote adapter (discovery document, fill inspection, search forwarding) and the virtual adapter (merge, the artifact prefix) are separate work packages (WP3.2a, WP3.2c).
+Context: R-NUGET-001 lists three classes. `formats.Validate` refuses a format that lists a class and returns no adapter for it, and conformance checks 4 (rewrite) and 5 (merge) run over the adapters a format has; a skip is refused once the adapter exists. The remote adapter (discovery document, fill inspection, search forwarding) and the virtual adapter (merge, the artifact prefix) are built separately.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5528,7 +5524,7 @@ Context: R-UI-049 and R-UI-019 want a guide for every class and every client the
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Write all three classes now; `Guide()` returns the sections of the registered classes (chosen) | `guideSections()` holds the text of every class; `Guide()` drops a class the descriptor does not list from a section's classes, and a section left without class | The text exists and is tested from the first day (the tests render all three classes); the remote and virtual class need no guide work when they land; check 8 passes | The remote and virtual text cannot be reached through the API until the class is registered |
-| (b) Write the text of a class with its adapter | The sections are added in WP3.2a and WP3.2c | Nothing unreachable in the code | Contradicts R-UI-019 for the phase in which the format ships its guide; the class text is written without the whole format around it |
+| (b) Write the text of a class with its adapter | The sections are added with each adapter | Nothing unreachable in the code | Contradicts R-UI-019 for the phase in which the format ships its guide; the class text is written without the whole format around it |
 | (c) Declare the classes in the descriptor now | The descriptor lists three classes | The guide is reachable for all | `formats.Validate` refuses a class without an adapter (Q-NUGET-28) |
 
 **Choice:** (a). The sections are `what` (one per class), `configure`, `authenticate`, `install`, `publish`, `maintain`, `lockfiles`, `endpoint` and `troubleshooting`; no `audit` section. `publish` and `maintain` are written for `dotnet` and `nuget` only, for the classes `local` and `virtual`. The troubleshooting table names the codes of the push (`nuget_version_exists`, `nuget_version_deleted`, `nuget_version_reserved`) with the status the specification gives them; the test accepts a code that the ingestion has not registered yet with that status and checks it like any other once it is.
@@ -5704,7 +5700,7 @@ Context: R-NUGET-019 says that without a deploy target a publish answers 405 `no
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-index` job per symbol package, and R-NUGET-020 placed the enqueue "from R-NUGET-021 on". The work package that ships the symbol push also registers the job kind, so the pushes of the MVP already leave jobs behind. The extraction of PDBs, their keys and the checksum belong to the symbol server (R-NUGET-021, P1), which does not exist yet. The job needs a defined effect until then.
+Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-index` job per symbol package, and the symbol push registers the job kind. The extraction of PDBs, their keys and the checksum belong to the symbol server (R-NUGET-021). The job needs a defined effect without it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5853,7 +5849,7 @@ same way (then (c) with the dispatcher's clean path), or if the symbol push of n
 **Applied in the spec:** R-NUGET-006 and R-NUGET-020 name the address `PUT <feed>/package`; both accept the trailing slash
 (sentence added to R-NUGET-006). Code: [match.go](../../../internal/formats/nuget/match.go),
 [routes.go](../../../internal/formats/nuget/routes.go). Tests: `TestR_NUGET_001_MatchResolvesEveryRoute` (the two cases with the
-slash), and `TestNuGetPush` in the e2e suite, which failed with the 404 before the change.
+slash), and `TestNuGetPush` in the e2e suite.
 
 
 ### Q-NUGET-67 · A remote member of a virtual repository is asked for the stored upstream bytes under the variants of the merged documents
@@ -6017,7 +6013,7 @@ Context: R-NUGET-010 matches a package by the row of its latest visible version 
 
 **Rationale:** the terms must be applied where the caller's reads are, and only the decision point knows those. Flags per version keep the matcher in one place, PostgreSQL, and the decision in another, the decision point. The development agent revisits this when profiling shows that the per-version scan dominates a replica (the scan would then become option (b) with keyset paging), or when autocomplete (R-NUGET-011) is built and needs the same scan.
 
-**Revisited** after the code review of the fix wave: the scan was read in batches of 500, each its own statement and transaction that ranked the whole repository again and paged by offset, so a request cost the batches times the versions and its batches saw different snapshots. The data port now reads `NuGetSearchScan` as one statement in one transaction and hands its rows over a batch at a time as they arrive (`Store.SearchScan`, the format's `Scanner`); a retried transaction starts the count over and gives the scan budget back what the abandoned attempt spent.
+**Revisited:** read in batches of 500, each its own statement and transaction that ranks the whole repository again and pages by offset, a scan costs the batches times the versions and its batches see different snapshots. The data port reads `NuGetSearchScan` as one statement in one transaction and hands its rows over a batch at a time as they arrive (`Store.SearchScan`, the format's `Scanner`); a retried transaction starts the count over and gives the scan budget back what the abandoned attempt spent.
 
 **Applied in the spec:** R-NUGET-010 (the field table, the matching paragraph, the implementation bullet), R-NUGET-034 (the search bullet and an acceptance criterion). Code: [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql) `NuGetSearchScan`, [search.go](../../../internal/formatdata/nuget/search.go) `searchScan`, [read.go](../../../internal/formats/nuget/rows/read.go) `SearchQuery.PerVersion`, `SearchHit.ListedMatch`, [handlers_search.go](../../../internal/formats/nuget/handlers_search.go) `searchRows`, the twin in [nugettest](../../../internal/formats/nuget/nugettest/store.go). Tests: `TestR_NUGET_034_SearchTermsMeetOnlyTheVersionsTheCallerMayRead`, `TestR_NUGET_034_TheScanDecidesOnTheFlagsOfTheReadableVersions`, and the integration test `TestR_NUGET_034_SearchTermsMeetOnlyExposedVersions`.
 
@@ -6092,7 +6088,7 @@ Context: R-NUGET-016 rewrites the addresses of a forwarded result as R-NUGET-015
 
 **Rationale:** the search, the cache-only search and the merge already speak one row shape, and carrying the forwarded members on the latest version is exactly where R-NUGET-018 wants the package-level fields to come from; a second renderer for the upstream's JSON would have to repeat every rule of R-NUGET-010 and R-NUGET-034 a second time. Dropping the metadata of a hidden latest version is the fail-closed reading of R-NUGET-034 ("only exposed IDs and versions"); fetching the readable version's metadata (c) would turn a search into a registration fill. The development agent revisits this when a client is seen to rely on a member that is dropped, or when the decision on upstream addresses in `deprecation` and `vulnerabilities` (Q-NUGET-85, which the search follows) changes what a remote's registration passes on.
 
-**Revisited** after the security audit of the fix wave: the upstream matches a query against every version, so a result kept for a caller who reads row by row could still answer whether a hidden version exists or what it says. Such a result is removed, with `totalHits` reduced, when a `version:` term names no readable version, and when the upstream's latest version is hidden and the query has another term (`matchedOnReadable`); a query without terms keeps it as above.
+**Revisited:** the upstream matches a query against every version, so a result kept for a caller who reads row by row could answer whether a hidden version exists or what it says. Such a result is removed, with `totalHits` reduced, when a `version:` term names no readable version, and when the upstream's latest version is hidden and the query has another term (`matchedOnReadable`); a query without terms keeps it as above.
 
 **Applied in the spec:** R-NUGET-016 (the first bullet). Code: [search_remote.go](../../../internal/formats/nuget/search_remote.go) `hit`, `readableOnly`, `matchedOnReadable`, [forwarded.go](../../../internal/formats/nuget/rows/forwarded.go), [document.go](../../../internal/formats/nuget/search/document.go) `Render`. Tests: `TestR_NUGET_016_AForwardedSearchIsRewrittenIntoTheRemoteAndKeepsTheUpstreamMembers`, `TestR_NUGET_034_AForwardedResultShowsOnlyTheVersionsTheCallerMayRead`, `TestR_NUGET_034_AForwardedResultMatchedOnAHiddenVersionIsRemoved`, `TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache` (`test/integration/nuget`).
 
@@ -6130,7 +6126,7 @@ Context: R-NUGET-016 asks `Resolver.KeepsAway` about each term of a query, after
 
 **Rationale:** the rule exists so that a query for a protected namespace does not leave the network; a rule that a stray `!` defeats protects only careful users. Splitting further at dots (c) would withhold queries for other organisations' packages that merely contain the word. The development agent revisits this if users report public results missing for queries with punctuation, or when an upstream is seen to tokenize at characters that are part of IDs.
 
-**Applied in the spec:** R-NUGET-016 (withheld queries; the upstream is sent the parsed terms the rule checked, and a query with a `version:` term that is no version is not forwarded, because Parse folds such a text to nothing the rule could ask about, found by the code review of the fix wave). Code: [search_remote.go](../../../internal/formats/nuget/search_remote.go) `withheldNames`, `forwardedQ`, `namesNoVersion`. Tests: `TestR_NUGET_016_TheWithheldRuleAsksAboutEveryNameAQueryCarries`, `TestR_NUGET_016_AWithheldQueryIsAnsweredFromTheCacheAndCounted`, `TestR_NUGET_016_TheUpstreamIsSentOnlyTheTermsTheWithheldRuleChecked`.
+**Applied in the spec:** R-NUGET-016 (withheld queries; the upstream is sent the parsed terms the rule checked, and a query with a `version:` term that is no version is not forwarded, because Parse folds such a text to nothing the rule could ask about). Code: [search_remote.go](../../../internal/formats/nuget/search_remote.go) `withheldNames`, `forwardedQ`, `namesNoVersion`. Tests: `TestR_NUGET_016_TheWithheldRuleAsksAboutEveryNameAQueryCarries`, `TestR_NUGET_016_AWithheldQueryIsAnsweredFromTheCacheAndCounted`, `TestR_NUGET_016_TheUpstreamIsSentOnlyTheTermsTheWithheldRuleChecked`.
 
 ### Q-NUGET-81 · A remote member of a virtual repository is searched by the code that searches a remote addressed directly
 
@@ -6172,7 +6168,7 @@ Context: Q-NUGET-67 hands the merge the bytes the remote stores. Those bytes are
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: nothing bounded how many pages an upstream's registration index may list. Each page it lists by address costs an upstream request, a stored document and possibly a URL-map row, and the rendering held the index and every page in memory, each up to `MaxDocumentBytes` inflated. One client request could make Quader fetch and store as many pages as the upstream lists, and a rendering that failed cached nothing, so each retry paid again (the security audit of 2026-11-02).
+Context: an upstream's registration index may list any number of pages. Each page it lists by address costs an upstream request, a stored document and possibly a URL-map row, and a rendering needs the index and every page, each up to `MaxDocumentBytes` inflated. Without a bound one client request makes Quader fetch and store as many pages as the upstream lists, and a rendering that fails caches nothing, so each retry pays again.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6180,7 +6176,7 @@ Context: nothing bounded how many pages an upstream's registration index may lis
 | (b) A cap on pages alone | 512 pages | Simple | Pages of tiny leaves still turn the byte bound into millions of rows |
 | (c) A setting per remote | `remote.limits.maxRegistrationPages` | An operator can raise it | A setting for a case no known feed has, and a new member of the repository document |
 
-**Choice:** (a). Over the page cap: 502 `nuget_invalid_upstream_document`, the previous stored index kept. Over the leaves: 502 `nuget_invalid_upstream_document`. Over the bytes: 502 `upstream_item_too_large`. The budget of a virtual merge is shared by its remote members. The leaf bound holds at the fill too (found by the security audit of the fix wave): a page of more than 32,768 leaves, and an index that inlines more than 32,768 over its pages, are refused when they are fetched, before a leaf is converted or a URL-map row written, so one fill writes at most that many rows. Page 513 and leaf 32,769 are refused before they are decoded ([Q-NUGET-263](#q-nuget-263--a-rendering-still-reads-128-mib-what-was-missing-are-the-counts)).
+**Choice:** (a). Over the page cap: 502 `nuget_invalid_upstream_document`, the previous stored index kept. Over the leaves: 502 `nuget_invalid_upstream_document`. Over the bytes: 502 `upstream_item_too_large`. The budget of a virtual merge is shared by its remote members. The leaf bound holds at the fill too: a page of more than 32,768 leaves, and an index that inlines more than 32,768 over its pages, are refused when they are fetched, before a leaf is converted or a URL-map row written, so one fill writes at most that many rows. Page 513 and leaf 32,769 are refused before they are decoded ([Q-NUGET-263](#q-nuget-263--a-rendering-still-reads-128-mib-what-was-missing-are-the-counts)).
 
 **Rationale:** nuget.org pages hold 64 leaves, so 512 pages are 32,768 versions; the caps are far above the IDs the development agent knows of (not checked against nuget.org's largest ID), and they turn "as many as the upstream says" into a constant. The development agent revisits the caps when an upstream ID needs more.
 
@@ -8436,7 +8432,7 @@ finds nothing there (R-NUGET-050).
 
 ### Q-NUGET-251 · A NuGet lookup reads what the three galleries offer to copy, on every remote
 
-Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `ReadLookup` of
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:** `ReadLookup` of
 [catalogue_read.go](../../../internal/formats/nuget/catalogue_read.go) ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)). Test: `TestR_CUR_029_ANuGetLookupReadsWhatTheGalleriesPagesOfferToCopy`
 (unit).
 
@@ -8460,7 +8456,7 @@ validation_failed` at `/name` with the sentence that names the forms. **Applied 
 
 ### Q-NUGET-252 · A lookup on a v2 upstream reads every page of the ID's feed
 
-Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `v2Package` and
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:** `v2Package` and
 `v2CataloguePages` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go) ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)). Test:
 `TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed` (unit), kit check 22's case of the PowerShell Gallery.
 
@@ -8482,7 +8478,7 @@ later pages the remote holds from its store.
 
 ### Q-NUGET-253 · A v2 upstream is searched through its Search() for the newest version of each package
 
-Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `v2Search` and
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:** `v2Search` and
 `v2CatalogueCaps` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go); `targetFramework=''` by `odata.Query.Encode` ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)).
 Test: `TestR_NUGET_035_ASearchOfAV2UpstreamAsksItsSearchForTheNewestVersionOfEachPackage` (unit), kit check 22.
 
@@ -8503,7 +8499,7 @@ Chocolatey reads no `tags:`; levels are none; sizes are `known` from `d:PackageS
 
 ### Q-NUGET-254 · A Chocolatey package's description is Markdown and shows as its README
 
-Status: **Decided by the development agent** on 2026-12-19 (NUGET-FOLLOW); it stands until the owner objects. **Built:** `chocolateyLine`
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:** `chocolateyLine`
 and `firstParagraph` of [description.go](../../../internal/formats/nuget/description.go), `chocolateyView` and the summaries'
 `summary` of [view.go](../../../internal/formats/nuget/view.go), `v2Readme` of
 [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go)
@@ -8533,7 +8529,7 @@ indented code). A reader without the README sees the line alone, as with every R
 
 ### Q-NUGET-255 · A lookup on a v2 upstream reads the later pages the remote holds from its store
 
-Status: **Decided by the development agent** on 2026-12-19 (NUGET-FOLLOW); it stands until the owner objects. **Built:**
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:**
 `v2CataloguePages` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go), `discover.Holding` and `discover.Held` of
 [discover.go](../../../internal/mirror/discover/discover.go), `Held` of the lent upstream
 ([catalogue_upstream.go](../../../internal/formathost/catalogue_upstream.go),
@@ -8695,7 +8691,7 @@ None gives a number to bytes the source did not serve under it, and none does wh
 
 The replay's own deletions record `package.deleted` with the restore as their actor and without a journal entry: the journal holds the
 source's, and a replay does not feed the journal from the journal
-([Q-AUTHZ-234](../authorization.md#q-authz-234--a-formats-replay-names-the-entry-it-applied-on-what-it-writes-and-takes-no-actor-it-cannot-verify)). Measured before the change: they named an anonymous actor and shipped a second entry.
+([Q-AUTHZ-234](../authorization.md#q-authz-234--a-formats-replay-names-the-entry-it-applied-on-what-it-writes-and-takes-no-actor-it-cannot-verify)).
 **No version loses a blob:** after the replay of the 69 sequences the trash can was emptied and a full collection run without grace; it
 took 31 of 249 blobs, and all 69 answered as before it.
 

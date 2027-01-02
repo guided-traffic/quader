@@ -2874,7 +2874,7 @@ would need `..`, which R-RPM-016 refuses in an upstream's `primary` and clients 
 | Option | For | Against |
 |---|---|---|
 | (a) `<root>/members/<member tag>/<href>`, the `href` `members/<member tag>/<href>` (chosen; the tag is `formats.MemberTag`, [Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | A relative `href` every client resolves; the root stays in the path the client already uses; the element's other bytes stay the member's | A file below a folder `members/<16 hex digits>/` is a member path and no package path, so a local cannot hold one there; every other `members/` folder is a folder like any |
-| (b) The spec's path at the top, with an absolute `href` or an `xml:base` | Matches the earlier text | The merged `primary` would carry the host the build guessed, not the one each client uses; a Bastion and a second host name would break it |
+| (b) The spec's path at the top, with an absolute `href` or an `xml:base` | The member is the first step of the path | The merged `primary` would carry the host the build guessed, not the one each client uses; a Bastion and a second host name would break it |
 | (c) An `xml:base` of each member's own URL | No member route | It sends clients past the virtual: its patterns, claims and gate would not apply |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-014, R-RPM-019.

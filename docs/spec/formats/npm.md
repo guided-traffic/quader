@@ -1325,7 +1325,7 @@ the role `packages` answering the route below a registry URL (`servesExchangeBel
 [surface.go](../../../internal/httpserver/surface.go)); where they are served is
 [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository), the answers while it is switched
 off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it). The handler calls the format contract's
-`formats.TrustedPublishing` since VSX-TRUST, which ovsx's exchange shares ([vsx.md](vsx.md) R-VSX-027).
+`formats.TrustedPublishing`, which ovsx's exchange shares ([vsx.md](vsx.md) R-VSX-027).
 
 ```mermaid
 sequenceDiagram
@@ -4763,9 +4763,7 @@ tell where their bytes go.
 
 **Choice:** (a). A scenario a client cannot run is `not applicable`, with the reason in the log line, in the
 report (`.out/e2e/npm-<run>.json`) and in [e2e.md](../../developer/e2e.md#the-matrix-and-what-is-not-applicable); no scenario is skipped
-for any other reason. While the remote and virtual classes and the exposure adapter did not exist, a scenario
-that needed them failed as pending unless an environment switch reported it as such; the switch and its probes
-were removed when WP2.5 and WP2.9 merged.
+for any other reason.
 
 **Rationale:** The matrix is only a gate when a client that cannot run a scenario says so, and nothing else
 goes missing quietly. The development agent would revisit (a) if the kind network makes the forwarder the
@@ -5427,8 +5425,7 @@ keep the repository's read timeout.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the exchange client of Q-NPM-77 has no overall timeout and no stall bound, so `Engine.Exchange` depended on the caller's deadline. The audit forward sets one
-(`npm.audit.timeout`), but a future caller might not (code review of 2026-11-06).
+Context: the exchange client of Q-NPM-77 has no overall timeout and no stall bound, so `Engine.Exchange` depends on the caller's deadline. The audit forward sets one (`npm.audit.timeout`), but a future caller might not.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5993,9 +5990,8 @@ dispatcher refuses the path as a family it does not serve. The read-only mode's 
 **Rationale:** the exchange is an identity operation bound to a package, not to a repository; (a) does not reach the role the
 owner put it in, and (b) costs `api` areas it otherwise never needs. **Applied in the spec:** R-NPM-022, the endpoint map.
 Code: `registerTrustedPublishing` in `internal/app/wire_trusted_publishing.go`, `ExchangeHandler` in
-`internal/formats/npm/trusted_publishing.go`. The interface it calls was npm's until VSX-TRUST lifted it into the format contract as
-`formats.TrustedPublishing`, which ovsx's exchange below a VS Code extension repository calls too
-([architecture.md](../architecture.md) Q-ARCH-1502, [vsx.md](vsx.md) Q-VSX-105); npm's routes and answers did not change.
+`internal/formats/npm/trusted_publishing.go`. The interface it calls is the format contract's `formats.TrustedPublishing`, which ovsx's exchange below a VS Code extension repository calls too
+([architecture.md](../architecture.md) Q-ARCH-1502, [vsx.md](vsx.md) Q-VSX-105).
 
 ### Q-NPM-109 · Switched off, each route answers as a path without it
 
@@ -6620,7 +6616,7 @@ used packages and are no random draw.
 | Rule | Refused | Versions |
 |---|---|---|
 | `package.json` is no JSON | 35 | 12 of `seq`, 10 of `optimist`, 4 of `sinon`, 4 of `uglify-js`, `jasmine-node` 1.0.1, `dot` 0.1.0, `formidable` 0.9.9, `restler` 0.2.0, `wrench` 0.1.0 |
-| Expands by more than 100:1 | 28, since Q-NPM-3460 4 | 4 of `mongodb`; until then 16 of `jsdom`, 7 of `fast-csv` and `forever` 0.9.0 as well |
+| Expands by more than 100:1 | 4 by the rule of Q-NPM-3460 | 4 of `mongodb`; by a ratio per entry 28, with 16 of `jsdom`, 7 of `fast-csv` and `forever` 0.9.0 |
 | A first component `.` | 7 | `log4js` 0.2.0, 0.2.2 to 0.2.6, 0.3.0 |
 | A symbolic link with an absolute target | 4 | `microtime` 0.1.0, 0.1.1, 0.1.3, 0.1.3-1 |
 | A backslash or a control character in a name | 3 | `zombie` 2.0.0-alpha1, `racer` 0.0.12, `xmldom` 0.1.0 |
@@ -6817,8 +6813,7 @@ the unpacked size, so the ratio bounds hold by themselves; every other bound and
 Run on a development instance on 2026-12-26 with npm 11.21.3 [V-run], a made-up package of each shape: published, served byte for byte by the
 local repository and through a remote of it, copied out of that remote, and installed from the served file.
 
-Read on 2026-12-26 with the default limits, the four real tarballs of the public registry [V-live]: the reader before this decision refused
-each, the reader after it takes each, and the name and version of its `package.json` are the published ones. Both of `jasmine-node` name one
+Read on 2026-12-26 with the default limits, the four real tarballs of the public registry [V-live]: a reader without this decision refuses each, Quader's takes each, and the name and version of its `package.json` are the published ones. Both of `jasmine-node` name one
 folder twice, and six files twice with equal copies (Q-NPM-141); both of `@types` are plain tars with the `ustar` magic. A plain tar without
 the magic stays refused.
 

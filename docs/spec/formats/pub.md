@@ -900,8 +900,7 @@ Status: **Built** (the adapter of [vulnerability.go](../../../internal/formats/p
 the extractor `Dependencies` of [formatdata/pub/facts.go](../../../internal/formatdata/pub/facts.go) over the facts of
 [pubspec/facts.go](../../../internal/formats/pub/pubspec/facts.go), `VersionLine` of [cleanup.go](../../../internal/formats/pub/cleanup.go),
 the view data of [view.go](../../../internal/formats/pub/view.go), the quota's `403` of [errors.go](../../../internal/formats/pub/errors.go)
-(Q-PUB-47); unit `TestR_PUB_021_*` and the kit's lines and ranges, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; PUB-FOLD:
-the dependencies and the search of a copy and of a remote's archive Quader does not read, the render `cleanup-editor-pub`).
+(Q-PUB-47); unit `TestR_PUB_021_*` and the kit's lines and ranges, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; the dependencies and the search of a copy and of a remote's archive Quader does not read, the render `cleanup-editor-pub`).
 
 - **Advisories** from OSV's ecosystem `Pub` [V-live]: `Pub` joins `vulnerabilityEcosystems()` and `pub` the default of `public_upstreams`
   with `pub.dev` and `pub.dartlang.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]); records are matched by

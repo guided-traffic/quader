@@ -827,9 +827,7 @@ Priority: **P2** · Covers: PKG-APK-007
 Built: [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
-`packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
-may not fill it: until then the merge asked the member's cache for them as artifacts, which the engine keeps as documents, so such a
-caller got nothing of the member (Q-APK-49).
+`packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`). A caller who may not fill a remote member reads its stored indexes, which the engine keeps as documents (Q-APK-49).
 
 ```mermaid
 flowchart LR
@@ -1757,8 +1755,7 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 
 **Choice:** (a). **Applied in the spec:** R-APK-007. The letters of a list, `D:`, `p:` and
 `i:`, may stand on several lines, which are one list. Alpine's v3.25 `community/x86_64` splits a list of more than 32 KiB that way (`p:` of
-`ocaml-compiler-libs` on two lines, of `rocq` on three), and apk 3.0.12 lists all 532 and 1,184 provides of the two [V-docker]. Until then a
-remote refused that whole index.
+`ocaml-compiler-libs` on two lines, of `rocq` on three), and apk 3.0.12 lists all 532 and 1,184 provides of the two [V-docker].
 
 ### Q-APK-25 · A package's row reaches its repository through its item
 

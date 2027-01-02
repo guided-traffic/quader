@@ -692,7 +692,7 @@ Status: **Built**: the creation form's token and largest file ([upstream-setting
 `include=refs` and `include=declaredSize` of the version list; the model page ([model-commit.ts](../../../web/src/app/views/packages/model-commit.ts))
 and the commit's files ([model-files.ts](../../../web/src/app/views/packages/model-files.ts)); the read of a model's background downloads
 ([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)), which asks only the remotes among the repositories that
-hold the model, found once by the list of repositories (web unit `model-downloads.spec.ts`). The naming of a commit (UI-HASH): the ref and the date
+hold the model, found once by the list of repositories (web unit `model-downloads.spec.ts`). The naming of a commit: the ref and the date
 recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hooks.go) `OnCommit`, `origin` of screens.go, Q-HF-42), the
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
 [hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
@@ -2761,7 +2761,7 @@ would add nothing but the refusal. **Applied in the spec:** R-HF-007; R-REPO-041
 
 ### Q-HF-42 · The ref a commit was stored through and its date are recorded on its version
 
-Status: **Decided by the development agent on 2026-12-11**, building UI-HASH.
+Status: **Decided by the development agent on 2026-12-11**.
 
 A commit is named by its refs, and by the ref it was known under once none names it ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail));
 the stored model info of a branch is replaced when the branch moves, so the old commit's ref and date are gone from the documents.
@@ -2831,10 +2831,9 @@ request is anonymous and a private repository answers 401; the guide says why `H
 
 ### Q-HF-53 · A model's latest commit is the one its default branch names
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11**; it stands until the owner objects.
 
-The lists, the model's page and its Latest named the highest hash the latest commit: a commit no ref names any more
-("formerly preview") could be the model's Latest. The Hub's model info resolves the default branch and names no other, and the Hub's default
+By the highest hash a commit no ref names any more ("formerly preview") could be the model's Latest in the lists and on its page. The Hub's model info resolves the default branch and names no other, and the Hub's default
 branch is `main`.
 
 | Option | For | Against |
@@ -2848,7 +2847,7 @@ repository the order chose (ADR-370). **Applied in the spec:** R-HF-014; [api-an
 
 ### Q-HF-54 · A stored document's content is kept in the replica's cache by its blob
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11**; it stands until the owner objects.
 
 The summary of a page of models and the question of their latest commits (Q-HF-53) read the same model infos and refs; each read of a
 document's content is a read of its blob (one statement and the object store), two per model and question.
@@ -2860,16 +2859,14 @@ document's content is a read of its blob (one statement and the object store), t
 | (c) Read twice | Nothing to build | Two blob reads per model on every page |
 
 **Choice:** (a). Measured once on a page of 50 models with two stored commits each (the integration stack, 2026-12-11, 60 reads, two
-rounds, a shared machine): 160 statements and a median of 0.55 s per read before HF-LATEST, 63 statements and 0.13 s after
-(`HuggingFaceLatestFacts` and `PackageViewVersions` added, the 100 blob reads gone once the documents are kept; the summary's 50
+rounds, a shared machine): 160 statements and a median of 0.55 s per read by (c), 63 statements and 0.13 s by (a) (with `HuggingFaceLatestFacts` and `PackageViewVersions`, and without the 100 blob reads once the documents are kept; the summary's 50
 `HuggingFaceStoredDocuments` stay). **Applied in the spec:** R-HF-014, the data port's row of the format's parts.
 
 ### Q-HF-55 · A model's commits are listed newest first by their date, never by their hash
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-SORT; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11**; it stands until the owner objects.
 
-The server's order of a model's versions is the hashes' (the format's `SortKey`), and the lists showed it: the model page opened on
-"Commit ↓", a repository's content on the ten highest hashes, so a commit no ref names ("formerly preview") could stand above `main`'s and
+The server's order of a model's versions is the hashes' (the format's `SortKey`). In a list ordered so a commit no ref names ("formerly preview") could stand above `main`'s and
 the newest commit could be cut from the ten. A hash orders nothing a person knows (R-UI-283).
 
 | Option | For | Against |
@@ -2886,7 +2883,7 @@ R-UI-110, R-UI-052, R-UI-283.
 
 ### Q-HF-56 · A model's page reads its card from the package's latest commit
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-SORT; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11**; it stands until the owner objects.
 
 The page found the commit `main` names in its list of commits ([Q-HF-48](#q-hf-48--a-models-page-shows-the-card-of-the-commit-main-names)),
 so the card waited for the list, and the page worked out a second time what the server's Latest already says (Q-HF-53).

@@ -774,7 +774,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-017
 
 Status: **Built** (`BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
-[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`;
+[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); `heldToLine` on `CommitEvent.Verified`;
 the version of a `.gem` Quader does not read; unit
 `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
 `TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, integration

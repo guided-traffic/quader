@@ -301,7 +301,7 @@ for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/compo
 `dist`, its token (`tokenOf` of [dist.go](../../../internal/formats/composer/dist.go)) and the address of a dev version (Q-COMPOSER-36),
 unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; a virtual's `dist`, the
 member's address on the virtual's, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`;
-COMPOSER-SAMEADDR: the version's segment, `versionSegment` of [dist.go](../../../internal/formats/composer/dist.go), Q-COMPOSER-55).
+the version's segment, `versionSegment` of [dist.go](../../../internal/formats/composer/dist.go), Q-COMPOSER-55).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -653,8 +653,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
 Status: **Built** (`BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
-[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`;
-COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); what the fill
+[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); `namesHeld` on `CommitEvent.Verified`;
+an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); what the fill
 reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_fill.go); a lost archive, `distVersion` of
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_REPO_025_ALostArchiveIsFetchedAgain`; unit
 `TestR_COMPOSER_016_*`, the kit's checks 28 and 39, integration `composerremote` with the stub's archives behind a `302` to a second host).
@@ -744,7 +744,7 @@ Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
 Status: **Built** (the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
 switched-off repositories of the project `upstream` (R-REPO-066); the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`; the lookup
-and `VersionProbe` (Q-COMPOSER-37); COMPOSER-READ: the reading of what Packagist and Drupal.org offer to copy (Q-COMPOSER-38),
+and `VersionProbe` (Q-COMPOSER-37); the reading of what Packagist and Drupal.org offer to copy (Q-COMPOSER-38),
 [catalogue_read.go](../../../internal/formats/composer/catalogue_read.go), unit
 `TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`; the search, the versions as Packagist shows them, the
 hint and the facts of the connection test, the shadowing check, the mirror: [catalogue.go](../../../internal/formats/composer/catalogue.go),
@@ -1055,7 +1055,7 @@ package's banner and its acts in Composer's word, [package-version.ts](../../../
 [deprecation-dialog.ts](../../../web/src/app/features/packages/deprecation-dialog.ts); web unit `composer-archive.spec.ts`,
 `composer-upload-dialog.spec.ts`, the Composer cases of `package-version.spec.ts` and `deprecation-dialog.spec.ts`; renders
 `new-composer-local`, `repository-composer-upload`, `package-version-composer-abandoned`; no render shows a dev version, which a local
-never holds and the renders' remote never fetches. UI-FOLLOW: the lists' mark in Composer's word, `deprecatedWord` of
+never holds and the renders' remote never fetches. The lists' mark in Composer's word, `deprecatedWord` of
 [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts); web unit `R-COMPOSER-025 …` of `deprecation-mark.spec.ts` and
 `package-list.spec.ts`. The view data, [view.go](../../../internal/formats/composer/view.go), the README read out
 of the archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go)) once, at the upload and

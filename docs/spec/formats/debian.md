@@ -87,7 +87,7 @@ Not verified, and to be proven by the package that builds the mechanism:
   about 70 s on `gpgv`, R-DEB-010) are derived from the verified limits above, not measured;
 - which suites of `deb.debian.org` publish pdiffs, and how APT treats a pdiff it cannot fetch (R-DEB-023);
 - whether APT follows a redirect of `/./` (the flat root is served without one, Q-DEB-39);
-- the speed of the xz writer on a merged index of 50 MB (WP8's bound test runs with `compression: ["xz"]`).
+- the speed of the xz writer on a merged index of 50 MB by itself (the test of the delay bound in `make test-performance` runs with `compression: ["xz"]`).
 
 </details>
 
@@ -282,7 +282,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 413 | `deb_control_too_large` | control data past a bound of R-DEB-007 ([Q-DEB-73920](#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own)) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
 | 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
-| 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
+| 501 | `deb_not_implemented` | a route without a registered handler |
 | 502 | `deb_upstream_signature_invalid`, `deb_release_invalid`, `deb_index_mismatch`, `upstream_integrity_mismatch`, `upstream_digest_missing` | R-DEB-019 to R-DEB-022 |
 | 503 | `shadow_check_unavailable` | a first upload whose shadowing check is undetermined (R-DEB-023, R-REPO-048) |
 | 503 | `unavailable` | a remote's address changed while its release was fetched from the one before (R-DEB-019); `Retry-After: 1` |
@@ -1745,8 +1745,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   repository without a client request (Q-DEB-21). The task enqueues and deletes nothing itself (Q-DEB-33).
 - **Remote members during a build.** Their release documents and index files go through the remote engine as background requests:
   `discover.Upstream.Document` for release documents and `discover.Upstream.Artifact` for by-hash index files, from an `Upstream`
-  that the host builds for one job run of one remote repository outside a mirror pass (`BackgroundUpstream`, declared by WP0,
-  Q-REPO-272), with the background share of R-REPO-055 and the throttling of R-REPO-054. A stored copy is used while fresh and
+  that the host builds for one job run of one remote repository outside a mirror pass (`BackgroundUpstream`, Q-REPO-272), with the background share of R-REPO-055 and the throttling of R-REPO-054. A stored copy is used while fresh and
   revalidated when expired, under the rules of R-DEB-025. A member that fails transiently contributes its stored copy; a member
   without one makes the build publish nothing and keep the previous generation (`state: failed`, reason
   `member_unavailable: <member>`), because a signed index without that member's packages would remove them from every client. A
@@ -2069,7 +2068,7 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   `deb_binaries` (R-DEB-037). The row goes with the file's row of `deb_binaries` (removal, purge, the deletion of the repository).
 - **Files stored before.** The task `describe` (R-DEB-037) also queues `deb-contents` for every package of a local or remote
   Debian repository that holds a live file without a row of the current reader: a starting worker queues the task while such a file
-  exists, so a store upgraded to this reader is read within its first runs, without an upstream request; until then the version shows
+  exists, so a store is read within the first runs of a new reader, without an upstream request; until then the version shows
   its relations, long description and facts (they come from the control paragraph, R-DEB-038) and its contents are `pending`. A change
   of what the reader keeps raises its version (`deb_contents.reader`), and the task reads every file again; the version is 2 since the
   maintainer scripts are read (R-DEB-3980).
@@ -3170,7 +3169,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `github.com/ProtonMail/go-crypto` for OpenPGP (v1.5.2 at the review, which requires `github.com/cloudflare/circl` v1.6.3) and `github.com/ulikunitz/xz` (v0.5.17) for xz, each pinned once in `go.mod`; the `ar` reader written in `internal/formats/untrusted`; zstd from the pinned `klauspost/compress` (chosen) | Maintained pure-Go libraries behind a leaf package | Cleartext and detached signatures, armor, EdDSALegacy keys and verification of untrusted signatures from a maintained implementation; xz read (control archives, upstream indexes) and write (`Packages.xz`) from one module; the OpenPGP and xz modules are BSD-licensed and `circl` v1.6.3 BSD-3-Clause (verified) | Three new modules; `ulikunitz/xz` has one maintainer and a past denial-of-service advisory (CVE-2021-29482), so it is only ever read through the bounded readers of R-DEB-034; the xz writer's speed on large indexes is not measured (WP8's bound test) |
+| (a) `github.com/ProtonMail/go-crypto` for OpenPGP (v1.5.2 at the review, which requires `github.com/cloudflare/circl` v1.6.3) and `github.com/ulikunitz/xz` (v0.5.17) for xz, each pinned once in `go.mod`; the `ar` reader written in `internal/formats/untrusted`; zstd from the pinned `klauspost/compress` (chosen) | Maintained pure-Go libraries behind a leaf package | Cleartext and detached signatures, armor, EdDSALegacy keys and verification of untrusted signatures from a maintained implementation; xz read (control archives, upstream indexes) and write (`Packages.xz`) from one module; the OpenPGP and xz modules are BSD-licensed and `circl` v1.6.3 BSD-3-Clause (verified) | Three new modules; `ulikunitz/xz` has one maintainer and a past denial-of-service advisory (CVE-2021-29482), so it is only ever read through the bounded readers of R-DEB-034; the xz writer's speed on large indexes is measured only within the delay bound (`make test-performance`) |
 | (b) `golang.org/x/crypto/openpgp` | Already a dependency's sibling | No new module | Frozen and deprecated upstream; no EdDSA |
 | (c) OpenPGP packets written by hand | No module | Signing is small | Verifying upstream signatures parses untrusted packets: a parser of its own to secure |
 | (d) `gpg` or `sqv` as a subprocess | The verifiers clients use | Same code as clients | A binary in the image, a keyring on disk and a process per signature |
@@ -3181,7 +3180,7 @@ allocates the dictionary a block declares, so Quader parses the container and ha
 ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)).
 
 **Rationale:** parsing untrusted OpenPGP is a job for a maintained library. The development agent would revisit the choice if a
-module stops being maintained, and the xz writer if WP8's bound test misses with it.
+module stops being maintained, and the xz writer if the test of the delay bound misses with it.
 
 **Applied in the spec:** R-DEB-007, R-DEB-016, R-DEB-020, R-DEB-034; Q-ARCH-382, Q-ARCH-383.
 
@@ -3281,8 +3280,7 @@ after the first owner installation reports upstream load.
 
 ### Q-DEB-30 · Release dates and signature times trail the database clock by a minute, key creation times by an hour
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08, which showed that the first rule (Date = the database clock) breaks Debian 13 clients.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. A Date that is the database clock breaks Debian 13 clients.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3302,8 +3300,7 @@ clocks more than a minute behind become a support case.
 
 ### Q-DEB-31 · A key the replay finds retired or replaced is withheld, never erased; promotions are journaled
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3320,8 +3317,7 @@ matters. The development agent would revisit an automatic confirmation if withhe
 
 ### Q-DEB-32 · A virtual repository merges only verified, unexpired, not rolled-back member releases, and carries their earliest Valid-Until
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3339,8 +3335,7 @@ makes virtual builds fail more often than the upstream itself.
 
 ### Q-DEB-33 · Retention and housekeeping run only inside the repository's index job
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3397,8 +3392,7 @@ tolerance if a real upstream's clock drifts beyond it.
 
 ### Q-DEB-36 · A remote's rows follow its release, not its clients' fetches
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3437,8 +3431,7 @@ the 503 window before a virtual repository's first build shows up in practice.
 
 ### Q-DEB-38 · A virtual merge streams in member order
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08, which found the global order of the first version incompatible with streaming.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. A global order is incompatible with streaming.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3455,8 +3448,7 @@ a tool that reads Quader's indexes needs sorted input.
 
 ### Q-DEB-39 · The flat root `./` reaches the format without a redirect
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3474,8 +3466,7 @@ proves costly and APT is shown to follow the redirect.
 
 ### Q-DEB-40 · A key's binding self-signature carries the key's creation time, and signatures wait for its earliest binding
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the second review of 2026-11-08, which verified that `sqv` refuses a data signature older than every binding self-signature
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. `sqv` refuses a data signature older than every binding self-signature
 of its key, even when the key's creation time is older; `gpgv` accepts it.
 
 | Option | What it means | For | Against |
@@ -3484,7 +3475,7 @@ of its key, even when the key's creation time is older; `gpgv` accepts it.
 | (b) Generate as before, self-signature at "now" | The module's default | No change | Signatures at now − 60 s predate the self-signature: `sqv` refuses them, and step 1 of a rotation breaks for "new key only" clients |
 | (c) Refuse imports whose self-signature is younger than the key | Strict | No wait | Refuses the common case of a key whose expiry the operator just removed |
 
-**Choice:** (a). WP2's unit test asserts that a generated key's self-signature time equals its creation time; the e2e rotation row
+**Choice:** (a). The unit test asserts that a generated key's self-signature time equals its creation time; the e2e rotation row
 on Debian 13 runs once more with an imported key whose only self-signature is fresh.
 
 **Rationale:** `sqv` evaluates the key's binding at the data signature's time, so Quader must not sign before the binding exists.
@@ -3495,8 +3486,7 @@ The development agent would revisit the wait if imports with fresh self-signatur
 
 ### Q-DEB-41 · A suite of the virtual repository's scope that the remote never fetched leaves the shadowing check undetermined
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the second review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3537,8 +3527,7 @@ With [Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-ro
 
 ### Q-DEB-42 · After a key change, releases are re-verified from their bytes or fetched without validators; a verified release sets a floor
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the second review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3555,8 +3544,7 @@ a key change. The development agent would revisit the fail-closed case if operat
 
 ### Q-DEB-43 · A virtual repository's record of a member's release Date is dropped when the member's upstream changes or it leaves
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the second review of 2026-11-08.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3885,7 +3873,7 @@ between two events inside the database's clock and needs neither a cluster nor a
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) An integration test with three in-process replicas, run per change at a small load (every upload published, the p50) and by `make test-performance` with `QUADER_PERF_GATE=1` at the reference load (10,000 files in three suites, ten uploads per second for 90 s), with and without Valkey (chosen) | The same tier as P-13 and P-14 (Q-ARCH-220) | One clock; the nightly job `latency` already runs it on the large runner after the kind legs; no cluster | Not the chart's three pods: a replica here is a process of the test |
-| (b) The e2e set `deb-long` on the kind cluster | What the spec names | The real chart | Timing on a shared cluster says nothing about the bound; the set is WP10's and does not exist yet |
+| (b) The e2e set `deb-long` on the kind cluster | What the spec names | The real chart | Timing on a shared cluster says nothing about the bound; the set does not exist |
 
 **Choice:** (a). No set `deb-long` is needed (R-DEB-031): a build stopped before its commit is an integration case of R-DEB-010, and the release
 of a job at a drain is the job
@@ -3900,12 +3888,12 @@ from a cluster's.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the plan names `test/integration/deb/` for WP9. `deblocal` exists since the local class (WP3) and holds its upload, coordinate, replay, index and apt tests.
+Context: the tests of the three classes could lie in one area, `test/integration/deb/`. `deblocal` holds its upload, coordinate, replay, index and apt tests.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The local class's rows extend `deblocal`; remote and virtual keep an area each (`debremote`, `debvirtual`) (chosen) | One area per class | No move of tests; no change of the Makefile or the CI legs, because `./test/integration/...` already runs the area; an area per class compiles and fails on its own | The plan's name `deb` is not used |
-| (b) Move everything to `test/integration/deb/` | The plan's name | One place | A move that touches every test of three builders in flight |
+| (a) The local class's rows extend `deblocal`; remote and virtual keep an area each (`debremote`, `debvirtual`) (chosen) | One area per class | No move of tests; no change of the Makefile or the CI legs, because `./test/integration/...` runs the area; an area per class compiles and fails on its own | No area is named `deb` |
+| (b) Move everything to `test/integration/deb/` | One area | One place | A move that touches every test |
 
 **Choice:** (a).
 
@@ -4085,7 +4073,7 @@ held elsewhere, revoked, cannot sign, an expiry (the current self-signature of a
 created or bound in the future, a signing subkey. A signed test message proves the key before it is accepted, so a corrupt key fails at
 the import and not at the first build.
 
-**Rationale:** the callers (WP2's key store and API, WP4's build, WP6's remote) need to branch on the class and to wait on
+**Rationale:** the callers (the key store and its API, the build, the remote) need to branch on the class and to wait on
 `EarliestSignature`. The development agent would revisit (c) if clients are found to need an encryption subkey in `signing-key.asc`.
 
 **Applied in the spec:** R-DEB-015, R-DEB-016, R-DEB-034.
@@ -4116,9 +4104,9 @@ the counting stub archive.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The stub frames and signs `InRelease` by hand the way `gpg --clearsign` writes it (the signed text lacks the final line ending, the armor header follows the last line), indexes in plain text and gzip, no xz, zstd or bzip2, no `Contents` or translations, and a flat directory's Release names `Suite` and `Codename` after the directory (chosen) | The shape real archives have; one module for the signatures | Quader's verifier meets gpg's framing, not its own; no second compression module for a test double; no APT warning from the flat directory (verified) | `Packages.xz` handling is not exercised by the stub (WP8's bound test and the unit tests do) |
+| (a) The stub frames and signs `InRelease` by hand the way `gpg --clearsign` writes it (the signed text lacks the final line ending, the armor header follows the last line), indexes in plain text and gzip, no xz, zstd or bzip2, no `Contents` or translations, and a flat directory's Release names `Suite` and `Codename` after the directory (chosen) | The shape real archives have; one module for the signatures | Quader's verifier meets gpg's framing, not its own; no second compression module for a test double; no APT warning from the flat directory (verified) | `Packages.xz` handling is not exercised by the stub (the test of the delay bound and the unit tests do) |
 | (b) The module's own `clearsign` encoder | Fewer lines | | The same code as Quader's signer, so framing mistakes would cancel out |
-| (c) Add xz output to the stub | Complete | Exercises xz | A second owner of the xz module while WP1 adds it |
+| (c) Add xz output to the stub | Complete | Exercises xz | A second user of the xz module |
 
 **Choice:** (a). The stub signs with the module directly (`openpgp.Entity`, `packet.Signature`) and never imports `internal/openpgp`
 outside its tests, which verify the stub's output with Quader's verifier.
@@ -4286,7 +4274,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `RegisterJobs` registers one handler for `deb-index` that looks up the class of the repository the job targets: a remote's job is `RemoteJobs.RunIndex`, every other the index build (chosen) | The key `index:<id>` of R-DEB-021 and R-DEB-020 is the one a reindex and a key change use, so the jobs coalesce | One kind; the builder of WP4 changes nothing | A lookup of the class when a job starts |
+| (a) `RegisterJobs` registers one handler for `deb-index` that looks up the class of the repository the job targets: a remote's job is `RemoteJobs.RunIndex`, every other the index build (chosen) | The key `index:<id>` of R-DEB-021 and R-DEB-020 is the one a reindex and a key change use, so the jobs coalesce | One kind; the builder changes nothing | A lookup of the class when a job starts |
 | (b) A kind of its own, `deb-remote-index` | No dispatch | Separate | The spec names `deb-index` and the key; a reindex of a remote would not find its job |
 | (c) The build handler asks the class | No dispatch in `jobs.go` | One place | It edits the file the index builder replaces |
 
@@ -4672,9 +4660,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) `TestDebMirror` and `TestDebVirtual` written against this page, skipped with the reason while `debMirrorBuilt` and `debVirtualBuilt` were false, switched on by the change that found them green (chosen) | A one-line switch each | The rows were reviewed with the rest and cost one edit | Rows that had not run when written |
 | (b) Nothing until the classes land | The rows are written later | No code that has not run | The set `deb` would have passed without them |
 
-**Choice:** (a). Both rows are on and green; the switches are `true` in `test/e2e/deb_mirror_test.go` and `test/e2e/deb_virtual_test.go`. The first run of the virtual row found that the merged architecture index did not carry the stub's `all` packages (the stub keeps them in `binary-all` only; the real archives list them in both); [Q-DEB-110](#q-deb-110--the-merged-index-of-an-architecture-lists-the-architecture-all-packages-of-the-members) changed the product.
+**Choice:** (a). Both rows are on and green; the switches are `true` in `test/e2e/deb_mirror_test.go` and `test/e2e/deb_virtual_test.go`. The stub keeps its `all` packages in `binary-all` only, while the real archives list them in both, so the virtual row shows whether the merged architecture index carries them: [Q-DEB-110](#q-deb-110--the-merged-index-of-an-architecture-lists-the-architecture-all-packages-of-the-members).
 
-**Rationale:** The classes were built while WP10 was; the first run on kind after each landed decided what had to change in the row.
+**Rationale:** a row that is written with the rest is reviewed with it, and its first run on kind decides what has to change in it.
 
 **Applied in the spec:** none.
 

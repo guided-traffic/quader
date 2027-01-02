@@ -1355,8 +1355,7 @@ Acceptance criteria:
 
 *Built on 2026-12-12:* Helm's own sections of the guide, `oci.helm.install` and `oci.helm.publish`
 ([helm-install.md](../../../internal/formats/oci/guide/helm-install.md), [helm-publish.md](../../../internal/formats/oci/guide/helm-publish.md)),
-and Helm's branch of [configure.md](../../../internal/formats/oci/guide/configure.md); until then Helm read Podman's sign-in and the
-images' pull and push.
+and Helm's branch of [configure.md](../../../internal/formats/oci/guide/configure.md).
 
 *Built on 2026-11-27 (W40-P3):* the Bastion's case: `{{else if not .Bastion}}` of the configure templates of
 [setup.go](../../../internal/formats/oci/setup.go), `renderSnippets` of
@@ -1528,7 +1527,7 @@ Priority: **P1** · Covers: quader-only
   mirror of a bound host; Podman's mirror with a path (R-OCI-029); the rendered setup snippets. Set `oci-long` (nightly, R-HA-052): a push whose upload is cut by a
   drain (R-OCI-011). The set `oci` carries an OCI mirror of the stub on two worker processes while clients pull through it, and
   `oci-long` the drain of the node of the process that runs an OCI pass (R-REPO-058, R-REPO-059, Q-REPO-306).
-- **As built (WP11).** The sets, the rows and the clients are in [docs/developer/e2e.md](../../developer/e2e.md#the-oci-tests): `oci` (per change that touches the registry: login with both clients, push and pull through local, remote `pullThrough`, remote `mirror` with the stub stopped, virtual and bound-host repositories, Buildx, `docker manifest`, Podman manifests, anonymous pull, a Kubernetes pod with the image pull secret of the snippet, the Docker Engine mirror, the rendered snippets, six concurrent pulls on three replicas), `oci-long` (a push cut by the drain of the receiving pod, with the multipart check), the OCI mirror tests in `oci` and `oci-long` (an OCI pass while clients pull, the drain of its node, Q-REPO-306) and `oci-closing` (Valkey stopped, Docker Hub read-only without the count of Q-OCI-203). The clients are `docker:29.9.3-dind` and `quay.io/podman/stable:v5.8.9`, both by digest (`E2E_OCICLIENTS_DOCKER_IMAGE`, `E2E_OCICLIENTS_PODMAN_IMAGE`), in privileged pods of the namespace `quader-e2e-clients` (Q-OCI-21 held; the cluster admitted the level; [H-750](../../security/oci-registry.md#h-750--the-oci-client-pods-of-the-e2e-tier-are-privileged-and-the-dev-ca-is-added-to-a-nodes-containerd), Q-OCI-200, Q-OCI-201). The conformance suite, the integration tier and the criteria that need no client are not these sets.
+- **As built.** The sets, the rows and the clients are in [docs/developer/e2e.md](../../developer/e2e.md#the-oci-tests): `oci` (per change that touches the registry: login with both clients, push and pull through local, remote `pullThrough`, remote `mirror` with the stub stopped, virtual and bound-host repositories, Buildx, `docker manifest`, Podman manifests, anonymous pull, a Kubernetes pod with the image pull secret of the snippet, the Docker Engine mirror, the rendered snippets, six concurrent pulls on three replicas), `oci-long` (a push cut by the drain of the receiving pod, with the multipart check), the OCI mirror tests in `oci` and `oci-long` (an OCI pass while clients pull, the drain of its node, Q-REPO-306) and `oci-closing` (Valkey stopped, Docker Hub read-only without the count of Q-OCI-203). The clients are `docker:29.9.3-dind` and `quay.io/podman/stable:v5.8.9`, both by digest (`E2E_OCICLIENTS_DOCKER_IMAGE`, `E2E_OCICLIENTS_PODMAN_IMAGE`), in privileged pods of the namespace `quader-e2e-clients` (Q-OCI-21 held; the cluster admitted the level; [H-750](../../security/oci-registry.md#h-750--the-oci-client-pods-of-the-e2e-tier-are-privileged-and-the-dev-ca-is-added-to-a-nodes-containerd), Q-OCI-200, Q-OCI-201). The conformance suite, the integration tier and the criteria that need no client are not these sets.
 - **Closing run** (the full run of Test and Release on the commit that closes the phase): the set `oci` with Valkey stopped,
   and a read-only check against Docker Hub through a `pullThrough` remote and a mirror of `library/busybox` with `tags:
   ["latest"]` (at most six manifest `GET` requests in total, anonymous).
@@ -2003,7 +2002,7 @@ facts of the version.
 - **On the screen** the description stands where every format's stands, under the name; the licence and the links where they stand for
   every format (`version-metadata.ts`). A link is a link only when its address is `https` or `http`; any other value (`git@…`,
   `javascript:…`) is shown as text. Every value is text, never markup.
-- An image stored before the change keeps its annotations (they were stored with the manifest's row, R-OCI-007) and so shows the facts
+- An image without a stored configuration has its annotations (they are stored with the manifest's row, R-OCI-007) and so shows the facts
   of its annotations at once; the labels' facts come with the configuration (R-OCI-040).
 
 Acceptance criteria:
@@ -3606,7 +3605,7 @@ Context: the coverage report derives "implemented" from the IDs in test names. S
 **Choice:** (a).
 
 **Rationale:** the criteria are the unit the spec itself counts. A criterion that names a real client (R-OCI-014, R-OCI-030) is proven by no test of the integration tier, so no test name carries those two IDs
-until the e2e rows (WP11) do. The comment each moved test carries says which criteria the requirement has and where they are proven. The development agent would revisit (b) once the e2e rows exist.
+until the e2e rows do. The comment each moved test carries says which criteria the requirement has and where they are proven. The development agent would revisit (b) once the e2e rows exist.
 
 **Applied in the spec:** none (the spec's test plan already assigns the tiers). Code: the tests under `internal/formats/oci`, `internal/api/registry`, `internal/auth/registrytoken` and
 `test/integration/oci*`, `test/integration/registry`; `docs/coverage/implemented.txt` and the checklist follow from the names.
@@ -3637,9 +3636,7 @@ answers nothing (`testenv.StackOptions.Valkey` false), so the stack's Valkey is 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the package screens, the list API and the content page of R-UI-052 read `package_versions`. A remote's tag is a metadata cache entry whose
-document is the manifest (Q-OCI-121), so it owns no version row and the content page of a remote listed nothing. The earlier text named two roads:
-a format adapter that reads the manifests of a remote, and version rows for its tags, and set the second aside because it changes the fill
-transaction, which is reliability-critical. What the code does: `OnFill` writes the manifest row and the references of a tag, `OnCommit` those of a
+document is the manifest (Q-OCI-121), so it owns no version row. There are two roads for the content page of a remote: a format adapter that reads the manifests of a remote, and version rows for its tags, which change the fill transaction, and that is reliability-critical. What the code does: `OnFill` writes the manifest row and the references of a tag, `OnCommit` those of a
 digest, and a mirror pass fetches tag documents through the same fill (`Upstream.Document`, R-REPO-050), so a pass writes the same entries a pull
 does. The eviction of a metadata entry (R-REPO-046) and the gone mark (R-REPO-029) reach no format hook.
 
@@ -4406,7 +4403,7 @@ service come from the same challenge. The contract (`Authenticator.TokenRequest`
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Ask the format after the `401`, look the key up, retry with the cached token without a request to the token service; a cached token that the retry shows rejected is dropped and one fresh handshake runs (chosen) | Every request to a registry that wants a token costs one challenged request | The contract stays as WP0 froze it; the engine guesses no scope; no token of another scope is sent | One extra request to the registry per request; the registry counts a `401` |
+| (a) Ask the format after the `401`, look the key up, retry with the cached token without a request to the token service; a cached token that the retry shows rejected is dropped and one fresh handshake runs (chosen) | Every request to a registry that wants a token costs one challenged request | The contract stays as it is; the engine guesses no scope; no token of another scope is sent | One extra request to the registry per request; the registry counts a `401` |
 | (b) The engine remembers the key of the last handshake per repository and sends that token first | The first request carries a token | No challenged request when the guess is right | The guess is wrong for every image but the last; a token of another scope goes to the registry; the engine would have to know what a scope is |
 | (c) A contract member that names the key before the request | The format derives the key from the path | No challenged request | The realm and service still come from a challenge, so the token request cannot be built without one |
 
@@ -4450,7 +4447,7 @@ not depend on the request.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Ask after the `401` only (Q-OCI-80) | Every request is challenged once | The contract as WP0 froze it; nothing remembered | About twice the requests to the registry (below); the repository's long-lived credential goes to the registry on every challenged request; half of `quader_remote_upstream_requests_total` for a registry remote is `401`; an overall abuse limit per address that counts every request, `401` included, is met sooner |
+| (a) Ask after the `401` only (Q-OCI-80) | Every request is challenged once | The contract as it is; nothing remembered | About twice the requests to the registry (below); the repository's long-lived credential goes to the registry on every challenged request; half of `quader_remote_upstream_requests_total` for a registry remote is `401`; an overall abuse limit per address that counts every request, `401` included, is met sooner |
 | (b) Remember the last challenge per repository and configuration version; before a request call `TokenRequest(orig, p, rememberedChallenge)`, attach a token the replica holds under the key it returns, else fetch one first; a rejected pre-emptive token falls into the handshake of the `401`'s own challenge; any failure of the pre-emptive step sends the request without a token (chosen) | Only the first request of a replica and configuration version is challenged | No signature change; the existing fallback loop covers a stale challenge; the credential goes to the registry once | The contract needs one binding sentence: the format takes the scope from `orig` and `p`, and only the realm and the service from the challenge; a token is fetched for a request the registry might have served anonymously |
 | (c) Use only tokens that are already cached, never fetch one pre-emptively | A cache hit saves the challenge | Simpler | Saves nothing on a cold pull of a new image: every layer of it is a new scope |
 
@@ -4528,7 +4525,7 @@ A tag links its lead item only (the tag item, whose blob is the manifest documen
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The format reports the size through an optional interface of the format contract, `ViewSizer`, from the manifest rows of R-OCI-007 (chosen) | `ViewSizes` returns the size by version id; the core asks only a format that has the interface, once for a page of the list and once for the details, and uses the answer in place of the sum of files | No new column on the version, no change to storage or ownership; the number is the one `metadata.size` holds; one statement for a page of the version list (OCI only), the details add one to the two of `Describe`, none on a download (R-ARCH-027); `ContractVersion` stays 3 (ADR-178) and npm and NuGet are not touched or called (ADR-177) | The contract gains an interface and a capability field |
-| (a') A new case of `ViewFields` and a `ViewData.SizeBytes` member (first build, rejected in review) | `Describe` answers the size when asked with a new field | No new interface | An existing method gains a case every adapter has to know and is called for it; against the rule that a new behaviour is added, never inserted (R-ARCH-025) |
+| (a') A new case of `ViewFields` and a `ViewData.SizeBytes` member | `Describe` answers the size when asked with a new field | No new interface | An existing method gains a case every adapter has to know and is called for it; against the rule that a new behaviour is added, never inserted (R-ARCH-025) |
 | (b) Link the config and layer blobs to the version | The sum of linked files becomes the image size | The core stays unchanged | A blob shared by two tags or two names would be an item of several versions: it changes what an item belongs to, what a version delete removes and what the sweep keeps (R-OCI-018, R-OCI-020); the file list of a tag would list layers it has no path for |
 | (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) was not required and could be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size could miss one (settled by R-OCI-056, which requires every child). That is why the push stores the index's size in the manifest's own row (the choice below) |
 | (d) Add the manifest documents to the sum | Manifest + config + layers | Closer to "bytes stored for the tag" | Differs from `metadata.size` and from the number clients show (`docker images` sums config and layers); the manifests are a few hundred bytes of it |
@@ -4537,7 +4534,7 @@ A tag links its lead item only (the tag item, whose blob is the manifest documen
 (`oci_manifests.content_size`); for an index the sum over its children's, saturating at the largest `int64`, at any depth: the push of an index sets
 its `content_size` to that sum in the transaction that writes its rows (`OCISetIndexContentSize`), after the rows of its edges, and a child that
 is an index holds its own sum already. `ViewSizes` reads the stored value, one statement for a page (`OCITagSizes`); the children are read only for
-the platform table of the details. No migration of rows stored before this decision (pre-alpha). A layer that two tags or two children share counts in each: it is the
+the platform table of the details. A layer that two tags or two children share counts in each: it is the
 size of the image, not of the repository's storage. The manifest documents are not part of it. The details' `files` stay the tag item's own file.
 
 
@@ -4669,9 +4666,9 @@ with owners by its owners, a name that is unclaimed and holds no version as free
 | (a) Not applicable: a blob is named by its digest and claims nothing | No change | Nothing to build | R-OCI-006 as written is not met; a writer of the name's storage who is not its owner can fill it; the unreferenced blob is only swept after the grace period |
 | (b) `CheckOwnership` with `Publish: false` and `FirstVersion` computed from the live versions of the name (as the manifest push computes it), at the start of a session, at a monolithic upload, at a mount and at the `PUT` that finishes a session, before a body is read; a `PATCH` is decided for `deploy` only (chosen) | The read-only early form of the rule, on the name's document path for a session and on the blob's path otherwise | Meets R-OCI-006 where a caller can be refused before bytes cost anything; a plain deployer pushes a new image (a name without a version is its first version), is refused on a name another principal owns, and needs `manage` for a name that has versions and no owner, exactly as for the manifest | A name that gains an owner under a running upload does not stop the `PATCH`es that follow; the `PUT` that finishes it does (H-662) |
 | (c) The same check on every request of a session | The rule at every request | No window | One more read of the ownership per `PATCH`, on the hottest write route |
-| (d) `FirstVersion: false` always (the first build) | A blob never creates the name | Simple | Refuses every new image to a deployer without `manage`: the rule needs `manage` for a never-seen name when `FirstVersion` is false |
+| (d) `FirstVersion: false` always | A blob never creates the name | Simple | Refuses every new image to a deployer without `manage`: the rule needs `manage` for a never-seen name when `FirstVersion` is false |
 
-**Choice:** (b). (d) was the first build and was wrong.
+**Choice:** (b).
 
 **Rationale:** the rule exists to keep a name for its owner; the cheapest points that keep it are before the first byte and before the last one is committed. The development agent would revisit
 it if the window of (b) matters (it is the time between a `PATCH` and the `PUT` of one upload, bounded by `storage.uploads.session_max_age`), or if a name's first version should be decided by the format's claim and not by its live versions.
@@ -4684,13 +4681,13 @@ it if the window of (b) matters (it is the time between a `PATCH` and the `PUT` 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: a session has no blob yet, but the host decides `deploy` on every call of it, and every decision names a path (R-AUTHZ-005, conformance check 13). The first build named the image name itself, which no `Classify` places in a package.
+Context: a session has no blob yet, but the host decides `deploy` on every call of it, and every decision names a path (R-AUTHZ-005, conformance check 13). The image name itself is a path no `Classify` places in a package.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The package's document path `<name>/_taglist` (`Format.PackageDocumentPath`) (chosen) | One path per name, of the package | A grant or a pattern scoped by path decides a session where it decides the name; the same path the tags list is decided on | A grant on `<name>/_blobs/**` alone allows the finalize and not the start |
 | (b) A path under the blob directory | A session is a staged blob | A grant on blobs also starts sessions | Which digest is not known at the start; a made-up path |
-| (c) The image name (the first build) | No change | None | Names no path of the package; a path grant cannot match it |
+| (c) The image name | No change | None | Names no path of the package; a path grant cannot match it |
 
 **Choice:** (a), decided before the ownership question at a session start (as at a monolithic upload and a mount), so that a caller a path grant refuses never learns that the name has an owner.
 
@@ -4927,8 +4924,8 @@ two differently.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Map only a URL without a namespace prefix; every read is allowed on **both** spellings: `Authorize` on the typed one, and a non-auditing decision-point check (`PathsAllowed`: grants, patterns, claims) on the other, for each route and for each tag and referrer a list shows; the populate check stays on the mapped name (chosen) | An exclusion written for either spelling holds whatever the client types, cold or warm | Fails closed; one rule, no spelling that is preferred; the screens' `library/<n>` and the client's `<n>` are both honoured | A path- or package-scoped grant on a Docker Hub remote has to name both spellings (an include-all grant covers both anyway) |
-| (b) One canonical spelling, `library/<n>`, for every decision (the token service maps the scope name) | One name to write rules for | Matches the cache and the screens | An exclusion written on the short name is never asked, so the bypass remains in the other direction; the token service must know each repository's upstream |
-| (c) The typed spelling only (the first build) | Nothing to build | | The bypass above, in both directions |
+| (b) One canonical spelling, `library/<n>`, for every decision (the token service maps the scope name) | One name to write rules for | Matches the cache and the screens | An exclusion written on the short name is never asked, so the two answers remain in the other direction; the token service must know each repository's upstream |
+| (c) The typed spelling only | Nothing to build | | The two answers above, in both directions |
 
 **Choice:** (a). The tags list is gated on its document `<name>/_taglist` and the referrers on the subject's manifest path (Q-OCI-140), each tag and each
 referrer on its own path, on both spellings. The token service keeps deciding on the typed name, as a ceiling: the handler decides both, so a token that the
@@ -5645,7 +5642,7 @@ README; a per-kind switch of the address waits for the package that unifies the 
 
 ### Q-OCI-277 · A Bastion's set-up of a public image repository has no login
 
-Status: **Decided by the development agent** on 2026-11-27 (plan W-40, D13) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: the catalogue's set-up of a public OCI repository told a Bastion's visitor under **Configure** to `docker login … --username
@@ -7244,7 +7241,7 @@ grant on that match, so the same request would be served by a handler its match 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The patterns `/v2` and `/v2/{rest...}`, every method, on one handler; the dispatcher's handler matches the request with the function the enforcement point asks and serves the route that match names (chosen) | The router sends every path below `/v2/` to one handler | The route that is checked is the route that serves, by construction; no escaped spelling reaches a handler the match did not name; one pattern for the route table to admit | The 405 of a method a pattern does not offer is written by the handlers, not by the router |
-| (b) A pattern per core route and a subtree pattern for the repositories (the wording of R-OCI-003 before this decision) | The router dispatches the core routes | Each handler is mounted where it is named | Two matchers (the router's and the dispatcher's) for the same path; the escaped spelling above |
+| (b) A pattern per core route and a subtree pattern for the repositories | The router dispatches the core routes | Each handler is mounted where it is named | Two matchers (the router's and the dispatcher's) for the same path; the escaped spelling above |
 | (c) As (b), with the core handlers checking their own path | A handler repeats the match | Smaller change | A third copy of the match |
 
 **Choice:** (a). The version check, the catalog and the token service answer their own methods (405 with `Allow`), the format's

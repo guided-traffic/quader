@@ -4374,8 +4374,7 @@ generator once; a cached archive of a remote only for its changelog), so the cos
 collections in a call. A version without any documentation is selected by the reindex again (it has no row of `ansible_version_docs`) but
 does not make its repository stale for the task, so the task does not requeue a store whose archives hold none. **Revisit** if a
 repository with tens of thousands of stale versions keeps one job busy too long (then a job per batch of versions). **Kept on 2026-12-10** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
-the entry follows `docgen.Version`, which every change of what the generator makes raises: it rebuilds what the running release stored
-with the generator before the fix, and is no path for an earlier release's data. **Applied in the
+the entry follows `docgen.Version`, which every change of what the generator makes raises: it rebuilds what the running release stored with the generator before, and is no path for an earlier release's data. **Applied in the
 spec:** R-ANS-044, R-ANS-053; [operations-and-observability.md](../operations-and-observability.md) R-OPS-019.
 
 ### Q-ANS-110 · Roles are readable through a remote and published inside a collection
@@ -4478,7 +4477,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (c) A substring of the description, as before | — | Nothing to build | No tags, no namespace, no word order, no rank, no index |
 | (d) A stored generated vector column with its index | A column of every row | One expression | A rewrite of the table for what an expression index gives |
 
-**Choice:** (a); (b) was the first build and its measurement decided it. **Revisit** when a word that most collections hold must be fast:
+**Choice:** (a); the measurement of (b) decided it. **Revisit** when a word that most collections hold must be fast:
 then a bound of the matches ranked (H-2157). **Applied in the spec:** R-ANS-057. **Since migration 00172** the vector is (d): the
 `simple` dictionary lowers ASCII letters only, so the vector is built of words Quader folded and stored with the row
 ([ha-and-helm.md](../ha-and-helm.md) Q-HA-511); the index reads the column.
@@ -4601,14 +4600,12 @@ screen that runs the same checks as the Galaxy route with the reader's principal
 API on the role `api` and the protocols on the role `packages` (R-ARCH-001); `api` builds no format host and asks no upstream, and the
 shadowing probes of a first version are `packages`' ([architecture.md](../architecture.md) Q-ARCH-294; Q-ARCH-301: an operation that
 needs the remote engine "belongs on `packages` or on a `worker`, not on `api`"). `packages` holds no session store, and the protocol paths
-ignore a session cookie for a write (R-AUTH-001 item 3). The first build of this package handed a management request to the publish route
-in process; on a replica of the role `api` it answered `503`, because the dispatcher it needs exists only on the filling roles (found
-before it landed; the integration replicas run `web`).
+ignore a session cookie for a write (R-AUTH-001 item 3). A management request handed to the publish route in process would answer `503` on a replica of the role `api`, because the dispatcher it needs exists only on the filling roles.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `api` issues the session a token of five minutes for this repository; the browser publishes with it on the client's route, `packages` serves it, and the dialog revokes it then (chosen) | Four calls: the token, the publish, the task, the revocation | Every check, the shadowing probes included, is the client's on the role that may make them; no role gains a part; the session stays on `api`, `packages` sees a token, as the owner's trust cut has it (ADR-155) | A short-lived credential in the page's memory; it is in the caller's token list until it is revoked; the page's endpoint must serve the `packages` family (Q-EP-25990) |
-| (b) The management operation hands the request to the publish route in process (the first build) | One call | One road in code | Works on `web` and `all` only; on `api` there is no dispatcher |
+| (b) The management operation hands the request to the publish route in process | One call | One road in code | Works on `web` and `all` only; on `api` there is no dispatcher |
 | (c) Build the format host and the remote engine on `api` | One call | Works everywhere | `api` would fill caches and ask upstreams, against Q-ARCH-294; with the read-only view only, the shadowing check of every first version a remote could serve fails closed |
 | (d) `api` stores the archive and a job on a `worker` publishes it | The task becomes waiting and running | No credential in the browser | A new job kind, task states and a schema change; a publish is no longer processed in the request (Q-ANS-8) |
 | (e) The session cookie on the protocol's publish route | One call | — | Opens the protocol paths to a browser's ambient cookie for writes, and `packages` has no session store |

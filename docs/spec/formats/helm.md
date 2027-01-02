@@ -271,7 +271,7 @@ Status: **Built** (the model and the streaming writer, `Writer`, `Write`, `Sort`
 `helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go));
 the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsDecision` in batches of
 whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
-`TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`; NAME-INDEX: a caller whose grants name charts reads the index of those, `indexReader`
+`TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`; a caller whose grants name charts reads the index of those, `indexReader`
 of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), unit `TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose`).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
@@ -654,12 +654,12 @@ remote's index lists, unit `TestR_REPO_065_WhatAProbeOfHelmIs`; the catalogue's 
 index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; the presets
 ([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
 reading of an answer ([probe_hint.go](../../../internal/formats/helm/probe_hint.go)) and the search over the rows (`searchIndex` of
-catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-INDEX: the upstream's index kept by the catalogue for a remote
+catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; the upstream's index kept by the catalogue for a remote
 that stores none (`source`, `keptIndex` of [catalogue_index.go](../../../internal/formats/helm/catalogue_index.go), Q-CUR-296); the hint's two codes `helm_index_expected` and
 `helm_index_unreadable` in the API's list of a stage's reasons with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with
 `Search` switched on (ADR-453), each with the screen's sentence in `connection-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
 `Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
-`new-helm-remote` with the hint; HELM-PRESET: Prometheus Community the one preset, Q-HELM-17).
+`new-helm-remote` with the hint; Prometheus Community the one preset, Q-HELM-17).
 
 - **The preset** (R-REPO-062, Q-HELM-17): Prometheus Community alone, a switched-off repository of the project `upstream` from the
   release that brings the format (R-REPO-066). Any other chart repository is typed:
@@ -761,7 +761,7 @@ Priority: **P1** · Covers: PKG-HELM-014
 Status: **Built** (the class and `Merge` of [virtual.go](../../../internal/formats/helm/virtual.go), the index, the rendition and
 the files of [handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go); unit
 `TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository`, the kit's
-check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`; NAME-INDEX: a caller whose grants name charts,
+check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`; a caller whose grants name charts,
 unit `TestR_HELM_017_AReaderOfSomeChartsGetsTheVirtualIndexOfThose`).
 
 ```mermaid

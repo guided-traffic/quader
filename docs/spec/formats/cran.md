@@ -2522,7 +2522,7 @@ fails. A dropped connection fails at the client's timeout: case 2 took 71 s and 
 
 ### Q-CRAN-120 · A version is Current by its copies, a remote's by the index the remote stores
 
-Status: **Decided by the development agent** on 2026-12-21 (LIST-JUMP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner
 objects. Built: `ViewCurrent` of [view.go](../../../internal/formats/cran/view.go), `fillCurrent` of
 [current.go](../../../internal/packages/view/current.go), `cranVersionMark` of
 [cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts).

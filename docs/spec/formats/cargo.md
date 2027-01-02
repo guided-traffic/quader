@@ -945,7 +945,7 @@ The screens, [cargo-facts.ts](../../../web/src/app/views/packages/cargo-facts.ts
 of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63) with the record's own licence (Q-CARGO-13021); web unit `cargo-facts.spec.ts`; the renders
 `new-cargo-*`, `setup-cargo-*`, `package-version-cargo*`, `package-cargo-versions` and `repository-cargo-local` of
 [cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described as a published one, by what its fill read
-(Q-CARGO-20420); integration `cargoremote`. CARD-FOLLOW: a crate names its
+(Q-CARGO-20420); integration `cargoremote`. A crate names its
 content by the line's `cksum`, and a remote's copy that Quader did not read is incomplete, so its page takes the README, the license and the keywords of the oldest
 local copy of the same `.crate` the reader may read ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content));
 unit `TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme`.
