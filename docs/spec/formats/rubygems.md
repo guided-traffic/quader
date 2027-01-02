@@ -2074,7 +2074,7 @@ lists some 190,000 gems [V-live].
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: R-GEMS-018 asked the probe to fetch a version's `.rz` with its `.gem`. A version plan names only files the format's one
+Context: the probe could fetch a version's `.rz` with its `.gem`. A version plan names only files the format's one
 classification of a path calls content (the kit's check of the plan), and that classification is the same for every class: a `.rz` is
 `computed`, the document a local repository renders from its rows (R-GEMS-006) [V]. `gem install` fetches the `.rz` of the version it
 resolves; Bundler reads `info` and never a `.rz` [V-doc].
@@ -2091,7 +2091,7 @@ resolves; Bundler reads `info` and never a `.rz` [V-doc].
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: R-GEMS-026 asked for the built index "for that part" an endpoint exposes. A repository has one build; the endpoints that expose
+Context: an endpoint may expose a part of a repository. A repository has one build; the endpoints that expose
 a part of it, and the callers with hidden names, are many, and each build of a virtual over rubygems.org is 25 MB of `versions` [V-live].
 The build keeps each name's served lines (R-GEMS-020's `state`).
 
@@ -2111,7 +2111,7 @@ Built. By [Q-GEMS-19940](#q-gems-19940--a-change-builds-the-virtuals-index-at-on
 asks
 for the build too; the read stays the way for what no write of Quader's shows.
 
-Context: R-GEMS-020's job "runs when a member's index changes". A member's served state changes by a push, a yank, a delete, a restore,
+Context: R-GEMS-020's job has to run when a member's index changes. A member's served state changes by a push, a yank, a delete, a restore,
 a copy, a remote's fill or refresh, a member switched off, a rule and a claim; Conda's virtual is asked for by the read that finds its
 members changed (R-CONDA-018).
 
@@ -2146,10 +2146,9 @@ and is read through the member's own handler, with the member's reads, rules and
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: the gate reads the info line's checksum and the engine holds the `.gem` to it (R-GEMS-017); the commit then read the stored info
-file again to choose the line and the property. Between the two another request may refresh that file. A gem the upstream yanked meanwhile
-was recorded `gem.unchecked` although it was checked; a gem the gate found no line for was recorded checked once the file listed it; and
-a line that names no checksum left no mark at all, against Q-GEMS-42. The check's result does not reach the commit hook through the
+Context: the gate reads the info line's checksum and the engine holds the `.gem` to it (R-GEMS-017); the commit chooses the line and the
+property. Between the two another request may refresh the stored info file, so a second read of it can find no line for a gem that was checked,
+or one for a gem the gate found none for. The check's result does not reach the commit hook through the
 contract: `InspectFill` and `CommitEvent` carry the stored digests only.
 
 | Option | For | Against |
@@ -2165,10 +2164,8 @@ contract: `InspectFill` and `CommitEvent` carry the stored digests only.
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: the job wrote one state line per gem, of any length, and read it back with a bound: past 1 MiB of entries a gem read back
-without versions, past 2 MiB every later run failed and the index stood still until a reindex, which wrote the same line again. The
-longest line of rubygems.org's `versions` is 357,188 bytes (`sorbet-static`, 13,704 entries; read on 2026-12-23): a real gem takes this
-path today.
+Context: the job writes one state line per gem and reads it back with a bound, so a line it writes must be one it can read. The longest line of
+rubygems.org's `versions` is 357,188 bytes (`sorbet-static`, 13,704 entries; read on 2026-12-23).
 
 | Option | For | Against |
 |---|---|---|
@@ -2208,9 +2205,8 @@ a publish.
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: a line over 1 MiB ended the build's reading without an error while the cursor moved to the end of the file, so every gem after
-it was missing; a filtered caller's answer was cut there. A line the parser refuses was sent as it came to a caller from whom versions
-are hidden.
+Context: an upstream's file may hold a line over 1 MiB or one the parser refuses. The gems after it must not be lost, and a caller from whom
+versions are hidden must not get a line nobody could filter.
 
 | Option | For | Against |
 |---|---|---|
@@ -2228,8 +2224,7 @@ which would hand it back as another name.
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: a run reads the last build's `state` first. When its content did not read, every run failed at that point and the index stood
-still until a reindex.
+Context: a run reads the last build's `state` first. If a run fails where that content does not read, the index stands still until a reindex.
 
 | Option | For | Against |
 |---|---|---|
@@ -2244,9 +2239,9 @@ still until a reindex.
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: a name and a platform may both hold `-`, and `20` is a version as well as the end of `universal-darwin-20`. The core's decisions
-took the longest name (`sorbet-static-0.5.1-universal-darwin` in version `20`), the handlers the reading the repository held a row of. A
-rule on `sorbet-static` therefore did not hold for the first fetch of that file.
+Context: a name and a platform may both hold `-`, and `20` is a version as well as the end of `universal-darwin-20`. The longest name is
+`sorbet-static-0.5.1-universal-darwin` in version `20`. The core's decisions and the handlers have to take one reading, also at the first fetch
+of a file, so that a rule on `sorbet-static` holds for it.
 
 | Option | For | Against |
 |---|---|---|
@@ -2266,9 +2261,8 @@ of those wrongly. The other 1,979 files have a name (23) or a last part (1,956) 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: `Gem::Indexer` writes the `original_platform` into a tuple, and so did Quader. `gem` asks the `.rz` of the tuple: for a gem built
-for `i686-linux` it asked `legacy-1.0-i686-linux.gemspec.rz`, while the file is `legacy-1.0-x86-linux`. The member was also listed as the
-gem wrote it, whatever it held.
+Context: `Gem::Indexer` writes the `original_platform` into a tuple, and `gem` asks the `.rz` of the tuple: for a gem built for `i686-linux`
+that is `legacy-1.0-i686-linux.gemspec.rz`, while the file is `legacy-1.0-x86-linux`. The member holds whatever the gem wrote.
 
 | Option | For | Against |
 |---|---|---|
@@ -2303,9 +2297,9 @@ stands in no specs file.
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built.
 
-Context: rubygems.org names a file by its content address, or by the platform as the gem's specification spells it. A remote read only the
-platforms of today, so 1,956 listed files had no path or another gem's. A client that knows content addresses prefers such a file and has
-no other name to ask for: the install failed with `404`. Such gems have been published since 2026-08 [V-live].
+Context: rubygems.org names a file by its content address, or by the platform as the gem's specification spells it. By the platforms of today
+alone 1,956 listed files have no path or another gem's. A client that knows content addresses prefers such a file and has no other name to ask
+for. Such gems are published since 2026-08 [V-live].
 
 *How a remote comes to serve such a file:*
 
@@ -2372,7 +2366,7 @@ takes such a file. **Applied in the spec:** R-GEMS-003, R-GEMS-005, R-GEMS-006, 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `keyText` of [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go).
 
-Context: the reader took a `!binary` value and refused a `!binary` key. Gems of 2013 to 2018 name the algorithms of `checksums.yaml.gz` so.
+Context: gems of 2013 to 2018 name the algorithms of `checksums.yaml.gz` by a `!binary` key.
 The counts are of two samples of rubygems.org of 2026-12-24, 4,104 and 1,339 gems, all of which RubyGems' own library reads [V-run].
 
 | Option | Refused of the samples | For | Against |
@@ -2454,7 +2448,7 @@ until the owner objects.
 
 **Built:** `RawDeploy` of [deploy.go](../../../internal/formats/rubygems/deploy.go).
 
-Context: a deploy was spooled and read whole before Quader asked whether the caller may publish the gem its path names.
+Context: the path of a deploy names the gem, so Quader can ask whether the caller may publish it before it takes the body.
 
 | Option | For | Against |
 |---|---|---|
@@ -2575,9 +2569,9 @@ objects. Built: `ProbeStage` of [probe_hint.go](../../../internal/formats/rubyge
 `TestR_GEMS_018_TheTestAsksTheIndexHost`, `TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre`; integration
 `rubygemsremote`.
 
-Context: a remote of rubygems.org reads `versions`, `info` and `names` on `index.rubygems.org` (Q-GEMS-17). The test asked `rubygems.org`
-alone, so it passed where an egress policy, a proxy or the repository's further hosts keep the index host out, and every read of a gem's
-versions then failed.
+Context: a remote of rubygems.org reads `versions`, `info` and `names` on `index.rubygems.org` (Q-GEMS-17). An egress policy, a proxy or the
+repository's further hosts may keep the index host out, and every read of a gem's versions then fails; a test of `rubygems.org` alone does not
+see it.
 
 | Option | For | Against |
 |---|---|---|
@@ -2597,8 +2591,8 @@ objects. Built: `yankOf.change`, `yankable` and `versionYank` of [yank.go](../..
 [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts). Tests: unit `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`,
 `TestR_GEMS_013_ACopyKeepsAYankedPlatform`; integration `rubygemslocal`.
 
-Context: a version with files of several platforms refused `--platform` with `422`. To withdraw one broken build, its team had to yank the
-platforms that work too, or to delete the file, whose checksum then stays taken for 90 days. The yank is stored per file already.
+Context: a version may have files of several platforms, and one build of them may be broken. Without a yank of one platform its team has to yank
+those that work too, or to delete the file, whose checksum then stays taken for 90 days. The yank is stored per file.
 
 | Option | For | Against |
 |---|---|---|
@@ -2618,8 +2612,8 @@ objects. Built: `listChanged`, `EnqueueAbove` and `RequestBuild` of
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go). Tests: unit
 `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`, `TestR_GEMS_020_AReadsBuildKeepsTheInterval`; integration `rubygemsvirtual`.
 
-Context: by Q-GEMS-53 only a read asked for a build, and at most one ran per `rubygems.virtual_index_interval`. The first read after a push
-was served the build before it, and a new virtual repository had no build until somebody asked. Every change of a local repository's list
+Context: where only a read asks for a build (Q-GEMS-53), at most one per `rubygems.virtual_index_interval`, the first read after a push is
+served the build before it, and a new virtual repository has no build until somebody asks. Every change of a local repository's list
 already ends in one call of the data port (`SetInfoMD5`), so no write path has to be found for each kind of change.
 
 | Option | For | Against |
@@ -2645,7 +2639,7 @@ objects. Built: `members` of [build.go](../../../internal/formats/rubygems/build
 [00379_rubygems_build_names.sql](../../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql). Tests: unit
 `TestR_GEMS_019_ABuildKeepsTheMemberOfEachName`, `TestR_GEMS_019_ANameIsServedFromTheMemberItsBuildChose`; integration `rubygemsvirtual`.
 
-Context: by Q-GEMS-54 a request walked the members and took the first that answered, which could be another member than the one the name's
+Context: a request that walks the members and takes the first that answers (Q-GEMS-54) can take another member than the one the name's
 `versions` line was made from. The build knows the member of each name; its `state` holds it in a file as large as the index.
 
 | Option | For | Against |
@@ -2671,8 +2665,9 @@ objects. **Built:** [kept.go](../../../internal/formats/rubygems/kept.go), `filt
 `TestR_GEMS_020_AFilteredFileOfABuildIsKeptPerReadsOfTheMembers`, `TestR_GEMS_026_AKeptFileIsOfItsEndpointAndExposure`,
 `TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps`; integration `rubygemsremote`, `rubygemsvirtual`.
 
-Context: by Q-GEMS-43 and Q-GEMS-52 a caller from whom names are hidden got both files filtered while they were sent, without a validator
-and without a range. The read scope now states such a read as a value a key can carry ([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
+Context: filtered while they are sent (Q-GEMS-43, Q-GEMS-52), both files have no validator and no range for a caller from whom names are hidden.
+The read scope states such a read as a value a key can carry
+([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
 
 | Option | For | Against |
 |---|---|---|
@@ -2743,7 +2738,7 @@ Status: **Decided by the development agent on 2026-12-31** — selected from the
 until the owner objects. Built: `configOf`, `fetchMissing` and `RunIndex` of
 [build.go](../../../internal/formats/rubygems/build.go). Test: unit `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`.
 
-Context: a remote member that stored no `versions` has to be asked once, or a new repository's first build lacks its gems. A build that a
+Context: a remote member that holds no `versions` has to be asked once, or a new repository's first build lacks its gems. A build that a
 pushed gem starts should wait for no upstream.
 
 | Option | For | Against |

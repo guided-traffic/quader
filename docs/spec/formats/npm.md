@@ -4780,8 +4780,8 @@ Status: **Decided by the development agent** — selected from the options below
 Context: the scenario list has login, audit, search and deprecate, which are P1: their endpoints answer
 as R-NPM-043 prescribes. Four places need more than the clients' documentation says:
 
-1. `npm deprecate` waited 70 seconds: the metadata `PUT` of a deprecation answered 501, which npm's fetch
-   layer retries for a `PUT` (R-NPM-001 says exactly that).
+1. `npm deprecate` waits 70 seconds where the metadata `PUT` of a deprecation answers 501, which npm's fetch
+   layer retries for a `PUT` (R-NPM-001).
 2. `pnpm audit` (pnpm 10, 11 and 12) retries a 501 answer to its audit `POST` after 10 seconds and again
    after a minute; the premise of R-NPM-001 that a 501 on a `POST` "costs nothing" holds for npm only.
 3. `npm owner ls` succeeds (it reads the maintainers of the document), so it cannot be a command that
@@ -4789,7 +4789,7 @@ as R-NPM-043 prescribes. Four places need more than the clients' documentation s
 4. A client that logs in anonymously (pnpm, Yarn 4, Yarn 1) gets the 401 of the authentication gate at a
    repository that requires authentication, where npm, which sends its credential, gets the 404 or 501 of the
    endpoint.
-5. Found when the matrix ran through `npm-all`: pnpm 11 and 12 read the package with a plain `GET` and send its
+5. Through a virtual repository: pnpm 11 and 12 read the package with a plain `GET` and send its
    `_rev` back in `PUT {name}/-rev/{rev}`. On a virtual repository that `_rev` is the merge's synthetic one
    (R-NPM-009: "neither can be written through"), so the write answers 409 `npm_stale_rev`, which the client retries
    for 70 seconds. npm and pnpm 10 (whose unpublish is npm's) use `?write=true`, which returns the deployment

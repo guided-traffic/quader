@@ -1974,7 +1974,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: the catalogue offers switches for file lists (PKG-RPM-005, off by default because recomputing them was costly), weak
+Context: the catalogue offers switches for file lists (PKG-RPM-005, off by default because recomputing them is costly), weak
 dependencies (PKG-RPM-009) and SHA-1 (PKG-RPM-010), with a screen for the instance-wide ones (PKG-RPM-011). Every client Quader
 supports reads zstd, SHA-256 and weak dependencies, and fetches `filelists` only when it needs it [V-run]. With entries rendered once
 per package (Q-RPM-6) a file list costs no recomputation.
@@ -2659,7 +2659,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 owner objects.
 
 Context: R-RPM-014 lets a remote pass `.treeinfo` and the other files of a tree, but the grammar of Q-RPM-41 starts every segment with a
-letter, a digit or `_`, so `.treeinfo` was no path.
+letter, a digit or `_`, by which `.treeinfo` is no path.
 
 | Option | For | Against |
 |---|---|---|
@@ -2705,8 +2705,7 @@ codes does not hold.
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
-Context: Q-RPM-21 decided the job; how it reads the file, what a half-written root is and what happens to a package stored before its row
-were open.
+Context: Q-RPM-21 decided the job; how it reads the file, what a half-written root is and what happens to a package without a row are open.
 
 | Option | For | Against |
 |---|---|---|
@@ -2811,9 +2810,9 @@ download sentence of `rpm_upstream_signature_invalid` (the class integrity, [fai
 [download-words.ts](../../../web/src/app/features/repositories/downloads/download-words.ts), each with its German unit. Tests:
 `TestR_RPM_018_TheConnectionTestsStages`, integration `rpmremote`, `download-words.spec.ts`.
 
-Context: R-RPM-018 asked the test to say how many files `repomd.xml` lists and whether `repomd.xml.asc` verifies, and the hint to accept a
-root with a sentence. A hint fails the stage Format ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024), so it cannot
-accept anything; a verifier is handed only the probe's answer.
+Context: the test says how many files `repomd.xml` lists and whether `repomd.xml.asc` verifies (R-RPM-018). A hint fails the stage Format
+([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024), so it cannot accept a root with a sentence; a verifier is handed only
+the probe's answer.
 
 | Option | For | Against |
 |---|---|---|
@@ -2868,7 +2867,7 @@ owner objects. Built: `memberAt` of [paths.go](../../../internal/formats/rpm/pat
 [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go). Tests: `TestR_RPM_019_AMergedFileIsTheMembersElements`, the
 kinds of `paths_test.go`, integration `rpmvirtual`.
 
-Context: R-RPM-019 wrote the member path as `members/<memberKey>/<root>/<href>` at the repository's top. dnf and zypper resolve a
+Context: a member path `members/<memberKey>/<root>/<href>` could lie at the repository's top or below the root. dnf and zypper resolve a
 `location href` of `primary` against the root's `baseurl`, so a relative `href` can only name a path below the root; reaching the top
 would need `..`, which R-RPM-016 refuses in an upstream's `primary` and clients treat differently, or an absolute URL.
 
@@ -2938,8 +2937,8 @@ again), `MarkRemoteRootAbsent` of [remote.go](../../../internal/formatdata/rpm/r
 record a `404`, `RpmRemoteRootsParsed` that counts the root as parsed. Tests: integration `rpmvirtual`, the subtest "a path of
 rpm.paths the upstream lacks settles the shadowing check once".
 
-Context: the root was never parsed, so the lookup answered "not known" for every name and asked for the parse again at each lookup; a
-first publish of a name through the virtual, by a caller who may not shadow, waited for a confirmation it could not get.
+Context: for a root that is not parsed the lookup answers "not known" for every name, and a first publish of a name through the virtual, by a
+caller who may not shadow, waits for a confirmation. Where no parse can come, it must not wait for one.
 
 | Option | For | Against |
 |---|---|---|
@@ -3045,7 +3044,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 owner objects. Built: the words of [repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts)
 (`Folder`, "Folders of this repository"); the version's tab Files names each file's path.
 
-Context: R-RPM-026 had the repository show its roots, each with its packages. A package of one `<EVR>` usually lies in several roots (one
+Context: the repository's page could show its roots, each with its packages. A package of one `<EVR>` usually lies in several roots (one
 per release and architecture), and the platform's repository page lists packages by name for every format.
 
 | Option | For | Against |
@@ -3060,8 +3059,8 @@ per release and architecture), and the platform's repository page lists packages
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `zypperConfigure` of [setup.go](../../../internal/formats/rpm/setup.go).
 
-Context: the snippet fetched the key into `/etc/pki/rpm-gpg/`, which openSUSE Leap 16 lacks [V-run]: `curl -o` failed, `rpm --import`
-found no file, and zypper then refused the repository's `repomd.xml.asc` as signed by a key it was asked to trust (e2e `rpm`, first run).
+Context: openSUSE Leap 16 has no `/etc/pki/rpm-gpg/` [V-run]: `curl -o` into it fails, `rpm --import` finds no file, and zypper then refuses the
+repository's `repomd.xml.asc` as signed by a key it is asked to trust.
 
 | Option | For | Against |
 |---|---|---|
@@ -3076,11 +3075,12 @@ found no file, and zypper then refused the repository's `repomd.xml.asc` as sign
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `zypperConfigure` and the fact `signedMetadata` of `SetupFacts` in [setup.go](../../../internal/formats/rpm/setup.go).
 
-Context: the remote's zypper snippet wrote `repo_gpgcheck=1` whatever the upstream. Through Quader with `--non-interactive`, zypper refuses
+Context: not every upstream signs its metadata, and the remote's zypper snippet has to say `repo_gpgcheck`. Through Quader with
+`--non-interactive`, zypper refuses
 a `repomd.xml` without `.asc` and one signed by a key rpm's database lacks; with `repo_gpgcheck=0` and `pkg_gpgcheck=1` it reads the
 metadata and still refuses an unsigned package; dnf 4.20 and dnf5 behave alike under dnf's `repo_gpgcheck=0` [V-run]. Fedora and EPEL sign
-no metadata; openSUSE signs its metadata with the key every openSUSE machine has in rpm's database [I], and its remote held no keys
-(Q-RPM-65). Since Q-RPM-89 the preset carries the key, and the rule serves a remote of the preset whose keys were removed.
+no metadata; openSUSE signs its metadata with the key every openSUSE machine has in rpm's database [I], and the preset carries that key
+(Q-RPM-89); a remote of the preset may have had its keys removed.
 
 | Option | For | Against |
 |---|---|---|
@@ -3312,8 +3312,7 @@ the form's offer in [upstream-settings.ts](../../../web/src/app/features/reposit
 Context: an upstream that signs its metadata conventionally publishes the signing key beside them, `repodata/repomd.xml.key`
 (createrepo_c's layout, openSUSE's trees). That file comes over the same TLS as the metadata: at the test it proves nothing TLS did not.
 Once in `rpm.upstreamKeys` it pins the upstream to that key (trust on first use): a later key change or a forged pair is refused
-(R-RPM-017), and the setup writes `repo_gpgcheck=1` with the key (R-RPM-025). Q-RPM-61 refused the same fetch for the presets, whose
-keys Quader ships.
+(R-RPM-017), and the setup writes `repo_gpgcheck=1` with the key (R-RPM-025). The presets need no such fetch: Quader ships their keys (Q-RPM-61).
 
 | Option | For | Against |
 |---|---|---|
@@ -3453,10 +3452,10 @@ the owner objects. Built: `shippedKeys` and `shippedOffer` of [remote_shipped.go
 
 Context: the stage Signature of a remote without keys whose upstream signs fails (Q-RPM-94) and offers the key of the upstream's
 `repomd.xml.key` that verifies the pair (Q-RPM-95). openSUSE Leap 15.6's file holds the openSUSE Project Signing Key with the expiry of
-its older self-signature, 2026-06-19; the key of the preset `opensuse` renews it to 2030-05-26 [V-live, 2026-12-18]. The file's key does
-not read, so a remote of Leap without keys was offered nothing, though Quader ships the key that verifies it. The presets' keys
-(`internal/formats/rpm/keys`, which the signatures ship as anchors too, Q-SIG-516) are no trust on first use: each was checked against
-its distribution's when it was taken, and a change of one is a release of Quader.
+its older self-signature, 2026-06-19; the key of the preset `opensuse` renews it to 2030-05-26 [V-live, 2026-12-18]. The file's key does not
+read, and Quader ships the key that verifies the pair. The presets' keys
+(`internal/formats/rpm/keys`, which the signatures ship as anchors too, Q-SIG-516) are no trust on first use: each is checked against its
+distribution's when it is taken, and a change of one is a release of Quader.
 
 | Option | For | Against |
 |---|---|---|
@@ -3478,7 +3477,7 @@ owner objects. Built: `presetIndexRoots`, `namedRoots` and `indexRoots` of [read
 
 Context: a lookup reads the levels a remote names one after the other ([Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)). A preset's URL is a
 tree's top: Rocky 10's lists AppStream, BaseOS, CRB, devel, extras, HighAvailability, NFV, plus, RT, SAP, SAPHANA and security, each per
-architecture [V-live, 2026-12-19]. The catalogue had no level (Q-RPM-60 lists packages by name).
+architecture [V-live, 2026-12-19]. Q-RPM-60 lists packages by name.
 
 | Option | For | Against |
 |---|---|---|
@@ -3497,9 +3496,10 @@ owner objects. Built: `KeepsIndex` of [index.go](../../../internal/formatdata/rp
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go). Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`
 and `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (unit), the reindex case of `rpmvirtual` (integration).
 
-Context: a virtual repository keeps merged and signed roots built by the job `rpm-index` (R-RPM-021), and the index panel offered
-**Rebuild all indexes** for it, but the data port did not answer `KeepsIndex` ([Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)),
-so the reindex answered `400 not_applicable` as for a repository that merges at each request.
+Context: a virtual repository keeps merged and signed roots built by the job `rpm-index` (R-RPM-021), and the index panel offers **Rebuild all
+indexes** for it. Without an answer of the data port to `KeepsIndex`
+([Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)) the reindex is `400
+not_applicable`, as for a repository that merges at each request.
 
 | Option | For | Against |
 |---|---|---|
@@ -3659,8 +3659,8 @@ Status: **Decided by the development agent on 2026-12-23** — selected from the
 owner objects. **Built:** `checkVersion` and `publish` of [upload.go](../../../internal/formats/rpm/upload.go).
 
 Context: `deploy` is decided on the name, version and release the file name says (Q-RPM-42), and the name splits at its last dot, before
-the architecture. With the architecture `noarch.` the file name `hello-1.0-1.noarch..rpm` named no package, so nothing was decided and the
-package was stored; with `no.arch` the name splits elsewhere than the header's fields.
+the architecture. With the architecture `noarch.` the file name `hello-1.0-1.noarch..rpm` names no package to decide on; with `no.arch` the name
+splits elsewhere than the header's fields.
 
 | Option | For | Against |
 |---|---|---|
@@ -3681,7 +3681,8 @@ of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Expos
 [expose.go](../../../internal/formats/rpm/build/expose.go), `checkVersion` of [upload.go](../../../internal/formats/rpm/upload.go).
 
 Context: `primary` is streamed, but its rows are kept until the file is read: by the parse of a remote, by the merge of a virtual and by
-the names it asks the rules for. Each value had a bound of 64 KiB and their sum none but the file's 4 GiB, which a compressed file of under
+the names it asks the rules for. With a bound of 64 KiB for each value their sum is bounded by the file's 4 GiB alone, which a compressed file
+of under
 a megabyte reaches [I].
 
 | Option | For | Against |
@@ -3715,9 +3716,9 @@ Status: **Decided by the development agent on 2026-12-23** — selected from the
 owner objects. **Built:** `eachModule` and `MergeModules` of [modules.go](../../../internal/formats/rpm/repodata/modules.go), `attached` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go).
 
-Context: the YAML module builds the tree of a document before anything of it can be judged. A list of 200,000 entries in 400 KB allocated 49
-MiB [V], so an upload of 16 MiB takes some 2 GiB and a member's file of 256 MiB sixteen times that [I]. Decoding the tree compared every key
-of a mapping with every other: 12 s for 50,000 keys [V, measured 2026-12-23].
+Context: the YAML module builds the tree of a document before anything of it can be judged. A list of 200,000 entries in 400 KB allocates 49 MiB
+[V], so an upload of 16 MiB takes some 2 GiB and a member's file of 256 MiB sixteen times that [I]. Decoding the tree compares every key of a
+mapping with every other: 12 s for 50,000 keys [V, measured 2026-12-23].
 
 | Option | For | Against |
 |---|---|---|
@@ -3876,8 +3877,8 @@ which for a release is that of the plain list too, and none names another server
 Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckAddresses` of [addresses.go](../../../internal/formats/rpm/repodata/addresses.go).
 
-Context: with zchunk read, `.lzma` is the one extension libsolv decompresses and Quader does not. Such a file was refused as a list of
-packages and passed on as anything else, so a `prestodelta.xml.lzma` could send dnf 4 to another server unseen. dnf 4.20.0 and dnf5 5.4.6 read
+Context: with zchunk read, `.lzma` is the one extension libsolv decompresses and Quader does not. Such a file can be a list of packages or
+anything else, and a `prestodelta.xml.lzma` passed on unread can send dnf 4 to another server unseen. dnf 4.20.0 and dnf5 5.4.6 read
 lists compressed so [V-run, 2026-12-24]; for `prestodelta` it follows from libsolv's source [I].
 
 | Option | For | Against |
@@ -4037,8 +4038,8 @@ owner objects. **Built:** `Render` of [render.go](../../../internal/formats/rpm/
 [files.go](../../../internal/formats/rpm/repodata/files.go), the lists of [deps.go](../../../internal/formats/rpm/repodata/deps.go); unit
 `TestR_RPM_005_AnEntryIsNeverHeldUncompressed`.
 
-Context: the three entries were built whole and then compressed. An escaped byte takes up to five, and each dependency was held twice
-more before it was written. Allocated by the renderer alone, measured once (2026-12-25, `darwin/arm64`) [V]:
+Context: with the three entries built whole and then compressed, an escaped byte takes up to five, and each dependency is held twice more before
+it is written. Allocated by the renderer alone, measured once (2026-12-25, `darwin/arm64`) [V]:
 
 | Package | Before | With (a) |
 |---|---|---|
@@ -4067,9 +4068,9 @@ the owner objects. **Built:** `entryWriter` of [entry.go](../../../internal/form
 `TestR_RPM_005_WhatRenderWritesEveryReaderReads`, `TestR_RPM_005_AnEntryLeavesRoomForItsLocation`, `TestR_RPM_009_WhatAnUploadRefuses`,
 `TestR_RPM_029_AMembersLargestElementIsStillCut`.
 
-Context: the readers of a root's lists refuse a token above 256 KiB and a package element above 64 MiB. The renderer did not know the two
-numbers, and a value within the header's 64 KiB can pass the first once it is escaped. Such a package was stored, and a virtual repository
-above it, the cut for an endpoint with rules (R-RPM-029) and a remote that points at the repository then refused the whole list.
+Context: the readers of a root's lists refuse a token above 256 KiB and a package element above 64 MiB. A value within the header's 64 KiB can
+pass the first once it is escaped. With such a package in its list, a virtual repository above it, the cut for an endpoint with rules
+(R-RPM-029) and a remote that points at the repository refuse the whole list.
 
 **Where the rule is enforced**
 
@@ -4130,8 +4131,8 @@ the owner objects. **Built:** `RootLimits`, `RootSums` and `Excess` of [root.go]
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go); tests: R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021.
 
 Context: the readers of a root's metadata (a virtual's merge, the cut for an endpoint with rules, a remote that points at the repository)
-hold a whole list to bounds of memory and time, and Q-RPM-2900 holds each entry to them. Nothing held the sum: a root whose packages pass a
-bound together was published on, and those readers refused it, without a word to the publisher.
+hold a whole list to bounds of memory and time, and Q-RPM-2900 holds each entry to them. The packages of a root can still pass a bound together,
+and those readers then refuse the root, of which the publisher would learn nothing.
 
 **What holds a root to the readers**
 
@@ -4214,9 +4215,8 @@ owner objects. **Built:** `ParseArchiveKeys` and `ParseStoredArchiveKeys` of [ar
 `archiveCertificates` of [validate_rpm.go](../../../internal/repository/validate_rpm.go), which `rpm.upstreamKeys` and `deb.upstreamKeys` both
 pass. Tests: those of R-RPM-017, `TestR_DEB_020_AKeyFileOfAnUpstreamIsRefusedForWhatItLacks`.
 
-Context: any text was saved as `rpm.upstreamKeys`. A text that is no key answered every read of the remote with `500`, a key that is
-expired or too weak to trust with `502`, and only the connection test said so before. `deb.upstreamKeys` was checked, but one expired key
-refused the whole file.
+Context: a remote can verify nothing with a text in `rpm.upstreamKeys` that is no key, nor with a key that is expired or too weak to trust, so
+the save has to say it. A distribution's file may hold an expired key beside a valid one, in `deb.upstreamKeys` too.
 
 | Option | For | Against |
 |---|---|---|
@@ -4244,7 +4244,7 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 owner objects. **Built:** `checkTreeFile` and `treeFileBytes` of [remote_files.go](../../../internal/formats/rpm/remote_files.go),
 `ArmoredBlocks` of [armor.go](../../../internal/openpgp/armor.go). Tests: those of R-RPM-015.
 
-Context: a distribution may publish its key file with a listing of the key before the block, as Red Hat does. A remote answered such a file
+Context: a distribution may publish its key file with a listing of the key before the block, as Red Hat does. A remote may answer such a file
 with `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)), while
 `rpm.upstreamKeys` takes it (Q-RPM-1870).
 
@@ -4265,9 +4265,8 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 owner objects. **Built:** `signersNow` of [archive.go](../../../internal/openpgp/archive.go), for `rpm.upstreamKeys` and `deb.upstreamKeys`.
 Test: `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired`.
 
-Context: a certificate may leave the signing to a subkey. The save looked at the primary key's validity alone, so a certificate whose signing
-subkeys had all expired was saved and every fetch then answered `502`; one whose signing subkey is revoked was refused as unable to sign,
-also beside a valid key.
+Context: a certificate may leave the signing to a subkey. So the primary key's validity alone does not say whether it can verify: its signing
+subkeys may all have expired, or one may be revoked beside a valid key.
 
 | Option | For | Against |
 |---|---|---|
@@ -4288,9 +4287,8 @@ the owner objects. **Built:** `ExpiredKeys` of [archive.go](../../../internal/op
 [connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts). Tests: `TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`,
 `TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`.
 
-Context: the form's test of a remote whose only key had expired answered `422` "Some entries are not valid" before any stage ran
-(measured 2026-12-25), on the creation form and on a saved remote's settings page. The saved test over the API ran, and its stage said that
-the signature names no configured key.
+Context: a remote whose only key has expired is not valid to save. A `422` "Some entries are not valid" before any stage runs tells the person
+who tests it nothing of the key, on the creation form and on a saved remote's settings page alike.
 
 | Option | For | Against |
 |---|---|---|
@@ -4354,8 +4352,9 @@ objects. **Built:** `stream` of [stream.go](../../../internal/formats/rpm/repoda
 [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go), `merge` and `follow` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go). Tests: those of R-RPM-016, R-RPM-019 and R-RPM-020. Narrows Q-RPM-38.
 
-Context: one package with a value outside its rule, an element above 64 MiB or a text above 256 KiB refused the whole list: a remote listed
-nothing new of the root and a virtual kept its previous generation. So did a list that binds the RPM namespace to another prefix than `rpm`
+Context: where one package with a value outside its rule, an element above 64 MiB or a text above 256 KiB refuses the whole list, a remote lists
+nothing new of the root and a virtual keeps its previous generation. So it is with a list that binds the RPM namespace to another prefix than
+`rpm`
 or declares a namespace below its root, which XML allows.
 
 **An entry that does not read**
@@ -4416,7 +4415,7 @@ objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys_rpm.go](../../../inter
 block on it waits for the stored file ([Q-RPM-20100](#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file)), which is stored under its header's version ([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)).
 
 Context: a remote that has not parsed a root yet, or whose upstream added a package since, has no row of the package's path. The fill
-stores such a package with the version its file name says; the check before the fetch had no version to compare (Q-RPM-83).
+stores such a package with the version its file name says; the check before the fetch needs one to compare, too (Q-RPM-83).
 
 | Option | For | Against |
 |---|---|---|
@@ -4442,9 +4441,9 @@ objects. **Built:** `Ecosystems` and `EcosystemOfUpstream` of
 [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), the source of
 [source.go](../../../internal/vuln/advisory/source.go), the defaults of [vulnerabilities.go](../../../internal/config/vulnerabilities.go).
 
-Context: a remote of the preset `opensuse` was not matched, though OSV publishes SUSE's advisories for openSUSE. R-VULN-003 imports an
+Context: OSV publishes SUSE's advisories for openSUSE. R-VULN-003 imports an
 ecosystem only when its records may be redistributed. osv.dev's list of data sources names the source "SUSE / openSUSE" with the licence
-CC-BY 4.0 [V-live 2026-12-26]. The page it links for the licence was not opened, so that SUSE states the same is unverified.
+CC-BY 4.0 [V-live 2026-12-26]. That SUSE states the same on the page it links for the licence is unverified.
 
 | Option | For | Against |
 |---|---|---|
@@ -4532,7 +4531,7 @@ objects. **Built:** `rpmReleases` and `rpmUnreleased` of
 [release.go](../../../internal/vuln/report/release.go), the queries of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
 
-Context: a package of a matched remote whose release names no enterprise release was compared with nothing and still read "checked".
+Context: a package of a matched remote whose release names no enterprise release has nothing to be compared with, so it is not "checked".
 
 | Option | For | Against |
 |---|---|---|
@@ -4552,9 +4551,9 @@ the owner objects. **Built:** `KeyPolicy` of [archive.go](../../../internal/open
 from the settings' schema, the standing notice from
 [repository-warnings.ts](../../../web/src/app/features/repositories/repository-warnings.ts). Tests: those of R-RPM-017 and R-DEB-020.
 
-Context: a release of an archive is signed once, with the key of its time. Once that key has expired no current key verifies it, so the
-remote's keys were refused, or its reads began to answer `502` on the day of the expiry. The way out was to remove the keys, and a Debian
-remote without keys is no member of a virtual repository and no mirror. The common reason for a file of expired keys is another one: the
+Context: a release of an archive is signed once, with the key of its time. Once that key has expired no current key verifies it. Removing the
+keys is no way out: a Debian remote without keys is no member of a virtual repository and no mirror. The common reason for a file of expired
+keys is another one: the
 upstream lives on and has published a newer file.
 
 | Option | For | Against |
@@ -4654,7 +4653,7 @@ the owner objects. **Built:** `MissKeys.Assumed` of [keys.go](../../../internal/
 `TestR_VULN_015_ABlockOnTheFileNamesVersionWaitsForTheStoredFile`; integration `vulnfindings`.
 
 Context: Q-RPM-9830 compares a path no row names by the version of its file name. A package with an epoch is newer than that version says, so
-the package that fixes an advisory was refused as if it had not.
+the package that fixes an advisory would be refused as if it did not.
 
 | Option | For | Against |
 |---|---|---|
@@ -4705,8 +4704,8 @@ objects. Built: `rpmIndex.Upstream` of [wire_rpm_index.go](../../../internal/app
 `TestR_RPM_017_ARevisionIsATimeOrAName` (unit), the subtest "R-RPM-017 a pair another key signs …" (integration `rpmremote`),
 `repository-upstream-index.spec.ts` (web unit).
 
-Context: a refused newer `repomd.xml` was a column of the root's row that no API and no screen read, so an administrator learned of a
-vendor's new key from packages that stopped being updated. The revision, the one date RPM metadata carries, was not shown either.
+Context: a refused newer `repomd.xml` is a column of the root's row. Without a screen that reads it an administrator learns of a vendor's new
+key from packages that stop being updated. The revision is the one date RPM metadata carries.
 
 | Option | For | Against |
 |---|---|---|
@@ -4763,8 +4762,8 @@ objects. Built: `catalog.Facts.ProbeBelow`, `ProbePath` of [upstream.go](../../.
 `TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile` (unit), the subtest "R-RPM-018 the connection test verifies …"
 (integration `rpmremote`), the case "R-RPM-018 the top of an RPM tree offers Try a folder …" of `repository-create.spec.ts` (web unit).
 
-Context: a remote's URL may be the top of a tree, which holds no `repodata/`. Only a preset named a root to test, so a mirror's correct
-remote was tested red.
+Context: a remote's URL may be the top of a tree, which holds no `repodata/`. A preset names a root to test, the URL of a mirror does not, and
+its correct remote must not be tested red.
 
 | Option | For | Against |
 |---|---|---|
@@ -4852,8 +4851,8 @@ objects. **Built:** `QueueDescribe` and `DescribeCached` of [describe.go](../../
 `commitFill` of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go); the table `rpm_remote_descriptions` (migration
 `00395_rpm_remote_descriptions.sql`); the task `describe`.
 
-Context: a version page reads a package's entries of `primary` and `other` (Q-RPM-74). An upload stores them; a remote kept only name,
-version, architecture and checksum of what its upstream lists, so its version page showed no summary, license, requirement or change.
+Context: a version page reads a package's entries of `primary` and `other` (Q-RPM-74). An upload stores them; with only name, version,
+architecture and checksum of what its upstream lists a remote's version page has no summary, license, requirement or change.
 
 ```mermaid
 flowchart LR
@@ -5032,8 +5031,7 @@ too. A text that is not kept is not copied out of the header. `DescribeReader` r
 Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built.** R-RPM-017.
 
-Context: a remote stores every pair that reads and, with keys, verifies. An older one replaced the newer without a word: only the revision's
-date went back.
+Context: a remote stores every pair that reads and, with keys, verifies. An older one that replaces the newer shows in the revision's date alone.
 
 | Option | For | Against |
 |---|---|---|

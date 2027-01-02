@@ -2036,8 +2036,8 @@ project's page as last filled. **Built**: `ViewPages` and `RefreshPage` of
 Tests: the PyPI row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
 
 Context: a remote records its upstream's yank at the fill of the project's page (Q-PYPI-63). The page is filled when a client, a mirror's
-pass or a copy reads it after its 600 s; until then the remote's screens showed the yank as last filled, while pip got the newest at its
-next read. A person who decides from the screens about a release nobody installed since the upstream yanked it saw no yank.
+pass or a copy reads it after its 600 s; until then the remote knows the yank as last filled, while pip gets the newest at its next read. A
+person who decides from the screens about a release nobody installed since the upstream yanked it would see no yank.
 
 | Option | For | Against |
 |---|---|---|
@@ -2058,8 +2058,8 @@ until the owner objects.
 
 **Built:** `formReader` and `readForm` of [upload.go](../../../internal/formats/pypi/upload.go).
 
-Context: only the bodies of fields Quader reads past were counted. A known field sent again, a part's header and the rest of a refused
-part cost nothing, so a form could go on without an end.
+Context: a form can also go on by a known field sent again, a part's header and the rest of a refused part, so the bodies of the fields Quader
+reads past are not all that has to be counted.
 
 | Option | For | Against |
 |---|---|---|
@@ -2077,7 +2077,7 @@ until the owner objects.
 
 **Built:** `readContent` and `gate` of [upload.go](../../../internal/formats/pypi/upload.go).
 
-Context: the whole file was taken before Quader asked whether the caller may publish the project, though Twine names the project first.
+Context: Twine names the project before the file, so Quader can ask whether the caller may publish it before it takes the file.
 
 | Option | For | Against |
 |---|---|---|
@@ -2097,7 +2097,7 @@ until the owner objects.
 
 **Built:** `RawDeploy` of [upload.go](../../../internal/formats/pypi/upload.go).
 
-Context: a deploy was spooled and read whole before Quader asked whether the caller may publish the project, though the file's name says it.
+Context: the file's name of a deploy says the project, so Quader can ask whether the caller may publish it before it takes the body.
 
 | Option | For | Against |
 |---|---|---|
@@ -2169,10 +2169,10 @@ owner objects.
 [attemptlog.go](../../../internal/proxy/attemptlog.go), `renewRemote` and `staleClosure` of
 [copy.go](../../../internal/formats/pypi/copy.go); tests at R-PYPI-012.
 
-Context: every page that was not renewed was refused as the upstream's failure, "copy it again once the upstream answers", also where the
-remote was offline or a limit of Quader's held the request back. The closure asks through the remote's background upstream and not
+Context: a page may not be renewed because the upstream failed, because the remote is offline or because a limit of Quader's holds the request
+back. "Copy it again once the upstream answers" is true of the first alone. The closure asks through the remote's background upstream and not
 through a route, so the classification of a copy's failed fetch ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id))
-did not see it. Mostly there was no error to classify: the engine answers a stored page past its period without one.
+does not see it. Mostly there is no error to classify: the engine answers a stored page past its period without one.
 
 | Option | For | Against |
 |---|---|---|

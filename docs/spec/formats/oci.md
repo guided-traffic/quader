@@ -3509,7 +3509,7 @@ Tests: `TestTheMirrorMapsAOneComponentNameOnDockerHubOnly`, `TestR_OCI_025_ADock
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the first acceptance criterion of R-OCI-026 had a remote created without `oci` read back `{"oci": {"mirror": {…defaults}}}`. No format's settings are filled into the stored
+Context: a remote may be created without `oci`. No format's settings are filled into the stored
 document: the repository service validates the member against the schema and stores it canonically as written, and the formats read their defaults (`npm`, `nuget`).
 
 | Option | What it means | For | Against |
@@ -3548,9 +3548,10 @@ machine but the first. The development agent would revisit it if the project pub
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-OCI-035 asked for "a run of each category through a virtual repository's address as well", and R-OCI-028 refuses a delete through a virtual repository with 405
-`UNSUPPORTED` ([Q-OCI-165](#q-oci-165--a-delete-through-a-virtual-repository-is-refused-by-the-handler)). The content-management category deletes manifests and expects 202; the first run
-through the virtual address failed exactly there (the delete of a manifest by digest and the tags list that should reflect it), and nothing else.
+Context: each category of the suite could run through a virtual repository's address as well, and R-OCI-028 refuses a delete through a virtual repository with 405
+`UNSUPPORTED` ([Q-OCI-165](#q-oci-165--a-delete-through-a-virtual-repository-is-refused-by-the-handler)). The content-management category
+deletes manifests and expects 202; a run through the virtual address fails exactly there (the delete of a manifest by digest and the tags list
+that should reflect it), and nothing else.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3572,9 +3573,10 @@ through a virtual repository (gap H-755 in [oci-virtual.md](../../security/oci-v
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the conformance suite's client takes the scope of its token request from the first challenge. A `POST …/blobs/uploads/?mount=<d>&from=<source>` was challenged with the target's
-`push` only, so the token carried no `pull` on the source, the enforcement point dropped `mount` and `from` (Q-OCI-102) and answered 202: valid for the suite's "201 or 202", but the mount
-was never performed and the specs that follow a 201 were skipped. Docker and containerd also ask for both scopes, from what the challenge tells them.
+Context: the conformance suite's client takes the scope of its token request from the first challenge. A `POST
+…/blobs/uploads/?mount=<d>&from=<source>` that is challenged with the target's `push` only gets a token without `pull` on the source, so the
+enforcement point drops `mount` and `from` (Q-OCI-102) and answers 202: valid for the suite's "201 or 202", but the mount is not performed and
+the specs that follow a 201 are skipped. Docker and containerd also ask for both scopes, from what the challenge tells them.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3614,7 +3616,7 @@ until the e2e rows (WP11) do. The comment each moved test carries says which cri
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-OCI-035 names `test/integration/oci` for the protocol criteria; the area holds the data port's tests already and `ocilocal` holds tests that start from items written by the item store
-because the routes were not mounted then. The `/api/oci/` fixture in `test/integration/files` served the same purpose until `/v2/` existed.
+without the routes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3697,8 +3699,8 @@ known is shown as not known and not as 0 B is the owner's (2026-11-19, [api-and-
 Context: the size of a tag is the image's (Q-OCI-130): an image manifest names its config and layers with their sizes, an index names its platform
 manifests, whose sizes are only the documents'. A remote stores an index when a client pulls the tag and a platform's manifest when a client pulls
 that platform; a pull of `linux/amd64` never fetches `linux/arm64`, nor the attestation manifests BuildKit adds with the platform
-`unknown/unknown`. The index's own row was summed once, when it was written (`OCISetIndexContentSize`), over the children stored then, so it stayed
-0 in a remote whose platforms arrived later: the owner's **0 B**.
+`unknown/unknown`. A sum made once, when the index's row is written, over the children stored then stays 0 in a remote whose platforms arrive
+later: the owner's **0 B**.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3726,8 +3728,8 @@ fetched through it and its downloads count the client's fetches is the owner's (
 
 Context: Docker (moby's own distribution code) `GET`s a tag; containerd and Docker with the containerd image store `HEAD` the tag and `GET` the
 index by its digest; both then `GET` the platform manifest by its digest. Clients also `HEAD` a tag to check it, without a pull. A local tag's
-`GET` was counted on the tag item, its `GET` by digest on the manifest item, which no version row named; a remote tag's `GET` is answered from its
-metadata entry and was counted nowhere, while a `HEAD` stored the entry and listed the tag.
+`GET` reads the tag item, its `GET` by digest the manifest item, which no version row names; a remote tag's `GET` is answered from its metadata
+entry, which a `HEAD` stores too.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3750,8 +3752,8 @@ Status: **Decided by the owner on 2026-11-19** ("Option A", from three: a list o
 `linux/amd64, linux/arm64` as the value in the field / every platform / none ahead, as today). Where the list lives in the document,
 decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: the owner's list is the one the mirror reads, so the mirror's default changes from every platform to these two. The mirror's
-list was `oci.mirror.platforms`, a member of the mirror's object, which the settings show in mode mirror only; the background download
+Context: the owner's list is the one the mirror reads, so the mirror's default changes from every platform to these two. A member of the
+mirror's object, `oci.mirror.platforms`, is shown by the settings in mode mirror only; the background download
 of a probed tag runs in mode pull-through.
 
 | Option | What it means | For | Against |
@@ -3797,7 +3799,7 @@ R-REPO-065, [api-and-ui.md](../api-and-ui.md) R-API-081. Tests: `TestR_REPO_065_
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the owner created a personal token with **All permissions of the owner** as an administrator and `docker push` answered only `denied`. The token's scope is `{"inherit": true}`, which carries the owner's repository rights without administration (R-AUTH-024); an administrator holds no repository right except through the role, so the token service granted `push` for nothing and the request ended in 401 `insufficient_scope` with the text "The registry token does not grant this operation.", which says neither what is missing nor why. Two things bound what the answer may say: the token service withholds an action for a repository that does not exist and for one the caller may not read in the same way (Q-OCI-6, R-AUTHZ-016), so nothing in the answer may depend on the repository; and a caller without a credential, or with a token the stage refuses, is answered by the challenge alone.
+Context: the owner created a personal token with **All permissions of the owner** as an administrator and `docker push` answered only `denied`. The token's scope is `{"inherit": true}`, which carries the owner's repository rights without administration (R-AUTH-024); an administrator holds no repository right except through the role, so the token service grants `push` for nothing and the request ends in 401 `insufficient_scope`; the text has to say what is missing and why. Two things bound what the answer may say: the token service withholds an action for a repository that does not exist and for one the caller may not read in the same way (Q-OCI-6, R-AUTHZ-016), so nothing in the answer may depend on the repository; and a caller without a credential, or with a token the stage refuses, is answered by the challenge alone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4441,9 +4443,9 @@ development agent would revisit it if Docker Hub or another well-known registry 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes [Q-OCI-80](#q-oci-80--the-token-cache-is-read-after-the-challenge-and-a-rejected-cached-token-is-replaced-once).
 
-Context: Q-OCI-80 read the token cache only after a `401` had named the key, so every request to a registry went out without a token,
-was challenged and was sent again. The architecture review of the first build (a separate agent) showed what that costs, and that the
-contract allows better: `TokenRequest` receives the request (`orig`) and a challenge, and the realm and the service of a challenge do
+Context: with a token cache that is read only after a `401` has named the key, every request to a registry goes out without a token, is
+challenged and is sent again. The contract allows better: `TokenRequest` receives the request (`orig`) and a challenge, and the realm and the
+service of a challenge do
 not depend on the request.
 
 | Option | What it means | For | Against |
@@ -4484,14 +4486,11 @@ challenged.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: kit check 13 of R-ARCH-010 (Q-AUTHZ-250) fails the OCI format on the combined tree. The tags list and the
-referrers gate named the folders `<name>/_tags` and `<name>/_manifests`, which `Classify` places in no package, and the ownership
-claim of a manifest push named the image and no path. The claim without a path was not refused: `CheckTx` and `PrecheckWrite` complete a
-coordinate that names a package and no path onto the package document's path `<name>/_taglist`. The defect was that the pre-check
-decided the push on the tag or manifest path and the commit's claim on `<name>/_taglist`, so one push was decided on two paths; a path set
-that admits the item folders and not the package document would have passed the pre-check and failed the commit. The catalog (R-OCI-017)
-decided each name on the bare name, and the grant of the token service (R-OCI-006) asked with the name as package and no path, which
-the layout does not classify and a path set refuses: a caller with any path pattern got an empty grant for every image.
+Context: kit check 13 of R-ARCH-010 (Q-AUTHZ-250) asks every decision for a path the layout places in a package. `Classify` places the folders
+`<name>/_tags` and `<name>/_manifests` in none. `CheckTx` and `PrecheckWrite` complete a coordinate that names a package and no path onto the
+package document's path `<name>/_taglist`, so a push whose pre-check is decided on the tag or manifest path and whose commit names no path is
+decided on two paths: a path set that admits the item folders and not the package document passes the one and fails the other. The catalog
+(R-OCI-017) and the grant of the token service (R-OCI-006) know a name and no path, which a path set refuses.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4524,7 +4523,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the version list and the version details carry `sizeBytes`, which the core computes as the sum of the version's linked file items.
 A tag links its lead item only (the tag item, whose blob is the manifest document), and the format never links blobs to a version
-(R-OCI-013). So the tab "All versions" showed the size of the manifest, a few hundred bytes, for an image of tens of MiB (reproduced by `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage`: 397 and 549 bytes for images of 7 and 12 bytes of layers).
+(R-OCI-013). By that sum an image of tens of MiB has the size of its manifest, a few hundred bytes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4661,8 +4660,8 @@ Context: a mount needs `pull` on the source in a registry token ([R-OCI-006](#r-
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-OCI-006 says writes pass the ownership check (R-AUTHZ-018). The manifest push asks it; the first build of the blob routes did not, so a holder of `deploy` could store
-bytes under an image name whose owner is someone else. A blob is content-addressed, which is the argument that the rule does not apply to it. The rule (`authz.judge`) treats a name
+Context: R-OCI-006 says writes pass the ownership check (R-AUTHZ-018). The blob routes store bytes under an image name, too. A blob is
+content-addressed, which is the argument that the rule does not apply to it. The rule (`authz.judge`) treats a name
 with owners by its owners, a name that is unclaimed and holds no version as free to the holder of the action (`FirstVersion`), and every other name without owners as needing `manage`.
 
 | Option | What it means | For | Against |
@@ -4818,9 +4817,9 @@ and its owner adds the host.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes [Q-OCI-124](#q-oci-124--the-default-extra-hosts-of-docker-hub-are-the-hosts-it-was-seen-to-use).
 
-Context: the audit of the first build found that `extraHosts` gates the hosts a token realm may name and the addresses a document names
+Context: `extraHosts` gates the hosts a token realm may name and the addresses a document names
 (R-REPO-043), and not the redirects of a download: the redirect check of the upstream client counts hops and refuses `https` to `http`
-([factory.go](../../../internal/outbound/factory.go)), as R-REPO-039 says. Q-OCI-124 and the security page said the CDN host had to be listed.
+([factory.go](../../../internal/outbound/factory.go)), as R-REPO-039 says.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4839,9 +4838,8 @@ Code: `Descriptor` in [format.go](../../../internal/formats/oci/format.go).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes the recording of Q-OCI-122.
 
-Context: the review of the first build showed that the reader which adds `x-quader-truncated` makes the body longer than the `Content-Length` the
-upstream announced, and the spool's strict length check refused it with 400: a cut list sent with a length (every small page has one) could not be stored.
-The 700-tag page of the test was chunked and hid it.
+Context: the reader which adds `x-quader-truncated` makes the body longer than the `Content-Length` the
+upstream announced, which the spool's strict length check refuses. Every small page has a length.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4862,9 +4860,9 @@ records that `AcceptResponse` may wrap the body.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: Docker Hub answers `401` with `error="insufficient_scope"` to a valid token for a repository that does not exist or is private. The engine let
-the `401` stand (`upstream_auth_failed`, 502), forgot the challenge it had remembered for the repository, and wrote no negative entry, so every repeat cost a
-token request and two registry requests and the repository went back to the challenge-every-request path.
+Context: Docker Hub answers `401` with `error="insufficient_scope"` to a valid token for a repository that does not exist or is private. Taken
+for a failed sign-in (`upstream_auth_failed`, 502) it leaves no negative entry and makes the engine forget the challenge it remembers for the
+repository, so every repeat costs a token request and two registry requests.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4897,9 +4895,9 @@ token is refreshed.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-OCI-024 says that, offline or with the circuit open, the stored tags list answers. The pass-through of a window and the referrers got
+Context: R-OCI-024 says that, offline or with the circuit open, the stored tags list answers. The pass-through of a window and the referrers get
 `formats.ErrOffline` (a repository in offline mode, `proxy.global_offline`, a caller without the fill permission with nothing cached) or
-`upstream_assumed_offline` (the circuit open) and answered 500.
+`upstream_assumed_offline` (the circuit open).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4920,11 +4918,11 @@ Status: **Decided by the development agent** — selected from the options below
 [Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)**: the mapping stands; a read is
 decided once, on `library/<n>`, and a rule of either spelling applies to it. The text below is what was decided first.
 
-Context: the mapping turned `nginx` into `library/nginx` for any URL whose host is `registry-1.docker.io`, so a Docker Hub URL with a namespace prefix
-(`https://registry-1.docker.io/bitnami`) asked for `bitnami/library/nginx`. The cache, the package rows, the screens and the audit trail know the image
-as `library/nginx`, and the populate check of a fill is decided on it, while the client types `nginx` or `library/nginx`. A read that is decided on the
-typed spelling only let an exclusion written for `library/nginx` (a token scope, a policy, an exposure rule) be passed by `…/hub/nginx` for a cached image, and
-the reverse for an exclusion written for `nginx`; a grant on `nginx` read a cached image and was refused for an uncached one.
+Context: a Docker Hub URL may have a namespace prefix (`https://registry-1.docker.io/bitnami`), below which there is no `library/`. The cache,
+the package rows, the screens and the audit trail know the image
+as `library/nginx`, and the populate check of a fill is decided on it, while the client types `nginx` or `library/nginx`. An exclusion (a token
+scope, a policy, an exposure rule) or a grant may be written for either spelling, so a read decided on the typed spelling only would answer the
+two differently.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4973,8 +4971,8 @@ upstream pages is refused as the local class refuses it. Eight is what a page of
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the unit test of R-OCI-020's crafted inputs measured each refusal against 5 s. The manifest with 20,000 layers took 0.04 s
-locally (0.4 s under `-race` and coverage) and 5.15 s on a loaded CI runner: the bound measured the runner, not Quader.
+Context: the refusal of R-OCI-020's crafted manifest with 20,000 layers takes 0.04 s locally (0.4 s under `-race` and coverage) and 5.15 s on a
+loaded CI runner: a bound of 5 s in the unit test measures the runner, not Quader.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5162,7 +5160,7 @@ Context: a host-root binding needs the host in the endpoint's host set (R-EP-006
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the second acceptance criterion of R-OCI-029 says `GET /v2/web/docker-hub/library/alpine/manifests/3` on the bound host answers 404 `NAME_UNKNOWN`. The repository is a remote: the name `web/docker-hub/library/alpine` is asked of the upstream as sent, and a remote answers a manifest the upstream does not have with 404 `MANIFEST_UNKNOWN` (R-OCI-022), whatever the upstream's own code was. The e2e row measured `MANIFEST_UNKNOWN`.
+Context: R-OCI-029 has a criterion for `GET /v2/web/docker-hub/library/alpine/manifests/3` on the bound host. The repository is a remote: the name `web/docker-hub/library/alpine` is asked of the upstream as sent, and a remote answers a manifest the upstream does not have with 404 `MANIFEST_UNKNOWN` (R-OCI-022), whatever the upstream's own code was.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5198,7 +5196,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: R-OCI-024 answers the referrers of a remote 404 when they cannot be had without asking the upstream (offline, the circuit open, a caller who may not fill), so that the client falls
 back to the tag schema. A real Docker with the containerd image store asks for the referrers of every image it pulls, also of an image a mirror holds completely, and treats an error as a
-failed pull. With the upstream down (its connections cut) the e2e row measured `502 UNAVAILABLE` for the referrers while the pull of a mirrored tag needed nothing else from the upstream.
+failed pull. With the upstream down the pull of a mirrored tag needs nothing else from it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5325,11 +5323,10 @@ content. The development agent would revisit this if a further system reader app
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner decided
 on 2026-11-20 that a refusal ends resolution in every virtual repository ([malware-scanning.md](../malware-scanning.md) Q-MAL-12).
 
-Context, verified in [virtual_read.go](../../../internal/formats/oci/virtual_read.go): `isMemberMiss` counts every `Forbidden` as a miss, so a
-manifest blocked in one member was served from the next member that holds the name, or answered `404 MANIFEST_UNKNOWN`. R-VULN-015 says a
-block ends resolution, and the generic engine of the other formats ends it ([virtual/artifact.go](../../../internal/virtual/artifact.go)).
-The walk had no test with a blocked member; since the correction `TestR_OCI_027_ABlockOfAMemberEndsTheWalk` (unit) and
-`TestR_OCI_027_AMalwareRefusalOfAMemberEndsTheWalk` (area `ocivirtual`) hold it.
+Context, verified in [virtual_read.go](../../../internal/formats/oci/virtual_read.go): a member a caller may not read is a miss of the walk, and
+a manifest blocked in a member is a refusal too. R-VULN-015 says a block ends resolution, and the generic engine of the other formats ends it
+([virtual/artifact.go](../../../internal/virtual/artifact.go)). `TestR_OCI_027_ABlockOfAMemberEndsTheWalk` (unit) and
+`TestR_OCI_027_AMalwareRefusalOfAMemberEndsTheWalk` (area `ocivirtual`) hold it for the walk.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5426,10 +5423,10 @@ Status: **Decided by the development agent** — selected from the options below
 list gets a keyset query was set by the coordinator of the findings run of 2026-11-23 ([api-and-ui.md](../api-and-ui.md) Q-API-417).
 
 Context: a remote OCI repository's tags are its cache entries `<name>/_tags/<tag>`, no version rows (R-OCI-036), listed by the view
-`oci_remote_tags`, which derived the name and the tag from the path with `regexp_match`. Measured on 2026-11-23 with 100,000 tags of one
-image: an index on those expressions served no ordered read, since the planner had no statistics of them and estimated 500 rows where a
-name had 100,001; read through the view, the planner started from the manifest's side and sorted every tag of the name for each page; and
-the lookups of a page's tags by the view's id (the negated entry id) read every tag entry of the name (`OCITagSizes` 1.3 s,
+`oci_remote_tags`. Measured on 2026-11-23 with 100,000 tags of one image and a view that derives the name and the tag from the path with
+`regexp_match`: an index on those expressions serves no ordered read, since the planner has no statistics of them and estimates 500 rows where a
+name has 100,001; read through the view, the planner starts from the manifest's side and sorts every tag of the name for each page; and the
+lookups of a page's tags by the view's id (the negated entry id) read every tag entry of the name (`OCITagSizes` 1.3 s,
 `SignatureVersionBlobs` 1.5 s).
 
 | Option | What it means | For | Against |
@@ -5451,12 +5448,10 @@ Status: **Decided by the development agent** — selected from the options below
 while answering the owner's objection that signature tags stand beside the images on the tab Images.
 
 Context: a local push gives an attachment tag (`sha256-<64 hex>`, with or without `.sig`, `.att`, `.sbom`) no version row (R-SIG-024). A
-remote's tags are its cache entries, listed by the rules of R-OCI-036, which had no such check: a mirror lists every tag it stores, the
-referrers tag and the `.sig` tag the signature fetch stores (R-SIG-026) among them, and a pull-through remote lists a tag whose manifest a
-client fetched, which `cosign verify` does for the `.sig` tag. The upstream catalogue passed every valid tag of the distribution tags list,
-of Docker Hub's API and of Quay's, so the Upstream tab, its preview's count and "download every version" treated signatures as versions.
-Both were reproduced by a test that failed before the change (`TestR_SIG_026_…` after a client's GET of the `.sig` tag and in a mirror;
-`TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue` for the three sources).
+remote's tags are its cache entries, listed by the rules of R-OCI-036: a mirror stores the referrers tag and the `.sig` tag the signature fetch
+stores (R-SIG-026), and a pull-through remote a tag whose manifest a client fetched, which `cosign verify` does for the `.sig` tag. The
+distribution tags list, Docker Hub's API and Quay's name such tags like any other, and the Upstream tab, its preview's count and "download every
+version" read them.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5475,9 +5470,8 @@ owner's word of 2026-11-25 ("ich wünsche eine Erkennung von semantic-versioning
 neusten zur ältesten") for OCI, and revises [Q-OCI-17](#q-oci-17--the-tag-order-of-the-format) (a)'s "every other tag after all versions,
 by bytes descending" for the lists, and R-OCI-031's "newest first by push time" order of a list.
 
-Context: the tag order already knew that `4.16.6` is above `4.2.8`, but the opened image listed its tags by fetch time, and a tag that is no
-version had the key class of a version (0x01 0x00), so no statement could tell it from a version by its key, and it sorted by its bytes
-(`sha-…` above `main` above `latest`), an order that says nothing.
+Context: the tag order knows that `4.16.6` is above `4.2.8`. A tag that is no version, sorted by its bytes (`sha-…` above `main` above
+`latest`), stands in an order that says nothing, and with the key class of a version (0x01 0x00) no statement can tell it from one by its key.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5498,9 +5492,8 @@ Status: **Decided by the development agent** on 2026-11-25 — selected from the
 It applies [api-and-ui.md](../api-and-ui.md) Q-API-433 to the format.
 
 Context: the tag order of [Q-OCI-17](#q-oci-17--the-tag-order-of-the-format) already ranks a pre-release below its release and its variants,
-and the mirror's tag selection leaves such tags out unless `includePrereleases` is set, but the screens asked the exposure adapter, which
-the format does not have: in the render seed `portal/worker` showed Latest `2.0.0-rc.1`, no image row carried the badge Pre-release, and
-every stored flag of an image tag was false.
+and the mirror's tag selection leaves such tags out unless `includePrereleases` is set, and the screens have to show the same: an image's Latest
+and the badge Pre-release.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5679,7 +5672,7 @@ Status: **Decided by the owner on 2026-12-02** (his answer: "a"). The outcome st
 
 Context: the journal replay withholds a manifest after a restore (Q-OCI-33); the question is what its layers, which a client can ask for by
 digest, answer then. The malware gate already refuses an infected blob
-by itself (R-MAL-013); what was left is content withheld for any other reason, a leaked secret in a layer the sharpest.
+by itself (R-MAL-013); what is left is content withheld for any other reason, a leaked secret in a layer the sharpest.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5744,8 +5737,8 @@ Status: **Decided by the development agent under the owner's rule "enterprise de
 [H-714](../../security/oci-remote.md#h-714--a-layer-two-remotes-share-is-fetched-once-per-remote). Docker Hub's pull limits count every blob
 fetch, and images of one remote share their base layers.
 
-Context: a blob is the item `<name>/_blobs/<digest>`, so a layer two images of a remote share was fetched once per image name. The open point
-was whether that layout allows a link without a copy. It does: an item is a row that names a blob row of the content-addressed store by its
+Context: a blob is the item `<name>/_blobs/<digest>`, so a layer two images of a remote share has an item per image name. The layout allows a
+link without a copy: an item is a row that names a blob row of the content-addressed store by its
 SHA-256 ([blob-store.md](../../developer/blob-store.md)), and the object exists once whatever the number of items. A link is one item row
 for the existing blob, the commit a cross-repository mount already uses (`items.CommitLinked`, R-STOR-008); no object is written.
 
@@ -5934,8 +5927,8 @@ fact of the version (Q-OCI-300), so the rule costs a lookup. **Applied in the sp
 
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
-Context: CLAUDE.md, "Tests stay runnable": a behaviour once, at the cheapest tier; no more data than the assertion needs. The wire of the
-four clients was read at their current release (R-OCI-052).
+Context: CLAUDE.md, "Tests stay runnable": a behaviour once, at the cheapest tier; no more data than the assertion needs. The wire of the four
+clients is that of their current release (R-OCI-052).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6312,8 +6305,8 @@ manifest a referrers tag lists before it is stored; the job, not the OpenPGP che
 Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
-Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored. R-STOR-119 answered `409` for a closure item the source does not hold, for the
-whole request.
+Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored. A `409` for a closure
+item the source does not hold (R-STOR-119) would refuse the whole request.
 
 | Option | For | Against |
 |---|---|---|
@@ -6378,9 +6371,9 @@ Status: **Decided by the development agent on 2026-12-14** after CI's conformanc
 stands until the owner objects. **Built.**
 
 Context: since the trash can (storage.md R-STOR-022, Q-STOR-745), a client's manifest `DELETE` in a local repository moves the manifest
-to the trash and keeps its rows (R-OCI-007), and the refusal of R-OCI-018 read every row: the distribution specification's content
-management sequence (the manifest's `DELETE`, then its blobs' `DELETE`) answered `409 DENIED` for the blobs, and the blobs stayed
-served [V, CI run 49182205359, `TestOCIConformance/local`].
+to the trash and keeps its rows (R-OCI-007), and the refusal of R-OCI-018 reads rows. If it read those of the trash can too, the distribution
+specification's content management sequence (the manifest's `DELETE`, then its blobs' `DELETE`) would answer `409 DENIED` for the blobs, and
+they would stay served.
 
 | Option | For | Against |
 |---|---|---|
@@ -6619,9 +6612,9 @@ owner objects. **Built:** `withoutDigestTags` of [catalogue_attachments.go](../.
 platforms' digests of `hubTags` in [catalogue.go](../../../internal/formats/oci/catalogue.go), the flag words of
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts).
 
-Context: measured on 2026-12-19 through the tab Upstream of a Docker Hub remote. `bitnami/redis` answered 66 versions, 64 of them
-`sha256-<64 hex>.metadata`, the first rows of the list; on Docker Hub's own API the same image also carries `.sig` and `.att` tags of the
-image's digest and of a platform manifest's digest. Q-OCI-268 left out only the attachment tag of R-SIG-024 (`.sig`, `.att`, `.sbom` or
+Context: measured on 2026-12-19 on Docker Hub: 64 of 66 tags of `bitnami/redis` are `sha256-<64 hex>.metadata`; on its API the same image also
+carries `.sig` and `.att` tags of the
+image's digest and of a platform manifest's digest. Q-OCI-268 is about the attachment tag of R-SIG-024 (`.sig`, `.att`, `.sbom` or
 none), whose grammar also decides what a push, the tags list and the signature checks do. `nginx`, `library/redis`, Quay's
 `coreos/etcd` and ghcr.io's `stefanprodan/podinfo` carry no such tag.
 
@@ -6650,9 +6643,9 @@ flowchart LR
 Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `hubTagsPage`, `tagsRead.versions` of [catalogue_tags.go](../../../internal/formats/oci/catalogue_tags.go).
 
-Context: an image with more than 500 tags left Docker Hub's API after five pages and was listed from the tags list alone, which tells no
-digest: Bitnami's and Chainguard's images, which carry the most attachments (642 and 751 tags, most of them `sha256-…`, measured on
-2026-12-19), showed none of the flags of Q-OCI-353.
+Context: an image with more than 500 tags has more than five pages of Docker Hub's API, and the tags list alone tells no digest, which the flags
+of Q-OCI-353 need. Bitnami's and Chainguard's images carry the most attachments: 642 and 751 tags, most of them `sha256-…` (measured on
+2026-12-19).
 
 | Option | For | Against |
 |---|---|---|
@@ -6671,9 +6664,8 @@ owner objects. **Built:** `Package` of [catalogue.go](../../../internal/formats/
 [remote-curation.md](../remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped).
 
 Context: the owner, 2026-12-18: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt er mir,
-er kann nicht finden wonach ich suche." On 2026-12-19 every lookup of ghcr.io's `sigstore/cosign/cosign` answered
-`429 catalogue_budget_exhausted`, and a retry of Quay's `coreos/etcd` read every page again: each call, and each page of the tab, read
-the whole tags list anew. One request each, with the anonymous token, on 2026-12-19:
+er kann nicht finden wonach ich suche." Where each call, and each page of the tab, reads the whole tags list anew, a lookup of ghcr.io's
+`sigstore/cosign/cosign` ends in `429 catalogue_budget_exhausted`. One request each, with the anonymous token, on 2026-12-19:
 
 | Upstream | Asked | Answered |
 |---|---|---|
@@ -6747,9 +6739,9 @@ owner objects. **Built:** `OCINamedLatest` of [oci_manifests.sql](../../../inter
 format's `ViewLatestNamer` ([view_latest.go](../../../internal/formats/oci/view_latest.go)); the order of `latest_vid` and `latest_version`
 of `PackageViewList` ([package_view.sql](../../../internal/meta/postgres/queries/package_view.sql)).
 
-Context: a commit tag (Q-OCI-356) is no version the tag order ranks, so the order of the versions put the newest of them first among the
-tags without a version (Q-OCI-269), and an image tagged `main` and `latest` whose newer builds are named by their commit alone showed
-"Commit tag" as its **Latest** (R-UI-283). The latest is chosen for the list, the search and the package's page (`latestVersion`), the
+Context: a commit tag (Q-OCI-356) is no version the tag order ranks, and the order of the versions puts the newest first among the tags without
+a version (Q-OCI-269): of an image tagged `main` and `latest` whose newer builds are named by their commit alone, that is a commit tag, which is
+no **Latest** to show (R-UI-283). The latest is chosen for the list, the search and the package's page (`latestVersion`), the
 stored grade's version (Q-UI-373) and the list's filters `deprecated` and `signed` and its sort `grade`; the tab **Upstream** has no latest of
 an image and already lists commit tags last.
 
@@ -6851,7 +6843,7 @@ owner objects. **Built:** the replay's branches of [hooks_remove.go](../../../in
 [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go)). R-OCI-033, R-OCI-018, R-OCI-019.
 
 Context: the removal hook refuses a layer a manifest names and a manifest an index lists, and cascades downwards. At a replay both are
-wrong: the restored database can still hold the index the source no longer had, and a child the source kept (a tag was added to it after the
+wrong: the restored database can still hold an index the source had removed, and a child the source kept (a tag was added to it after the
 backup) must stay.
 
 | Option | For | Against |
@@ -6878,8 +6870,8 @@ again what they removed. Test: `TestR_OCI_033_AReplayedRemovalTakesWhatNamesTheF
 Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `OCICatalogNames` of [oci_lists.sql](../../../internal/meta/postgres/queries/oci_lists.sql). R-OCI-017.
 
-Context: the trash can keeps the manifest rows (R-OCI-007), and the catalog named every image name with a row: a deleted image stood in
-`/v2/_catalog` until its purge, with an empty tags list, and so did every image a restore's replay withheld.
+Context: the trash can keeps the manifest rows (R-OCI-007), so a catalog of every image name with a row would name a deleted image until its
+purge, with an empty tags list, and every image a restore's replay withholds.
 
 Measured on the integration stack with 3,000 names, 60,000 manifests and 360,000 items, every third name in the trash can; a page of 101
 names from the middle, PostgreSQL's execution time over two runs, each with a custom and a generic plan (development machine, load 50 to 70):
@@ -6934,7 +6926,7 @@ Status: **Decided by the development agent on 2026-12-22** — selected from the
 owner objects. **Built** for OCI and Ollama: `Holds.Heal` of [layersweep.go](../../../internal/formatdata/layersweep/layersweep.go),
 `RecordStored` of [hooks.go](../../../internal/formats/oci/hooks.go) and of Ollama's.
 
-Context: an image whose row was lost answered 404 until somebody pushed it again. The sweep knows such a name (Q-OCI-71) and leaves it whole.
+Context: an image whose row is lost answers 404. The sweep knows such a name (Q-OCI-71) and leaves it whole.
 
 ```mermaid
 flowchart LR
@@ -7109,8 +7101,8 @@ Code: `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures
 Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-OCI-015, R-OCI-024. Completes Q-OCI-76 and Q-OCI-150.
 
-Context: a page that was full had a `Link`, and a validator over it, whenever the image had a further tag, also one the caller may not read.
-A virtual repository's list and the referrers link only to an entry the caller finds.
+Context: a full page has a `Link`, and a validator over it, when a further tag follows, which may be one the caller may not read. A virtual
+repository's list and the referrers link only to an entry the caller finds.
 
 | Option | For | Against |
 |---|---|---|
@@ -7320,10 +7312,9 @@ options below; it stands until the owner objects. Code: `EnforcerOptions.MountSo
 Tests: `TestAMountWithoutPullOnTheSourceFallsBackToASession`, `TestTheChallengeOfAMountNamesTheSourcesPullToo`,
 `TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository`, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`.
 
-Context: [Q-OCI-102](#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source)
-checked the token's `pull` on the source for the one route `oci.upload.start`. Ollama's `POST …/uploads/?mount=&from=` runs below the same
-`/v2/` ([ollama.md](ollama.md) R-OLL-008) and was not checked: a token with `push` on one model linked a blob of another model of the
-repository that its owner, but not the token, may read.
+Context: [Q-OCI-102](#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source) asks
+for the token's `pull` on the source of a mount. Ollama's `POST …/uploads/?mount=&from=` runs below the same
+`/v2/` ([ollama.md](ollama.md) R-OLL-008) and links a blob of another model in the same way.
 
 | Option | For | Against |
 |---|---|---|
@@ -7504,8 +7495,8 @@ Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../inter
 Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until
 the owner objects. Amends [Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides).
 
-Context: a pin rule and a claim were looked up once, for the name as typed, and applied to every member, while the patterns and a global
-claim at the remote itself read both names of an official image.
+Context: an official image has two names, and the patterns and a global claim at the remote itself read both. A virtual repository's pin rules
+and claims meet the name as typed and apply to every member.
 
 | Option | For | Against |
 |---|---|---|

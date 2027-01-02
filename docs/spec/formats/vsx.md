@@ -1996,8 +1996,8 @@ side of pure Ed25519 hashes the message once: `k = SHA-512(R || A || M)`. `filip
 
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
 
-Context: R-VSX-015 named the signature that does not verify and the key of another type; it did not name a `.sigzip` that is no zip,
-lacks `.signature.sig` or holds a signature of another length, nor a key that is no PEM. Open VSX answers `false` for a signature of
+Context: beside a signature that does not verify and a key of another type there are a `.sigzip` that is no zip, lacks `.signature.sig` or holds
+a signature of another length, and a key that is no PEM. Open VSX answers `false` for a signature of
 another length [V-doc]; ovsx fails without `.signature.sig` [V-doc].
 
 | Option | For | Against |
@@ -2868,9 +2868,9 @@ integration `vsxvirtual` (`rules_test.go`).
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: a write to a virtual repository is decided on its deploy target by the kind of its route. `api/-/size-limit` was a computed read
-with the action `deploy`, which asked for `deploy` on the virtual itself: a developer with `deploy` on the target alone was refused, and a
-virtual without a target answered `403` in place of `405`.
+Context: a write to a virtual repository is decided on its deploy target by the kind of its route. `api/-/size-limit` as a computed read with
+the action `deploy` would ask for `deploy` on the virtual itself: a developer with `deploy` on the target alone would be refused, and a virtual
+without a target would answer `403` in place of `405`.
 
 | Option | For | Against |
 |---|---|---|
@@ -2945,8 +2945,8 @@ To a caller who is not told who uploaded, **Origin** reads "Uploaded" (Q-SIG-224
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: the publish route answers Open VSX's shape, `{"error", "code"}` (R-VSX-011), which the screens did not read as a refusal with a
-code.
+Context: the publish route answers Open VSX's shape, `{"error", "code"}` (R-VSX-011), and the screens read a refusal with a code in the
+platform's shape.
 
 | Option | For | Against |
 |---|---|---|
@@ -3037,9 +3037,9 @@ the owner objects. Built: `ProbePath` `api/-/search?size=1` in [remote.go](../..
 `TestR_VSX_017_TheRegistryStageReadsTheSearchAndAsksTheVersion`, `TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential`,
 integration `vsxremote` ([rest_test.go](../../../test/integration/vsxremote/rest_test.go)). Supersedes Q-VSX-113.
 
-Context: the probe was `api/version`, which a Quader repository answers with one constant for every name and every caller (Q-VSX-110). Q-VSX-113
-had the stage Registry ask the search with the credential, so against another Quader the stage Credential passed whatever the token, and a
-refused one failed a stage later as `vsx_registry_refused` [V]. R-UI-288: each stage says what it learned, a
+Context: `api/version`, which a Quader repository answers with one constant for every name and every caller (Q-VSX-110), says nothing of a
+token. If only the stage Registry asks with the credential (Q-VSX-113), a refused one fails a stage late, as `vsx_registry_refused` [V].
+R-UI-288: each stage says what it learned, a
 refused credential is the stage Credential's.
 
 | Option | For | Against |
@@ -3118,9 +3118,9 @@ Status: **Superseded** on 2026-12-22 by [Q-VSX-109](#q-vsx-109--the-connection-t
 the search is the probe, so the stage Credential judges the credential; `vsx_registry_refused` is gone and `vsx_registry_absent` is a
 hint of the stage Format. A query in the stages' `Fetch` ([probe_own.go](../../../internal/proxy/upstream/probe_own.go)) stays.
 
-Context: the connection test's probe is `api/version`. A Quader repository answers it with one constant for every name and every caller
-(Q-VSX-110), so against a Quader address the stages Credential and Registry passed whatever the repository and the credential were, and a
-missing repository passed the stage Extension too, whose JSON `404` reads as "not held" (Q-VSX-67). R-UI-288 wants each stage to say what
+Context: a Quader repository answers `api/version` with one constant for every name and every caller (Q-VSX-110), so against a Quader address
+that answer says nothing of the repository or the credential, and the JSON `404` of a missing repository reads as "not held" at the stage
+Extension (Q-VSX-67). R-UI-288 wants each stage to say what
 it learned.
 
 | Option | For | Against |
@@ -3141,8 +3141,8 @@ until the owner objects. Built: `prereleaseFlag` of [view.go](../../../internal/
 ([architecture.md](../architecture.md) Q-ARCH-1507). Tests: kit checks 11 and 22 over the fixture's flagged `1.4.0`, integration
 `vsxremote`.
 
-Context: `1.5.1` with `preRelease` showed **Pre-release** on its page, but not in the lists, and it was the latest version and a download
-without pre-releases took it. The editors offer such a version on their pre-release channel [I].
+Context: `1.5.1` with `preRelease` is a pre-release by its flag and not by its number, which the latest version, the lists and a download
+without pre-releases have to see. The editors offer such a version on their pre-release channel [I].
 
 | Option | For | Against |
 |---|---|---|
@@ -3219,7 +3219,7 @@ the names cost at most 6.4 ms. The largest `package.json` among them holds 1.07 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. Built: `maxOffset` of [restquery.go](../../../internal/formats/vsx/restquery.go).
 
-Context: `offset` had no upper bound, and its sum with `size` overflowed near the largest integer: `500` and a stack in the log.
+Context: near the largest integer the sum of `offset` and `size` overflows, so `offset` needs an upper bound.
 
 | Option | For | Against |
 |---|---|---|
@@ -3234,7 +3234,8 @@ Context: `offset` had no upper bound, and its sum with `size` overflowed near th
 Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the
 owner objects. Built: `readPage` of [documents.go](../../../internal/formats/vsx/documents.go).
 
-Context: a remote asks for 100 entries a page and took any number. An entry of three bytes is an object of about 500 in memory, and each
+Context: a remote asks for 100 entries a page, and an upstream may answer any number. An entry of three bytes is an object of about 500 in
+memory, and each
 entry is a statement of the page's transaction, so one answer within the byte bound could take a replica's memory.
 
 | Option | For | Against |
@@ -3252,8 +3253,8 @@ names, and one named twice makes the page unreadable. What one entry holds in it
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: the search guard (R-CUR-002) was asked only through a virtual repository (Q-VSX-96), and only for the whole text. The two
-searches of a remote addressed directly, the gallery's and `api/-/search`, sent their text as typed.
+Context: a search reaches the upstream through a virtual repository (Q-VSX-96) and by the two searches of a remote addressed directly, the
+gallery's and `api/-/search`. The search guard (R-CUR-002) has to be asked for each, and for more than the whole text.
 
 | Option | For | Against |
 |---|---|---|
@@ -3274,8 +3275,8 @@ virtual repository the member adds nothing.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: through a virtual repository `TotalCount` and `totalSize` were the sum of the members' counts, also of the hits the page leaves out:
-a search that found one claimed extension answered no hit and a count of 1.
+Context: through a virtual repository the sum of the members' counts holds the hits the page leaves out too: as `TotalCount` and `totalSize` it
+would answer a search that finds one claimed extension with no hit and a count of 1.
 
 | Option | For | Against |
 |---|---|---|
@@ -3293,8 +3294,8 @@ by `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` (unit).
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: `package.json` and the manifest were held to 1 MiB each. An extension's commands, menus and settings stand in its `package.json`:
-GitLens 2026.12.230408 of open-vsx.org has one of 1,118,706 bytes, so it could be neither published nor fetched through a remote. Read
+Context: an extension's commands, menus and settings stand in its `package.json`:
+GitLens 2026.12.230408 of open-vsx.org has one of 1,118,706 bytes, more than 1 MiB. Read
 from 30 popular extensions of open-vsx.org on 2026-12-23 [V]: the next largest `package.json` holds 334,941 bytes, the largest
 `extension.vsixmanifest` 7,414.
 
@@ -3317,7 +3318,7 @@ charged to the replica's memory guard before it is read (Q-ARCH-1080): without r
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
-Context: the check of R-VSX-015 took the key from the upstream it checks, so an upstream that is taken over signs with a key of its own.
+Context: a key taken from the upstream it checks (R-VSX-015) says nothing of an upstream that is taken over, which signs with a key of its own.
 RPM, Debian, apk and Hex remotes hold their upstream's keys as a setting. The key of open-vsx.org was read once, on 2026-12-21, for one
 extension [V-live]; that every version there is signed with it is not measured [I]. A registry of an organization's own has its own key,
 and one that signs nothing has none.
@@ -3365,7 +3366,7 @@ host among the remote's further hosts; the refusal and the connection test name 
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
-Context: a fix that an organization needs at once was reached only by lowering the release age for the whole repository.
+Context: an organization may need a fix at once. Lowering the release age for it does so for the whole repository.
 
 | Option | For | Against |
 |---|---|---|
@@ -3425,7 +3426,7 @@ Status: **Decided by the development agent on 2026-12-27** — selected from the
 objects.
 
 Context: `ovsx get -v <range>` asks `api/{ns}/{ext}/versions` where no key of `allVersions` satisfies the range [V-doc]. The shape is Open
-VSX's `VersionsJson` as known when this was built [I]; it was not compared with an answer of open-vsx.org.
+VSX's `VersionsJson` as understood here [I]; it is not compared with an answer of open-vsx.org.
 
 | Option | For | Against |
 |---|---|---|

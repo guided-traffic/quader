@@ -1268,7 +1268,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 objects.
 
 Context: the format has presets, `DefaultMaxArtifactBytes` and `DownloadUnitImage`; the catalog accepts each of them only for a format that
-declares the class `remote` (presets and the artifact limit are a remote's, R-REPO-062), and the format was built class by class, `local` first.
+declares the class `remote` (presets and the artifact limit are a remote's, R-REPO-062), so a `local` format alone has none of them.
 
 | Option | For | Against |
 |---|---|---|
@@ -1474,9 +1474,9 @@ until the owner objects. **Built.**
 
 Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
 only when none is stored. Ollama's document `<name>/_tags` is the folder of the tags, which no upstream answers and no remote stores at
-its own path; the remote stores one entry per tag it fetched below it. So the check read nothing stored, and the probe asked the upstream
-for the pushed tag and `latest` alone (Q-OLL-51): a first push of a tag the upstream lacks, of a model the remote holds as `8b` only,
-claimed the name and hid `8b` in the virtual repository.
+its own path; the remote stores one entry per tag it fetched below it. So a check by the document's path finds nothing stored, and a probe for
+the pushed tag and `latest` (Q-OLL-51) does not see a model the remote holds as `8b` only: a first push of another tag would claim the name and
+hide `8b` in the virtual repository.
 
 | Option | For | Against |
 |---|---|---|
@@ -1523,7 +1523,7 @@ the preset's `CatalogueHosts` in [format.go](../../../internal/formats/ollama/fo
 [catalogue.go](../../../internal/formats/ollama/catalogue.go); tests in R-OLL-016.
 
 Context: the owner looked up `glm-5.4` on a remote of the library on 2026-12-18 and read "The upstream has no package named glm-5.4.";
-ollama.com shows it with 60.2K downloads. The lookup asked for `latest`, which glm-5.4 does not have: its one tag is `cloud`
+ollama.com shows it with 60.2K downloads. A lookup that asks for `latest` misses it, which glm-5.4 does not have: its one tag is `cloud`
 [V-live: `registry.ollama.ai/v2/library/glm-5.4/manifests/latest` 404 `MANIFEST_UNKNOWN`]. registry.ollama.ai answers no tags list
 (`tags/list` 404), and neither does `ollama.com/v2/…`; ollama.com's page `/library/<model>/tags` lists every tag as a link
 `/library/<model>:<tag>` (glm-5.4's one, llama3.2's 63 in 231 KB), and an unknown model's page answers 404.
@@ -1577,7 +1577,7 @@ owner objects. **Built:** [cloud.go](../../../internal/formats/ollama/cloud.go),
 
 Context: `glm-5.4:cloud`'s manifest (264 bytes) names a config of 302 bytes and `"layers": []`; the config names
 `"remote_host":"https://ollama.com","remote_model":"glm-5.4"` [V-live 2026-12-18]. `ollama pull glm-5.4:cloud` stores this stub and the
-local Ollama sends every request to ollama.com. Typed as `glm-5.4:cloud`, the lookup showed a model of 302 bytes.
+local Ollama sends every request to ollama.com. By its sizes `glm-5.4:cloud` is a model of 302 bytes.
 
 | Option | For | Against |
 |---|---|---|
@@ -1634,9 +1634,9 @@ Status: **Decided by the development agent** on 2026-12-19 (revising Q-OLL-51 fo
 ([ADR-816](../../decisions.md#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)).
 The entry stays for the record.
 
-Context: the lookup reads ollama.com's tags page since Q-OLL-65; the shadowing check still asked the registry for the pushed tag and
-`latest` alone (Q-OLL-51). A first push of `glm-5.4:mytag` into a local repository beside an ollama.com remote passed the check although
-ollama.com serves `glm-5.4` (as `glm-5.4:cloud`), and claimed the name (H-4397).
+Context: the lookup reads ollama.com's tags page (Q-OLL-65). A shadowing check that asks the registry for the pushed tag and `latest` alone
+(Q-OLL-51) passes a first push of `glm-5.4:mytag` into a local repository beside an ollama.com remote, although ollama.com serves `glm-5.4` (as
+`glm-5.4:cloud`).
 
 ```mermaid
 flowchart LR
@@ -1684,8 +1684,8 @@ owner objects. **Built:** `MaxDescriptors` of [manifest.go](../../../internal/fo
 [remote.go](../../../internal/formats/remote.go).
 
 Context: a model in safetensors has a layer per tensor. Measured on `registry.ollama.ai` on 2026-12-20: `muse-glimmer-1.5:30b-nvfp4`
-1,531 layers in 316 KB, `x/z-image-turbo` 2,220 in 464 KB. The bound of 1,024 refused both, for a pull, a push and a lookup, and a
-download ahead was cut at 1,000 files and reported as whole.
+1,531 layers in 316 KB, `x/z-image-turbo` 2,220 in 464 KB. A bound of 1,024 layers refuses both, for a pull, a push and a lookup, and one of
+1,000 files cuts a download ahead.
 
 | Option | For | Against |
 |---|---|---|
@@ -1725,7 +1725,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 owner objects. **Built:** `refusedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `VersionFacts.Refused`
 ([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).
 
-Context: a lookup read a refused manifest as a missing tag, so a model that `ollama run` pulls from ollama.com was "not found" at Quader.
+Context: a manifest Quader refuses is no missing tag: `ollama run` may pull the model from ollama.com.
 
 | Option | For | Against |
 |---|---|---|
@@ -1785,9 +1785,8 @@ public model without `latest` is no longer noticed when somebody pushes the same
 ([ADR-816](../../decisions.md#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)); tests in
 R-OLL-016.
 
-Context: Ollama's terms (`https://ollama.com/terms`, section 4) do not allow automated access to its services without permission. Before
-this decision the page was read by a person's lookup, by the planner of every download and sync run, by the check of a request and by a
-first push's shadowing check.
+Context: Ollama's terms (`https://ollama.com/terms`, section 4) do not allow automated access to its services without permission. The tags page
+serves a person's lookup, the planner of a download or sync run, the check of a request and a first push's shadowing check.
 
 | Who reads the page | Before | Now |
 |---|---|---|
@@ -1943,7 +1942,8 @@ owner objects. **Built:** [formatdata/ollama/sweep.go](../../../internal/formatd
 [layersweep](../../../internal/formatdata/layersweep/layersweep.go), which `oci-sweep` uses for its blobs too. R-OLL-020.
 
 Context: two models of a name share a layer. The deletion of the first leaves it to the second, the deletion of the second leaves it to the
-first, which can still be restored. The purges touch what lies in the trash can, and the layer never did: it stayed stored for good. The
+first, which can still be restored. The purges touch what lies in the trash can, and the layer never did: without a rule of its own it stays
+stored for good. The
 expensive case is a GGUF under two tags with different templates. Who takes a file that several owners share, read from the code:
 
 | Format | Shared | Who takes it, and when |
@@ -1988,10 +1988,10 @@ Status: **Decided by the development agent on 2026-12-22** — selected from the
 owner objects. **Built:** `refuse`, `dropRow` and `onPurged` of [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go); OCI's
 `stillHeld` and `removeRow` in its [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go). R-OLL-005, R-OCI-007.
 
-Context: two faults around the rows of a model in the trash can. The deletion of the shared layer, or of the name's whole folder, was refused
-with 409 until a purge. And a model deleted twice lies in the trash can twice under one path: the purge of one deletion looked for a live
-item only and dropped the rows the other one needs. Its restore then brought back a model that is served and whose layers no manifest names,
-so a sweep takes them. OCI had the second fault, live with `oci-sweep` [V, unit tests of both formats before the change].
+Context: two questions about the rows of a model in the trash can. Do they hold the shared layer, or the name's whole folder, against a deletion
+(409) until a purge? And a model deleted twice lies in the trash can twice under one path: if the purge of one deletion looks for a live item
+only, it drops the rows the other one needs, and its restore brings back a model whose layers no manifest names, so a sweep takes them. OCI has
+the second question too, with `oci-sweep`.
 
 | Option | For | Against |
 |---|---|---|
@@ -2013,7 +2013,7 @@ Status: **Decided by the development agent** on 2026-12-23 — selected from the
 owner objects. **Built:** `readList` of [manifest.go](../../../internal/formats/ollama/manifest.go), `readContents` of
 [references.go](../../../internal/formats/ollama/references.go).
 
-Context: each document was bounded, what a list's documents name together was not. 10,000 children of 4 MiB and 10,000 layers each are 40 GB
+Context: a bound per document does not bound what a list's documents name together. 10,000 children of 4 MiB and 10,000 layers each are 40 GB
 to read and 100 million layers to check in one push.
 
 | What a list names together | Bound | Answer past it | Bound's key | Holds for |
@@ -2047,8 +2047,8 @@ same copy are taken (`takes` of
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. **Built:** `namedBy` and `readContents` of [references.go](../../../internal/formats/ollama/references.go).
 
-Context: each entry of a list was read, parsed, checked and written by itself, through a virtual repository twice. 1,000 entries of one model
-were 1,000 reads (2,000 through a virtual repository), 1,000 writes of one row and a check of 4,000 files.
+Context: with each entry of a list read, parsed, checked and written by itself, 1,000 entries of one model are 1,000 reads (2,000 through a
+virtual repository), 1,000 writes of one row and a check of 4,000 files.
 
 | Option | For | Against |
 |---|---|---|

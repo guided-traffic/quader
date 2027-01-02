@@ -1415,7 +1415,7 @@ Context: pub.dev's archive URL differs from the specification's path [V-live]; t
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 
-Context: pub.dev answers listings with `max-age=120` and an `ETag` [V-live]; RubyGems took the upstream's 60 s (Q-GEMS-19).
+Context: pub.dev answers listings with `max-age=120` and an `ETag` [V-live]; RubyGems takes the upstream's 60 s (Q-GEMS-19).
 
 | Option | For | Against |
 |---|---|---|
@@ -1772,7 +1772,7 @@ Built.
 
 Context: `Register` takes the class `remote` only with a catalogue, the lookup by exact name at least, and kit check 22 holds a catalogue
 without a search to a guide of the closed list `discover.NameGuides` ([catalogue.go](../../../internal/mirror/discover/catalogue.go) [V]).
-The search through `api/search` belongs with the connection test and the mirror (Q-PUB-23); Cargo and Composer took the same step
+The search through `api/search` belongs with the connection test and the mirror (Q-PUB-23); Cargo and Composer take the same step
 (formats/cargo.md Q-CARGO-48, formats/composer.md Q-COMPOSER-37).
 
 | Option | For | Against |
@@ -1803,8 +1803,8 @@ a version after the remote stored it, and may drop it later; a retracted version
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
 Built: `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/pub/fill.go).
 
-Context: Q-PUB-41 stored such an archive without a row, so the remote did not hold its version when the upstream dropped it. A
-version's row needs a pubspec of 2 B to 1 MiB ([00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) [V]); the
+Context: an archive stored without a row (Q-PUB-41) is no version the remote holds once the upstream drops it. A version's row needs a pubspec
+of 2 B to 1 MiB ([00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) [V]); the
 stored listing carries each version's pubspec, within the same bound (`maxPubspecBytes` of
 [rewrite.go](../../../internal/formats/pub/rewrite.go) [V]), and it is the pubspec dart pub reads in a resolution.
 
@@ -1893,11 +1893,11 @@ Status: **Decided by the development agent** on 2026-12-19 — selected from the
 until the owner objects. Built: `MaxUnpackedBytes` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
 `TestR_PUB_004_TheFilesAreBounded`.
 
-Context: R-PUB-004 bounded the archive at 100 MiB as sent and left what it inflates to at R-ARCH-028's 2 GiB. pub.dev refuses an
+Context: an archive is at most 100 MiB as sent (R-PUB-004), and R-ARCH-028's bound of what it inflates to is 2 GiB. pub.dev refuses an
 archive whose gzip stream inflates to more than 256 MiB, every inflated byte counted, the bytes after the tar's end included
 (`maxUncompressedSize` of `summarizePackageArchive` and `scanArchiveSurface` in `pkg/pub_package_reader`, which `app/lib/package/backend.dart`
-leaves at its default; read on 2026-12-19 in `dart-lang/pub-dev` at `95314cb73`). The kit's gzip of 512 MiB of zeros showed the cost of
-the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
+leaves at its default; read on 2026-12-19 in `dart-lang/pub-dev` at `95314cb73`). The kit's gzip of 512 MiB of zeros shows the cost of the
+larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 
 | Option | For | Against |
 |---|---|---|
@@ -1925,9 +1925,9 @@ Context: R-PUB-019 named `403`. The decision point refuses a write to such a vir
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
 
-Context: `versions/new` and the finalize were of the kind `Computed`, a read. On a virtual repository the decision point moves a write to
-the deploy target and decides a read on the virtual itself (R-AUTHZ-009 rule 5), so a caller who may deploy to the target alone was
-refused `versions/new` while the upload would have passed.
+Context: `versions/new` and the finalize are `GET` requests of an upload. On a virtual repository the decision point moves a write to
+the deploy target and decides a read on the virtual itself (R-AUTHZ-009 rule 5), so as reads they would refuse a caller who may deploy to the
+target alone, whose upload passes.
 
 | Option | For | Against |
 |---|---|---|
@@ -2044,7 +2044,7 @@ Status: **Decided by the development agent** on 2026-12-24 — selected from the
 the owner objects. Built: `InspectFill` of [fill.go](../../../internal/formats/pub/fill.go).
 
 Context: pub.dev lists a version in its canonical form and keeps the pubspec as published, so the archive of its
-`listview_infinite_pagination` `0.0.1` says `0.0.01` [V-live]. Quader compared the two as text and answered `502`. Of 64,715 versions of
+`listview_infinite_pagination` `0.0.1` says `0.0.01` [V-live]. Compared as text the two differ. Of 64,715 versions of
 7,263 packages of pub.dev, sampled on 2026-12-24, 10 versions in 7 packages differ so, each by a leading zero alone; none names another
 version or another package.
 
@@ -2165,8 +2165,8 @@ R-PUB-016.
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `refusedArchive` of [fill.go](../../../internal/formats/pub/fill.go).
 
-Context: a failed download says whose failure it is, and a refusal of Quader's is never called the upstream's (R-UI-299). Q-PUB-59 gave the
-link `upstream_package_mismatch`.
+Context: a failed download says whose failure it is, and a refusal of Quader's is never called the upstream's (R-UI-299). The link of Q-PUB-59
+is a refusal of Quader's.
 
 | Option | For | Against |
 |---|---|---|
@@ -2216,7 +2216,8 @@ until the owner objects.
 
 **Built:** `RawDeploy` of [deploy.go](../../../internal/formats/pub/deploy.go).
 
-Context: a deploy, up to 100 MiB, was spooled and read whole before Quader asked whether the caller may publish the package its path names.
+Context: a deploy has up to 100 MiB, and its path names the package, so Quader can ask whether the caller may publish it before it takes the
+body.
 
 | Option | For | Against |
 |---|---|---|
@@ -2238,8 +2239,8 @@ the owner objects. Built: `statesItself` of [rewrite.go](../../../internal/forma
 `TestR_PUB_014_AListedVersionsPubspecStatesThatVersion`.
 
 Context: a version's object of a listing states its number twice, as `version` and in its `pubspec`. The delivery rules, the archive's
-address and the map of addresses follow the first; a client reads the pubspec, so an upstream could show it a version nobody had decided
-on. The archive was held to its path already (Q-PUB-60).
+address and the map of addresses follow the first; a client reads the pubspec, so the two have to agree, or an upstream shows it a version
+nobody decided on. The archive is held to its path (Q-PUB-60).
 
 | Option | For | Against |
 |---|---|---|
@@ -2259,8 +2260,8 @@ the owner objects. Built: `versionCanon` of [remote.go](../../../internal/format
 [rewrite.go](../../../internal/formats/pub/rewrite.go), `Package` and `VersionProbe` of
 [catalogue.go](../../../internal/formats/pub/catalogue.go); tests `TestR_CUR_006_*` and `TestR_PUB_017_*` of `formats/pub`.
 
-Context: a delivery rule is stored in the format's canon and what is asked is folded by the same function (R-CUR-006). pub's canon returned
-the version as written, so a rule typed `0.0.01`, as an old pubspec writes it, was kept under another text than the `0.0.1` pub.dev lists.
+Context: a delivery rule is stored in the format's canon and what is asked is folded by the same function (R-CUR-006). A rule may be typed
+`0.0.01`, as an old pubspec writes it, for the `0.0.1` pub.dev lists.
 
 | Typed | Stored, asked and shown |
 |---|---|
@@ -2313,7 +2314,7 @@ revision; the pin is the reference, as for everything on this page. **Applied in
 
 Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
 
-Context: documents made around the indicators, line ends and blank lines of YAML showed that `go.yaml.in/yaml/v3` builds another tree than
+Context: for documents made around the indicators, line ends and blank lines of YAML `go.yaml.in/yaml/v3` builds another tree than
 the reference (Q-PUB-2420) beyond the tags of Q-PUB-35 [V-run].
 
 | Option | For | Against |
@@ -2347,7 +2348,7 @@ Status: **Decided by the development agent** on 2026-12-30 — selected from the
 Built: `MaxEntries` of [archive.go](../../../internal/formats/pub/archive/archive.go), `limits` of
 [format.go](../../../internal/formats/pub/format.go); test `TestR_PUB_004_AnArchiveHoldsAsManyEntriesAsTheRegistryAdmits`.
 
-Context: an archive was held to the 10,000 entries of R-ARCH-028. pub.dev admits 65,536 files [V-doc: `pub_package_reader`]; the largest of
+Context: R-ARCH-028's bound is 10,000 entries. pub.dev admits 65,536 files [V-doc: `pub_package_reader`]; the largest of
 1,397 archives read holds 6,828.
 
 | Option | For | Against |

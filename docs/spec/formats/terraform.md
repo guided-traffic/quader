@@ -3268,8 +3268,8 @@ the replay queues `terraform-reindex` for every provider version it restores, si
 
 Context: the replay of the revocation journal lifts a restore from the trash through the restore's item store (storage.md Q-STOR-792),
 whose Terraform port holds no key ring and whose job queue refuses (`restoreItemStore` of
-[wire_restore_items.go](../../../internal/app/wire_restore_items.go)). Signing there failed the replay, and so had queuing the
-reindex before. The keys are the backup's, rotations after it are lost (R-BAK-004), and the trash kept the version's signatures.
+[wire_restore_items.go](../../../internal/app/wire_restore_items.go)). Signing there, or queuing the reindex, fails the replay. The keys are the
+backup's, rotations after it are lost (R-BAK-004), and the trash keeps the version's signatures.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3387,8 +3387,8 @@ Entries are compared by their text, so a narrower pattern beside a wider stored 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
-Context: a remote refused every module whose repository holds a symbolic link. Of the 600 most downloaded modules of the public Terraform
-registry, latest version each, 599 could be fetched (2026-12-24); 34 were refused, every one for a link. They hold 768 links, all
+Context: a module's repository may hold symbolic links. Of the 600 most downloaded modules of the public Terraform
+registry, latest version each, 599 could be fetched (2026-12-24); 34 hold one. They hold 768 links, all
 relative and inside their repository: 713 name a file or a folder of the archive, 55 name nothing in it. A client that unpacks an archive
 writes a link of a tar as an empty file (go-getter's `decompress_tar.go`), so a link handed on would break the module without a word at
 the install.
@@ -3468,8 +3468,8 @@ until the owner objects.
 [archive.go](../../../internal/formats/terraform/archive.go), `providerUpload` of
 [provider_upload.go](../../../internal/formats/terraform/provider_upload.go).
 
-Context: both publish routes spooled, hashed and unpacked the whole body before they asked whether the caller may publish that package,
-although the URL names it. A caller with `deploy` on another package of the repository could have the upload limit taken for nothing.
+Context: the URL of both publish routes names the package, so Quader can ask whether the caller may publish it before the body is spooled,
+hashed and unpacked.
 
 | Option | For | Against |
 |---|---|---|
@@ -3489,8 +3489,8 @@ the owner objects. Built: [ssh.go](../../../internal/outbound/ssh.go) (`hostKeyA
 [sshkey.go](../../../internal/outbound/sshkey.go) (`ParseSSHKey`, `withoutSHA1`). Tests: `TestR_TF_017_NoSHA1SignatureOverSSH`,
 `TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_TheCredentialOfASource` (unit).
 
-Context: a pinned RSA host key was accepted with a signature of SHA-1 (`ssh-rsa`), an RSA sign-in key fell back to one against a host that
-announces nothing better, and an RSA sign-in key could have any length.
+Context: SSH knows RSA with a signature of SHA-1 (`ssh-rsa`), for a pinned host key and for a sign-in key at a host that announces nothing
+better, and RSA keys of any length.
 
 | Option | For | Against |
 |---|---|---|
@@ -3511,8 +3511,8 @@ the owner objects. Built: `providerZipLimits` and `fileWithEntriesBelow` of
 [provider_zip.go](../../../internal/formats/terraform/provider_zip.go); tests `TestR_TF_006_AProviderShipsTheLicencesOfItsModules`,
 `TestR_TF_006_ACraftedProviderZipIsRefused`.
 
-Context: the bound was 64 entries, set from the largest provider, whose zip holds 2. `ovh/ovh` 2.27.0 holds 72, the licence of every module
-it is built from among them, and was refused by a publish and by a remote. The `linux_amd64` zips of 299 providers of registry.terraform.io,
+Context: the largest provider's zip holds 2 entries, `ovh/ovh` 2.27.0's 72, the licence of every module it is built from among them. The
+`linux_amd64` zips of 299 providers of registry.terraform.io,
 each in its latest version, hold (measured on 2026-12-24 from their central directories):
 
 | Entries | 1 to 4 | 5 to 7 | 16 | 72 |
@@ -3600,7 +3600,7 @@ objects.
 
 Context: the stored download answer is asked for again after the metadata period, 600 s by default. A location can end sooner, as a
 signed address of a file server may. A location whose credential Quader recognises is asked for at every fetch anyway
-(Q-TF-108); any other one failed until the period ended.
+(Q-TF-108); any other one fails until the period ends.
 
 | Option | For | Against |
 |---|---|---|
@@ -3638,8 +3638,8 @@ an address of before.
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
-Context: a remote keeps one `SHA256SUMS` per version, the newest. A zip stored earlier was held to the one of its day. The panel listed the
-newest beside every zip of the version, with its valid signature, also when it no longer named the zip.
+Context: a remote keeps one `SHA256SUMS` per version, the newest. A zip stored earlier was held to the one of its day, and the newest, with its
+valid signature, may not name that zip.
 
 | Option | For | Against |
 |---|---|---|
@@ -3658,8 +3658,8 @@ does not read the lines: a signature of the role `registry` passes nothing, whet
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
-Context: the upstream's download answer decides which repository, bucket or object a remote's source key fetches, so the key read
-whatever its own rights allowed. The plan gives each key an optional list; two points were open.
+Context: the upstream's download answer decides which repository, bucket or object a remote's source key fetches, so without a bound the key
+reads whatever its own rights allow. Each key has an optional list; two points are open.
 
 | What an entry matches | For | Against |
 |---|---|---|
