@@ -179,16 +179,15 @@ place that counts.
 | A link to a stored file (`qdr_lnk_`) in the path of its route ([storage.md](storage.md) R-STOR-113) | `anonymous` | the client address prefix | A link names a file, not a person: whoever holds it downloads under the budget of its address, and the endpoint's rate-limit class keys it by the address as well. The publisher sees a link's downloads on the link (R-STOR-112), the auditor the link as the actor of a download (R-OPS-016). |
 | A credential that failed (unknown, revoked, expired, wrong checksum, refused by an endpoint's credential rules) | `anonymous` | the client address prefix | R-LIM-003. |
 | Local administrator | `user` | its principal ID | An administrator (R-LIM-012). |
-| A request a Bastion forwards to the main installation with the caller's credential | the subject of that credential | as above | The address is the forwarded client's ([bastion.md](bastion.md) R-BAS-017). What the Bastion serves from its own cache never reaches the main installation and is not counted here (Later). |
+| A request a Bastion forwards to the main installation with the caller's credential | the subject of that credential | as above | The address is the forwarded client's ([bastion.md](bastion.md) R-BAS-017). What the Bastion serves from its own cache never reaches the main installation and is counted at the Bastion's place (below). |
 | The Bastion's own interface requests (principal kind `bastion`) | none | — | They are not protocol paths; R-API-016 and R-BAS-016 bound them. |
 | System work: mirror passes, the Debian index parse, the Ansible documentation job, every background request of the engine (`proxy.PriorityBackground`) | `system` | `system` | Recorded per repository, limited by nothing of this page ([Q-LIM-19](#q-lim-19--mirror-passes-and-other-system-work-are-recorded-and-not-limited)). |
 | A scan token of the image scanning's pull on the scan listener (principal kind `system`, name `vuln-scanner-trivy`, the unit that reads, [ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373; [formats/oci.md](formats/oci.md) R-OCI-037) | `system` | `system` | Recorded under the repository with the credential `vuln-scanner-trivy`; checked against no figure, no ceiling and no block, and it takes no parallel lease ([Q-LIM-66](#q-lim-66--a-scan-tokens-request-is-system-work-recorded-under-its-repository-and-limited-by-nothing)). |
 | A blob token of the malware scanning's read on the scan listener (principal kind `system`, name `malware-scanner-clamav`, the unit that reads; [malware-scanning.md](malware-scanning.md) R-MAL-006) | `system` | `system` | Recorded under the repository the token names, with the credential `malware-scanner-clamav`; checked against nothing ([Q-LIM-80](#q-lim-80--the-malware-scanners-reads-are-recorded-under-the-repository-its-token-names)) |
 
-- *Revised on 2026-11-26 by the owner's decisions 24 and 26 (R-LIM-043, [Q-LIM-305](#q-lim-305--a-bastion-protects-per-address-and-budgets-per-subject-on-everything-it-serves)):*
-  what a Bastion serves from its own cache is charged at the Bastion's place to the same subject the table names (the main installation
-  names its key to the Bastion, `limits_subject`), and reported to the usage store (R-LIM-045); the Bastion row's "not counted here
-  (Later)" goes. Built: the main installation names the key and stores what a Bastion reports. Built: the Bastion
+- What a Bastion serves from its own cache is charged at the Bastion's place to the same subject the table names (the main installation
+  names its key to the Bastion, `limits_subject`), and reported to the usage store (R-LIM-045; the owner's decisions 24 and 26, R-LIM-043,
+  [Q-LIM-305](#q-lim-305--a-bastion-protects-per-address-and-budgets-per-subject-on-everything-it-serves)). Built: the main installation names the key and stores what a Bastion reports. Built: the Bastion
   charges what it serves, its hits included, to that key ([bastion.md](bastion.md) R-BAS-096).
 - A subject identifier never contains a token secret or a hash of one.
 - A request on a protocol path whose principal kind is none of the above (a future kind) is charged to the client address until
@@ -668,8 +667,7 @@ Priority: **MVP** · Covers: BEYOND-030
 
 An assignment (a rule) gives a profile to a "who" at a place, with optional overrides of single figures.
 
-- **Place**: the instance, a project, or a repository of any class. *Revised on 2026-11-26 (R-LIM-043):* and a Bastion, whose rules count
-  what that Bastion serves; the data model below gains `bastion` and `bastion_id`. *Built by E8 (2026-11-26).*
+- **Place**: the instance, a project, a repository of any class, or a Bastion, whose rules count what that Bastion serves (R-LIM-043).
 - **Who**, exactly one of:
 
 | `who.kind` | Names | Matches |
@@ -773,9 +771,9 @@ For a request with subject S on repository R of project P (owner, decision 16):
       stop.
 4. The instance place always holds the built-in `every` rules (R-LIM-012), so resolution ends at the latest there.
 
-*Revised on 2026-11-26 (R-LIM-043, [Q-LIM-302](#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)):*
-what a Bastion serves is resolved at the Bastion's place alone, its administrators included, and ends at the kind rules its preset wrote;
-the main installation resolves a signed-in caller's rule there and names it to the Bastion, which resolves address and kind rules itself.
+What a Bastion serves is resolved at the Bastion's place alone, its administrators included, and ends at the kind rules its preset wrote;
+the main installation resolves a signed-in caller's rule there and names it to the Bastion, which resolves address and kind rules itself
+(R-LIM-043, [Q-LIM-302](#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)).
 Built: `limits.Index.ResolveBastion`. Built:
 the address rule of the longest prefix, else the kind rule (`settings.Place.Anonymous`, `budget.SubjectOf`).
 
@@ -1041,7 +1039,7 @@ Priority: **MVP** · Covers: BEYOND-030
     and after the drop of the same lease, which keeps its place as long ([Q-LIM-95](#q-lim-95--a-lease-is-given-up-in-both-places-it-may-be-held-and-a-drop-valkey-did-not-take-is-sent-again-until-the-leases-end)).
   - Bytes per second: R-LIM-023.
 - **What is not promised**: exact accounting of a window in which Valkey failed over or was unreachable (R-LIM-019), and
-  any figure of a request that Quader never saw (a Bastion's cache hit). *Revised on 2026-11-26 (R-LIM-043):* a Bastion's hit is counted at
+  any figure of a request that Quader never saw (a Bastion's cache hit). A Bastion's hit is counted at
   the Bastion's place with the same windows, in the Bastion's memory or, with its Valkey, across its replicas; the main installation's
   counters never see it. Built: the Bastion counts it ([bastion.md](bastion.md) R-BAS-096).
 
@@ -1301,8 +1299,9 @@ Priority: **P1** · Covers: BEYOND-030
 
 The owner's decision of 2026-11-22 ([storage.md](storage.md) R-STOR-014, decision 11 (a) of his working paper on the stored content):
 a download is handed to a signed link only where "für den Aufrufer gilt kein Tempolimit", and "gezählt wird bei der Ausgabe, nicht beim
-Transfer". *Changed on 2026-11-22 by [Q-LIM-99](#q-lim-99--a-speed-limit-does-not-stop-a-link-the-budgets-are-charged-at-the-issue), decided by the development agent after the owner left the open
-questions to it: a speed limit no longer keeps a caller from a link.* A link moves the transfer away from Quader: no counting writer sees
+Transfer". A speed limit does not keep a caller from a link
+([Q-LIM-99](#q-lim-99--a-speed-limit-does-not-stop-a-link-the-budgets-are-charged-at-the-issue), decided by the development agent after
+the owner left the open questions to it). A link moves the transfer away from Quader: no counting writer sees
 its bytes, and no lease can last as long as it does. What each figure does with a link ([Q-LIM-99](#q-lim-99--a-speed-limit-does-not-stop-a-link-the-budgets-are-charged-at-the-issue),
 [Q-LIM-98](#q-lim-98--a-link-is-charged-its-size-when-it-is-issued-and-its-parallel-lease-ends-with-the-redirect)):
 
@@ -1430,7 +1429,7 @@ APT 3.0.4, ansible-core 2.17.14).
 | npm | `npm ci` of 475 packages | 475, 15 | 951, 7: 475 package documents, 475 tarballs, the registry's signing keys once | 950; 2.8 MB | none |
 | npm | `npm install` of the same 475 without a lockfile | 950, 15 | 951, 3 | 950 | none |
 | NuGet | `dotnet restore` of 200 packages from one feed | 401, 200 | 401, 5: the service index, 200 version lists, 200 packages | 401; 255 kB | 200 registration indexes, one per package |
-| OCI | `docker pull` of a tag whose index names linux/amd64, linux/arm64 and an attestation of each, two layers each | 11, 3 | 29, 1: a token, 7 manifests (the tag twice, its first answer `401`), 10 blobs each answered `307` to the CDN host and fetched there (20), a referrers query | 24; 36,222 bytes, every platform's blobs, of which the client read 18,989 (before #102b; the other platform is the system's since) | 3 manifests and a referrers query |
+| OCI | `docker pull` of a tag whose index names linux/amd64, linux/arm64 and an attestation of each, two layers each | 11, 3 | 29, 1: a token, 7 manifests (the tag twice, its first answer `401`), 10 blobs each answered `307` to the CDN host and fetched there (20), a referrers query | 24; 36,222 bytes, every platform's blobs, of which the client read 18,989 (counted while the download ahead was the caller's, below) | 3 manifests and a referrers query |
 | Debian | `apt-get update` of a suite of three indexes and `apt-get install` of four packages | 8, 1 | 11, 1: `InRelease`, each index twice by hash (SHA256 and SHA512), four packages | 8; 11 kB | none |
 | Ansible Galaxy | `ansible-galaxy collection install` of a collection with one dependency | 9, 1 | 13, 1: the API root, per collection its document twice, the version list, the version, the archive and its documentation | 11; 9 kB | 4 charged to the system |
 
@@ -1438,12 +1437,12 @@ Where the counts differ from the first table (derived from them):
 
 - **OCI downloads every platform of `oci.platforms` ahead** (`linux/amd64` and `linux/arm64` by default, R-OCI-026). Charged to the
   caller, the first pull of an image of 1 GB per platform cost it 2 GB and about 95 upstream requests, and Anonymous' promised ten such
-  pulls an hour reached its 20 GB. *Since #102b* (R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)) the download ahead is the system's: the caller pays for its platform, the
+  pulls an hour reached its 20 GB. So (R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)) the download ahead is the system's: the caller pays for its platform, the
   first table's 1 GB and 46 requests, and the system for the others (derived); the remote's ceiling of the caller's class, where one is
   set, counts both (R-LIM-015). A registry that redirects blobs to a CDN sees about twice
   the requests.
 - **Galaxy is about 6 upstream requests a collection, not 4**: twelve collections about 73, so Anonymous holds 41 such installs an hour,
-  not 62 (the first tables now say so).
+  not 62 (the first tables say so).
 - **NuGet**: the caller's 401 match; the upstream sees 601, the background's 200 registration indexes included.
 - **npm** and **Debian** match: 950 for 475 packages; an index costs two upstream requests, a package one.
 - Not counted: a public registry itself (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), NuGet over
@@ -1562,8 +1561,8 @@ Priority: **MVP** · Covers: BEYOND-030
   management API (R-API-016's `read`, `write`, `anonymous`), of the sign-in and of the token endpoints are not modes of this page
   and hold. Switching to `audit` is therefore the step that removes protection, and its dialog says so (R-UI-182).
 - A new instance starts in `enforce` (decision 17).
-- *Revised on 2026-11-26 by the owner's decision 27 ([Q-LIM-301](#q-lim-301--audit-or-enforce-per-bastion)):* each Bastion has a mode of its
-  own (R-LIM-044), which decides its place; this setting decides the main installation's places, a forward of a Bastion included. Built:
+- Each Bastion has a mode of its own (the owner's decision 27, R-LIM-044, [Q-LIM-301](#q-lim-301--audit-or-enforce-per-bastion)), which
+  decides its place; this setting decides the main installation's places, a forward of a Bastion included. Built:
 the registration's mode. Built: the Bastion applies it to the budgets of its place (R-LIM-044).
 - Switching from `audit` to `enforce` does not reset a counter: a subject over a limit is refused at its next request.
 
@@ -1662,8 +1661,8 @@ CREATE UNIQUE INDEX usage_daily_summary_key ON usage_daily_summary (day, reposit
 A deleted repository takes its rows with it; a moved repository keeps them, and the overview of a project reads them through the
 repository's current project.
 
-*Revised on 2026-11-26 (R-LIM-045):* the rows a Bastion reports are written with the place `bastion:<bastion ID>`, the five-minute row and
-its hour, and fold into the daily sums like every row. *Built by E8 (2026-11-26).*
+The rows a Bastion reports are written with the place `bastion:<bastion ID>`, the five-minute row and
+its hour, and fold into the daily sums like every row (R-LIM-045).
 
 `via_repository_id` is the virtual repository the client addressed when the repository that served is a well-known repository of the
 project `upstream` and the virtual repository belongs to another project; null otherwise
@@ -1713,7 +1712,7 @@ flowchart LR
   longer exist, and the rules whose user, group or technical token no longer exists. A technical token is gone when it was deleted,
   with its service account, or with the repository of its account; its usage rows stay until their retention, shown as a deleted
   token (R-LIM-038, [Q-LIM-49](#q-lim-49--a-deleted-technical-tokens-rules-and-blocks-go-with-the-daily-task-its-usage-stays)).
-  Each step is a transaction of its own, and a failed step holds none of the later ones (*added on 2026-11-30*). A fold the store
+  Each step is a transaction of its own, and a failed step holds none of the later ones. A fold the store
   refuses for its data is done again per day, repository and kind of caller; a group refused alone is not folded, its hourly rows
   are deleted with the others, and `limits.usage.set_aside` names it. Built: [buffer.go](../../internal/limits/usage/buffer.go)
   `writePart`, [cleanup.go](../../internal/limits/usage/cleanup.go) `fold`; tests `TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss`
@@ -1754,8 +1753,8 @@ Priority: **MVP** · Covers: BEYOND-030
 
 A member who is not Owner sees nothing of the project's usage but its own.
 
-*Revised on 2026-11-26 (R-LIM-045):* a Bastion's rows are rows of the repository they name, so each reader above sees them as rows of that
-repository, with their place; a Bastion's status is not usage and is shown to the holders of `endpoints:read`. *Built by E8 (2026-11-26).*
+A Bastion's rows are rows of the repository they name, so each reader above sees them as rows of that
+repository, with their place; a Bastion's status is not usage and is shown to the holders of `endpoints:read` (R-LIM-045).
 
 ### R-LIM-030 · Metrics, logs and audit events
 Priority: **MVP** · Covers: BEYOND-030
@@ -1779,9 +1778,9 @@ Priority: **MVP** · Covers: BEYOND-030
   `limit_mode` (until now filled by the Bastion only) and gains `limits_subject` (`user:<id>`, `technical_token:<id>`,
   `ci:<issuer>:<project ID>`, `certificate:<subject>`, `anonymous:<prefix>`), `limits_place` (`instance`, `project:<key>`, `repository:<projectKey>/<repoKey>`),
   `limits_rule` (the assignment's ID or `builtin:<kind>`), `limits_outcome` (`admitted`, `limited:<figure>`, `would_limit:<figure>`,
-  `paced`, `blocked`), `bytes_cached` and `bytes_uncached`. *Revised on 2026-11-26 (R-LIM-043):* `limits_subject` is also named to a Bastion,
+  `paced`, `blocked`), `bytes_cached` and `bytes_uncached`. `limits_subject` is also named to a Bastion,
   in the check answer and the marking (`Quader-Bastion-Limits`), so that it charges the same subject; `limits.assignment.*` of a Bastion's
-  rule names `place: bastion:<name>`. *Built by E7 and E8 (2026-11-26).*
+  rule names `place: bastion:<name>` (R-LIM-043).
 - **Audit events** (R-OPS-016, all transactional unless marked):
 
 | Event | Recorded when | Key fields in `details` |
@@ -2428,10 +2427,8 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
   ([Q-LIM-18](#q-lim-18--an-administrator-is-a-principal-that-holds-the-role-admin-and-is-decided-at-the-instance-only)).
 - Neither is paced by a caller's `uncachedBytesPerSecond` or takes a parallel lease: each runs as a background request with the
   bounds of its queue.
-- *Revised on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download was charged to its caller, so an OCI first pull of a two-platform image cost the
-  caller both platforms (R-LIM-042's second table, H-2264); it is the system's since.
-- *Revised again on 2026-12-04 by the owner's answer "b" to Q-LIM-315's open question:* the probe's download, which counted in no ceiling,
-  counts in the remote's ceiling of the probe caller's class and still in no budget key (R-LIM-015).
+- A probe's download is the system's, not its caller's: it counts in the remote's ceiling of the probe caller's class and in no budget key
+  ([Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts), R-LIM-015).
 
 ### R-LIM-038 · Technical tokens in this model
 Priority: **MVP** · Covers: BEYOND-030
@@ -2486,7 +2483,7 @@ As the clients show it (the cases of R-LIM-039, 2026-11-20): `dotnet restore` pr
 429 (Too Many Requests).`; APT 3.0 prints `E: Failed to fetch <file>  TooManyRequests 429  Too Many Requests`. Two more clients show
 no reason, not named here before: `ansible-galaxy` 2.21 at a refused archive printed `HTTP Error 429: Too Many Requests`, and at a
 refused version list a message of its own response cache (`Missing expected 'results' in ansible-galaxy cache`; 2.17 exits 250 there),
-which is why a Galaxy endpoint answers a rate limit `503` since 2026-11-26 ([bastion.md](bastion.md) Q-BAS-451): the version list's refusal
+which is why a Galaxy endpoint answers a rate limit `503` ([bastion.md](bastion.md) Q-BAS-451): the version list's refusal
 then prints its detail and code, the archive's `HTTP Error 503: Service Unavailable` (derived from the client's source, not run); docker at a refused
 `HEAD`, which has no body, prints `unexpected status from HEAD request to …: 429 Too Many Requests`. npm, docker at a `GET` and
 podman print the `detail`. The manual's table of the clients ([usage-and-limits.md](../manual/use/usage-and-limits.md#what-your-client-shows))
@@ -2801,15 +2798,14 @@ one per package).
 | (b) 429 at once | — | No held slot | npm's retry back-off (10 s and more) slows installs far more than waiting |
 | (c) Wait without bound | — | — | Clients time out in the queue |
 
-**Choice:** (a). **Rationale:** most downloads end within seconds; a short wait turns a burst of connections into a queue. The
-revisit condition this block named, waiting requests that fill `max_in_flight`, was met by the capacity test (F-163: under overload
-the waiting downloads kept their slots while the replica shed every new request); the owner decided on 2026-11-20 to cap them, and
-[Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots) sets the share. The wait itself stays.
+**Choice:** (a). **Rationale:** most downloads end within seconds; a short wait turns a burst of connections into a queue. How many
+downloads may wait on a replica is capped (the owner, 2026-11-20;
+[Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots) sets the share). A waiting transfer also
+starts when a transfer of its budget key ends on its replica, in its turn
+([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)).
 Revisit if the 10 s wait turns out to hold leases longer than the clients wait (a client's own timeout below 10 s).
 **Applied in the spec:** R-LIM-024.
 
-*Changed on 2027-01-02 ([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)):*
-a waiting transfer also starts when a transfer of its budget key ends on its replica, in its turn.
 
 ### Q-LIM-15 · A block holds one budget key for 15 minutes, and only requests charged to it
 
@@ -2826,8 +2822,8 @@ subjects appears. **Applied in the spec:** R-LIM-025.
 
 ### Q-LIM-16 · A ceiling is a remote repository's, for the two upstream figures, and none is set by default
 
-Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it. *Since 2026-12-27 one preset departs from "none by
-default", by the owner's decision: a remote of Docker Hub without an account ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).*
+Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it. One preset departs from "none by
+default", by the owner's decision: a remote of Docker Hub without an account ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).
 
 Context: the owner's example names uncached bytes and upstream requests per hour for each class; whether the other figures are
 offered was open.
@@ -2991,7 +2987,7 @@ publishes by [Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes
 
 **Choice:** (a). **Applied in the spec:** R-LIM-005; [api-and-ui.md](api-and-ui.md) R-API-016.
 
-What bounds the bodies of uploads themselves since 2026-12-06 is not this page's: a caller's bodies in flight, with the files it
+What bounds the bodies of uploads themselves is not this page's: a caller's bodies in flight, with the files it
 fetches through remotes, hold at most its share of a replica's spool (`storage.spool.max_principal_percent`, [storage.md](storage.md)
 R-STOR-004) and its upload sessions stage at most `storage.uploads.max_staged_bytes` ([storage.md](storage.md) R-STOR-011). They are protective settings of
 the configuration with generous defaults, the same for every caller, and no figures of a limit profile; the upload figures stay Later.
@@ -3028,10 +3024,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). **Rationale:** the family is new to the limits only. Revisit when a second reader needs the registry's repository.
 **Applied in the spec:** R-LIM-005.
 
-*Superseded in part on 2026-11-22:* the Bastion serves `/v2/` since the owner's decision that it serves every format
-([bastion.md](bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051, built). It is the second reader the revisit names,
-and it calls `ParseRegistryAddress` beside `ParseAddress` ([family.go](../../internal/bastion/engine/family.go)), so the choice (a)
-stands and its "none of them serves `/v2/`" no longer holds for the Bastion.
+The Bastion serves `/v2/` too ([bastion.md](bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051): it is the second reader
+the revisit names, and it calls `ParseRegistryAddress` beside `ParseAddress` ([family.go](../../internal/bastion/engine/family.go)), so
+the choice (a) stands.
 
 ### Q-LIM-42 · A request's charge travels in its context, not in a field of the remote engine's request
 
@@ -3150,11 +3145,9 @@ tokens and CI projects by name, also ones that downloaded nothing yet (a rule is
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Technical tokens from the identity tables by the token's or the account's name; with `project=` the accounts of that project and its repositories. CI projects from the CI issuances by path or ID; for an Owner, who names its project, the CI projects that downloaded from the project's repositories in 30 days (chosen) | — | A token is found the day it is made; an Owner sees no CI project of another project | A CI project that never had a token issued is not suggested (its rule names issuer and ID by hand) |
+| (a) Technical tokens from the identity tables by the token's or the account's name; with `project=` the accounts of that project and its repositories. CI projects from the CI issuances by path or ID; for an Owner, who names its project, the CI projects that downloaded from the project's repositories in 30 days (chosen) | — | A token is found the day it is made; an Owner sees no CI project of another project | A CI project that never had a token issued is not suggested; an administrator writes its rule by issuer and ID, or the rule for every CI caller applies until its first download |
 | (b) The subjects with usage rows | As built first | One source | A new token cannot be chosen |
 
-*Amended on 2026-12-25 (Q-LIM-660):* an Owner no longer names an unseen CI project by hand. An administrator writes that rule, or the
-rule for every CI caller applies until its first download.
 
 **Choice:** (a). **Applied in the spec:** R-LIM-034. Code: `SuggestLimitSubjects` in
 [usage_api.go](../../internal/api/v1/usage_api.go), `LimitSearchTechnicalTokens`, `LimitCIProjects` in
@@ -3231,12 +3224,11 @@ Revisit if a subject's reference must not be stored in job arguments.
 [fetch.go](../../internal/proxy/fetch.go). Tests: `TestR_LIM_037_ADownloadAPersonStartedIsChargedToThePerson` in
 [background_test.go](../../internal/limits/background_test.go).
 
-*Revised on 2026-12-04 (#102b, R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download is the system's and carries no ticket; the ticket carries a person's
-download (R-CUR-010, R-CUR-015). *Revised again the same day by the owner's answer to Q-LIM-315:* a probe's download carries a ticket of
+The ticket carries a person's download (R-CUR-010, R-CUR-015). A probe's download is the system's (R-LIM-037,
+[Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)) and carries a ticket of
 the system that names only the remote's ceiling of its caller's class (`Ticket.CeilingOnly`), when the remote has one; every exchange of a
 background request is counted once, by the remote engine's `send` through `Charge.Exchange`, which absorbs the first exchange of a
-person's download that its decision counted (the engine had also counted one per fetch, so a person's download was charged about twice
-its exchanges after the first).
+person's download that its decision counted.
 
 ### Q-LIM-55 · The limits are tested once in the integration set; a format adds one case of its client
 
@@ -3693,9 +3685,9 @@ Context: the certificate subject of [formats/clamav.md](formats/clamav.md) R-CLA
 that. The development agent would revisit (b) when an installation needs to limit one host apart from the others. **Applied in the
 spec:** R-LIM-001. Code: `everyOf` in [model.go](../../internal/limits/model.go); the usage store keeps the serial
 ([buffer.go](../../internal/limits/usage/buffer.go)); `UsageSubjectCertificate` in [openapi.yaml](../../api/openapi.yaml);
-[callers.ts](../../web/src/app/features/limits/callers.ts). The detail page of a caller lists the credentials of a user and, since
-2026-11-23, a certificate subject's certificates by serial (`UsageCredentialCertificate`, R-UI-184). Until 2026-12-22 the lists without
-`kind` left the certificates out; the default is now read from the one list of kinds (`limits.SubjectKinds`,
+[callers.ts](../../web/src/app/features/limits/callers.ts). The detail page of a caller lists the credentials of a user and
+a certificate subject's certificates by serial (`UsageCredentialCertificate`, R-UI-184). The default of the lists without
+`kind` is read from the one list of kinds (`limits.SubjectKinds`,
 `TestR_LIM_034_TheUsageListsNameEveryKindOfCaller`).
 
 ### Q-LIM-97 · A pace figure keeps a download in Quader, in both modes
@@ -3731,10 +3723,9 @@ lines 125 to 159), and a lease is given up when its request ends ([engine.go](..
 | (b) The lease lasts the link's life | A link holds a parallel slot until it expires | Some bound on parallel transfers | A one-second layer holds a slot for a minute: a pull of several layers at a low figure waits and fails where a stream would pass |
 | (c) Nothing charged at issuance | | | The byte windows would never fill: a link would be a way around the hour and day budgets |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-040, [storage.md](storage.md) R-STOR-073.
-
-*Changed on 2027-01-02 ([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)):*
-the lease is dropped by the flush after the `307`, the one that carries the size to the windows, and is not handed on before.
+**Choice:** (a). The lease is dropped by the flush after the `307`, the one that carries the size to the windows, and is not handed on before
+([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)).
+**Applied in the spec:** R-LIM-040, [storage.md](storage.md) R-STOR-073.
 
 ### Q-LIM-99 · A speed limit does not stop a link; the budgets are charged at the issue
 
@@ -4117,9 +4108,9 @@ old value itself is the estimate being replaced.
 
 ### Q-LIM-298 · The built-in figures grant nothing a public registry refuses, and a remote's ceilings stay the administrator's
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. *Revised by
-the owner on 2026-12-27 for Docker Hub without an account alone ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)): option (c), in
-exchanges, for the anonymous class.*
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. For
+Docker Hub without an account the owner decided option (c) on 2026-12-27, in exchanges and for the anonymous class alone
+([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).
 
 Context: a profile's upstream figures bound what one caller makes Quader ask of an upstream; the upstream counts on its own. Docker Hub
 (its page *Docker Hub usage and limits*, read 2026-11-26): 100 pulls per six hours for an unauthenticated address (an IPv4 address or an
@@ -4193,8 +4184,8 @@ Context: R-LIM-013 resolves by the single caller, then the caller's groups, then
 | (b) The handshake carries every rule with its "who", the groups' members included | The Bastion resolves everything | No member in the check | Membership lists of the main installation in a DMZ |
 | (c) The Bastion asks per request | | Always current | A request to the main installation per hit, against Q-BAS-326 |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-043, [bastion.md](bastion.md) R-BAS-096, the wire of interface version 8. *Amended by
-[Q-BAS-555](bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes):* a caller in several groups is named each group rule that gives one of its most generous figures, not the first alone.
+**Choice:** (a). **Applied in the spec:** R-LIM-043, [bastion.md](bastion.md) R-BAS-096, the wire of interface version 8. By
+[Q-BAS-555](bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes) a caller in several groups is named each group rule that gives one of its most generous figures, not the first alone.
 
 ### Q-LIM-303 · The defaults of a Bastion come from measurements
 
@@ -4906,10 +4897,11 @@ up to `proxy.queue_timeout_seconds`.
 
 ### H-2263 · An anonymous caller can spend the pulls of a remote of Docker Hub for every caller of the remote
 
-*Narrowed on 2026-12-27 (GAP-46): a remote of Docker Hub without an account starts with an anonymous ceiling (R-LIM-015,
-[Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).* Component: the ceilings of a remote of Docker
+Component: the ceilings of a remote of Docker
 Hub. Subject: every caller of that remote, signed in or not, for what is not cached. Live in `enforce` and `audit` where anonymous callers
-may read the remote's artifacts; in `audit` the ceiling refuses nothing. What makes the rest real: the ceiling counts upstream requests
+may read the remote's artifacts; in `audit` the ceiling refuses nothing. A remote of Docker Hub without an account starts with an anonymous
+ceiling (R-LIM-015, [Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).
+What makes it real: the ceiling counts upstream requests
 and Docker Hub counts pulls, so images of few layers use more of the allowance than the ceiling assumes; the class of the signed-in
 callers starts without a ceiling; so does a remote with a Personal account, whose allowance is higher and still bounded (Q-LIM-298); and
 a probe's download decided while the ceiling had room runs to its end and may pass it by the platforms it fetches (R-LIM-037). When Docker
@@ -4921,8 +4913,8 @@ closes it for an installation: the account of a paid Docker Hub plan on the remo
 Component: the column *First time through a remote* of R-LIM-042, from which the upstream figures of Q-LIM-296 are set. Subject: every
 built-in profile's `upstreamRequestsPerHour` and `uncachedBytesPerHour`. Live. Counted on 2026-12-04, one run per format through a remote
 against its counting stub (R-LIM-042's second table): npm, NuGet and Debian cost the caller what the first table says, Galaxy about 6
-upstream requests a collection (the table now says so). *Narrowed on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* an OCI first pull no longer costs its caller
-the download ahead of the other platforms, which is the system's (R-LIM-037), so the OCI prices and the uses
-`TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises` checks hold as written. What makes the rest real: a public registry that
+upstream requests a collection. An OCI first pull costs its caller its own platform alone; the
+download ahead of the other platforms is the system's (R-LIM-037,
+[Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)). What makes it real: a public registry that
 counts differently from its stub (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), a NuGet restore
 over several feeds, a real Debian suite. What would close it: a run against the public registries, which the measurement does not do.

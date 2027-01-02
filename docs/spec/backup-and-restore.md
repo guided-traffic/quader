@@ -1980,11 +1980,10 @@ the second half of the second criterion below needs the reconciliation (package 
   `READ COMMITTED` once per page of 1,000 pins when the copy reaches it
   ([Q-BAK-70](#q-bak-70--a-backup-reads-the-copies-of-a-page-of-pins-when-it-copies-the-page-not-from-the-snapshot)): first a copy on a
   connection whose normalised endpoint is the target's (a server-side copy, R-BAK-006), verified before not verified, then the others in
-  the order of the connections, a draining connection's last within each group, as a read orders them (storage.md R-STOR-055). *Amended on
-  2026-11-22 by [Q-BAK-76](#q-bak-76--a-backup-reads-a-draining-connections-copy-after-every-other-copy), built on 2026-11-23 (package
-  4 of the encryption, `order` in [copy.go](../../internal/backup/create/copy.go)): a draining connection's copies come after every copy on
-  a connection that does not drain, across both groups, so that the pool takes a blob under a key that stays; they remain the fallback when
-  every other copy fails.* A `404`, a
+  the order of the connections, as a read orders them (storage.md R-STOR-055). A draining connection's copies come after every copy on
+  a connection that does not drain, across both groups, so that the pool takes a blob under a key that stays; they are the fallback when
+  every other copy fails ([Q-BAK-76](#q-bak-76--a-backup-reads-a-draining-connections-copy-after-every-other-copy), `order` in
+  [copy.go](../../internal/backup/create/copy.go)). A `404`, a
   size other than the copy's `stored_size`, or a streamed copy whose SHA-256 differs from the digest moves the run to the next copy; only
   when no copy succeeds is the blob damaged in the source (R-BAK-006's rules, `blobs.damaged`: `corrupt` when a copy had another size or
   digest, `missing` otherwise). A connection that does not answer (a timeout, `5xx`, an open circuit) moves the run to the next copy as
@@ -2183,8 +2182,7 @@ connection's key in every backup for as long as the blob lives, and the destruct
    [backups.go](../../internal/blob/keys/backups.go)) reads `null` or a missing member as unknown and refuses.
 7. **Readers use the line's pool name:** the sweep's keep set is a set of pool names (R-BAK-017), `verify` checks each pool name
    (R-BAK-019), and the restore takes the key from the line (R-BAK-031).
-8. **A damaged pool object is copied again** ([Q-BAK-84](#q-bak-84--a-pool-object-marked-damaged-is-copied-again-under-the-name-its-new-copy-gives),
-   H-1440 closed on 2026-12-03). "Copied once" has one exception: an inherited entry is pinned with its pool object, as a re-pooled
+8. **A damaged pool object is copied again** ([Q-BAK-84](#q-bak-84--a-pool-object-marked-damaged-is-copied-again-under-the-name-its-new-copy-gives)). "Copied once" has one exception: an inherited entry is pinned with its pool object, as a re-pooled
    one is, when that object is marked damaged.
    - **The marks.** `verify` marks every pool object with a finding in `backup_pool_damage` (the target's location, digest, pool,
      finding, its run). A read or the scrub that finds a copy corrupt after the previous backup's snapshot (`storage_findings`,
@@ -3023,7 +3021,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-BAK-29 · A verify run stays in state `starting`; what verify and delete do with what they cannot judge
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded for
-`verify` by Q-BAK-85:** a verification is no `backup_run` row any more; the rules for findings below still hold.
+`verify` by Q-BAK-85:** a verification is no `backup_run` row; the rules for findings below hold.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3305,7 +3303,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** The remaining forgery, a false `system.backup.completed`, is the one H-555 already names for the run record. The development agent would revisit this if the events gain fields that need the registry's schema check.
 
-Since then: the function also accepts the outcome `warning`, for `system.backup.completed` alone
+The function also accepts the outcome `warning`, for `system.backup.completed` alone
 ([Q-BAK-61](#q-bak-61--the-completed-event-of-a-run-with-warnings-is-a-warning)), checks three values of that event and writes the
 journal's record of the backup from them (Q-BAK-17350).
 
@@ -3423,7 +3421,7 @@ R-BAK-029 scenario 1 says that every untrashed and trashed file item returns byt
 | (b) `GET` for untrashed items, and a Job in the restored namespace that reads the object of every referenced blob from the restored bucket and hashes it (chosen) | The blob keys derive from the digests (R-STOR-001), so reading `sha256/<h0h1>/<h2h3>/<hex>` and hashing it is the check, whoever references the blob | Covers the trashed items and every other reference; independent of the API | The Job reads the bucket with the S3 login; a blob that is referenced twice is read once |
 | (c) A debug route in the release image | A route that serves a trashed item | Direct | A route the product does not have, only for the test |
 
-**Choice:** (b). The load deletes files into the trash can, removes some of them for good at once and empties the trash can of the rest every ninth round, through the trash can's API (since 2026-12-16; before, it set `trashed_at` by SQL), and so the garbage collector with grace period 0s meets the blobs of trashed and of emptied items.
+**Choice:** (b). The load deletes files into the trash can, removes some of them for good at once and empties the trash can of the rest every ninth round, through the trash can's API, and so the garbage collector with grace period 0s meets the blobs of trashed and of emptied items.
 
 **Rationale:** The invariant of the backup is on blobs, not on routes: a blob that an item (trashed or not) references must be in the restored bucket with its digest. (b) checks exactly that. The development agent would revisit it when the trash can serves a trashed file's bytes: then the trashed items are fetched through it as well.
 
@@ -3541,9 +3539,8 @@ server-side only from the target's endpoint ([internal/blob/s3/s3target/target_c
 | (b) Always the first connection | As today | One credential | A blob missing there is "damaged" in the backup although another connection holds it |
 | (c) A connection named for the backup | One setting | Predictable | Breaks when that connection is the one that is down |
 
-**Choice:** (a). *Amended on 2026-11-22 by
-[Q-BAK-76](#q-bak-76--a-backup-reads-a-draining-connections-copy-after-every-other-copy): a draining connection's copies come after every
-other copy, not only last within their group.* **Applied in the spec:** R-BAK-006, R-BAK-030.
+**Choice:** (a). A draining connection's copies come after every other copy
+([Q-BAK-76](#q-bak-76--a-backup-reads-a-draining-connections-copy-after-every-other-copy)). **Applied in the spec:** R-BAK-006, R-BAK-030.
 
 ### Q-BAK-63 · A restore fills the first connection and the reconciliation the others
 
@@ -3676,9 +3673,9 @@ millions of digests does not fit the Job's memory and has no table that survives
 | (d) Never verified | All `NULL` | Nothing to track | The scrub rereads every blob of a streamed restore at once, although each was hashed |
 
 **Choice:** (a). **Rationale:** `NULL` is never wrong, a claimed verification must be true; the flag is exact where it says verified. The
-development agent would revisit this if mixed restores turned out to be common. *Extended on 2026-12-07 (R-BAK-025): an object step 3
-kept after `--deep` read and hashed it counts as hashed, so a `--deep` restore that copied nothing server-side records its copies
-verified.*
+development agent would revisit this if mixed restores turned out to be common. An object step 3
+kept after `--deep` read and hashed it counts as hashed (R-BAK-025), so a `--deep` restore that copied nothing server-side records its copies
+verified.
 
 **Applied in the spec:** R-BAK-030. Code: [blobs.go](../../internal/backup/restore/blobs.go),
 [storage_copies.go](../../internal/backup/fixup/storage_copies.go).
@@ -3859,7 +3856,7 @@ often under the same key, so the new object has the damaged object's name.
 Status: **Decided by the development agent** under the owner's rules "neither add nor remove knobs unasked" (2026-12-03) and "no
 invented options" (2026-11-29), after his go for the eight global features of 2026-12-06 ("Ja bitte plane jetzt die umsetzung der 8
 Punkte"), of which #79 is "a scheduled keyless `quader backup verify --latest` that does not trust the run table". It supersedes
-Q-BAK-29 and Q-BAK-42 for `verify`, and closes the record half of H-555.
+Q-BAK-29 and Q-BAK-42 for `verify`.
 
 Context: the summary, the overdue mark and the alerts of R-BAK-014 read rows the backup's own login writes, so that login could record a
 success for a backup it never wrote (H-555); and until now a verification recorded its result in the same table, with the same login.
@@ -3979,7 +3976,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The walk observes each listed object's time; one in a blob family later than the end of step 3 in this pod (else this pod's start) plus 5 minutes fails the restore with exit `6`, resumable (chosen) | No extra request | Nothing of the restored installation runs on a location another installation still writes; exit `6` fails the Job without burning its retries | An idle installation's deletions are not seen; the claim and the fence of Q-BAK-133 and Q-BAK-134 stop them since 2026-12-14; a replication destination that writes fresh times trips it, rightly |
+| (a) The walk observes each listed object's time; one in a blob family later than the end of step 3 in this pod (else this pod's start) plus 5 minutes fails the restore with exit `6`, resumable (chosen) | No extra request | Nothing of the restored installation runs on a location another installation still writes; exit `6` fails the Job without burning its retries | An idle installation's deletions are not seen; the claim and the fence of Q-BAK-133 and Q-BAK-134 stop them; a replication destination that writes fresh times trips it, rightly |
 | (b) Trust the flag | Nothing | — | A still running installation deletes what the restored database references |
 | (c) A setting for the margin | A knob | — | No invented options; the margin is clock skew, not a choice |
 
@@ -4229,7 +4226,7 @@ none is lost. The rows shipped in the run before the refusal stay shipped.
 
 ### Q-BAK-140 · The signing key is a file of the backup pod, the public keys are every reader's configuration
 
-Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+Status: **Given to the development agent** on 2026-12-23, recorded with what was declined; it stands until the
 owner objects.
 
 Context: H-46. Something the writer of the target does not hold must tell a genuine backup from a forged one.
@@ -4245,7 +4242,7 @@ Context: H-46. Something the writer of the target does not hold must tell a genu
 
 ### Q-BAK-141 · Ed25519 and ML-DSA-65 together, over the manifest's bytes as stored
 
-Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+Status: **Given to the development agent** on 2026-12-23, recorded with what was declined; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -4319,7 +4316,7 @@ removes it. An installation that starts to sign meets its older backups this way
 
 ### Q-BAK-146 · A restore without a trusted key refuses; one flag accepts one backup for one run
 
-Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+Status: **Given to the development agent** on 2026-12-23, recorded with what was declined; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -4525,7 +4522,7 @@ revocation journal with its journal credential (Q-BAK-1971).
 
 | Installation | State |
 |---|---|
-| `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** on 2026-12-23 for every backup written since (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-restore-does-not-notice-removed-newer-backups-when-the-journal-lost-their-records-too) and [H-4766](../security/backup-and-restore.md#h-4766--a-backup-pod-taken-over-during-its-run-signs-and-records-a-backup-of-its-own-making) |
+| `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** where both are set, for every backup written with the key (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-restore-does-not-notice-removed-newer-backups-when-the-journal-lost-their-records-too) and [H-4766](../security/backup-and-restore.md#h-4766--a-backup-pod-taken-over-during-its-run-signs-and-records-a-backup-of-its-own-making) |
 | No signing key (the default) | **Live**, and real at a restore: it takes the backup only with `--accept-unauthenticated` (R-BAK-035). The sizes its table files are read up to (R-BAK-003) are the forger's, too. Every run warns, and so do the chart's notes |
 | Either | A backup written before the key was set stays unsigned until it is deleted |
 
@@ -4553,7 +4550,7 @@ model. Server-side encryption is transparent to any principal with `s3:GetObject
 
 | Installation | State |
 |---|---|
-| `backup.encryption.recipients_file` set | Closed for the table files of every backup written since, also against a later break of X25519 (Q-BAK-192): reading them needs the escrowed age identity |
+| `backup.encryption.recipients_file` set | **Closed** where it is set, for the table files of every backup written with the recipients, also against a later break of X25519 (Q-BAK-192): reading them needs the escrowed age identity |
 | Not set (the default, by the owner's choice, Q-BAK-6) | Live: whoever reads the target reads the database |
 | Either | Backups written before the recipients were set stay readable until retention deletes them; the blob list and the pool's names stay readable (R-BAK-027, [H-1314](../security/stored-content-visibility.md#h-1314--the-backups-pool-names-blobs-by-their-digest)) |
 
@@ -4584,7 +4581,7 @@ Component: the target marker and `--adopt-target` (R-BAK-002). Subject: the line
 
 Component: the revocation journal in the blob bucket (R-HA-054, R-BAK-024). Subject: the access removals and version reservations recorded
 after the restore point. The runtime S3 credential may write and delete objects below `_journal/`. Since every entry is signed
-([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), its holder can no longer make one that is replayed. They can still destroy one:
+([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), its holder cannot make one that is replayed. They can destroy one:
 
 | The holder of the runtime S3 credential | With versioning and a credential that lists versions | Otherwise (the default) |
 |---|---|---|
