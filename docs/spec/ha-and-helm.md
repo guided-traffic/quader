@@ -3982,7 +3982,7 @@ Acceptance criteria (point-in-time restore drill, part of R-HA-052, run weekly i
 ### R-HA-026 · Cross-site disaster recovery
 Priority: **P1** · Covers: OPS-033
 
-**Status.** Built (package RS-18): the answer in the lag window is the integration test
+**Status.** Built: the answer in the lag window is the integration test
 `TestR_HA_026_ADatabaseAheadOfItsBucketAnswers503NeverNotFound` of
 [lag_window_test.go](../../test/integration/files/lag_window_test.go); the drill with two kind clusters is a measurement, run on
 2026-12-14 with [hack/dr-drill](../../hack/dr-drill/README.md), and its numbers stand below
@@ -9520,7 +9520,7 @@ is the working tree's, ran 71 journey iterations without a failure.
 | (d) Retry the page load in the journey | The journey reloads on a blank page | Green | Hides the finding and tests a journey no user has |
 
 **Choice:** (b) for the cut from v0.16.0 alone, whose pods cannot be changed any more; (a) for every other upgrade test, the
-rolling upgrade of R-HA-020 among them, with (c) as the product's open work (finding F-58). `requireClean` takes the release whose skew it counts; the rolling upgrade
+rolling upgrade of R-HA-020 among them, with (c) as the product's open work. `requireClean` takes the release whose skew it counts; the rolling upgrade
 passes none, so a skew there fails the test.
 
 **Rationale:** the test's job is to find what an upgrade breaks, and it found this; hiding it (d) or leaving a test red that nothing
@@ -14428,7 +14428,7 @@ Code: migration [00280_live_item](../../internal/meta/postgres/migrations/00280_
 
 ### Q-HA-566 · The rank terms of the malware scanning are one row, so no statement that joins them is compiled
 
-Status: **Decided by the development agent** on 2026-12-15, building package SW-44 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until
 the owner objects.
 
 Context: SW-29's measurement (Q-HA-565) saw a statement `WITH d AS (SELECT i.blob_sha256 …` take 22 to 27 ms every few seconds on an
@@ -14476,7 +14476,7 @@ class `eg` with the Ingress's certificate), `TestEdge_R_HA_053_APingAndAFileThro
 
 ### Q-HA-569 · Every Valkey call ends at command_timeout, whatever the client library does
 
-Status: **Decided by the development agent** on 2026-12-16, building package LO-144 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until
 the owner objects.
 
 Context: in CI run 49705847774 (`integration (shard a)`) `TestR_HA_057_SlowValkeyBoundsEachRequest` saw a command wait 999 ms against a
@@ -14514,7 +14514,7 @@ the replicas.
 
 ### Q-HA-570 · A replica reports the applied epoch of every change area
 
-Status: **Decided by the development agent** on 2026-12-16, building package LO-96 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects.
 
 Context: the end-to-end tests of the vulnerability scanning change repositories' settings, a virtual repository's members and a
@@ -14538,7 +14538,7 @@ R-OPS-008. Code: `areaState.set` ([changelog.go](../../internal/cluster/changelo
 
 ### Q-HA-571 · A package row is written by one call that folds its names, and an empty fold is a fold not written
 
-Status: **Decided by the development agent** on 2026-12-16, building package LO-56 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects.
 
 Context: every writer is to store the folds with its row (Q-HA-511), but four writers called the statement that inserts a package row
@@ -15230,7 +15230,7 @@ matched first. The key belongs to the controller's ConfigMap, not to an Ingress,
 
 ### Q-HA-582 · A cut transaction's socket closes before its caller returns, so the server ends it without the cancel request
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-154 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects. Extends [Q-ARCH-498](architecture.md#q-arch-498--a-connection-the-pool-gives-up-on-gives-its-place-back-at-once-its-cancel-request-goes-out-on-its-own).
 
 Context: in CI run 49896684350 a replica's stop waited 5 s for the row of a token (Q-ARCH-1329). Read in the code: the job
@@ -15287,7 +15287,7 @@ driver's cleanup deadline, in one run without a bound.
 
 ### Q-HA-583 · The long queues are downloads, mirror, index and contents, and their choice is one row
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner wants a worker to run several long downloads at once, the maximum in the Helm chart and a number from 1 to it chosen by
@@ -15316,7 +15316,7 @@ refused in the chart, which would be a second place for the same number. **Appli
 
 ### Q-HA-584 · The chart refuses more slots than a worker's memory holds
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: each slot holds memory while it runs, and a worker above its limit is killed with every run it holds. Measured once on 2026-12-21
@@ -15354,7 +15354,7 @@ Tested by `TestR_ARCH_016_WorkerSlots`.
 
 ### Q-HA-585 · The workers divide a remote's background share by the jobs they run of it
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: read in the code before the change: `limits.maxConcurrentFetches` and the background share `B` were counted per process. Two workers with
@@ -15373,7 +15373,7 @@ R-REPO-040, R-REPO-055.
 
 ### Q-HA-586 · No more rows of a repository run than its upstream may be asked at once
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the download queue ran up to `proxy.downloads.per_repository` (4) rows of a repository, whatever its share B. A remote with
@@ -15392,7 +15392,7 @@ spec:** [remote-curation.md](remote-curation.md) R-CUR-011.
 
 ### Q-HA-587 · A backup's replay queues the Terraform reindex for a provider version it restores
 
-Status: **Decided by the development agent on 2026-12-22** (package REPLAY-KINDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes in part [Q-TF-111](formats/terraform.md#q-tf-111--a-backups-replay-brings-a-restored-provider-version-back-with-the-signatures-the-backup-holds):
 the replay still signs nothing, and now queues the reindex. Built: `OnItemsRestored` of
 [hooks.go](../../internal/formats/terraform/hooks.go), the declared `terraform-reindex`
@@ -15421,7 +15421,7 @@ narrowed to the time until that reindex.
 ### Q-HA-588 · An object of the revocation journal is the signed text of its entry
 
 Status: **Decided by the owner on 2026-12-22** that every journal object is authenticated with a key derived from the key ring; the form below
-is **decided by the development agent on 2026-12-23** (package JOURNAL-SIGN), selected from the options; it stands until the owner objects.
+is **decided by the development agent on 2026-12-23**, selected from the options; it stands until the owner objects.
 Amends [Q-HA-140](#q-ha-140--a-journal-object-is-an-envelope-around-the-producers-entry): the producer's entry stays verbatim, the
 envelope around it is signed.
 
@@ -15455,7 +15455,7 @@ reader reads version 2 alone. Measured once on a loaded host: 7.4 µs per entry 
 
 ### Q-HA-589 · The replay applies signed entries alone, reports every other object, and stops only for a key
 
-Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Supersedes in part
 [Q-HA-158](#q-ha-158--what-the-replay-reads-every-copy-from-the-databases-own-clock-and-what-the-shipper-does-with-a-row-it-cannot-encode):
 a copy is replayed only when it is signed.
@@ -15493,7 +15493,7 @@ revocation of a retired key would be missing, and the restore would look complet
 
 ### Q-HA-590 · A retired key stays until no restore reaches behind the newest entry it signed
 
-Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
 Context: a key was free to go once no sealed value was left under it. The entries it signed stay in the bucket, and a restore to a point
@@ -15517,7 +15517,7 @@ R-UI-038; [backup-and-restore.md](backup-and-restore.md) R-BAK-028. Code: [ship.
 
 ### Q-HA-591 · The post-restore Job mounts the key ring when it replays the journal
 
-Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. The owner named the consequence with his choice of 2026-12-22: the Job needs the key ring.
 
 Context: the post-restore Job held no key ring, and the replay cannot authenticate an entry without one.
@@ -15681,7 +15681,7 @@ rule (`DELIFEQ`, `CLIENT SETINFO` among them) is not known: a refused one stops 
 
 ### Q-HA-1100 · No statement puts a LIKE pattern together
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SQLTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** the token suggestions of a project (`LimitSearchTechnicalTokens`, R-LIM-034) compare the account's name with
@@ -15702,7 +15702,7 @@ Context: the statement read `p.name LIKE <project> || '/%'`, so a project given 
 
 ### Q-HA-1101 · A package name holds no control character
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SQLTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `packages.Insert`, the one call that writes a package row (Q-HA-571), refuses a name with a control character with
@@ -15774,7 +15774,7 @@ Images released before keep their old tags; none is tagged again.
 
 ### Q-HA-4320 · The Docker Scout report of a release is a job nothing waits for
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-SCOUTRETRY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 **Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml). Since 2026-12-26 it logs in to Docker Hub before the
@@ -15802,7 +15802,7 @@ are no longer written, since nothing read them.
 
 ### Q-HA-3800 · The memory check of a worker counts the model checks by the malware scanner's fleet
 
-Status: **Decided by the development agent on 2026-12-25** in building package SRF-MALMEM-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Extends [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds). Extended the same day by
 [Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory), which chose its option (b): the figures that
 hold are there. Built: `quader.modelChecks`
@@ -15831,7 +15831,7 @@ and the scanner of a rollout count since Q-HA-8270. **Applied in the spec:** R-H
 
 ### Q-HA-4960 · A replica leaves its Service after two failed readiness probes in a row
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-READYTHRESHOLD-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `probes.readiness.failureThreshold: 2` in the charts quader and quader-bastion, as the charts quader-docs and
@@ -15875,7 +15875,7 @@ The development agent would revisit this when two probes in a row are seen lost 
 
 ### Q-HA-8270 · The two largest model checks count in a worker's memory
 
-Status: **Decided by the development agent on 2026-12-25** in building package SRF-MODELHEAVYCOUNT-1 — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. Extends
 [Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet) by its option (b). Built:
 `quader.workerMemory` of [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl).
@@ -15923,7 +15923,7 @@ and by `TestR_HA_050_SizingProfiles` for the profiles.
 
 ### Q-HA-12860 · A call under a slow Valkey is held to `command_timeout` by the time the process ran
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-VALKEYBOUND-2) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. Extends [Q-HA-569](#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does).
 
 Context: in CI run 51932989127 (`integration (shard a)`) `TestR_HA_057_SlowValkeyBoundsEachRequest` saw one command take 689.8 ms by the
@@ -15962,7 +15962,7 @@ Q-ARCH-1394. Code: [testenv/latency.go](../../test/integration/testenv/latency.g
 
 ### Q-HA-19320 · The malware scanner's memory limit holds its slots at the bounds of the walk
 
-Status: **Decided by the development agent on 2026-12-27** in building package SRF-SCANMEMPEAK-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands
 until the owner objects. It amends the limit of
 [Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib).
 
@@ -16093,7 +16093,7 @@ object does not hold either. The development agent would revisit this if a compa
 
 ### Q-HA-43040 · The default memory limit of an `api` pod is 2Gi
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. The owner released the change of the chart on 2026-12-25.
 
 Context: `cache.reading_bytes` adds a fifth cache budget of 128 MiB
@@ -16117,7 +16117,7 @@ replica's own 64 MiB they are 880,803,840 bytes. At 1280Mi the heap gate's low-w
 
 ### Q-HA-51880 · A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-HA-023 promises a recovery window of at least `backup.recovery_window`. The backup tool keeps it, with a retention of its own.
@@ -16146,7 +16146,7 @@ development agent would revisit this if the backup tool exported its retention.
 
 ### Q-HA-63320 · One alert says that a remote's fetch queue is full, and leaves a single caller out
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects.
 
 Context: `quader_remote_fetch_slot_refusals_total{repo,bound}` counts the fetches that got no slot in `proxy.queue_timeout_seconds` and were
@@ -16165,7 +16165,7 @@ answered `503 fetch_queue_timeout` (R-REPO-040). `bound` says whose slots were s
 
 ### Q-HA-63450 · One handler repeats the marks of every format
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-MARKSJOURNAL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects.
 
 Context: an unlist, a yank, a retirement, a retraction, a discontinuation and a deprecation are one audit event,
@@ -16206,7 +16206,7 @@ each format's data package. **Tests:** integration `TestR_HA_054_AMarkSetAfterTh
 
 ### Q-HA-62140 · The server of the Compose setup has 1.625 GiB, and its long queues half the default slots
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-COMPOSEMEM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: [deploy/compose](../../deploy/compose/compose.yaml) runs the role `all`, so one process holds what the chart divides among
@@ -16236,7 +16236,7 @@ caches and these slots, so a new figure there fails here. What the chart does no
 
 ### Q-HA-77310 · `suspended` is said by the run that switched the object off
 
-Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the
 owner objects.
 
 Context: a replay can run again (R-BAK-024). An object a run switched off keeps what it stores, which can be more than the journaled state; one
@@ -16262,7 +16262,7 @@ R-SIG-041 ([signatures.md](signatures.md)). Code: `UpdateActions.Off` and `Resul
 
 ### Q-HA-77060 · Every key of the configuration is read by the binary that loads it
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-CONFIGKEYREADER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `CheckConfigKeysRead` ([configkeys.go](../../internal/archtest/configkeys.go)). **Test:**
 `TestR_HA_029_EveryKeyIsReadByTheBinaryThatLoadsIt` (unit, `internal/archtest`).
 
@@ -16295,7 +16295,7 @@ any other. A switch does what its name says, or it does not exist
 
 ### Q-HA-91940 · A moving tag of an image stays on the newest release of its range
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-MOVINGTAGS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built:** `image-tags.sh --moving` ([image-tags.sh](../../.github/scripts/image-tags.sh)), which
 [build.yml](../../.github/workflows/build.yml) runs before it tags an image, for all five images. **Test:**
 `TestR_HA_047_AMovingTagStaysOnTheNewestReleaseOfItsRange`, `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` (unit,
@@ -16319,7 +16319,7 @@ could be withdrawn while its tag stays.
 
 ### Q-HA-77110 · A release's tag of an image is set once
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BUILDRERUNTAGS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `image-tags.sh --free` ([image-tags.sh](../../.github/scripts/image-tags.sh)), which
 [build.yml](../../.github/workflows/build.yml) runs before each `docker buildx imagetools create`. **Test:**
 `TestR_HA_047_AReleasesTagIsSetOnce`, `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` (unit, `internal/tools/ciworkflows`).

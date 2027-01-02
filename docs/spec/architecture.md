@@ -14237,7 +14237,7 @@ proxy the TCP peer is the proxy, so the probes check the hop to the proxy and th
 the proxy passes it on. The development agent would revisit the decision if peers that vanish without closing the connection hold work
 for longer than that matters.
 
-**Amended 2026-12-30** (package SRF-STAGEDDEADLINE-1): the deadline is cleared after a write; a handler's own earlier deadline holds for its
+**Amended 2026-12-30**: the deadline is cleared after a write; a handler's own earlier deadline holds for its
 next write; an HTTP/2 connection is held to the same bound as its streams (`WriteByteTimeout`).
 
 **Applied in the spec:** the transfer rules of R-ARCH-005. Code: `track`, `trackedBody` and `stallWriter` in [server.go](../../internal/httpserver/server.go).
@@ -15398,7 +15398,7 @@ before any step that runs make or go.
 
 ### Q-ARCH-1303 · The lint and GoSec jobs share a Go build cache of the day
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-102 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects. It revises [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
 "the build cache is no longer cached" for these two jobs.
 
@@ -17744,7 +17744,7 @@ R-REPO-009, R-REPO-011, R-REPO-013, R-REPO-018, R-REPO-023, R-REPO-060, R-EP-016
 
 ### Q-ARCH-219790 · A change of a setting that waits says which kind of thing is being changed
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-SETTINGSWAITS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. Code: the constants `WaitedFor…` of [lockwait.go](../../internal/meta/postgres/lockwait.go), each used where its
 statement runs. Tests: `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` (unit, holds every statement that only locks rows or a table to it),
 a case of `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`).
@@ -18282,7 +18282,7 @@ request of the small runner class stays the owner's question.
 
 ### Q-ARCH-1276 · The host's command-line login says whether a request's host offers the authorization code login
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `hostLogins.CodeLogin` of [wire_clilogin.go](../../internal/app/wire_clilogin.go), `CodeLogin` of
 [logins.go](../../internal/formats/logins.go). [ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login).
 
@@ -18299,7 +18299,7 @@ and the token it mints is accepted there.
 
 ### Q-ARCH-1277 · A stack schedules no sync of an advisory source or a scanner's database
 
-Status: **Decided by the development agent on 2026-12-14**, building package UT-14 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
 the owner objects.
 
 Context: after Q-ARCH-1270 a worker's first scheduler tick still queued every sync of the stack: OSV per ecosystem, KEV, end-of-life,
@@ -18330,7 +18330,7 @@ source off; `vulnrestore` starts a worker without one, and its stack keeps KEV o
 
 ### Q-ARCH-1278 · The conformance kit's time bounds run after the plain build, not after the unit run
 
-Status: **Decided by the development agent on 2026-12-14**, building package UT-14 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
 the owner objects.
 
 Context: `make test` ended with a second run of the kit without the race detector (R-ARCH-028: a crafted input is refused within 5 s,
@@ -18351,7 +18351,7 @@ unit job without adding a queue. `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheR
 
 ### Q-ARCH-1280 · Every tier runs one Valkey pin and one PostgreSQL version, the newest the owner's installation runs
 
-Status: **Decided by the development agent on 2026-12-14**, building package SW-14 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
 the owner objects.
 
 Context: the owner's installation ran Valkey 9.2 and PostgreSQL 18.7 (CloudNativePG's minimal image) while every tier pinned Valkey 9.1.3
@@ -18374,7 +18374,7 @@ hand until they are pinned by digest. **Applied:** [tools/versions.env](../../to
 
 ### Q-ARCH-1290 · One SeaweedFS pin, and the Valkey operator's chart and image on one version, the newest
 
-Status: **Decided by the development agent on 2026-12-15**, building package SW-26 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: the integration stack and the UI profile ran `SEAWEEDFS_IMAGE`, the dev profile `DEV_SEAWEEDFS_IMAGE`; the two were equal and
@@ -18395,7 +18395,7 @@ the drift the one pin cannot have. The operator moves to 1.15.13, the newest rel
 
 ### Q-ARCH-1291 · Every chart of the dev profile and its images are one release, and an amd64-only pin stays on its amd64 manifest
 
-Status: **Decided by the development agent on 2026-12-15**, building package SW-36 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: four charts of the dev profile and the images it gives them were equal and held by nothing. Each image's tag is the chart's
@@ -18433,7 +18433,7 @@ owner's organisation publishes under new versions. `TestServerPinsHoldOneVersion
 
 ### Q-ARCH-1292 · The item lookup of a download is one read outside a transaction, bound by the read's deadline
 
-Status: **Decided by the development agent on 2026-12-15**, building package SW-44 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: a download sends one statement, the item lookup (R-ARCH-027), but the item store ran it in a transaction whose only purpose was
@@ -18485,7 +18485,7 @@ test's shapes). Code: [read.go](../../internal/items/read.go) (`Store.Live`), [i
 
 ### Q-ARCH-1293 · The generator refuses the marker `-unbuilt` on a requirement whose block marks it built
 
-Status: **Decided by the development agent on 2026-12-15**, building package SW-16 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: the marker `-unbuilt` of [Q-ARCH-811](#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)
@@ -18509,7 +18509,7 @@ counted as built keeps a legal marker from failing a change. `TestUnbuiltOnABuil
 
 ### Q-ARCH-1297 · The item lookup runs only the statements its call asks for
 
-Status: **Decided by the development agent on 2026-12-15**, building package SW-47 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: after [Q-ARCH-1292](#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline)
@@ -18616,7 +18616,7 @@ P-13 and P-14"). Tests: `TestJobPickup`, `TestChangePropagation`.
 
 ### Q-ARCH-1299 · A batch of signals too large for one message is sent as several
 
-Status: **Decided by the development agent on 2026-12-15**, building package LO-8 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until
 the owner objects.
 
 Context: a message of a signal area holds at most 960 bytes (`signalBodyLimit`, 1 KiB less 64). A batch above it was sent as one coarse
@@ -18650,7 +18650,7 @@ the subtests of `TestSignals` on a batch above 1 KiB and on what stays coarse (u
 
 ### Q-ARCH-1304 · Check 35 serves a format's documents on an endpoint whose rule hides one version
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: what an endpoint hides from a document is the format's own filter (Q-ARCH-257); the core calls none. Check 29 held the range
@@ -18676,7 +18676,7 @@ host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), which d
 
 ### Q-ARCH-1305 · The kit's virtual host has the members the merge case's parts name
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: Maven's and Go's virtual handlers make a request for the member each merged version comes from (`formats.Request.Member`). The
@@ -18698,7 +18698,7 @@ fails checks 5 and 21 and no other (`TestR_REPO_020_KitChecks5And21AHandlerThatA
 
 ### Q-ARCH-1306 · Check 35 holds the virtual class with a hidden version per merge case
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: check 35 held the local and the remote class (Q-ARCH-1304); a virtual handler that served a merged document without the
@@ -18725,7 +18725,7 @@ registration page followed with Q-ARCH-1307).
 
 ### Q-ARCH-1307 · Check 35 has a remote case of its own beside the Delivery fixture
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: check 35 serves the remote class over the `Delivery` fixture, whose hidden version is its `Refused`. NuGet's registration page
@@ -18748,7 +18748,7 @@ every hive with `1.5.0` hidden between `1.0.0` and `2.0.0`, and fails with the p
 
 ### Q-ARCH-1310 · A coalesced enqueue that moves and merges nothing shares the waiting job's row
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: an enqueue of the `coalesce` mode ([Q-ARCH-384](#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it))
@@ -18813,7 +18813,7 @@ the waiting job.
 
 ### Q-ARCH-1313 · The claim takes a shared waiting job, and its run waits for the enqueues that shared it
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: after [Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row) an enqueue
@@ -18855,7 +18855,7 @@ the run of every job with a dedup key waits, not only one of the `coalesce` mode
 
 ### Q-ARCH-1314 · A lock whose subject is a name is keyed by the id of the name's row
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-ARCH-017 says no category hashes its key, and its source test was to fail on any lock whose first argument is not a
@@ -18902,7 +18902,7 @@ the five hashed calls).
 
 ### Q-ARCH-1321 · A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-149 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: a stack of the in-process harness has no Valkey unless its test asks (`StackOptions.Valkey`). Without it every cluster limiter
@@ -18945,7 +18945,7 @@ of a replica without Valkey.
 
 ### Q-ARCH-1327 · A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-147 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: `testing`'s `FailNow` (behind `Fatal`) ends the goroutine it runs on and marks the test it is called on. A helper that keeps
@@ -18987,7 +18987,7 @@ subtest is no call.
 
 ### Q-ARCH-1329 · The flush of the tokens' last uses skips a row another transaction holds
 
-Status: **Decided by the development agent on 2026-12-16**, building package LO-154 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until
 the owner objects.
 
 Context: the final flush of R-AUTH-031 (step 6 of R-ARCH-024) locked the tokens it wrote `FOR UPDATE` and waited for a row someone else
@@ -19049,7 +19049,7 @@ R-ARCH-008, R-ARCH-025, [identity-and-authentication.md](identity-and-authentica
 
 ### Q-ARCH-1334 · apk's rule libraries are leaves, so the data port renders the indexes
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [layers.go](../../internal/archtest/layers.go), the renderer
 [dirindex.go](../../internal/formats/apk/dirindex/dirindex.go).
 
@@ -19066,7 +19066,7 @@ so they counted as the format's.
 
 ### Q-ARCH-1335 · A format verifies the upstream test's answer with its settings in a stage of its own
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `ProbeVerifier` of [remote.go](../../internal/formats/remote.go), `Entry.Verify` and `Entry.VerifyBodyBytes` of
 [catalog.go](../../internal/formats/catalog/catalog.go), derived in [formats.go](../../internal/formats/formats.go); apk's
 [remote_probe.go](../../internal/formats/apk/remote_probe.go). Tests: `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
@@ -19086,7 +19086,7 @@ Context: apk's connection test ends in the index's signature ([formats/alpine.md
 
 ### Q-ARCH-1330 · A format's data port opens a remote's stored documents through the blob store
 
-Status: **Decided by the development agent on 2026-12-17**, building package CONDA-8 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-17** — selected from the options below; it stands until
 the owner objects. Built: `RemoteIndexes`, `OpenDocument` and `Options.Blobs` of
 [formatdata/conda/store.go](../../internal/formatdata/conda/store.go), `condaBlobs` of
 [wire_remote_describe.go](../../internal/app/wire_remote_describe.go), the query `CondaRemoteIndexes`.
@@ -19104,7 +19104,7 @@ receives a host that offers only `FormatData` (no `RemoteFetcher`, no request), 
 
 ### Q-ARCH-1342 · Register refuses a format whose remote cannot answer the shadowing check
 
-Status: **Decided by the development agent on 2026-12-17**, building package CONDA-10 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-17** — selected from the options below; it stands until
 the owner objects. Built: `checkNameServer` of [formats.go](../../internal/formats/formats.go), unit
 `TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingCheck`; [ADR-699](../decisions.md#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check).
 
@@ -19121,12 +19121,12 @@ repository with `503 shadow_check_unavailable`. Nothing caught the gap before a 
 | (c) `shadowCheck` treats such a remote as serving no name | No refusal | Every first publish passes unchecked: the dependency confusion R-REPO-048 exists to stop |
 
 **Choice:** (a). Over the registered formats on 2026-12-17 it refuses none: Debian's, Helm's and Conda's remotes implement `NameServer`,
-the other formats with the class `remote` have a package document, and generic has no package names. APK's virtual (package APK-5, with
-its `NameServer`) and RPM's (package RPM-8, whose remote has none yet) meet it when they land.
+the other formats with the class `remote` have a package document, and generic has no package names. APK's virtual (with
+its `NameServer`) and RPM's (whose remote has none yet) meet it when they land.
 
 ### Q-ARCH-1337 · The name guides gain `cargo`, an addition to the frozen contract
 
-Status: **Decided by the development agent** on 2026-12-17 (package CARGO-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `NameGuideCargo` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
 [contract.txt](../../internal/formats/testdata/contract.txt), the API's enum of `guide`, the screen's words in
 [name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts).
@@ -19146,7 +19146,7 @@ closed list `discover.NameGuides` ([formats/cargo.md](formats/cargo.md) Q-CARGO-
 
 ### Q-ARCH-1338 · The contract gains a document's spellings, a stored document's deletion and the search hint `cargoSearch`, as additions
 
-Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `DocumentSpeller`, `StoredDeletion`, `RemoteCaps.Spellings` and `RemoteCaps.StoredDeletion` of
 [remote.go](../../internal/formats/remote.go) and [upstream_versions.go](../../internal/formats/upstream_versions.go),
 `SearchHintCargoSearch` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
@@ -19166,7 +19166,7 @@ search a hint of the closed list `discover.SearchHints` (Q-CARGO-51). The surfac
 Q-REPO-660, Q-REPO-661; [remote-curation.md](remote-curation.md) Q-CUR-166's table.
 
 ### Q-ARCH-1339 · The stage Signature reads a detached signature beside the probe's file
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `ProbeSignatureFile` and `RemoteCaps.SignatureFile` of [remote.go](../../internal/formats/remote.go),
 `Entry.VerifySignatureSuffix` and `ProbeAnswer.Signature` of [catalog.go](../../internal/formats/catalog/catalog.go), `detached` of
 [probe.go](../../internal/proxy/upstream/probe.go); RPM's [remote_probe.go](../../internal/formats/rpm/remote_probe.go). Tests:
@@ -19185,7 +19185,7 @@ interfaces; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024's 
 
 ### Q-ARCH-1346 · A format's setup can read the folders and settings of the repository it is for
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `SetupFacter`, `SetupRepo`, `SetupFacts` and `SetupData.Facts` of [setup.go](../../internal/formats/setup.go),
 `Capabilities.SetupFacter` of [formats.go](../../internal/formats/formats.go), the API's
 [setup_facts.go](../../internal/api/v1/setup_facts.go); RPM's [setup.go](../../internal/formats/rpm/setup.go). Tests:
@@ -19233,7 +19233,7 @@ R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-030.
 
 ### Q-ARCH-1358 · Check 35 follows a document to the file it names and seeds a format's own virtual
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `ExposureFixture.Seed`, `Reach` and `Virtual`, `ExposedVirtual`, `exposedOwnVirtual` and the reach in `exposedServe`
 ([checks_exposure.go](../../internal/formats/formattest/checks_exposure.go), [checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)),
 `Host.SetEndpoint` and `Host.ForgetRenditions` ([host.go](../../internal/formats/formattest/host.go)); `ExposedVirtual.Edit`, the
@@ -19257,7 +19257,7 @@ the spec:** check 35.
 
 ### Q-ARCH-1359 · The kit decides an endpoint's exposure with the decision point's own code
 
-Status: **Decided by the development agent** on 2026-12-18 (package KIT-CEIL) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `authz.RepositoryExposure` ([exposure_repository.go](../../internal/authz/exposure_repository.go)), which shares
 `admitsRead`, `viewOf` and `ceilingRefusal` with `ExposureCeiling` and `ceilingRefuses`
 ([exposure.go](../../internal/authz/exposure.go), [decide.go](../../internal/authz/decide.go)) and the rule check `validateOn` with the
@@ -19287,12 +19287,12 @@ It made visible what the decision point hid of apk, the ClamAV definitions and G
 
 ### Q-ARCH-1360 · The rendition cache renders a key once while in flight, and keeps its bound of an eighth
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `RenditionCache.Load` ([host.go](../../internal/formats/host.go)), `flights` of
 [renditions.go](../../internal/formathost/renditions.go), the stand-ins of [stubs.go](../../internal/formathost/stubs.go) and the kit's
 [host.go](../../internal/formats/formattest/host.go); RPM's cut ([formats/rpm.md](formats/rpm.md) R-RPM-029). Tests:
 `TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes). An error that is the
-loading request's own is built since 2026-12-29 (package SRF-READINGWAITER-1): `leadersOwn` of
+loading request's own is built since 2026-12-29: `leadersOwn` of
 [flights.go](../../internal/formathost/flights.go), the marker `errs.Own` of [own.go](../../internal/errs/own.go); test
 `TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal`. The kit's Host joins
 renders in flight as well, and `Host.RenderWaiters` lets a format's test hold its cut to one render of a key (APK-EP,
@@ -19338,7 +19338,7 @@ spec:** R-ARCH-012 and R-ARCH-008's contract block.
 
 ### Q-ARCH-1361 · The run of every job with a dedup key waits for the enqueues that shared its row
 
-Status: **Decided by the development agent** on 2026-12-18 (package SIG-WAKE) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `Worker.awaitEnqueuers` of [worker.go](../../internal/jobs/worker.go), `taskJob` of
 [scheduler.go](../../internal/jobs/scheduler.go). Tests: `TestR_ARCH_016_TheRunOfAnExclusiveJobWaitsForTheEnqueuesThatSharedIt`
 (integration `coordination`, about 1.3 s, one job row; red before: the handler ran while the enqueue that shared its job was open) and
@@ -19383,8 +19383,7 @@ Rows already stored keep their mode: queued rows live minutes, and no installati
 ### Q-ARCH-1380 · A setup template can write a package's head and its leaf apart
 
 Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-3 of
-[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Built
-(package SBT-3): `formats.SetupPackageHeadRef`, `substitutePackage` and `packageParts` of
+[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Built: `formats.SetupPackageHeadRef`, `substitutePackage` and `packageParts` of
 [setup_snippets.go](../../internal/api/v1/setup_snippets.go), kit check 8's `placesPackage`.
 
 Context: sbt names a dependency by its parts, `"org.acme" % "http-client" % "1.0"`, and has no form that takes `org.acme:http-client`
@@ -19407,7 +19406,7 @@ contract block; [api-and-ui.md](api-and-ui.md) R-API-030; [formats/maven.md](for
 
 ### Q-ARCH-1381 · The commit of a fill carries the digests the engine held it to
 
-Status: **Decided by the development agent** on 2026-12-19 in building package GEMS-RACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: `formats.CommitEvent.Verified`, `items.CommitSpec.Verified`, `heldTo` of
 [integrity.go](../../internal/proxy/integrity.go); unit `TestR_REPO_041_TheCommitOfAFillLearnsTheDigestsItWasHeldTo`.
 
@@ -19440,7 +19439,7 @@ contract block; [formats/rubygems.md](formats/rubygems.md) R-GEMS-017.
 
 ### Q-ARCH-1386 · An xz-compressed tar is read with its checks verified, as liblzma verifies them
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: `XzCompressed` of [tar_codec.go](../../internal/formats/untrusted/tar_codec.go), `newXZVerified` of
 [xzblocks.go](../../internal/formats/untrusted/xzblocks.go); tests `TestR_ARCH_028_ZstdBzip2AndXzCompressedTars`,
 `TestR_ARCH_028_AnXzTarIsVerifiedAsLzmaVerifiesIt`.
@@ -19461,7 +19460,7 @@ reader. **Applied in the spec:** R-ARCH-028.
 
 ### Q-ARCH-1406 · The contract gains the header of a probe's answer and the search hint `conanSearch`, as additions
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `ProbeAnswer.Header` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by the stage Format of
 [probe.go](../../internal/proxy/upstream/probe.go); `SearchHintConanSearch` of
 [catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt).
@@ -19486,7 +19485,7 @@ table.
 
 ### Q-ARCH-1402 · The contract gains the guide `conan`, and the kit a format whose version list is no document
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `NameGuideConan` of [catalogue.go](../../internal/mirror/discover/catalogue.go), `HeldFixture.Gone` of
 [checks_delivery.go](../../internal/formats/formattest/checks_delivery.go), `versionGone` of
 [checks_versions.go](../../internal/formats/formattest/checks_versions.go), the regenerated
@@ -19508,7 +19507,7 @@ search, a query the proxy keeps a minute, and the one stored sign that a version
 
 ### Q-ARCH-1443 · The contract gains the guide `vsx`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `NameGuideVSX` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
 [contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_VSX_001_Conformance` (check 22).
 
@@ -19528,7 +19527,7 @@ page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash whe
 
 ### Q-ARCH-1401 · A pass that digests every entry holds the ratio over the whole stream
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
 `TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`. Since 2026-12-25 the form is the reader's own and asks for no `PassBounds`
 ([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)); since 2027-01-01 it holds for
@@ -19553,7 +19552,7 @@ R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
 
 ### Q-ARCH-1403 · A format's closure knows the path a copy names and the repository it goes to
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: `CopyVersion.Path` and `CopyVersion.Target` of [copy.go](../../internal/formats/copy.go), filled by
 [the plan of a copy](../../internal/items/copy.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt). Test:
 `TestR_STOR_019_TheClosureKnowsWhatTheCopyNamesAndItsTarget`.
@@ -19574,7 +19573,7 @@ format was asked for the closure by the version's name alone.
 
 ### Q-ARCH-1407 · The contract gains the fetch rule `FetchLeadName`: every file under the lead file's name
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. An addition: `ContractVersion` stays 28. Built: `FetchLeadName` of [view.go](../../internal/formats/view.go),
 the branch `lead_name` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), Conan's descriptor in
 [format.go](../../internal/formats/conan/format.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt). Test:
@@ -19597,7 +19596,7 @@ upload. A Conan install reads `conanfile.py` of the revision it resolves first, 
 
 ### Q-ARCH-1384 · The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions
 
-Status: **Decided by the development agent** on 2026-12-20 (package PUB-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner
 objects. Built: `ProbeAnswer.MayReach` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by the stage Format of
 [probe.go](../../internal/proxy/upstream/probe.go) with the repository's client's `Allowed`; `SearchHintPubSearch` of
 [catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt).
@@ -19622,7 +19621,7 @@ Q-CUR-166's table.
 
 ### Q-ARCH-1388 · Check 28 holds each planned file to the digests its gate announced, as the engine does
 
-Status: **Decided by the development agent** on 2026-12-19 in building package HELD-FOLLOW — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: `heldTo` and `differs` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go) with
 `Host.FillHeld`; the test format's defect `GateAnnouncesOtherBytes` in `TestR_CUR_011_KitCheck28`.
 
@@ -19642,7 +19641,7 @@ index rows listed no SHA-256, so its gate announced a digest of zeros.
 
 ### Q-ARCH-1389 · Check 28 holds a format that admits `require` to a SHA-256 for each planned file
 
-Status: **Decided by the development agent** on 2026-12-19 in building package ANNOUNCE-DIGESTS — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it
 stands until the owner objects. Built: `admitsRequire` in `fillPlanned` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go);
 the test format's defect `AdmitsRequireUnannounced` in `TestR_CUR_011_KitCheck28`.
 
@@ -19662,7 +19661,7 @@ with check 28 that failed the rule when it was added.
 
 ### Q-ARCH-1390 · Check 28 serves each planned file with other bytes of its size and wants them refused
 
-Status: **Decided by the development agent** on 2026-12-19 in building package KIT-TAMPER — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: [checks_tamper.go](../../internal/formats/formattest/checks_tamper.go), `Fixture.Unchecked` (NuGet's
 `.nupkg`, Go's `.mod`); the test format's fill check and its defect `FillTakesOtherBytes` in `TestR_CUR_011_KitCheck28`.
 
@@ -19687,7 +19686,7 @@ on the kit's version of each of the 18 formats with check 28, each byte changed 
 
 ### Q-ARCH-1391 · A job reads the time of its next wake no later than its last read of the due work, and a wake held back is owed
 
-Status: **Decided by the development agent** on 2026-12-19 in building package SIG-FOLLOW — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: `fill` and `nextWake` of [mirror/fill.go](../../internal/mirror/fill.go), `gradeWaker` of
 [app/wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go); the signing job's `DueWork` before them ([signatures.md](signatures.md)
 Q-SIG-521). Tests: `TestR_REPO_053_ANameWhoseRetryComesWhileThePassReadsIsFilledInThatPass`,
@@ -19754,7 +19753,7 @@ the attempts in [malware-scanning.md](malware-scanning.md) R-MAL-004 and [signat
 
 ### Q-ARCH-1394 · A tail or a median of an integration test is enforced with the switch, and a push checks the mechanism
 
-Status: **Decided by the development agent** on 2026-12-19 in building package CI-TAIL — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects.
 
 Context: [Q-CI-148](ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run)'s failure, a
@@ -19793,7 +19792,7 @@ keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` tak
 
 ### Q-ARCH-1396 · Every format's kit test runs in `make test-kit-bounds`, and an architecture test holds the names to its pattern
 
-Status: **Decided by the development agent** on 2026-12-20 in building package KIT-BOUNDS — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: the pattern of `test-kit-bounds` in the [Makefile](../../Makefile), `KitTests` and `CheckKitBounds` of
 [kitbounds.go](../../internal/archtest/kitbounds.go). Test: `TestR_ARCH_028_EveryFormatsKitTestRunsInTheKitsTimeBounds`.
 
@@ -19815,7 +19814,7 @@ R-ARCH-010 (the kit test's name).
 
 ### Q-ARCH-1395 · The zeros after a tar's end are held to the ratio of an entry and compared a chunk at a time
 
-Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: `finish` of [tar.go](../../internal/formats/untrusted/tar.go); test `TestR_ARCH_028_TarGz` (its case of
 the zeros after the end).
 
@@ -19870,7 +19869,7 @@ developer pages [build-and-test.md](../developer/build-and-test.md) and [coordin
 
 ### Q-ARCH-1405 · What each format can do is a generated page
 
-Status: **Decided by the development agent** on 2026-12-20 in building package DOCS-GEN — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: [refdocs/formats.go](../../internal/tools/refdocs/formats.go) writes
 [format-capabilities.md](../developer/format-capabilities.md) from `formats.List()`: each format's descriptor, `Capabilities`, exposure
 dimensions, signature declaration and the formats `UPLOAD_FORMATS` of the content screen offers. Tests:
@@ -19893,7 +19892,7 @@ manual's own page is [Q-UI-2430](api-and-ui.md#q-ui-2430--the-manual-says-what-w
 
 ### Q-ARCH-1426 · The catalogue's engine flags a pre-release by the format's view adapter
 
-Status: **Decided by the development agent** on 2026-12-20 in building package FOLLOW-1 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: `Engine.prereleases` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), wired with
 `formats.PrereleaseRuleOf` in [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go) (Q-ARCH-1508). Tests:
 `TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule`, `TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule`.
@@ -19912,7 +19911,7 @@ Q-ARCH-1507; a catalogue's flag counts only where the format declares one since 
 
 ### Q-ARCH-1445 · `trimslash` is one of the setup functions, a guide's as a snippet's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `SetupFuncs` of [setup.go](../../internal/formats/setup.go); the API's and the kit's function maps lost
 their own. Test: kit check 8 of every format with a guide (`formattest`).
 
@@ -19929,7 +19928,7 @@ not defined".
 
 ### Q-ARCH-1450 · Kit check 28 holds a refusal of other bytes to the class integrity
 
-Status: **Decided by the development agent** on 2026-12-21 in building package DL-WHY-4 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `integrity` and `integrityCodes` of [checks_tamper.go](../../internal/formats/formattest/checks_tamper.go),
 `TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues`, the test format's defect `FillRefusesAsUpstream`; Go's `.zip` joins `Fixture.Unchecked`.
 
@@ -19949,7 +19948,7 @@ import the engine (`internal/proxy`), which holds the classification.
 
 ### Q-ARCH-1453 · The contract gains the signature content `r-sha256`, an R package's `SHA256` file
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `SignatureLocatorRSHA256` of [signatures.go](../../internal/formats/signatures.go), the content's check in
 [cran.go](../../internal/signatures/scheme/openpgp/cran.go) (ADR-868). Test: `TestR_CRAN_027_Signature`, kit check 18 of `cran`.
 
@@ -19966,7 +19965,7 @@ Context: R 4.6's `SHA256.sig` signs the package's `SHA256` file, which names eve
 
 ### Q-ARCH-1458 · A remote's file is held to an announced MD5, and the search hint `cranIndex` is added
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `proxy.Digests.MD5` of [types.go](../../internal/proxy/types.go), compared in
 [integrity.go](../../internal/proxy/integrity.go) and passed on by [remote.go](../../internal/formathost/remote.go) and
 [mirror_host.go](../../internal/formathost/mirror_host.go); `SearchHintCranIndex` of
@@ -19988,7 +19987,7 @@ file stored unchecked. CRAN's catalogue searches its source index and needs a hi
 
 ### Q-ARCH-1462 · A format adds stages of its own to the upstream test, and a second probe path
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `ProbeStager` of [remote.go](../../internal/formats/remote.go), `Entry.Stages`, `Entry.StageBodyBytes`,
 `Entry.Stage`, `Facts.ProbeFallbackPath`, `ProbeRun` and `ProbeAnswer.Reached` of [catalog.go](../../internal/formats/catalog/catalog.go),
 run by [probe_own.go](../../internal/proxy/upstream/probe_own.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
@@ -20020,7 +20019,7 @@ block and its table of optional interfaces; [repositories-and-proxy.md](reposito
 
 ### Q-ARCH-1464 · A rule set lists the rules that block a name whole
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `BlockedNames` of [rules.go](../../internal/remotecuration/rules/rules.go); unit
 `TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole`.
 
@@ -20038,7 +20037,7 @@ but no rule it blocks; a virtual's manifest needs the same listing per member (R
 
 ### Q-ARCH-1470 · A name server's question says whether the remote is offline
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-FIX — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `NameQuery.Offline` of [remote.go](../../internal/formats/remote.go), set by `ServesName` of
 [name_servers.go](../../internal/formathost/name_servers.go) from the remote's offline mode and the remote engine's global switch, read by
 CRAN and Helm, and since package OFFLINE-NAMES by Debian and RPM; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
@@ -20068,7 +20067,7 @@ reached stays unknown: the check fails closed (R-REPO-048). **Applied in the spe
 
 ### Q-ARCH-1488 · The contract gains the guide `hex`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `NameGuideHex` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
 [contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_HEX_001_Conformance` (check 22).
 
@@ -20086,7 +20085,7 @@ since then the guide stands for an upstream that serves no `names` ([formats/hex
 
 ### Q-ARCH-1492 · A format's own stage of the upstream test is handed the settings, and the search hint `hexNames` is added
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `ProbeRun.Settings` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by
 [probe_own.go](../../internal/proxy/upstream/probe_own.go); `SearchHintHexNames` of
 [catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
@@ -20109,7 +20108,7 @@ Hex's search finds a package by a part of its name in the upstream's signed list
 
 ### Q-ARCH-1499 · A refused field names its kind and its figures, and the screen words it
 
-Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: [fields.go](../../internal/errs/fields.go) (`Required`, `NotOneOf`, `Between`, `AtMost`, `AtLeast`, `Duplicate`,
 `InvalidValue`, `Refused`, the closed lists `Units` and `Reasons`); the enums `FieldCode`, `FieldUnit`, `FieldReason` of `api/openapi.yaml`
 ([ADR-906](../decisions.md#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)). Tests:
@@ -20136,7 +20135,7 @@ and which a test holds to a sentence of the screens; the code also stands at the
 
 ### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `WithShownDetail` of [errs.go](../../internal/errs/errs.go), `ProblemOf` and `forwardDetail` of
 [problem.go](../../internal/errs/problem.go); unit, the case "500 whose sentence its own callers read" of
 `internal/errs/bastion_test.go`.
@@ -20156,7 +20155,7 @@ answered, not about the one the client asked. **Applied in the spec:** R-ARCH-02
 
 ### Q-ARCH-1465 · The contract gains the search hint `vsxSearch`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `SearchHintVSXSearch` of [catalogue.go](../../internal/mirror/discover/catalogue.go), the regenerated
 [contract.txt](../../internal/formats/testdata/contract.txt)
 ([ADR-879](../decisions.md#adr-879--the-contract-gains-the-search-hint-vsxsearch)); kit `TestR_VSX_001_Conformance` (check 22).
@@ -20175,7 +20174,7 @@ words of an extension's ID, display name and description, and answers an exact I
 
 ### Q-ARCH-1498 · The contract carries the settings a remote's documents are checked with, and the removal of replaced files
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `Facts.UpstreamEvidence`, `Entry.UpstreamEvidenceChanged` and `Entry.UpstreamEvidenceKey` of
 [catalog.go](../../internal/formats/catalog/catalog.go) and [settings.go](../../internal/formats/catalog/settings.go);
 `RemovedDocuments.Evidence` and `FillEvent.DropFiles` of [remote.go](../../internal/formats/remote.go); the regenerated
@@ -20197,7 +20196,7 @@ the contract.
 
 ### Q-ARCH-1483 · The engine runs the index step of a pass and stores early what the read indexes list
 
-Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built:** [indexes.go](../../internal/mirror/indexes.go), `discover.IndexLister` and `discover.Opening` of
 [discover.go](../../internal/mirror/discover/discover.go)
 ([ADR-893](../decisions.md#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes)).
@@ -20224,7 +20223,7 @@ window was taken.
 
 ### Q-ARCH-1485 · A worker takes the chosen slots over from the change log, with a read a minute as its net
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the number of jobs a worker runs of a long queue is chosen while it runs (R-ARCH-016), and every worker has to follow within
@@ -20242,7 +20241,7 @@ claim. **Applied in the spec:** R-ARCH-016.
 
 ### Q-ARCH-1500 · A format declares a constant answer on its route
 
-Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `Route.Constant` and `ConstantAnswer` of [route.go](../../internal/formats/route.go), `checkConstant` of
 [formats.go](../../internal/formats/formats.go), `ServeConstant` of [serve.go](../../internal/formats/serve.go), `serveConstant` and
 `ConstantRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), the stage's rule in
@@ -20278,7 +20277,7 @@ R-REPO-003, Q-REPO-723 to Q-REPO-725; [formats/hex.md](formats/hex.md) R-HEX-009
 
 ### Q-ARCH-1501 · A check that hands on a refusal's code names its codes where the census reads them
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `entryCodes` of [batch.go](../../internal/repository/batch.go), which the census
 `TestR_API_009_EveryRefusalHasTheScreensWords` of [fields_test.go](../../internal/errs/fields_test.go) reads; `placeOwnerProblem` of
 [reservations.go](../../internal/repository/reservations.go); `FieldOfClaims` of
@@ -20302,7 +20301,7 @@ rule, or the reason `syntax`; its test reads every reason the engine refuses wit
 
 ### Q-ARCH-1504 · A setup template reads the repository's primary public key from the setup data
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `SetupData.PublicKey` of [setup.go](../../internal/formats/setup.go), `setupPublicKey` of
 [setup_public_key.go](../../internal/api/v1/setup_public_key.go)
 ([ADR-911](../decisions.md#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key)). Tests:
@@ -20323,7 +20322,7 @@ R-REPO-080).
 
 ### Q-ARCH-1503 · A format's code asks its data port for a signature and never holds an opened key
 
-Status: **Decided by the development agent on 2026-12-21** (package SIGN-PORT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: Hex's `SignRegistry` ([formatdata/hex/store.go](../../internal/formatdata/hex/store.go)) in place of `Signer`;
 `repokeys.Opaque` and `OpenRSASigner` ([signer.go](../../internal/repokeys/signer.go)) behind apk's `Signers`; Debian's format interface
 without `SigningKeys`; Ollama's `rows.TokenRequestText` and `TokenAuthorization`, signed by the port; Terraform's `NewKey` (an imported secret on its way from the API to the port) in the port's package instead of
@@ -20352,7 +20351,7 @@ contract is unchanged: the ports are the formats' own. **Applied in the spec:** 
 
 ### Q-ARCH-1502 · The contract gains the host's trusted publishing, lifted from npm's port
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `TrustedPublishing`, `TrustedExchange`, `TrustedToken` and `NoTrustedPublishing` of
 [trusted_publishing.go](../../internal/formats/trusted_publishing.go), `Host.TrustedPublishing`, `SetupData.CIAudience`, the regenerated
 [contract.txt](../../internal/formats/testdata/contract.txt)
@@ -20375,7 +20374,7 @@ the port has no `Audience` any more.
 
 ### Q-ARCH-1505 · The contract names a format's query credential, and the port of trusted publishing loses its audience
 
-Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `Descriptor.QueryCredential` and its check in `Validate` of [formats.go](../../internal/formats/formats.go),
 `Dispatcher.QueryCredentialRefused` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), `EndpointRules.QueryCredentialRefused`
 of [auth.go](../../internal/auth/auth.go) and its rule in [stage.go](../../internal/auth/stage.go), `queryCredentialRefused` of
@@ -20402,7 +20401,7 @@ block; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-0
 
 ### Q-ARCH-1506 · A docs shot's picture is not compared; its snapshot stays the check
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until
 the owner objects. R-UI-276, [Q-UI-1674](api-and-ui.md#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one).
 Nothing built; the gap is [H-4681](api-and-ui.md#h-4681--a-docs-shots-picture-can-change-while-its-snapshot-stays-the-same).
 
@@ -20433,7 +20432,7 @@ shot shows takes them again with `make docs-shots GREP=<id>`.
 
 ### Q-ARCH-1507 · A format declares a pre-release of its data once, and every place reads the stored flag
 
-Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `catalog.Facts.PrereleaseFlag` and its refusals in [catalog.go](../../internal/formats/catalog/catalog.go)
 and [formats.go](../../internal/formats/formats.go), `NewVersion.Prerelease` of [hooks.go](../../internal/formats/hooks.go), the writer of
 [writer.go](../../internal/formathost/writer.go), `prereleaseOf` of [prerelease.go](../../internal/packages/view/prerelease.go),
@@ -20476,7 +20475,7 @@ R-CUR-010; [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-025, Q-VSX-114 to Q
 
 ### Q-ARCH-1508 · Both engines and a pass's bounds read one rule of a pre-release
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CAT-PRE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `discover.PrereleaseRule` of [discover.go](../../internal/mirror/discover/discover.go),
 `formats.PrereleaseRuleOf` of [view.go](../../internal/formats/view.go), read by `Engine.prereleases` of
 [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), `MarkPrereleases` of [policy.go](../../internal/mirror/policy.go),
@@ -20514,7 +20513,7 @@ catalogue first (Q-ARCH-1507). A changed field type: `ContractVersion` 32. **App
 
 ### Q-ARCH-1509 · The mirror engine marks a plan's pre-releases from the format's one declaration
 
-Status: **Decided by the development agent** on 2026-12-22 in building package MIRROR-PRE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `MarkPrereleases` of [policy.go](../../internal/mirror/policy.go) and `Engine.markPrereleases` of
 [engine.go](../../internal/mirror/engine.go), called on every plan in [fill.go](../../internal/mirror/fill.go) and
 [indexes.go](../../internal/mirror/indexes.go); `mirror.Options.Prerelease` wired with `formats.PrereleaseRuleOf` (Q-ARCH-1508) in
@@ -20549,7 +20548,7 @@ Q-REPO-729, Q-REPO-730.
 
 ### Q-ARCH-1496 · A requirement ID stands under one heading, and a fenced example quotes its heading
 
-Status: **Decided by the development agent on 2026-12-22** (package TIDY-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the owner
 objects. Built: `reqUnderOneHeading` of [parse.go](../../internal/tools/coverage/parse.go); unit `TestRuleViolations` over the fixture
 `req-two-headings`.
 
@@ -20569,7 +20568,7 @@ brackets. A fenced heading of an ID no spec page defines stays an example.
 
 ### Q-ARCH-1497 · Composing the data ports binds nothing of the process
 
-Status: **Decided by the development agent on 2026-12-22** (package TIDY-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the owner
 objects. Superseded in part by [Q-ARCH-1511](#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches):
 the restore's item store binds nothing either. Built: `bindProcessHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go), `repokeys.Follow`; unit
 `TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess`, integration `TestR_REPO_067_Reconcile` of the area `upstream`.
@@ -20589,7 +20588,7 @@ keys failed with "the signing keys need the stored-secret key ring".
 
 ### Q-ARCH-1510 · A catalogue ID stands under one heading, the plan's pages aside
 
-Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the owner
 objects. Built: `underOneHeading` of [parse.go](../../internal/tools/coverage/parse.go); unit `TestRuleViolations` over the fixture
 `catalog-two-headings`.
 
@@ -20609,7 +20608,7 @@ only defined IDs are counted, since Q- and H- headings share the catalogue's sha
 
 ### Q-ARCH-1511 · The restore's item store binds nothing of the process, and its commands bind what the replay reaches
 
-Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the owner
 objects. Superseded in part by [Q-ARCH-1512](#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs): the
 replay's ports queue declared jobs instead of refusing. The replay reaches a third hook since
 [Q-REPO-61180](repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled): Hex's of removed upstream
@@ -20633,7 +20632,7 @@ hooks: the formats' signing-key bindings (R-REPO-080's replay of a promotion or 
 
 ### Q-ARCH-1512 · The replay of a restore queues its follow-up work as declared jobs
 
-Status: **Decided by the development agent on 2026-12-22** (package RESTORE-KEYS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Extended by [Q-ARCH-1513](#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared): every kind a format's code
 enqueues is declared, and by [Q-ARCH-1515](#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction):
 a format's own journal handler queues through the same queue. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
@@ -20666,7 +20665,7 @@ fix-up queues full builds before the replay; the replay's build coalesces into t
 
 ### Q-ARCH-1513 · Every job kind a format's code enqueues is declared
 
-Status: **Decided by the development agent on 2026-12-22** (package REPLAY-KINDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: a package variable of `jobs.DeclareKind` (or `indexjob.DeclareKind`) per kind below `internal/formatdata/`, registered
 with `Registry.Register`; `CheckEnqueuedKindsDeclared` of [enqueuedkinds.go](../../internal/archtest/enqueuedkinds.go); architecture test
 `TestR_HA_054_AFormatEnqueuesOnlyDeclaredKinds`, integration `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey` (the
@@ -20700,7 +20699,7 @@ Code outside a format's packages that a replay reaches stays outside the check
 
 ### Q-ARCH-1514 · The pages name only the codes the server sends, held by two unit checks
 
-Status: **Decided by the development agent on 2026-12-22** in building package CODES-SYNC — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: the registry of [codes.go](../../internal/errs/codes.go) with the codes that were sent and not registered
 (the limits' refusals and the rules' and profiles' conflicts, `oci_referenced`, `package_exists`) and without the codes nothing sent
 (`kind_not_available`, `invalid_schedule`, `browser_mismatch`, `flow_expired`); the avatar's texts of
@@ -20732,7 +20731,7 @@ its time and of its options. Two codes a requirement names for what is not built
 
 ### Q-ARCH-1515 · A format's own journal handler queues its follow-up work in the entry's transaction
 
-Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-TOMB) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the replay of `ansible.tombstone.cleared` ([journal_replay.go](../../internal/formatdata/ansible/journal_replay.go))
 enqueues `ansible-reindex` with `jobs.DeclaredQueue` in the transaction the replayer gives it, where the tombstone withheld a live archive
 ([formats/ansible.md](formats/ansible.md) Q-ANS-172, which since ANSIBLE-JOURNAL leaves every other archive to the item store); unit
@@ -20753,7 +20752,7 @@ the entry's transaction and `journal.Env`, and no port of its format.
 
 ### Q-ARCH-1516 · A pass of the renders writes the instance's quader.yaml without scanners
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until
 the owner objects. Built: [renders.sh](../../deploy/ui-dev/renders.sh) sets `UI_SCANNERS` (0 unless asked) before it runs
 [up.sh](../../deploy/ui-dev/up.sh). No test added; the rule is in [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
@@ -20774,7 +20773,7 @@ hand edit; the file it left held three scanner lines. `serve.sh` writes the file
 
 ### Q-ARCH-1517 · A status a page names beside a code is one the code is sent with, per code and per operation
 
-Status: **Decided by the development agent on 2026-12-22** in building package STATUS-422 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: the ceilings of a repository that is not remote (`ceilingsOf` of
 [limits_api.go](../../internal/api/v1/limits_api.go)) and the signature gate of a Debian or system repository (`gateRepository` of
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go)) answer `422 not_applicable`; a rule whose overrides break a figure answers
@@ -20809,7 +20808,7 @@ acceptance criteria; [api-and-ui.md](api-and-ui.md) H-4699; the pages named abov
 
 ### Q-ARCH-1522 · A restore's entry lifts what its deletion holds in the trash can as the backup had it too
 
-Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until
 the owner objects. Amends [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can).
 Built: `liftSeeds`, `bringBack` of [journal.go](../../internal/items/journal.go); the query that marked an operation as standing for a
 deletion is gone. Unit `TestR_HA_054_AnEntryBringsBackWhatItsDeletionHolds`; integration
@@ -20836,7 +20835,7 @@ lifted, by a mark set while its own entry was replayed.
 
 ### Q-ARCH-1523 · A format may ask the platform to journal each stored file
 
-Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until
 the owner objects. An addition to the format contract, `ContractVersion` stays
 ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). Built: `Descriptor.StoredJournal`
 ([formats.go](../../internal/formats/formats.go)), `storedEntry`, `ChangeEntry`, `Stored` of [journal.go](../../internal/items/journal.go);
@@ -20860,7 +20859,7 @@ back only a file the restored database holds, and answers `skipped` for a reposi
 
 ### Q-ARCH-1524 · A replay leaves an act the restored database holds
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes [Q-STOR-806](storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect).
 **Built:** `held.Event` of [held.go](../../internal/journal/held/held.go) over the statement `JournalEventHeld`, asked by `Withhold`, `Lift`
 and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible, Debian and npm. NuGet's needs none: it
@@ -20890,7 +20889,7 @@ tokens, policies) do not ask: repeating one errs toward less access, as R-HA-054
 
 ### Q-ARCH-1518 · A refusal has the status of its kind
 
-Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `errs.RefusedField` of [errs.go](../../internal/errs/errs.go), the sites of the management API, the
 reasons `too_broad` and `itself` of [fields.go](../../internal/errs/fields.go). Tests: `TestR_API_009_ARefusalHasTheStatusOfItsKind`
 ([refusal_kind_test.go](../../internal/errs/refusal_kind_test.go)), `TestR_API_009_EachKindOfRefusalHasItsStatusAtTheHandler`
@@ -20923,7 +20922,7 @@ The rule covers the management API. What keeps its own status, with the reason:
 
 ### Q-ARCH-1519 · An operation that does not apply to a repository is 422 not_applicable
 
-Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Supersedes [Q-API-575](api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405). Built:
 every site of `not_applicable`; `notServed` of [deploy.go](../../internal/files/deploy.go). Tests as in Q-ARCH-1518.
 
@@ -20944,7 +20943,7 @@ with `Allow`. **Applied in the spec:** R-API-009, R-API-024, R-REPO-016 and the 
 
 ### Q-ARCH-1526 · An index a replay left behind answers 503 until its build
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amended by [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index), which keeps the answer and moves the mark: a row of
 `index_holds` for the unit of every format whose index a job builds, in place of `deb_suites.serve_from`. R-ARCH-012,
 [formats/debian.md](formats/debian.md) R-DEB-032.
@@ -20978,7 +20977,7 @@ nothing: the old index is short of it, but names nothing that is gone.
 
 ### Q-ARCH-1534 · One table of withheld indexes serves every format that builds an index
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amends [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) and the kinds of
 [Q-ARCH-381](#q-arch-381--the-item-lookup-reads-the-withheld-mark-of-a-debian-package-file-and-the-digest-a-debian-remotes-parsed-index-announces).
 **Built:** the table `index_holds` ([00343_index_holds.sql](../../internal/meta/postgres/migrations/00343_index_holds.sql)),
@@ -21025,7 +21024,7 @@ A new unit in the same replay is served as soon as it is built: it names nothing
 
 ### Q-ARCH-1535 · A restore also withholds every index whose build was outstanding in the backup
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Extends [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) and closes its gap.
 **Built:** `HoldPending` of [indexjob/pending.go](../../internal/formatdata/indexjob/pending.go), `HoldPendingIndexes` of each format's data
 port, the fix-ups `deb-index-holds`, `rpm-index-holds` and `apk-index-holds` ([fixup](../../internal/backup/fixup)) at the order
@@ -21054,7 +21053,7 @@ rule of Q-ARCH-1534. A virtual repository whose own build failed over a remote m
 
 ### Q-ARCH-1543 · post-restore runs every fix-up that does not repair the export, the full index builds included
 
-Status: **Decided by the development agent on 2026-12-22** (package RESTORE-FULL) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `pitrOrders` of [postrestore.go](../../internal/backup/postrestore/postrestore.go), `rewriteSystemState` of
 [system_state.go](../../internal/backup/fixup/system_state.go). R-BAK-022, R-BAK-002, R-HA-025, R-DEB-032, R-RPM-012, R-APK-009. Test:
 `TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited` (integration, area `backup`), for both commands.
@@ -21096,7 +21095,7 @@ Such a client stays there until the next build of the suite or the directory. zy
 
 ### Q-ARCH-1528 · A clients image's key takes its set's own rows and the code of the tar, and nothing of another set
 
-Status: **Decided by the development agent on 2026-12-22** (package CLIENT-KEYS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amends [Q-ARCH-521](#q-arch-521--the-key-of-a-clients-image-the-build-context-the-pins-the-build-reads-the-forwarder-binary-the-script-and-the-architecture).
 Built: [client-images.sets](../../.github/scripts/client-images.sets) (the table),
 [client-images-tar.sh](../../.github/scripts/client-images-tar.sh) (the call of the build and the tar) and
@@ -21126,7 +21125,7 @@ leave stale images behind an unchanged key. A pin that `tools/versions.env` does
 
 ### Q-ARCH-1529 · A leg builds a set the cache has lost since the run's job found or built it
 
-Status: **Decided by the development agent on 2026-12-22** (package CLIENT-KEYS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amends [Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it).
 Built: `load` of [client-images.sh](../../.github/scripts/client-images.sh), the
 [action](../../.github/actions/client-images/action.yml), the limit of a leg's step (20 minutes). Tests:
@@ -21164,7 +21163,7 @@ there.
 
 ### Q-ARCH-1530 · What a format does not have is not_applicable, what its upstream does not answer catalogue_not_offered
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-5 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `catalogue` and `Readme` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go),
 `indexSubject` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go). Tests:
 `TestR_CUR_007_AFormatWithoutACatalogueIsNotApplicable`, `TestR_CUR_028_TheReadmeCall`, `TestR_CUR_010_AReadOfAnIndexNobodyHoldsIsNotApplicable` (unit).
@@ -21185,7 +21184,7 @@ R-CUR-028, [Q-CUR-270](remote-curation.md#q-cur-270--read-the-index-is-a-row-of-
 
 ### Q-ARCH-1531 · A refused lifetime or scope of a token is 422 in the management API
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-5 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `ttlErr` of [lifetime.go](../../internal/auth/token/lifetime.go), `invalidScope` of
 [scope.go](../../internal/auth/scope/scope.go), `chosenTTL` of [decide.go](../../internal/auth/clilogin/decide.go), `refusePathPatterns` of
 [tokens_api.go](../../internal/api/v1/tokens_api.go). Tests: `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith` (unit), the areas
@@ -21204,7 +21203,7 @@ account refuse the same value (H-4702).
 
 ### Q-ARCH-1532 · The entry of a removal names its cascade, and a sweep asks for one
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `takenFiles`, `RemoveSpec.Journal`, `RemovedEvent.Replay` of [delete.go](../../internal/items/delete.go) and
 [hooks.go](../../internal/items/hooks.go). R-HA-054, [storage.md](storage.md) R-STOR-022, Q-STOR-792.
 
@@ -21224,7 +21223,7 @@ fact of the past asks for. OCI and Ollama read it ([Q-OCI-359](formats/oci.md#q-
 
 ### Q-ARCH-1533 · The journal names what a push was about, and the replay asks the format for the rest
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. An addition to the format contract; the parameter that `ServeFactsKey` lost with OCI's mark makes it `ContractVersion` 33
 ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). **Built:** `ItemLinker`
 ([linker.go](../../internal/formats/linker.go)), [journal_links.go](../../internal/items/journal_links.go); OCI and Ollama have it. R-ARCH-008, R-HA-054.
@@ -21245,7 +21244,7 @@ that stands elsewhere only because its last target is lost.
 
 ### Q-ARCH-1541 · PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost
 
-Status: **Decided by the development agent on 2026-12-22** (package PG-INIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** the service `postgres` of [test/integration](../../test/integration/compose.yaml),
 [deploy/ui-dev](../../deploy/ui-dev/compose.yaml) and [deploy/compose](../../deploy/compose/compose.yaml);
 [pgloss.go](../../test/integration/testenv/pgloss.go). Tests: `TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1`,
@@ -21304,7 +21303,7 @@ the connection when it ends.
 
 ### Q-ARCH-1536 · The lander watches a push's release to its end, not its tests alone
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: [watch.sh](../../hack/lander/watch.sh). Test: `TestTheWatchFollowsTheReleaseAPushMade`
 (`internal/tools/ciworkflows`, unit, stand-ins for `gh` and `sleep`).
 
@@ -21322,7 +21321,7 @@ somebody asked why the installation did not move.
 
 ### Q-ARCH-1537 · A release's tags and labels come from the checkout, not from GitHub's API
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: [image-meta.sh](../../.github/scripts/image-meta.sh), the five metadata steps of
 [build.yml](../../.github/workflows/build.yml). Test: `TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone`
 (`internal/tools/ciworkflows`, unit).
@@ -21343,7 +21342,7 @@ replace the repository's values after they were fetched. No setting avoids the c
 
 ### Q-ARCH-1539 · A pointer's target may lie at a second path
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. A change to the format contract: `ItemLinker.PointsAt` answers a `PointedFile`, `ContractVersion` 34. **Built:** `PointedFile`,
 `WalkNamed` ([linker.go](../../internal/formats/linker.go)), `linkPointer` ([journal_links.go](../../internal/items/journal_links.go)); unit
 `TestR_OLL_020_ATagNamesEveryFileOfItsModel`, integration `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid` (`child-kept`,
@@ -21364,7 +21363,7 @@ names is lifted with it, and the format's hook refuses a unit that misses a file
 
 ### Q-ARCH-1542 · A replay says of a removal that it is applied or already in effect, never that a version came back
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** the outcome `revived` is gone from [replay.go](../../internal/journal/replay.go), from the lines and the summary
 of the replay, from the member of `system.restore.journal_replayed` in [events_backup.go](../../internal/audit/events_backup.go) and from
 the next steps `quader backup restore` prints. R-HA-054, R-BAK-024, R-OPS-016.
@@ -21383,7 +21382,7 @@ database holds now has two entries: the number's (`package.deleted`), which chan
 
 ### Q-ARCH-1545 · Two registries' sweeps share one frame, and the audit log says why a file went
 
-Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** [layersweep](../../internal/formatdata/layersweep/layersweep.go), `RemoveSpec.Why` of
 [delete.go](../../internal/items/delete.go). R-OCI-019, R-OLL-020, R-HA-025.
 
@@ -21405,7 +21404,7 @@ rule asked for the removal; the actor says the rest. `maven-sweep` decides by ag
 
 ### Q-ARCH-1544 · The point-in-time drill ends with a backup that adopts its target
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the stages "a backup before t" and "the next backup" of
 [backup_pitr_test.go](../../test/e2e/backup_pitr_test.go). R-BAK-002, R-HA-025.
 
@@ -21424,7 +21423,7 @@ to 516 s in the last three nightlies.
 
 ### Q-ARCH-1546 · Every format's removals follow the platform's journal, and the descriptor states nothing
 
-Status: **Decided by the development agent on 2026-12-22** (package SYMBOL-PUSH) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. A change to the format contract: `Descriptor.RemovalJournal` goes, `ContractVersion` 35. Ends
 [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) and
 [Q-STOR-807](storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal). **Built:** the field,
@@ -21444,7 +21443,7 @@ platform does not know, such as a version's number, and move no file.
 
 ### Q-ARCH-1548 · The kit holds every format to a file deleted twice
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** check 36, [checks_twice.go](../../internal/formats/formattest/checks_twice.go); `ItemsEvent.Held`, `InTrash` and
 `ForGood` join the contract. R-STOR-022.
 
@@ -21462,7 +21461,7 @@ found five formats' faults on its first run. The PostgreSQL side of each is one 
 
 ### Q-ARCH-1549 · A list's sorts in the server are the description's, compared by a test
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `ListSpec` of [list.go](../../internal/api/edge/list.go). Test: `TestR_API_011_EveryListsSortsAreTheDescriptions`
 of [sorts_test.go](../../internal/api/v1/sorts_test.go) (Go unit, under 1 s).
 
@@ -21483,7 +21482,7 @@ parameter `order` of the two usage exports, taken and used but not described. **
 
 ### Q-ARCH-1555 · A foreign document's parts are counted first and read one at a time
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** [walk.go](../../internal/formats/untrusted/walk.go). R-ARCH-028.
 
 Context: three readers of checksum lists and manifests split the whole text into lines and compared their number with the bound
@@ -21502,7 +21501,7 @@ imports the standard library and `errs` only and counts with `bytes.Count` itsel
 
 ### Q-ARCH-1556 · An architecture test keeps a whole text from being split before it is counted
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckWholeSplits` of [wholesplit.go](../../internal/archtest/wholesplit.go), its list `WholeSplitAllowed`.
 R-ARCH-028.
 
@@ -21519,7 +21518,7 @@ longer splits fails the test, so a reader that is mended leaves the list with th
 
 ### Q-ARCH-1560 · A foreign stream decodes with a dictionary or window of at most 64 MiB
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-STREAM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `MaxWindow` of [xz.go](../../internal/formats/untrusted/xz.go), `NewZstdReaderWindow` of
 [zstd.go](../../internal/formats/untrusted/zstd.go), `CheckDecoders` of [decoders.go](../../internal/archtest/decoders.go). For a package's
 Zstandard tar and the malware walk the refusal of what a header declares is narrowed by
@@ -21550,7 +21549,7 @@ declare 4 MiB; conda-forge's shard index declares its size, 1.2 MB; Debian stabl
 
 ### Q-ARCH-1561 · The dictionaries of an xz stream's blocks are bounded together
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-STREAM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `dictionary` of [xzblocks.go](../../internal/formats/untrusted/xzblocks.go), for every xz reader of `untrusted`.
 
 Context: the decoder of every xz block gets a dictionary of its own. A block takes some 24 bytes, so within Q-ARCH-1560 a file of a few
@@ -21566,7 +21565,7 @@ kilobytes still makes Quader allocate and clear 64 MiB hundreds of times.
 
 ### Q-ARCH-1563 · A number of a format's settings is cast only behind a test of its text
 
-Status: **Decided by the development agent** on 2026-12-23 in building package SRF-NUM-1 (SR-048) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it
 stands until the owner objects. Built: `settingsCastScan` of [settingscast.go](../../internal/archtest/settingscast.go), in the read of the
 SQL sources. Test: `TestR_ARCH_008_ACastOfAFormatsSettingWithoutItsTestFails` and the real tree (Go unit, milliseconds beside the read).
 
@@ -21585,7 +21584,7 @@ integer, which refuses `7.0`, before it stores them. **Applied in the spec:** R-
 
 ### Q-ARCH-1564 · Foreign text is cleaned or refused before it reaches the database
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-TEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: [storedtext.go](../../internal/storedtext/storedtext.go). Tests: `TestR_ARCH_028_ForeignTextIsMadeStorable`,
 `TestR_ARCH_028_AForeignDocumentIsMadeStorable`, `TestR_ARCH_028_StorableIsWhatJsonbTakes`.
 
@@ -21609,7 +21608,7 @@ R-ARCH-003, R-ARCH-028; [signatures.md](signatures.md) R-SIG-013;
 
 ### Q-ARCH-1565 · The kit refuses a commit that changes a package without its claim
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `judgeOmittedClaims` of [checks_refusals.go](../../internal/formats/formattest/checks_refusals.go) and the claims it
 asked for.
 
@@ -21627,7 +21626,7 @@ commit changes no package ([H-662](../security/oci-uploads.md)). **Applied in th
 
 ### Q-ARCH-1566 · What a remote's fetch reads counts against the replica's memory
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-MEM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `MemoryGuard.Flight` of [memory.go](../../internal/httpserver/memory.go), `proxy.Options.Detach`, `roomless` of
 [background.go](../../internal/proxy/background.go), `Meter` of [workmem.go](../../internal/workmem/workmem.go).
 
@@ -21668,7 +21667,7 @@ are above the gate's low-water mark, which is why the chart refuses these values
 
 ### Q-ARCH-192340 · What a fetch keeps until its commit is charged until then, and a stored document the cache does not keep is charged by the engine
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-FILLCHARGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `Hold` and `Texts` of [workmem.go](../../internal/workmem/workmem.go), `Engine.bytesOf` of
 [metadata.go](../../internal/proxy/metadata.go), `Meter.ReadAll` of [workmem](../../internal/workmem/workmem.go), `queryBody` of
 [query.go](../../internal/proxy/query.go), `mappingsCost` of [remote.go](../../internal/formathost/remote.go), `keptIsCharged` of
@@ -21703,7 +21702,7 @@ cache drops while a request still reads it is counted by neither.
 
 ### Q-ARCH-179560 · Every process that runs jobs has a memory guard
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-MEM-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects. Built: `startJobGuard` of [memory.go](../../internal/app/memory.go), `jobRunWrap` of
 [wire_coordination.go](../../internal/app/wire_coordination.go), `Ticket.ChargeScope` of [memory.go](../../internal/httpserver/memory.go),
 `Scope` of [workmem.go](../../internal/workmem/workmem.go).
@@ -21753,7 +21752,7 @@ nothing there waits for a client, and a job may hold much for minutes.
 
 ### Q-ARCH-192350 · What a job is handed is charged until it asks for the next
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-JOBREADCHARGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `WithLast`, `Take`, `LastRead.Release` and `Gather` of [last.go](../../internal/workmem/last.go), `Engine.get` of
 [get.go](../../internal/proxy/get.go), `passUpstream` of [mirror_host.go](../../internal/formathost/mirror_host.go), `chargeFlight` of
 [memory.go](../../internal/httpserver/memory.go).
@@ -21795,7 +21794,7 @@ flowchart LR
 
 ### Q-ARCH-205420 · A remote's version leaves the lists with its last cached file
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-REMOTELEFTOVERKIT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `Settle` of [cachedversions](../../internal/formats/cachedversions/settle.go), called by the hooks of
 Hugging Face, Terraform and Go; `emptiedVersion` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go).
 
@@ -21819,7 +21818,7 @@ which shows nothing without a live file. The removal holds the package's row bef
 
 ### Q-ARCH-207040 · A removal for good holds the files, then their packages, and then deletes
 
-Status: **Decided by the development agent on 2027-01-01** (package BF-REMOTELIST-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. Built: `lockDeleted` and `lockPurged` of [lock_packages.go](../../internal/items/lock_packages.go), called by `removeRows`
 of [delete.go](../../internal/items/delete.go) and `purgeRows` of [trash.go](../../internal/items/trash.go), and `untrashVersions` of
 [restore.go](../../internal/items/restore.go); `LockRemovedItems` of [files.sql](../../internal/meta/postgres/queries/files.sql),
@@ -21864,7 +21863,7 @@ row of work, which goes with the file, before the package's.
 
 ### Q-ARCH-219560 · A refused path names the rule it breaks
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-PATHWORDS-1) — it stands until the owner objects. Built: `PathRule`
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. Built: `PathRule`
 and `InvalidPath` of [path.go](../../internal/repository/path.go), `refusedPath` of
 [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). Tests:
 `TestR_ARCH_005_ARefusedPathNamesTheRuleItBreaks`, `TestR_API_004_ARefusedItemPathNamesTheRuleItBreaks`.
@@ -21896,7 +21895,7 @@ then the general one.
 
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-EDGE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `npmExchange` of [surface.go](../../internal/httpserver/surface.go), `Router.ServeHTTP` of
 [router.go](../../internal/httpserver/router.go).
 
@@ -21919,7 +21918,7 @@ dispatcher's check of the same question went; a path of an unserved family that 
 
 ### Q-ARCH-1573 · A zip's central directory ends where its end record begins
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-ZIP-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `endRecord` and `scanCentral` of [zip.go](../../internal/formats/untrusted/zip.go) and of NuGet's
 [scan.go](../../internal/formats/nuget/nupkg/scan.go).
 
@@ -21953,7 +21952,7 @@ accepted before is refused.
 
 ### Q-ARCH-1574 · A zip64 record counts whenever its locator is there
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-ZIP-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `zip64End` and `zip64Fields` of [zip.go](../../internal/formats/untrusted/zip.go) and of NuGet's
 [scan.go](../../internal/formats/nuget/nupkg/scan.go).
 
@@ -21973,7 +21972,7 @@ extensible data sector. An entry that needs the zip64 extra field and carries it
 
 ### Q-ARCH-1577 · The format contract gains the question which stored paths an endpoint does not expose
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. Built: `ExposureQuery` and `PathExposer` of [exposure.go](../../internal/formats/exposure.go), `Capabilities.PathExposer`,
 `Unexposed` of [oci/exposure.go](../../internal/formats/oci/exposure.go), `FilesSeam.Unexposed` of
 [hooks.go](../../internal/formathost/hooks.go).
@@ -21992,7 +21991,7 @@ registry hides ([endpoints.md](endpoints.md) [Q-EP-119](endpoints.md#q-ep-119--a
 
 ### Q-ARCH-1580 · A commit needs an allowed decision on its path or its package
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `requestState.covers`, `Host.decided` and `Host.recheck` of
 [state.go](../../internal/formathost/state.go); the kit's `Host.mayCommit` of [decided.go](../../internal/formats/formattest/decided.go).
 
@@ -22013,7 +22012,7 @@ platform and writes through its own writer. The kit's Host holds a request the s
 
 ### Q-ARCH-1581 · Properties of a format's upload need `annotate` on the package and the path stored
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `Host.annotates` and `readProperties` of [properties.go](../../internal/formathost/properties.go).
 
 Context: `annotate` was decided once, at the first spooled body, on what the format had authorized by then. A format that reads its
@@ -22030,7 +22029,7 @@ properties on package `b`.
 
 ### Q-ARCH-1582 · An entry of a foreign list is found again in a map, at each place that looks
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `remoteList`, `mirrorIndex` and `virtualMirrorIndex` of Terraform, `upstreamPage` and `withHeld` of PyPI, `listed` and
 `withHeld` of Go, the `MirrorPlan` of Conan and of CRAN. R-ARCH-028.
 
@@ -22048,7 +22047,7 @@ list. Measured on 2026-12-23: collecting 60,000 versions of a Terraform module t
 
 ### Q-ARCH-1583 · A PyPI page is read up to 100,000 files, a Terraform list up to 20,000 versions
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `maxFiles` of [parse.go](../../internal/formats/pypi/index/parse.go), `maxUpstreamVersions` of
 [upstream_list.go](../../internal/formats/terraform/upstream_list.go), `documentLimits` of
 [remote_docs.go](../../internal/formats/ansible/remote_docs.go). R-ARCH-028.
@@ -22081,7 +22080,7 @@ R-TF-017; [formats/ansible.md](formats/ansible.md) R-ANS-020, R-ANS-031; [remote
 
 ### Q-ARCH-1584 · An upstream's page is parsed for each request that needs it
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** nothing was added.
 
 Context: a PyPI page or a Terraform list is parsed at every request for it; ddtrace's page takes about a quarter of a second.
@@ -22096,7 +22095,7 @@ Context: a PyPI page or a Terraform list is parsed at every request for it; ddtr
 
 ### Q-ARCH-1585 · An upstream's yank reason is cleaned where the page is parsed, a Debian coordinate list is counted before its loop
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `yankReason` of [parse.go](../../internal/formats/pypi/index/parse.go), `CoordinateList` of
 [coordinates.go](../../internal/formats/deb/coordinates.go).
 
@@ -22113,13 +22112,13 @@ coordinate list was compared with its bound after a loop that searched the resul
 
 ### Q-ARCH-1586 · A member a format reads by name has one spelling in its archive
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
-owner objects; extended to eight more formats on 2026-12-24 (package SRF-ARCHIVE-1). Built: `Reserve` and `ReserveName` of
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
+owner objects; extended to eight more formats on 2026-12-24. Built: `Reserve` and `ReserveName` of
 [reserved.go](../../internal/formats/untrusted/reserved.go), `ZipReader.CheckNames` and `ZipEntry.Names` of
 [zip.go](../../internal/formats/untrusted/zip.go), `ReservedNames` of [tar.go](../../internal/formats/untrusted/tar.go).
 
 Context: the readers of zip and tar archives refuse a name used twice, compared as written. Two spellings a client writes to one file
-passed: Quader checked the one, the client kept the other (SR-058).
+passed: Quader checked the one, the client kept the other.
 
 ```mermaid
 flowchart LR
@@ -22190,14 +22189,14 @@ none; the nine that are refused were refused before, by other rules.
 
 ### Q-ARCH-1587 · A document Quader decides on is read by exact names
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `JSONObject` of [json.go](../../internal/formats/untrusted/json.go), on the standard library's `encoding/json/jsontext`.
 Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118), by `index.json` and an upstream's record of a conda
 package ([formats/conda.md](formats/conda.md) Q-CONDA-76, Q-CONDA-77) and by `MANIFEST.json` and `FILES.json` of an Ansible collection
 ([formats/ansible.md](formats/ansible.md) R-ANS-010), also in its signature's check ([signatures.md](signatures.md) Q-SIG-68440).
 
 Context: `encoding/json` takes `Publisher` for `publisher` and the last of two members. A client in JavaScript or Python reads exact
-names, so a document could name one thing to Quader and another to the client (SR-238).
+names, so a document could name one thing to Quader and another to the client.
 
 | Option | For | Against |
 |---|---|---|
@@ -22212,7 +22211,7 @@ A document nested past the depth carries `upstream_document_depth`.
 
 ### Q-ARCH-1588 · A remote reads 100,000 lines of a gem's or a crate's index file and 50,000 versions of a pub listing
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `walkInfo` of [upstream_info.go](../../internal/formats/rubygems/upstream_info.go), `readUpstreamListing` of
 [rewrite.go](../../internal/formats/pub/rewrite.go), `walkIndex` of [remote_index.go](../../internal/formats/cargo/remote_index.go).
 
@@ -22239,7 +22238,7 @@ R-PUB-015; [formats/cargo.md](formats/cargo.md) R-CARGO-016, Q-CARGO-49.
 
 ### Q-ARCH-1589 · A package's parsed version list is not kept between requests
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
 Context: every request for a remote's `info/<name>`, listing or index file, and every fill of one of its files, reads the stored document
@@ -22255,7 +22254,7 @@ again.
 
 ### Q-ARCH-1590 · A Cargo remote reads an index file of up to 64 MiB
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `MaxDocumentBytes` of [cargo/remote.go](../../internal/formats/cargo/remote.go).
 
 Context: the bound was 16 MiB, set when the largest index file read from crates.io was 1.5 MB. On 2026-12-23 `swc_core`'s was 17,033,844
@@ -22272,14 +22271,14 @@ what it keeps of it to the replica's memory (Q-ARCH-1566), and a file above the 
 
 ### Q-ARCH-1593 · A foreign JSON value Quader passes on is refused where two parsers read it differently
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-CONDA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `CompactJSON` of [json.go](../../internal/formats/untrusted/json.go), on `encoding/json/jsontext`, a part of the
 standard library in Go 1.27.5 without an experiment flag. Used by the records of a conda channel ([formats/conda.md](formats/conda.md)
 Q-CONDA-76, Q-CONDA-77) and by the `collection_info` of an Ansible collection ([formats/ansible.md](formats/ansible.md) R-ANS-010).
 
 Context: some formats write a value of an uploaded or an upstream's document into a document every client of the repository reads.
 `encoding/json` accepts, and `json.Compact` keeps, a text that is no UTF-8, half a surrogate pair and a name used twice; other parsers
-refuse the whole document or take the other of two members (SR-022, SR-194).
+refuse the whole document or take the other of two members.
 
 | Option | For | Against |
 |---|---|---|
@@ -22292,7 +22291,7 @@ refuse the whole document or take the other of two members (SR-022, SR-194).
 
 ### Q-ARCH-1594 · The head of an answer is read up to 256 KiB
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-029) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. Built: `MaxResponseHeadBytes` of [factory.go](../../internal/outbound/factory.go), `ErrResponseHeadTooLarge` of
 [roundtripper.go](../../internal/outbound/roundtripper.go). Tests: `TestR_ARCH_028_TheHeadOfAnAnswerIsBounded`,
 `TestR_ARCH_028_AServersWordsAreNoBoundOfQuader`, `TestR_ARCH_038_TheHeadOfALinksAnswerIsBounded`,
@@ -22315,7 +22314,7 @@ R-REPO-024, R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034, [api
 
 ### Q-ARCH-1596 · What Quader reads out of a package is cleaned where it is written
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-TEXT-2, SR-182, SR-188, SR-245, SR-247, SR-248) — selected from the
+Status: **Decided by the development agent on 2026-12-24** — selected from the
 options below; it stands until the owner objects. Built: the writers of the table below. Tests:
 `TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned` and `TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers` (integration), one
 unit case per writer, among them `TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned`, `TestR_ARCH_028_WhatAJobStoresIsCleaned`,
@@ -22353,7 +22352,7 @@ replays it, and its sums are over its bytes; nor does the scrubber change it
 
 ### Q-ARCH-1597 · An archive holds no entry a client would write through one of its links
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-TARLINK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `archiveLinks` of [tar_links.go](../../internal/formats/untrusted/tar_links.go), `ErrThroughLink` of
 [errors.go](../../internal/formats/untrusted/errors.go).
 
@@ -22421,7 +22420,7 @@ R-HEX-005; [formats/helm.md](formats/helm.md) R-HELM-005; [formats/conan.md](for
 
 ### Q-ARCH-1598 · A package's Zstandard tar is held to the window its content needs
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Its bound of 64 MiB is 128 MiB for conda's package reader and the malware walk since Q-ARCH-7330. Built:
 [zstdframes.go](../../internal/formats/untrusted/zstdframes.go), `NewZstdReaderByNeed` of
 [zstd.go](../../internal/formats/untrusted/zstd.go), `ZstdCompressed` of
@@ -22501,7 +22500,7 @@ guard of 1 GiB:
 
 ### Q-ARCH-219300 · A decoder charges what it is about to allocate by itself
 
-Status: **Decided by the development agent on 2026-12-25**, built on 2027-01-01 (package SRF-DECODERCHARGE-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-25**, built on 2027-01-01 — selected from the options
 below; it stands until the owner objects. It takes option (c) of
 [Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory). Built: `decoderWork` of
 [work.go](../../internal/formats/untrusted/work.go), used by every decoder of the package; `AtOnce` of
@@ -22554,7 +22553,7 @@ reader's error (`TestR_ARCH_028_AGuardWithoutRoom…`); all unit, milliseconds.
 
 ### Q-ARCH-10800 · A hard link to an earlier file reads as that file, for a format that asks
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-22a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. Built: `HardLinks` of [tar_hardlinks.go](../../internal/formats/untrusted/tar_hardlinks.go), taken by `Read` of
 [archive.go](../../internal/formats/conan/archive/archive.go) and by `infoMember` and `readTarBz2` of
 [package.go](../../internal/formats/conda/condapkg/package.go).
@@ -22583,7 +22582,7 @@ whose three info files is a hard link has it.
 
 ### Q-ARCH-7330 · A conda package and the malware walk are read with a window of up to 128 MiB
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAWINDOW-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers; the pod's limit is
 [Q-HA-19320](ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)'s since 2026-12-27. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
 [package.go](../../internal/formats/conda/condapkg/package.go) and by [unpack.go](../../internal/malware/unpack/unpack.go); the memory limit
@@ -22631,7 +22630,7 @@ R-MAL-027, [ha-and-helm.md](ha-and-helm.md) R-HA-068.
 
 ### Q-ARCH-7331 · The shared zip reader refuses a member with two sizes
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDASIZE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. Built: `sizedAs`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
 `TestR_ARCH_028_AZipMemberHasOneSize`.
 
@@ -22655,7 +22654,7 @@ the reader: Maven stores a JAR as it is and takes no facts from it.
 
 ### Q-ARCH-26810 · A worker's jobs ask the one format host the worker has
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-WORKERCOPYHOST-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. Built: `mirrorHostBuilder` and `App.seamHost` of [wire_mirror_host.go](../../internal/app/wire_mirror_host.go),
 `runCopyJob` and `copyJobCharge` of [wire_files.go](../../internal/app/wire_files.go), `newVirtualEngine` of
 [wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go). Tests: unit
@@ -22713,7 +22712,7 @@ would revisit it if a job needs the merged documents of a virtual repository, wh
 
 ### Q-ARCH-33160 · What `api` would have to ask an upstream for becomes its job
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-APICOPYUPSTREAM-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands
 until the owner objects. Built: `errs.ErrUpstreamElsewhere` of [errs.go](../../internal/errs/errs.go), `Service.Copy`, `fetchUnits` and
 `asksElsewhere` of [files/copy.go](../../internal/files/copy.go), `RestoreTrash` of [files/trash.go](../../internal/files/trash.go),
 `FilesSeam` of [formathost/copy.go](../../internal/formathost/copy.go), `ShadowOutcome.Unasked` of
@@ -22774,7 +22773,7 @@ R-API-027, R-UI-014.
 
 ### Q-ARCH-33800 · A format's own stage of the upstream test asks a host beside the upstream's
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `ProbeRun.Ask` and `Entry.StageBodyBytes` 0 of [catalog.go](../../internal/formats/catalog/catalog.go), run by `ask` of
 [probe_own.go](../../internal/proxy/upstream/probe_own.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
 ([ADR-928](../decisions.md#adr-928--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)). Tests:
@@ -22796,7 +22795,7 @@ the code its fetches fail with, and without an exchange. **Applied in the spec:*
 
 ### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-ZIPDESCRIPTOR-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. It adds to [Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes). Built: `HeadersAgree` and
 `describedAt` of `ZipMember`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
 `TestR_ARCH_028_AZipMembersHeadersAgree`, `TestR_ARCH_028_ADataDescriptorIsOneRead`.
@@ -22834,7 +22833,7 @@ its headers state ([H-5124](#h-5124--a-zips-members-are-not-inflated-at-the-uplo
 
 ### Q-ARCH-1599 · A PAX global header is passed over only as git archive writes it
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-TARGLOBAL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `GlobalHeaders` of [tar.go](../../internal/formats/untrusted/tar.go). Test:
 `TestR_ARCH_028_OnlyTheGlobalHeaderOfGitArchiveIsPassedOver` (unit, milliseconds).
 
@@ -22882,7 +22881,7 @@ Measured on 2026-12-24 [V], from the public registries: the newest version of 98
 
 ### Q-ARCH-1600 · An entry of a tar has one extension header of a kind
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-TARLOCAL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `GuardedTar` and `NoExtensionHeaders` of [tar_headers.go](../../internal/formats/untrusted/tar_headers.go); its
 readers are in the second table. Tests: the three of R-ARCH-028, and a row per reader of a format's own.
 
@@ -22957,7 +22956,7 @@ Measured on 2026-12-24 [V]: 7,101 packages from the public registries, up to 58 
 
 ### Q-ARCH-1601 · Only zero padding may follow the gzip stream of an archive
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-REALPKG-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `finish` and `OnlyZeros` of [tar.go](../../internal/formats/untrusted/tar.go), `Validate` of
 [tarball.go](../../internal/formats/npm/tarball/tarball.go). Tests: `TestR_ARCH_028_OnlyZerosMayFollowTheGzipStream`,
 `TestR_ARCH_028_ThePaddingAfterTheGzipStreamEndsWithItsSource`, a row of npm's and of pub's reader (unit, milliseconds).
@@ -23016,7 +23015,7 @@ Real packages, read by the readers before and after [V]:
 
 ### Q-ARCH-1602 · A route without an allowing decision answers every repository name alike, a login aside
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-ROUTES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `serveRoute` and `serveConstant` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go),
 `checkCoarseCheckExceptions` and `constantFault` of [formats.go](../../internal/formats/formats.go), `ConstantAnswer.Page` of
 [route.go](../../internal/formats/route.go), `cargo.me` of [routes.go](../../internal/formats/cargo/routes.go). Tests:
@@ -23028,7 +23027,7 @@ owner objects. Built: `serveRoute` and `serveConstant` of [dispatcher.go](../../
 Context: every other route answers an anonymous caller the `401` before the repository is looked up. Three kinds of route reached the
 lookup without a decision that allowed the caller: Terraform's discovery (`AnswersAnonymous`), Cargo's `me` (the same flag) and the login
 routes of npm and Conan (`Identity`). The lookup answers a missing name, a repository of another format and a disabled one each in its own
-words, so a caller without a credential could find out which names exist (SR-215).
+words, so a caller without a credential could find out which names exist.
 
 | Route | An anonymous caller, for every name |
 |---|---|
@@ -23055,7 +23054,7 @@ the one format that declares it. **Applied in the spec:** R-ARCH-008's contract 
 
 ### Q-ARCH-14990 · A login route decides the repository for the credential the login presents
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. It reverses the row of the logins and option (a) of
 [Q-ARCH-1602](#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) as far as it kept them. Built: `serveLogin`,
 `decideLogin` and `LoginRepository` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), `Sees` of
@@ -23089,7 +23088,7 @@ R-NPM-020, R-NPM-021; [formats/conan.md](formats/conan.md) R-CONAN-008.
 
 ### Q-ARCH-1710 · A User-Agent is cleaned by the writer of its row
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTH-2, SR-324) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. Built: the three writers named in the table of
 [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written).
 
@@ -23106,13 +23105,13 @@ no length check. **Applied in the spec:** R-ARCH-028, Q-ARCH-1596.
 
 ### Q-ARCH-1680 · The images that build the release are pinned by digest
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-PINS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `GO_BUILD_IMAGE` and `NODE_BUILD_IMAGE` of [versions.env](../../tools/versions.env), the build arguments of the
 [Containerfile](../../Containerfile), `versions-check` of the [Makefile](../../Makefile), [renovate.json](../../renovate.json). Test:
 `TestR_HA_033_EveryImageOfTheContainerfileIsPinnedByDigest` (unit).
 
 Context: the stages that compile the release ran in `golang:<go.mod>-alpine` and `node:<web/.nvmrc>-alpine`, by tag. A publisher rebuilds
-such a tag, so two builds of one commit could take different toolchains, and nothing in the repository said which (SR-180). Every other
+such a tag, so two builds of one commit could take different toolchains, and nothing in the repository said which. Every other
 image of the release was pinned by digest. The Node.js image is the slim Debian variant since [Q-ARCH-5540](#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release).
 
 | Option | For | Against |
@@ -23125,11 +23124,11 @@ the pin gives a record and a repeatable build, not a review.
 
 ### Q-ARCH-1681 · The Docker Compose setup runs a Quader release by its digest
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-PINS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: [compose.yaml](../../deploy/compose/compose.yaml), [renovate.json](../../renovate.json). Tests:
 `TestTheComposeSetupPinsEachImageOnce` (chart), `TestTheComposeSetupsQuaderReleaseMovesWithItsDigest` (unit).
 
-Context: every image of the setup was pinned by digest but Quader's own, which ran by a tag that can be moved (SR-179). The default also
+Context: every image of the setup was pinned by digest but Quader's own, which ran by a tag that can be moved. The default also
 stood at 0.216.1 since the file came on 2026-12-04, about 180 releases behind. Renovate knew the update and never proposed it: until
 2026-12-19 its schedule held none of its runs, and after that the update sat in the set `non-major dependencies` behind three open pull
 requests, the limit.
@@ -23145,15 +23144,15 @@ the number of the one before.
 
 ### Q-ARCH-1682 · A job that publishes takes nothing from a test job unchecked
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-RELEASEJOBS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. Built: the job `terraform-provider` of [build.yml](../../.github/workflows/build.yml), `fetch` of
 [publish-coverage-record.sh](../../tools/publish-coverage-record.sh). Tests: `TestAJobThatPublishesRestoresNoSharedCache`,
 `TestPublishCoverageRecordFollowsNoLinkOfAnArtifact` (unit).
 
 Context: test jobs run the code of every branch and write the shared caches and artifacts of the repository
 ([H-80](ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)). Two release jobs took files from there without a
-check. The provider's build restored the shared Go module cache, which Go does not compare with `go.sum` again (SR-183). The publish of
-the evidence record unpacked an artifact and followed a link in it, beside the token that makes the release (SR-187).
+check. The provider's build restored the shared Go module cache, which Go does not compare with `go.sum` again. The publish of
+the evidence record unpacked an artifact and followed a link in it, beside the token that makes the release.
 
 | Option | For | Against |
 |---|---|---|
@@ -23167,12 +23166,12 @@ cached archive against its pinned digest.
 
 ### Q-ARCH-1683 · The release tooling is installed without install scripts
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-RELEASEJOBS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. Built: `Semantic Release` of [release.yml](../../.github/workflows/release.yml), `test-release-tooling` of the
 [Makefile](../../Makefile). Test: `TestAJobWithTheAppsTokenRunsNoInstallScripts` (unit).
 
 Context: `npm ci` ran before `npm audit signatures`, so the install script of a package would have run beside the App's token before
-anything had checked the package (SR-302). No package of the lock file has such a script today.
+anything had checked the package. No package of the lock file has such a script today.
 
 | Option | For | Against |
 |---|---|---|
@@ -23183,7 +23182,7 @@ anything had checked the package (SR-302). No package of the lock file has such 
 
 ### Q-ARCH-1960 · The item store holds every path it writes to the rules of a request's own path
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-ITEMPATH-1, SR-305) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `checkFilePath` in [commit.go](../../internal/items/commit.go), asked by `Commit`, `CommitLinked`, `LinkIn`,
 their companions and `Publish`; `CreateFolder` asks `repository.CheckPath` itself.
 
@@ -23206,7 +23205,7 @@ brings back paths that were stored before. **Applied in the spec:** R-ARCH-005; 
 
 ### Q-ARCH-2670 · One writer keeps terminal controls out of what the administration and backup commands print
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it
 stands until the owner objects.
 
 Context: the commands print names, versions and notes of a source registry and fields of a backup's manifest, and their errors wrap such
@@ -23225,7 +23224,7 @@ what the source said. **Applied in the spec:** R-ARCH-001. Built: `safeWriter` i
 
 ### Q-ARCH-4300 · What a tar reader streams is held to the ratio of the archive, in every format
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRF-RATIO-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the
 owner objects. Since 2027-01-01 the archive's ratio stands at the inflater, with an allowance of 64 MiB
 ([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 Built: `Stream` and `Read` of [tar.go](../../internal/formats/untrusted/tar.go); tests
@@ -23257,7 +23256,7 @@ a link an upload refuses) and the three ClamAV databases, none refused for a rat
 
 ### Q-ARCH-219290 · An archive is held to one ratio as a whole, whatever is done with what it unpacks to
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-RATIOSLACK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. It gives [Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) its
 allowance and its place. Built: `Limits.RatioAllowance` of [limits.go](../../internal/formats/untrusted/limits.go) and `inflatedReader` of
 [tar.go](../../internal/formats/untrusted/tar.go). Tests: `TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`,
@@ -23314,7 +23313,7 @@ No crate of crates.io was among them, only 15 small ones packed with `cargo`.
 
 ### Q-ARCH-5540 · The image's web stage builds the bundle as the job that gates the release
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-NGBUILDSEGV-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Built: `NODE_BUILD_IMAGE` of [versions.env](../../tools/versions.env), the stage `web` of the
 [Containerfile](../../Containerfile), `versions-check` of the [Makefile](../../Makefile),
 [build-crash.mjs](../../web/scripts/build-crash.mjs). Tests: `TestR_ARCH_003_TheImagesWebStageBuildsAsTheGatingJob` (unit),
@@ -23357,7 +23356,7 @@ Alpine: Go's toolchain is static and builds with `CGO_ENABLED=0`. The developmen
 
 ### Q-ARCH-33440 · The formats' fuzz targets run every night in one job of a fixed budget, a share of them a night
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-65) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: [fuzzrotation](../../internal/tools/fuzzrotation/main.go), `make fuzz-readers`, the job `fuzz-readers` of
 [performance.yml](../../.github/workflows/performance.yml). Tests (unit): `TestR_ARCH_028_EveryFuzzTargetHasItsTurnInARound`,
 `TestR_ARCH_028_TheFuzzRunSharesItsBudget`, `TestR_ARCH_028_AFuzzRunThatStandsStillIsSeen`,
@@ -23390,7 +23389,7 @@ a fixed budget is the only one that still holds with the next ten formats.
 
 ### Q-ARCH-40690 · The connections of a process share a tenth of its Go memory limit
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-45) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `ConnectionBudget` in [conncap.go](../../internal/httpserver/conncap.go). Test (unit):
 `TestR_ARCH_005_TheClientListenerCapsItsConnections`. Closes H-2543.
 
@@ -23426,7 +23425,7 @@ the memory slots admit at any size, so the slots bind first.
 
 ### Q-ARCH-40700 · A replica whose heap gate stays closed on retained memory reports itself not live
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-45) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `MemoryGuard.HeapGateProgress` in [memory.go](../../internal/httpserver/memory.go), `watchHeapGate` in
 [memory.go](../../internal/app/memory.go). Tests (unit): `TestMemoryGuard`,
 `TestR_OPS_001_AReplicaWhoseHeapGateStaysClosedOnRetainedMemoryIsNotLive`. Closes H-323.
@@ -23459,7 +23458,7 @@ transfers it still holds get the usual grace.
 
 ### Q-ARCH-41240 · The shared tar reader asks its context before every read of decompressed bytes
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-READERDEADLINE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands
 until the owner objects. Built: `inflatedReader` of [tar.go](../../internal/formats/untrusted/tar.go); unit
 `TestR_ARCH_028_ATarReadEndsWithItsContextInEveryCompression`.
 
@@ -23480,7 +23479,7 @@ its time is up, with its format's code and a sentence that names the time
 
 ### Q-ARCH-205390 · A number the database does not take is stored as null
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-TEXT-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. Built: `JSON` of [storedtext.go](../../internal/storedtext/storedtext.go). Tests:
 `TestR_ARCH_028_AForeignDocumentIsMadeStorable`, `TestR_ARCH_028_StorableIsWhatJsonbTakes`.
 
@@ -23498,7 +23497,7 @@ arguments, checkpoint and result are written from Quader's own values, whose num
 
 ### Q-ARCH-159670 · The time of a reader is a bound and travels as its refusal
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-DEADLINEANSWER-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. Built: `Limits.Context`, `Ended`, `Interrupted` and `EndedBy` of
 [bounded.go](../../internal/formats/untrusted/bounded.go), the bound `read_seconds` of [bounds.go](../../internal/errs/bounds.go), the
 code `read_timed_out` of [codes.go](../../internal/errs/codes.go). Test: kit check 6 and the kit's fill past the reader's time, for every
@@ -23524,7 +23523,7 @@ what Quader has: a reader of a body that is still arriving has none of its own, 
 
 ### Q-ARCH-169330 · What an archive reader keeps of the entries is charged while it reads
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-READCHARGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: the meters of [tar.go](../../internal/formats/untrusted/tar.go) and
 [zip.go](../../internal/formats/untrusted/zip.go), `Close` of both readers, `NoRoom` of
 [errors.go](../../internal/formats/untrusted/errors.go), `WaitUntil` of [workmem.go](../../internal/workmem/workmem.go). Tests: unit
@@ -23558,7 +23557,7 @@ Q-GO-350, [formats/pypi.md](formats/pypi.md) Q-PYPI-380.
 
 ### Q-ARCH-169340 · The parse of a manifest is charged by its number of values
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-PARSECHARGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `JSONCost` of [jsoncost.go](../../internal/workmem/jsoncost.go), used by `chargeParse` of OCI and Ollama at every
 parse of a manifest. Tests (unit): `TestR_ARCH_005_TheValuesOfADocumentAreCountedAsItsReaderCountsThem`,
 `TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`, `TestR_OCI_022_AFetchedManifestIsParsedUnderItsCharge`,
@@ -23583,7 +23582,7 @@ R-OLL-009.
 
 ### Q-ARCH-180850 · A write that goes by a setting shares the settings' lock in its commit step
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-DEBSTEPSETTINGS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `Raiser.GoesBy` and `Raiser.Settle` of [raise.go](../../internal/formatdata/indexjob/raise.go), the stage
 `meta.StageRepositorySettings` of [meta.go](../../internal/meta/meta.go), `count` of
 [bounds.go](../../internal/formatdata/deb/bounds.go), `heldDepth`, `settleDepth` and `moveRows` of
@@ -23647,7 +23646,7 @@ deadline. **Applied in the spec:** R-ARCH-024, R-ARCH-032, [usage-and-limits.md]
 
 ### Q-ARCH-48930 · A PAX header is refused in the forms that readers of a tar do not read alike
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-92b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. Built: `recordsFlaw`, `global` and `Type` of [tar_headers.go](../../internal/formats/untrusted/tar_headers.go), `readControl` and
 `readSignature` of [apkfile.go](../../internal/formats/apk/apkfile/apkfile.go), `walkMember` and `readSignature` of
 [apkindex.go](../../internal/formats/apk/apkindex/apkindex.go), `ReadTar` of
@@ -23750,7 +23749,7 @@ None of them holds a `linkpath` or a `size` record, a record with a line break, 
 
 ### Q-ARCH-56650 · A link is followed through the other links of its archive and refused when its way leaves it
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-92a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. Built: `record`, `follow` and `through` of [tar_links.go](../../internal/formats/untrusted/tar_links.go), which `admit` of
 [tar.go](../../internal/formats/untrusted/tar.go) asks for every entry. Tests (unit, milliseconds):
 `TestR_ARCH_028_ALinkThatLeavesTheArchiveThroughAnotherLinkIsRefused`, `TestR_ARCH_028_ALinkThroughALinkThatStaysInsideIsRead`,
@@ -23846,7 +23845,7 @@ development agent revisits the rule when a real package is refused for a link th
 
 ### Q-ARCH-64480 · A gating job's bound covers the sum of its steps' bounds
 
-Status: **Decided by the development agent on 2026-12-28** (package BUNDLE-LOADTESTS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects.
 
 Context: the bound of the job `lint` was smaller than the sum of its steps' bounds. Set-up steps that are slow, and still inside their own
@@ -23877,7 +23876,7 @@ minutes of a bound and lose the name of the image that hangs.
 
 ### Q-ARCH-64490 · The lander's gate asks for the Terraform CLI before its first check
 
-Status: **Decided by the development agent on 2026-12-28** (package BUNDLE-LOADTESTS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects.
 
 Context: the integration area `tfprovider` runs the pinned Terraform CLI from the checkout's `.bin`. `make integration-run` fetches it; the
@@ -23896,7 +23895,7 @@ looks for: `TF_ACC_TERRAFORM_PATH`, else `.bin/terraform-<TERRAFORM_VERSION of t
 
 ### Q-ARCH-72460 · A set-up step restores no cache, and a step that only restores a cache cannot end its job
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-NODESETUPHANG-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. It replaces what [Q-ARCH-526](#q-arch-526--what-stays-fetched-in-every-run-and-why) applied for the npm packages: how
 their cache is restored, and that the release tooling has one.
 
@@ -23930,7 +23929,7 @@ saves a cache is held the same way: it has a bound and cannot end its job.
 
 ### Q-ARCH-72510 · What a format keeps parsed of a stored document lives in one cache of the core
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects.
 
 Context: CRAN and Conda each kept parsed indexes, archive lists and choices in caches of their own, bounded by counts of entries. The
@@ -23967,7 +23966,7 @@ tests `TestR_ARCH_032_AReadingIsKeptWithinItsBudget`, `TestR_ARCH_033_AReadingIn
 
 ### Q-ARCH-72520 · The readings have a budget of their own of 128 MiB
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. The owner released the key and the chart's limit on 2026-12-25.
 
 Context: the cache of [Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) needs a
@@ -23989,7 +23988,7 @@ small budgets.
 
 ### Q-ARCH-80570 · A caller's read of a repository is a value a rendition key can carry
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `Repo.Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` and
 `ReadScope.Seal` of [virtual.go](../../internal/formats/virtual.go) and their one implementation in [formathost/virtual.go](../../internal/formathost/virtual.go),
 `RenditionKey.ReadSet` of [host.go](../../internal/formats/host.go).
@@ -24027,7 +24026,7 @@ R-BAS-081.
 
 ### Q-ARCH-88660 · The fingerprint of a read set is made with a key of the installation
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands
 until the owner objects. **Built:** `readSet.Fingerprint` and `ReadSetKeyInfo` of
 [formathost/virtual.go](../../internal/formathost/virtual.go), the key in `wireKeys` of [wire_keys.go](../../internal/app/wire_keys.go).
 
@@ -24056,7 +24055,7 @@ Nothing made with the key is stored. After a rotation each client downloads each
 client that reaches old and new replicas in turn is answered in full. A validator of an older key of the ring is not recognised: that would
 save one download per client and rotation, and cost every format a second comparison.
 
-**Marks of a format's own** (extended on 2026-12-29, package SRF-CONDABUILTCHOICE-1). A document made from a caller's reads of several
+**Marks of a format's own** (extended on 2026-12-29). A document made from a caller's reads of several
 repositories, a virtual repository's index, is named by one mark per member, of which only a remote member's is a fingerprint.
 
 | Option | For | Against |
@@ -24072,7 +24071,7 @@ member's ID and mark in the resolution order (formats/conda.md Q-CONDA-60750). A
 
 ### Q-ARCH-122640 · A panic in one item's work of a job is that item's failure
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-PANIC-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** every goroutine of the trees `GoroutineTrees` names
 ([goroutines.go](../../internal/archtest/goroutines.go)) starts through [internal/panics](../../internal/panics/panics.go), and every
 callback of a timer or a context runs its work through it, but for those `GoroutineAllowed` lists with a reason.
@@ -24102,7 +24101,7 @@ A file's malware check keeps its own rule: it fails at once, because its verdict
 
 ### Q-ARCH-122780 · A kept rendition weighs the memory it takes
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-RENDITIONWEIGHT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `renditionWeight` and `Put` of [renditions.go](../../internal/formathost/renditions.go), `EntryBytes` of
 [cache.go](../../internal/cache/cache.go). Tests:
 `TestR_ARCH_018_ARenditionWeighsTheMemoryItTakes`, `TestR_ARCH_018_EveryTextOfARenditionsKeyWeighs` (unit).
@@ -24219,7 +24218,7 @@ the chain, so the log's line names the cause; the counter shows an operator how 
 
 ### Q-ARCH-140600 · A read decision is asked by what it names
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `DecisionKind`, `ReadsContent` and `ContentAsDocument` of
 [decision.go](../../internal/formats/decision.go), `coordinateOf` of [host.go](../../internal/formathost/host.go).
 
@@ -24260,7 +24259,7 @@ what a single request reads. The path does: the format's `Classify` places every
 
 ### Q-ARCH-140610 · At the serve point a download is what is served
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `Host.gatesDownload` of [malware.go](../../internal/formathost/malware.go), asked by `itemStore.Serve`, the
 held fill and the body gate of a remote's file, and the answer of a file that is still arriving.
 
@@ -24350,7 +24349,7 @@ fixed version yet.
 
 ### Q-ARCH-149870 · A read of stored content needs an allowed artifact decision on its path or its package
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-2) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `requestState.handsOut` of [state.go](../../internal/formathost/state.go), asked by
 `Items().Serve`, `Open` and `OpenRange`, `Ingest().Stored`, `Remote().Artifact`, `Metadata`, `MetadataSince`, `EnsureCurrent` and
 `Query`, and `Resolver().Artifact`; the kit's `Host.mayHandOut` of [decided.go](../../internal/formats/formattest/decided.go);
@@ -24461,7 +24460,7 @@ version out.
 
 ### Q-ARCH-150080 · An answer cut after its handler returned is a cut request
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-CUTNOTCOUNTED-1), selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-30**, selected from the options below; it stands until
 the owner objects. Refines R-ARCH-024 step 5.
 
 Context: `net/http` keeps up to 4 KiB of an answer and writes them after the handler has returned. A peer that takes no byte holds that
@@ -24483,7 +24482,7 @@ when its handler returns, and a connection its handler took over, are not held. 
 
 ### Q-ARCH-220150 · A reader's count bound is not enforced at the upload
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-LINEBOUNDS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. R-ARCH-028.
 
 Context: a remote reads another Quader's repository as it reads any upstream, within its format's bounds of entries, values and bytes. The
@@ -24501,7 +24500,7 @@ bound, or the reader would say nothing, the writer holds it instead (R-ARCH-028)
 
 ### Q-ARCH-15530 · A cancellation that was asked for holds when the run fails
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-CANCELKEPT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects. R-ARCH-016. **Built:** the query `FailOrRetryJob` of [jobs.sql](../../internal/meta/postgres/queries/jobs.sql),
 `settleFailure` of [worker.go](../../internal/jobs/worker.go). Test: `TestR_ARCH_016_ACancelAskedForWhileTheRunFails` (integration
 `coordination`).

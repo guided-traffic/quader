@@ -824,10 +824,9 @@ R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/
 follow-ups of L2 and L4): `stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
 of [artifact.go](../../internal/proxy/artifact.go), and `stagedRoom`, asked by the stager through `FillOptions.Room` of
 [stage.go](../../internal/uploads/stage.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
-continuation of a cut fill (package FILL-RESUME, 2026-12-21): [resume.go](../../internal/proxy/resume.go) and
+continuation of a cut fill (2026-12-21): [resume.go](../../internal/proxy/resume.go) and
 [stage.go](../../internal/uploads/stage.go), the columns `fill_path` and `fill_facts`
-([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). The read window (packages SRF-RANGESTAGED-1
-and SRF-WINDOWSHARE-1, 2026-12-28; SRF-STAGEDPACE-1, 2026-12-30):
+([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). The read window (2026-12-28; SRF-STAGEDPACE-1, 2026-12-30):
 [window.go](../../internal/blob/window.go), [window_lead.go](../../internal/blob/window_lead.go) and `offerWindow` of
 [staged.go](../../internal/proxy/staged.go). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
@@ -1277,7 +1276,7 @@ Acceptance criteria:
 ### R-STOR-008 · Deploy by checksum and checksum-first transfer
 Priority: **P1** · Covers: ART-004, STOR-003
 
-Built (package RS-12): `checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) reads the form;
+Built: `checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) reads the form;
 `deployLinked` and `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go) decide it with every rule of a plain
 deploy, on the referrers of [items/referrers.go](../../internal/items/referrers.go) (the query `ChecksumReferrers` of
 [file_search.sql](../../internal/meta/postgres/queries/file_search.sql)), and link the item by `CommitLinked`. What a reference must be
@@ -2985,7 +2984,7 @@ Priority: **P1** · Covers: ART-032, ART-033, STOR-002
 Status: **Built** (packages of [m8-plan.md](../projektplan/plans/m8-plan.md): the engine, the API, the jobs and generic M8-P3, each
 format's copier M8-2 to M8-12, the trash can M8-P1, the requirement of `Register` M8-P6, the dialog M8-P4).
 
-Built (package M8-P3): `Service.Copy` of [files/copy.go](../../internal/files/copy.go) resolves both repositories, decides the coarse `read`
+Built: `Service.Copy` of [files/copy.go](../../internal/files/copy.go) resolves both repositories, decides the coarse `read`
 and `deploy`, picks the mode by the target's format (`copyMode`) and plans the units; `Store.Copy` of [items/copy.go](../../internal/items/copy.go)
 runs them in one transaction, each in a savepoint, rolled back whole for `dryRun`; the target's `OnItemsCopied` and a move's
 `OnItemsRemoved` (reason `move`) run through [formathost/copy.go](../../internal/formathost/copy.go); the statements are
@@ -3000,7 +2999,7 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
 - npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub, Conan, CRAN, Hex, VS Code
   extensions, Conda and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
 
-Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
+Built: the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
 ([Q-STOR-761](#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction)); the target's writer bound to
 the copy's caller for claims and package ownership
@@ -3009,7 +3008,7 @@ transaction values dropped with its savepoint
 ([Q-STOR-763](#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint)); npm's copier
 ([formats/npm.md](formats/npm.md) R-NPM-008).
 
-Built (package M8-4): OCI's copier ([formats/oci.md](formats/oci.md) R-OCI-059); a unit's signature attachments follow its items into the
+Built: OCI's copier ([formats/oci.md](formats/oci.md) R-OCI-059); a unit's signature attachments follow its items into the
 target, in `copySignatures` of [items/copy.go](../../internal/items/copy.go)
 ([Q-STOR-764](#q-stor-764--a-copy-takes-the-signatures-of-its-items-along)); a copy is judged by the target's gates, the vulnerability
 evaluation, the malware scan's row, the image scan and the grade, in the hook wrappers' `OnItemsCopied`
@@ -3017,65 +3016,65 @@ evaluation, the malware scan's row, the image scan and the grade, in the hook wr
 copier as `CopyEvent.TargetConfig` ([formats/npm.md](formats/npm.md) Q-NPM-101), and an overwrite's replaced content as
 `CopiedItem.Replaced`.
 
-Built (package M8-3): NuGet's copier ([formats/nuget.md](formats/nuget.md) R-NUGET-005); a copied item keeps the source's generated mark,
+Built: NuGet's copier ([formats/nuget.md](formats/nuget.md) R-NUGET-005); a copied item keeps the source's generated mark,
 and a target item with the same bytes counts as `unchanged` before a generated target refuses, in `InsertCopiedFile` of
 [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) and `linkCopy` of [items/copy.go](../../internal/items/copy.go)
 ([Q-STOR-770](#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged)).
 
-Built (package M8-5): Maven's copier ([formats/maven.md](formats/maven.md) R-MVN-025), every build of a snapshot version included.
+Built: Maven's copier ([formats/maven.md](formats/maven.md) R-MVN-025), every build of a snapshot version included.
 
-Built (package M8-6): PyPI's closure and copier ([formats/pypi.md](formats/pypi.md) R-PYPI-012), a release's companions included
+Built: PyPI's closure and copier ([formats/pypi.md](formats/pypi.md) R-PYPI-012), a release's companions included
 ([decisions.md](../decisions.md) ADR-494); the plan leaves out the `not_in_a_version` message of an item a planned unit's closure takes
 (`takenDropped` of [items/copy.go](../../internal/items/copy.go)), so a folder's copy reports only what no copied version takes.
 
-Built (package M8-11): Terraform's copier ([formats/terraform.md](formats/terraform.md) R-TF-011); the target signs a copied provider
+Built: Terraform's copier ([formats/terraform.md](formats/terraform.md) R-TF-011); the target signs a copied provider
 version's `SHA256SUMS` with its own keys and leaves the source's signature out of the closure
 ([Q-TF-84](formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)).
 
-Built (package M8-12): Ollama's closure and copier ([formats/ollama.md](formats/ollama.md) R-OLL-005); a tag takes its manifest, a list's
+Built: Ollama's closure and copier ([formats/ollama.md](formats/ollama.md) R-OLL-005); a tag takes its manifest, a list's
 children and their blobs, and may be renamed
 ([Q-OLL-61](formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed)).
 
-Built (package M8-9): Debian's copier, a copy stored as an upload of the same bytes with the source's coordinates, at the canonical pool
+Built: Debian's copier, a copy stored as an upload of the same bytes with the source's coordinates, at the canonical pool
 path, the target's index build queued ([formats/debian.md](formats/debian.md) R-DEB-006, Q-DEB-158); a move journaled in the source as a
 deletion (Q-DEB-159).
 
-Built (package M8-10): Ansible's copier, a version stored as its publish stores it from the source's rows, its posted signatures and its
+Built: Ansible's copier, a version stored as its publish stores it from the source's rows, its posted signatures and its
 generated documentation, or the target's reindex where the source has none generated ([formats/ansible.md](formats/ansible.md) R-ANS-012,
 Q-ANS-156, Q-ANS-157).
 
-Built (package CONAN-5): Conan's closure and copier ([formats/conan.md](formats/conan.md) R-CONAN-015); the closure question carries the
+Built: Conan's closure and copier ([formats/conan.md](formats/conan.md) R-CONAN-015); the closure question carries the
 path the copy names and the target ([Q-ARCH-1403](architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)),
 so a path inside a Conan version copies the revisions at and below it; every other format's version goes whole.
 Out of a Conan remote the copy has the files a held revision lacks fetched, the way of LO-111 below, by the path the format serves a
 stored file at (Q-CONAN-57), after the upstream's own list of them
 ([Q-STOR-36070](#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names)).
 
-Built (package LO-111): a copy out of a remote fetches what the source's format names as missing (Helm's `.prov`) through the remote before
+Built: a copy out of a remote fetches what the source's format names as missing (Helm's `.prov`) through the remote before
 the units are decided, `fetchUnits` of [files/copy.go](../../internal/files/copy.go) through `FilesSeam.CopyFetch` of
 [formathost/copy.go](../../internal/formathost/copy.go) and `formats.CopyFetcher`
 ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
 
-Built (package SRF-COPY-1): the source's side of a copy and a move, in [files/copy_source.go](../../internal/files/copy_source.go)
+Built: the source's side of a copy and a move, in [files/copy_source.go](../../internal/files/copy_source.go)
 ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment),
 [Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
 
-Built (package SRF-WORKERCOPYHOST-1): the jobs `items-copy` and `items-move` ask the format host of the replica that runs them, also where
+Built: the jobs `items-copy` and `items-move` ask the format host of the replica that runs them, also where
 that is a `worker` alone ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 
-Built (package SRF-APICOPYUPSTREAM-1): a copy or a move that has to ask an upstream becomes its job on the role `api`
+Built: a copy or a move that has to ask an upstream becomes its job on the role `api`
 ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
-Built (package SRF-COPYFETCHSIDE-1): why a fetch failed, whose failure it was and whether copying again can help, for every format in
+Built: why a fetch failed, whose failure it was and whether copying again can help, for every format in
 [formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go)
 ([Q-STOR-21860](#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id),
 [Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)); for the page of a PyPI release in
-[formathost/copy_renew.go](../../internal/formathost/copy_renew.go) (package SRF-PYPICOPYSIDE-1).
+[formathost/copy_renew.go](../../internal/formathost/copy_renew.go).
 
-Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
+Built: the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
-Built (package SRF-COPYLOCKORDER-1): the package rows of a whole act first, `inPackageOrder` of
+Built: the package rows of a whole act first, `inPackageOrder` of
 [items/lock_packages.go](../../internal/items/lock_packages.go) ([Q-STOR-60750](#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)).
 
 ```mermaid
@@ -3317,12 +3316,12 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built**: the route on R-STOR-019's engine (package M8-P3), the copiers of npm (M8-2), NuGet (M8-3), OCI with its
+Status: **Built**: the route on R-STOR-019's engine, the copiers of npm (M8-2), NuGet (M8-3), OCI with its
 closure (M8-4, OC-8), Maven (M8-5), PyPI with its closure (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform
 (M8-11) and Ollama with its closure (M8-12), the screen (M8-P4) and `Register`'s requirement (M8-P6). The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
-Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
+Built: `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
 [files/copy.go](../../internal/files/copy.go); `Store.PlanVersion` of [items/copy.go](../../internal/items/copy.go) takes the format's
 `VersionClosure` where it has one, otherwise the items of the version's `version_id`, and answers `404` for a version the source does not
 hold and `409` for a closure that names an item the source does not hold. Since M8-4 a format's closure may name an item with its refusal
@@ -3352,7 +3351,7 @@ Content-Type: application/json
   tested.
 - **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
   may deploy to, with the name and the version under **Advanced**, a **Dry run**, then **Copy**. Its title names the thing ("Copy app 1.4.0").
-  Built (package M8-P4) as [api-and-ui.md](api-and-ui.md) R-UI-013 says: **Copy to…** in the version's menu where the format has an
+  Built as [api-and-ui.md](api-and-ui.md) R-UI-013 says: **Copy to…** in the version's menu where the format has an
   `ItemsCopier` (`copies` of the format list), the name and the version under **Advanced** only where it states `Descriptor.CopyRenames`
   (`renames`, Q-STOR-771), and the dry run's report by version (Q-STOR-766).
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
@@ -3504,13 +3503,12 @@ Acceptance criteria:
 ### R-STOR-022 · Trash can
 Priority: **P1** · Covers: ART-036, RET-038
 
-Status: **Built** (package M8-P1, 2026-12-13; its screens package M8-P5, 2026-12-14): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
+Status: **Built** (2026-12-13; its screens package M8-P5, 2026-12-14): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
 rule's removal trash in a local repository ([trash.go](../../internal/items/trash.go)); one `trash_operations` row per deletion; the purge in
 every collection run ([gc.go](../../internal/blob/gc.go)); the settings member with the document's revision and `If-Match`
 ([storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)); trashed bytes in `repository_usage`; the SQL rule
-([sqlrules.go](../../internal/archtest/sqlrules.go)). The listing, the restore and the permanent removal are R-STOR-023's (package M8-P2);
-the screens and the section **Trash** of the storage settings are [api-and-ui.md](api-and-ui.md) R-UI-014 (package M8-P5). The formats' half of Q-STOR-744 is built
-(package M8-1): the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
+([sqlrules.go](../../internal/archtest/sqlrules.go)). The listing, the restore and the permanent removal are R-STOR-023's;
+the screens and the section **Trash** of the storage settings are [api-and-ui.md](api-and-ui.md) R-UI-014. The formats' half of Q-STOR-744 is built: the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
 
 ```mermaid
 flowchart LR
@@ -3637,7 +3635,7 @@ Acceptance criteria:
 ### R-STOR-023 · Restore and permanent removal from the trash can
 Priority: **P1** · Covers: ART-037, ART-038
 
-Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
+Status: **Built** (the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
 ([restore.go](../../internal/items/restore.go)), the decisions and the job `trash-restore` ([files/trash.go](../../internal/files/trash.go)), the
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every
@@ -4791,7 +4789,7 @@ Acceptance criteria:
 ### R-STOR-034 · Outbound proxy for object-store traffic
 Priority: **P1** · Covers: STOR-025
 
-Built: the proxy, `no_proxy` and the credential file (package RS-3). Code: `factoryClient` of
+Built: the proxy, `no_proxy` and the credential file. Code: `factoryClient` of
 [blob/s3/client.go](../../internal/blob/s3/client.go), [proxy_credentials.go](../../internal/blob/s3/proxy_credentials.go), the
 chart's `secrets.objectStoreProxy` ([ha-and-helm.md](ha-and-helm.md) R-HA-031). The file is read again at most once a second, so a
 rotated Secret applies without a restart; its credential is sent as `Proxy-Authorization: Basic` to the proxy only, through the
@@ -7907,7 +7905,7 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   tag goes, the manifest stays until its own retention ([formats/oci.md](formats/oci.md) R-OCI-018) and a workload pinned by digest keeps
   pulling. A remote OCI or Ollama repository's cached tag goes as the cache evicts it (R-STOR-039).
 
-What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), package W82-B):
+What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)):
 
 | Format | Version line | Protected by the format | What a removal of a version removes |
 |---|---|---|---|
@@ -9584,7 +9582,7 @@ reloaded like every other bundle ([blob/s3/client.go](../../internal/blob/s3/cli
 for the timeouts and the connection limit, which still take the factory's defaults. `proxy_credentials_file` is read since package
 RS-3 (R-STOR-034).
 
-**Revisited on 2027-01-01 (package SRF-CONFIGKEYREADER-1):** `max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` are no keys: a
+**Revisited on 2027-01-01:** `max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` are no keys: a
 key exists with the code that reads it ([Q-HA-77060](ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it)).
 The outbound layer's values hold (R-STOR-033).
 
@@ -10114,7 +10112,7 @@ bookkeeping at a move, and always equals the repositories' figures (Q-STOR-576).
 
 **Applied in the spec:** R-STOR-049; R-STOR-029 states that a project has no quota; Q-STOR-155 is built.
 
-**Revisited on 2026-12-13 (package M8-P1):** the trash can is built and `repository_usage.trashed_bytes` counts the logical bytes of the
+**Revisited on 2026-12-13:** the trash can is built and `repository_usage.trashed_bytes` counts the logical bytes of the
 trashed files of a repository, folded like the other counters (migration 00260). The project's figure and both quotas keep reading the
 untrashed bytes, because Q-STOR-745 makes a trashed file count toward no quota; the trashed bytes are kept beside them for the trash
 screens of M8-P5.
@@ -10914,7 +10912,7 @@ The owner's paper said: if its connection fails, the client starts again.
 ### Q-STOR-232 · A read falls over only before its first byte
 
 Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. **Amended by the
-development agent on 2026-12-21** (package BLOB-WHY-2): a file no larger than `storage.download.hold_back` is checked whole before its
+development agent on 2026-12-21**: a file no larger than `storage.download.hold_back` is checked whole before its
 first byte. Built: `copyReader` of [blob/download.go](../../internal/blob/download.go); unit
 `TestR_STOR_013_AFileNoLargerThanTheHoldBackIsCheckedBeforeItsFirstByte`.
 
@@ -14349,8 +14347,7 @@ for good; four callers at their share fill a replica
 
 ### Q-STOR-719 · A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(package GN-P5).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-017 promised "the merged view defined in repositories-and-proxy.md", which that page never defined; `Children` of
 [children.go](../../internal/files/children.go) lists the addressed repository's own items [V], so a virtual repository's folder is empty
@@ -14392,9 +14389,9 @@ decision at one format holds for every format (rules.md §5).
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built:
-the interface, `NoCopy` and the engine's call (package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven (M8-5), PyPI
+the interface, `NoCopy` and the engine's call; the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven (M8-5), PyPI
 (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama (M8-12); `Register`'s requirement (`checkCopy`
-of [formats.go](../../internal/formats/formats.go), package M8-P6).
+of [formats.go](../../internal/formats/formats.go)).
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
@@ -14437,8 +14434,7 @@ R-STOR-119; [formats/generic.md](formats/generic.md) R-GENERIC-011.
 
 ### Q-STOR-742 · A copy or a move in a format with package names takes whole versions
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019 copies paths. A format with package names stores a version as several items (an npm tarball; a Maven version's JAR,
 POM and builds; an OCI tag with its manifests and blobs; a NuGet package with its generated `.nuspec`), and its rows describe the version.
@@ -14470,8 +14466,7 @@ and move. **Applied in the spec:** R-STOR-019, R-STOR-119.
 
 ### Q-STOR-743 · A move is a copy and a removal with the reason "move" in one transaction
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3); the removal deletes the source rows for good with the reason `move`, and the hooks' cascades follow it (M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built; the removal deletes the source rows for good with the reason `move`, and the hooks' cascades follow it (M8-P1).
 
 Context: R-STOR-019 said a move "updates repository and path" and makes no object-store request. But the format's rows, its tombstones, its
 claims, the download statistics, file links (Q-STOR-536) and signature attachments are keyed by repository and item; npm's removal hook
@@ -14492,7 +14487,7 @@ is journaled on `artifact.moved`.
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
 host's part is built (M8-P1): `Cascade` joins the removal's trash operation, and removes for good with a permanent removal's reason
 ([formathost/hooks.go](../../internal/formathost/hooks.go)); a purge's cascade purges what the purged operation holds at the paths and
-never a live item (Q-STOR-760). The formats' part is built (package M8-1).
+never a live item (Q-STOR-760). The formats' part is built.
 
 Context: the contract says a cascade follows the reason of its event ([formats/hooks.go](../../internal/formats/hooks.go), `ItemsEvent`),
 but `Cascade` removes permanently through `RemoveIn` [V, [formathost/hooks.go](../../internal/formathost/hooks.go)], and each format
@@ -14580,8 +14575,7 @@ R-STOR-022, Q-STOR-5.
 
 ### Q-STOR-747 · A restore brings an entry back where it was
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. **Built**
-(package M8-P2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. **Built**.
 
 Context: R-STOR-023's restore took an optional `target` repository and path, with its own permissions, the target format's refusals and a
 shadowing check of its own; R-STOR-019's move does the same with the same checks.
@@ -14665,7 +14659,7 @@ scanned]: most look an item up by its id (a link, a scan's subject, a property w
 ### Q-STOR-756 · A restore whose rows the removal deleted queues the format's reindex
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-1, Ansible).
+(Ansible).
 
 Context: Ansible's removal deletes the version's row and documentation and leaves the tombstone, for every reason
 ([formats/ansible.md](formats/ansible.md) R-ANS-012) [V, [ansible/hooks.go](../../internal/formats/ansible/hooks.go)]. A restore brings the
@@ -14682,8 +14676,7 @@ archive back, but the row's facts are in the archive, which the restore transact
 
 ### Q-STOR-757 · A purge leaves a path that holds a live item again
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a trashed item's path may hold a live item again before the purge (the same OCI manifest pushed, the same Maven file deployed);
 OCI's and Ollama's rows and Maven's file row are keyed by the path or the digest, not by the item [V].
@@ -14701,8 +14694,7 @@ another deletion of the same path lies in the trash can, which a restore can bri
 
 ### Q-STOR-751 · A copy into a format's repository takes only that format's items
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: Q-STOR-741 had a copy from generic into a format's repository decided by the target's raw deploy. `RawDeployer.RawDeploy` takes a
 request and a body stream and runs its own transactions through the protocol's publish [V, [formats.go](../../internal/formats/formats.go),
@@ -14721,8 +14713,7 @@ which R-STOR-019 rules out.
 
 ### Q-STOR-752 · A generic target takes each file as a unit of its own
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: Q-STOR-742 makes the version the unit in a format with package names and says a generic target takes "each unit's items at the
 paths the request names". Generic keeps no versions, so a copy into it from generic has no version to cut by; a copy into it from another
@@ -14739,8 +14730,7 @@ format could take versions, but generic's rows would not describe them.
 
 ### Q-STOR-753 · A copy into a format with claims is refused until its shadowing check is built
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3); fulfilled by package M8-2, which built the check with npm's copier
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built; fulfilled by package M8-2, which built the check with npm's copier
 ([Q-STOR-761](#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction)).
 
 Context: R-STOR-019's shadowing check runs R-REPO-048's probes per (repository, package name) before the operation's transaction. No format
@@ -14757,8 +14747,7 @@ run against nothing and be tested against nothing.
 
 ### Q-STOR-754 · A copy goes on after a refused unit, and a format's namespace travels with its version
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019's example sends `stopOnError: true` and names no default. Properties travel with `copyProperties`; the reserved
 namespaces (`quader.` and each format's prefix, Q-STOR-620) are written by Quader alone, and a format reads its own namespace in its
@@ -14774,8 +14763,7 @@ documents.
 
 ### Q-STOR-755 · A copy job plans again on every attempt, and a virtual source names its member
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: above `storage.delete.max_sync_items` items a copy or a move is a job. A job's attempt may fail after some batches committed;
 R-STOR-119 named "a virtual's member that serves the version" as a source, but a virtual repository holds no item rows [V,
@@ -14792,7 +14780,7 @@ R-STOR-119 named "a virtual's member that serves the version" as a source, but a
 
 ### Q-STOR-758 · The trash's settings are read where a removal decides, and the document's revision is a row of its own
 
-Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-STOR-022 had the settings cached per replica and invalidated through the change area `cache`. A removal runs in a transaction that
@@ -14810,7 +14798,7 @@ the stored bytes and the state move without a revision ([api-and-ui.md](api-and-
 
 ### Q-STOR-759 · A deletion trashes its files and removes its folders; the overwrite's entry belongs to no version
 
-Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a folder is a row of `items` that `removeEmptied` removes once nothing is left in it [V, [delete.go](../../internal/items/delete.go)];
@@ -14826,7 +14814,7 @@ Context: a folder is a row of `items` that `removeEmptied` removes once nothing 
 
 ### Q-STOR-760 · The trash is the deletion; a purge frees what an operation holds
 
-Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: Q-STOR-744 had a purge's cascade remove for good, by path. What a trashed item took along went to the trash in its operation; a
@@ -14849,8 +14837,7 @@ spec:** R-STOR-022, Q-STOR-744.
 
 ### Q-STOR-761 · A copy's shadowing check is the publish's, run once per name before the transaction
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019 runs R-REPO-048's check per (L, n) before the operation's transaction. The publish's check is
 `resolver.ShadowCheck` of [formathost/virtual.go](../../internal/formathost/virtual.go); it takes a protocol request, which a copy does not
@@ -14868,8 +14855,7 @@ the check before each batch; the role `api` hands an operation whose check has t
 
 ### Q-STOR-762 · A copy's target writer decides claims and ownership for the copy's caller
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: the target's `OnItemsCopied` gets a writer on the target with no protocol request, so `Claim` failed closed with 500 and no
 format with package owners could copy (R-AUTHZ-018). The move's removal check already took the caller's index and subject.
@@ -14894,8 +14880,7 @@ versions there and calls none the first.
 
 ### Q-STOR-763 · A refused unit takes what its hooks registered for the commit with its savepoint
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a unit runs in a savepoint; a format's hook may refuse it after it registered work for the commit on the transaction: an auto
 claim's `Before` hook, an audit record's `After`, a cluster notification, and values the commit reads (pending claims, exposures). A
@@ -14912,8 +14897,7 @@ rollback to the savepoint undoes the rows but not these [V, [meta/txstate.go](..
 
 ### Q-STOR-764 · A copy takes the signatures of its items along
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-4).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a signature is the content's, and its check's verdict too; its attachment is per repository and item (signatures.md R-SIG-004),
 written by the job whose discovery walks the stored items (R-SIG-011). A copy links new items to the same blobs, so the target's signature gate
@@ -14931,8 +14915,7 @@ copied, since it names the repository that received it
 
 ### Q-STOR-765 · A copy is judged by the target's gates as a publish there is
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-4).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a publish's commit runs the storage hooks of the vulnerability evaluation, the malware scan, the image scan and the grade in its
 transaction; a copy commits no item, it links them, and the hook wrappers only handed `OnItemsCopied` on (M8-2). A version copied from a
@@ -14950,8 +14933,7 @@ source, not in its place: what the source would not serve the caller is not copi
 
 ### Q-STOR-766 · A copy's result names each version it took or refused
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P4): `VersionResult`, `RefusedVersion`, `ClosureRefused` and `OrderVersions` of [items/copy_report.go](../../internal/items/copy_report.go),
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built: `VersionResult`, `RefusedVersion`, `ClosureRefused` and `OrderVersions` of [items/copy_report.go](../../internal/items/copy_report.go),
 called from `Store.Copy` and the plan of [items/copy.go](../../internal/items/copy.go) (a version whose closure its format refused an item of,
 Q-OCI-336, is refused by the plan and stands first) and `runCopy` of [files/copy.go](../../internal/files/copy.go);
 `CopyVersionResult` of the API; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook`, the integration `TestR_STOR_119_*` of the area `npm`.
@@ -14971,7 +14953,7 @@ R-STOR-019, R-STOR-119.
 
 ### Q-STOR-770 · A copied generated item stays generated, and the same bytes are unchanged
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built.
 
 Context: a version's closure may hold an item Quader generated from the version's own bytes, a PDB extracted from a NuGet symbol package
@@ -14989,7 +14971,7 @@ took alone, where the source refuses it (R-STOR-018, ADR-484).
 
 ### Q-STOR-771 · A format states whether its version copy renames
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-6) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `Descriptor.CopyRenames` of [formats.go](../../internal/formats/formats.go), the refusal in `VersionClosure` of
 [formathost/copy.go](../../internal/formathost/copy.go), `renames` of the format list.
 
@@ -15008,7 +14990,7 @@ R-UI-013; [decisions.md](../decisions.md) ADR-494.
 
 ### Q-STOR-767 · A restore and a permanent removal take whole units of one deletion
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built** ([restore.go](../../internal/items/restore.go), `TestR_STOR_023_ARestoreTakesWholeUnits`).
 
 Context: R-STOR-023 restores "a version whole or skipped whole". An OCI tag item carries the version; the manifest and the layers it names
@@ -15026,7 +15008,7 @@ spec:** R-STOR-023.
 
 ### Q-STOR-768 · The trash can's permissions are decided per path, and a refused path refuses the request
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built** ([files/trash.go](../../internal/files/trash.go)).
 
 Context: R-STOR-022 shows a trashed item where the caller holds `deploy` or `manage` on its path; R-STOR-023 lists deletions "on at least
@@ -15045,7 +15027,7 @@ and the listing crosses every repository.
 
 ### Q-STOR-769 · A restore is admitted as an upload and evaluated again
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built**.
 
 Context: trashed bytes count toward no quota (R-STOR-022); a restore brings them back. The vulnerability evaluation resolved a version's
@@ -15061,7 +15043,7 @@ live file at a unit's path is replaced only with `overwrite`.
 
 ### Q-STOR-776 · A value a kept hook holds rewinds with a refused unit's savepoint
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built**: `meta.Rewindable` of [txstate.go](../../internal/meta/txstate.go), implemented by every value of the slot a step
 changes in place.
 
@@ -15081,7 +15063,7 @@ package that took a revision the database no longer held and raised none.
 
 ### Q-STOR-777 · npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. For npm superseded on 2026-12-22 by [Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags):
 the platform's journal brings the files back, and `npm.version.restored` frees the number. For Debian superseded the same day by
 [Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed): the platform's journal
@@ -15119,7 +15101,7 @@ followed the platform's journal on 2026-12-22 ([Q-NUGET-259](formats/nuget.md#q-
 
 ### Q-STOR-778 · A move leaves what a kept version names, and a source's refusal refuses its unit
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-L1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built**: `formats.MoveKeeper` ([ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names)),
 implemented by OCI ([move.go](../../internal/formats/oci/move.go)) and Ollama ([move.go](../../internal/formats/ollama/move.go)), asked by
 `moveSources` of [items/copy.go](../../internal/items/copy.go).
@@ -15152,8 +15134,7 @@ flowchart LR
 
 ### Q-STOR-779 · A signature attachment whose carrier is in the trash counts nowhere until the restore
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-L1). Closes H-3509 of [signatures.md](signatures.md).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built. Closes H-3509 of [signatures.md](signatures.md).
 
 Context: the trash keeps an item's row, and with it the attachment of a signature file it carries, so that the restore needs no rewrite
 ([signatures.md](signatures.md) Q-SIG-498). Until the purge, a file stayed shown as signed by a signature file in the trash, and a signature
@@ -15419,7 +15400,7 @@ repository's `malware.onlyChecked` is on (Q-MAL-32); the virtual repository's si
 
 ### Q-STOR-792 · The platform journals every format's removal and restore, and its replay goes through the trash can
 
-Status: **Decided by the development agent** on 2026-12-14 (package SW-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Closes [H-3665](formats/huggingface.md#r-hf-036--removal-and-the-trash) by the decision that every format journals its
 removals and restores. **Built**: [journal.go](../../internal/items/journal.go) (the entries, `Withhold`, `Lift`), the column
 `trash_operations.replay_of` ([00275_trash_replay.sql](../../internal/meta/postgres/migrations/00275_trash_replay.sql)), `RemovalJournal`
@@ -15471,7 +15452,7 @@ move's removal of its source is journaled on its `artifact.moved`.
 
 ### Q-STOR-797 · How a version arrived is stored on its row when the version is written
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 (package LO-47) —
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 —
 selected from the options below; it stands until the owner objects. Built: `package_versions.arrived_by`
 ([00283_version_arrival.sql](../../internal/meta/postgres/migrations/00283_version_arrival.sql)), written by `InsertPackageVersion` of
 [packages.sql](../../internal/meta/postgres/queries/packages.sql) and read by `PackageViewVersions` of
@@ -15553,7 +15534,7 @@ the tag names, had its own.
 
 ### Q-STOR-800 · An overwrite is journaled on its own event, and an entry holds whole versions
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-24) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built**: `overwriteEntry`, `cutEntries` and the handlers of [journal.go](../../internal/items/journal.go),
 `versionChunks` and `wholeVersions` of [delete.go](../../internal/items/delete.go) with the statement `ListVersionFilesInRemoval`.
 
@@ -15593,7 +15574,7 @@ Extended on 2026-12-15 by Q-STOR-801: a move's `artifact.moved` carries the over
 
 ### Q-STOR-801 · A move journals its source's removal on its own artifact.moved
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-34) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Closes H-3692. **Built**: `MoveEntry` and `replayMove` of
 [journal.go](../../internal/items/journal.go), `moveSources` and `linkUnit` of [copy.go](../../internal/items/copy.go).
 
@@ -15706,7 +15687,7 @@ name no unit.
 
 ### Q-STOR-805 · A version too large for one entry is journaled in parts that the replay withholds together
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Closes H-3672. **Built**: `cutWithin`, `filesSum`, `partOf` and `decodeEntry` of [journal.go](../../internal/items/journal.go),
 the replayer's groups of [parts.go](../../internal/journal/replay/parts.go)
 ([backup-and-restore.md](backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) Q-BAK-138);
@@ -15742,7 +15723,7 @@ flowchart LR
 ### Q-STOR-806 · A removal the restored database holds replays as already in effect
 
 Status: **Superseded** on 2026-12-22 by [Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds): the
-audit event is asked for before the files are, for every entry. Decided by the development agent on 2026-12-15 (package LO-40).
+audit event is asked for before the files are, for every entry. Decided by the development agent on 2026-12-15.
 
 Context: the replay window starts before the restore point (`replay_margin`), so it replays entries the restored database already holds.
 A removal into the trash finds its files there (`already in effect`); a move's, and a removal for good, leave nothing at the source, and
@@ -15759,7 +15740,7 @@ withheld as before: a forged entry that reuses a genuine event's id changes only
 
 ### Q-STOR-807 · The format kit holds that a move journals its removal in a format's own journal
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built**: `Fixture.Journaled`, `journaled` and `ownJournal` of [checks_removal.go](../../internal/formats/formattest/checks_removal.go)
 (check 9, R-ARCH-010), the accessor in the fixtures of NuGet, OCI, Debian and Ollama (npm and
 Ansible follow the platform's journal since); unit
@@ -15779,8 +15760,7 @@ npm, NuGet and Ansible did so when read; no test held it.
 ### Q-STOR-808 · A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction
 
 Status: **Decided by the owner** on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction; how it is made and who
-pays **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-111).
+pays **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a copy reads no byte and runs in one transaction ([ADR-496](../decisions.md#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs));
 a remote holds a file only once a client asked for it, so a Helm chart copied out of a remote that never served its `.prov` arrived
@@ -15812,7 +15792,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 
 ### Q-STOR-810 · A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-47) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Built: `packages.Copying` of [writer.go](../../internal/packages/writer.go), the writer of `Hooks.OnItemsCopied` of
 [formathost/copy.go](../../internal/formathost/copy.go); integration `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied`
 (area `packages`).
@@ -15849,7 +15829,7 @@ R-API-029.
 
 ### Q-STOR-815 · A file carries its version's mark only where the version's removal takes it
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Built: `versionPaths`, `markedVersions` and `deletedWith` of [cleanup/run.go](../../internal/cleanup/run.go) and
 [cleanup/marks.go](../../internal/cleanup/marks.go); unit `TestR_STOR_041_AFileCarriesItsVersionsMarkOnlyWhereTheRemovalTakesIt`, integration
 `TestR_STOR_041_AnImagesSharedManifestCarriesNoMarkOfOneTag` (area `cleanup`).
@@ -15871,7 +15851,7 @@ with a version and that is not linked to it shows no badge; the version's page s
 
 ### Q-STOR-816 · A run lists its kept versions up to a bound of their own and counts the rest
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Built: `cleanup.max_kept_items_per_run` of [config/cleanup.go](../../internal/config/cleanup.go), `listKept` and `countKept` of
 [cleanup/run.go](../../internal/cleanup/run.go), migration `00284_cleanup_kept_unlisted`, `keptBoundedText` of
 [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit
@@ -15895,7 +15875,7 @@ counted." when the run listed fewer than it kept.
 
 ### Q-STOR-829 · A run reads the format's protections once per page of packages
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-58) — selected from the options below, by two measurements; it
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below, by two measurements; it
 stands until the owner objects. Built: `protections` of [cleanup/run.go](../../internal/cleanup/run.go), `CleanupProtected` of npm,
 Debian and Hugging Face with the statements `NPMDistTagsOf`, `DebListedVersions`, `HuggingFaceRefDocuments` and
 `HuggingFaceLocalModelNames`, the format contract at version 26 ([architecture.md](architecture.md) R-ARCH-025,
@@ -15936,8 +15916,7 @@ kit's case holds for every protector. Selection, marks and removals are what the
 ### Q-STOR-846 · A file whose every stored copy is damaged answers 500 blob_unreadable
 
 Status: **Decided by the owner on 2026-12-21** ("Option A": the answer says why in the format's own error form with the request ID,
-and a remote fetches the file again from its upstream instead of failing); the code, its status and the shape by the development agent
-(package BLOB-WHY), which stand until the owner objects. Its entry in the decision log:
+and a remote fetches the file again from its upstream instead of failing); the code, its status and the shape by the development agent, which stand until the owner objects. Its entry in the decision log:
 [ADR-885](../decisions.md#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again). Built: `Unreadable`,
 `Missing` and `ContentError` of [items/read.go](../../internal/items/read.go), `CodeBlobUnreadable` of
 [errs/codes.go](../../internal/errs/codes.go), `WithShownDetail` of [errs/errs.go](../../internal/errs/errs.go); unit
@@ -15984,7 +15963,7 @@ problem body `blob_unreadable`. A remote and a virtual take `blob_unreadable` fo
 
 ### Q-STOR-847 · The sentence of a lost file says whose and names the request ID
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `ContentMissing`, `BlobUnreadable`, `WithRequestRef` and `ForRequest` of [errs/content.go](../../internal/errs/content.go)
 ([Q-STOR-849](#q-stor-849--the-two-answers-of-a-file-without-a-readable-copy-are-built-in-one-place)), `lostContent`,
 `storedObjectError` and `storedBytesError` of [proxy/lost.go](../../internal/proxy/lost.go); the kit's check 17 holds each format's
@@ -16008,7 +15987,7 @@ spec:** R-STOR-012; [repositories-and-proxy.md](repositories-and-proxy.md) R-REP
 
 ### Q-STOR-848 · A read whose every copy is damaged is counted as a read no copy served
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `Open` of [blob/download.go](../../internal/blob/download.go); unit, the subtest "R-STOR-110 a read whose every
 copy is damaged before its first byte …" of `internal/blob/history_test.go`.
 
@@ -16026,7 +16005,7 @@ R-STOR-055.
 
 ### Q-STOR-849 · The two answers of a file without a readable copy are built in one place
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `ContentMissing`, `BlobUnreadable` and `WithRequestRef` of [errs/content.go](../../internal/errs/content.go), which
 `items.Missing`, `items.Unreadable` and the kit's check 17 (`lostObjects`) call; unit
 `TestR_STOR_055_TheAnswersOfAFileWithoutAReadableCopyAreBuiltOnce`.
@@ -16043,7 +16022,7 @@ Context: the kit's check 17 holds each format's answer to the sentence of Q-STOR
 
 ### Q-STOR-851 · A cut staged fill keeps its stage, and the next fill of its item continues it
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME, on the owner's word that long downloads must be taken up
+Status: **Decided by the development agent on 2026-12-21** (on the owner's word that long downloads must be taken up
 again "ohne viel Verlust") — selected from the options below; it stands until the owner objects.
 
 Context: a staged fill cut by a rollout, a killed replica or a pre-emption was aborted, and the next one fetched from the first byte. The
@@ -16063,7 +16042,7 @@ other ages out. The next fill needs no job state: it finds the stage by the repo
 
 ### Q-STOR-852 · A stage waits 20 hours from its first byte
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a stage nobody continues costs storage. The orphan sweep aborts any multipart upload 24 h after its start
@@ -16079,7 +16058,7 @@ Context: a stage nobody continues costs storage. The orphan sweep aborts any mul
 
 ### Q-STOR-853 · The row's claim says which fill leads a stage
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: one fill at a time may write a stage. The flight lock (R-REPO-026) collapses fills, but it is bypassed while Valkey is away.
@@ -16094,7 +16073,7 @@ file is fetched without the stage. A drained or pre-empted fill gives its claim 
 
 ### Q-STOR-854 · A stage is continued only where the parts are provably of one file
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: joining bytes of two versions of a file yields a file nobody published, and not every format knows a digest to find that out.
@@ -16112,7 +16091,7 @@ is not completed with another's. No value of a secret is in the key, so a passwo
 
 ### Q-STOR-855 · A drain ends a staged fill at its current part, and a pre-emption at once
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -16129,7 +16108,7 @@ R-REPO-055.
 
 ### Q-STOR-856 · The client that leads a continued fill is served from the store
 
-Status: **Decided by the development agent on 2026-12-21** (package FILL-RESUME) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a leader's client reads the body while it arrives. The first bytes of a continued fill lie in an unfinished multipart upload,
@@ -16147,7 +16126,7 @@ they arrive since 2026-12-28 ([Q-REPO-77140](repositories-and-proxy.md#q-repo-77
 
 ### Q-STOR-857 · The item store tells a hook what another file still holds
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `heldPaths` and `versionInTrash` of [trash.go](../../internal/items/trash.go), `ItemsEvent.Held`, `InTrash` and
 `ForGood` of [hooks.go](../../internal/formats/hooks.go).
 
@@ -16169,7 +16148,7 @@ the spec:** R-STOR-022; [architecture.md](architecture.md) R-ARCH-009.
 
 ### Q-STOR-858 · A version's row goes with its last file
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-TWICE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `DeleteEmptiedVersions` of [packages.sql](../../internal/meta/postgres/queries/packages.sql), `TrashOrDeleteVersion`
 of [writer.go](../../internal/packages/writer.go).
 
@@ -16188,7 +16167,7 @@ the trash can of the whole installation was not emptied. On the other side a ver
 
 ### Q-STOR-859 · A deletion that cannot be purged waits, and the others go
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** [purge.go](../../internal/items/purge.go), `Failures` of [failures.go](../../internal/jobs/failures.go), migration
 [00348_trash_purge.sql](../../internal/meta/postgres/migrations/00348_trash_purge.sql).
 
@@ -16220,7 +16199,7 @@ that walk entries of many repositories, by the same rule:
 
 ### Q-STOR-860 · The index of the trash can begins with the repository and the path
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** migration [00348_trash_purge.sql](../../internal/meta/postgres/migrations/00348_trash_purge.sql).
 
 Context: `items_trash` was `(trashed_at, repo_id, path)`, and no statement asks for a time first: the purge walks `trash_operations`. Who
@@ -16247,7 +16226,7 @@ PostgreSQL 18.7 with 1,000,000 files, 100,000 of them in the trash can in 5,000 
 
 ### Q-STOR-861 · The host asks a copy's package ownership where the format's hook did not
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `copied` of [formathost/copy.go](../../internal/formathost/copy.go); unit
 `TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot`, integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
@@ -16266,7 +16245,7 @@ asks the automatic claim beside it where the unit brings the first own version o
 
 ### Q-STOR-862 · A copy does not exchange a file that belongs to a stored one
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** the copiers of npm, PyPI, RubyGems and Go; unit `TestR_STOR_019_ACopyKeepsAHeldVersionsProvenance`,
 `TestR_STOR_019_ACopyKeepsAHeldFilesCompanions`, `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`,
 `TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash`.
@@ -16291,7 +16270,7 @@ the target lacks is taken and named at the held file ([Q-STOR-90200](#q-stor-902
 
 ### Q-STOR-865 · A copy takes only what the caller could download from the source at that moment
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-COPY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `sourceGates` of [files/copy_source.go](../../internal/files/copy_source.go), on the check a deploy by checksum
 asks too (`asDownload`); unit `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`, `TestR_STOR_019_WhatTheSourceKeepsIsNotThere`,
 `TestR_STOR_019_AWriterCopiesWhatItMayReadToSign`, `TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack`,
@@ -16320,7 +16299,7 @@ fetches the file anew (R-STOR-027), and the copy passes then; the copy does not 
 
 ### Q-STOR-866 · A copy counts what the caller may not read and names none of it
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-COPY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `readUnits` and `planSight` of [files/copy_source.go](../../internal/files/copy_source.go); unit
 `TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead`, `TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow`.
 
@@ -16341,7 +16320,7 @@ refuses the version ([Q-STOR-90180](#q-stor-90180--a-kept-file-inside-a-version-
 
 ### Q-STOR-867 · A queued file operation is one job per request and caller
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEJOBS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `jobs.RequestKey` of [request_key.go](../../internal/jobs/request_key.go); unit
 `TestR_ARCH_016_ARequestKeyIsTheWholeRequest`, `TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller`,
 `TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller`, `TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`.
@@ -16370,7 +16349,7 @@ decides every batch on exactly that. Overlapping paths were possible before, wit
 
 ### Q-STOR-868 · What lies in a repository the caller cannot see is not in the trash can for it
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEJOBS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `decideTrash` of [files/trash.go](../../internal/files/trash.go); unit
 `TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`, `TestR_AUTHZ_016_ARestoreJobWhoseRepositoryIsHiddenByNowNamesItNot`,
 integration `TestR_STOR_023_RestoreAndPermanentRemoval`.
@@ -16390,7 +16369,7 @@ was queued for, and decides by the same rule. **Applied in the spec:** R-STOR-02
 
 ### Q-STOR-9230 · A trash request asks whether the caller sees the repository, not the path
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-TRASHDEPLOY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `TrashRepo` of [files/trash.go](../../internal/files/trash.go). Test: the deployer of one folder in
 `TestR_STOR_023_RestoreAndPermanentRemoval` (integration, area `files`).
 
@@ -16413,7 +16392,7 @@ read the repository is answered here as its reader.
 
 ### Q-STOR-869 · The projects take turns at the cleanup's waiting places, slots and dispatch
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-CLEANQUEUE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `CleanupRunsWaiting`, `CleanupRunsQueued`, `CleanupRulesDue` and `CleanupRulesWithDueMarks` of
 [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql), `enqueueRun` and `startQueued` of
 [service.go](../../internal/cleanup/service.go); integration `TestR_STOR_040_DeleteRulesTimesAndTheGate`, "each project has its turn".
@@ -16486,7 +16465,7 @@ A cursor outside the listed folder has no place among its names, so it is `400 i
 
 ### Q-STOR-872 · A property key shows every character it holds, and a reserved namespace is reserved in every letter case
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckKey` and `Reserved.Owner` of [properties.go](../../internal/properties/properties.go),
 [property-rules.ts](../../web/src/app/features/properties/property-rules.ts); unit `TestR_STOR_020_KeysAndValues`,
 `TestR_STOR_020_ReservedNamespacesComeFromTheFormats`.
@@ -16503,11 +16482,11 @@ Context: a client could set `npm.deprecated` with an invisible character in it, 
 [H-5044](../security/item-properties.md#h-5044--a-key-in-letters-of-another-script-can-look-like-one-of-quaders). A stored key is
 grouped under **Set by Quader** only by its exact bytes, so a look-alike never stands there. **Applied in the spec:** R-STOR-020.
 
-**Amended on 2026-12-25 (package SRF-OLDKEY-1): a removal takes a stored key as it stands.** The rule also refused the removal of a key
+**Amended on 2026-12-25: a removal takes a stored key as it stands.** The rule also refused the removal of a key
 stored before it. A read by `keys`, a `null` in the patch and `DELETE` now name such a key by its exact bytes (`checkStoredKey`); a key
 spelled as Quader or a format writes it stays `422 reserved_property`. Unit `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands`.
 
-**Amended on 2026-12-31 (package SRF-KEYBLANK-1): the set comes from what Unicode calls invisible, not from three categories.** Characters
+**Amended on 2026-12-31: the set comes from what Unicode calls invisible, not from three categories.** Characters
 outside Cf, Zl and Zp are drawn as nothing too, and every space reads like the plain one.
 
 | Refused besides Cf, Zl and Zp | Why |
@@ -16529,7 +16508,7 @@ decides. Both are held to the rows of [key.cases.json](../../internal/properties
 
 ### Q-STOR-873 · A repository's own list of property sets does not name the sets' other repositories
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `repositoryPropertySetList` of [properties_api.go](../../internal/api/v1/properties_api.go), the schema
 `RepositoryPropertySet`; integration `TestR_STOR_020_ItemProperties`.
 
@@ -16546,7 +16525,7 @@ of one repository learned the names of others.
 
 ### Q-STOR-874 · Who downloaded a file last is told to who manages the file
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `tellsDownloader` of [items_api.go](../../internal/api/v1/items_api.go),
 [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts); unit
 `TestR_STOR_015_TheLastDownloaderIsToldToWhoManagesTheFile`.
@@ -16572,7 +16551,7 @@ Context: the statistics of a file named its last downloader to every reader, on 
 
 ### Q-STOR-1420 · A principal holds a bounded number of live sessions across every repository
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-UPLOADSESS-1, SR-103 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-103 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `principalSessions` and `admitStart` of
 [service.go](../../internal/uploads/service.go), `UploadStagedBytes` and `UploadInsertSession` of
 [uploads.sql](../../internal/meta/postgres/queries/uploads.sql). Tests: `TestR_STOR_011_TheSessionsOfAPrincipalAreBoundedAcrossRepositories`,
@@ -16597,7 +16576,7 @@ and 44 ms (26 to 43 ms before). A new group asks both questions, once per upload
 
 ### Q-STOR-1340 · Every link asks for application/octet-stream
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `ContentType` of [links.go](../../internal/downloadlinks/links.go); unit
 `TestR_STOR_074_TheConnectionOfALink`.
 
@@ -16616,7 +16595,7 @@ the item's. That each client ignores the type is read from its digest check; it 
 
 ### Q-STOR-1341 · The STS address follows the rule of the endpoint beside it
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `checkEndpointURL` of [storage.go](../../internal/config/storage.go), `CheckCredentialElements` of
 [backup.go](../../internal/config/backup.go); unit `TestR_STOR_031_TheSTSAddressFollowsTheEndpointsRule`.
 
@@ -16634,7 +16613,7 @@ is refused too, not read as `https`: no provisioner writes this one. **Applied i
 
 ### Q-STOR-1342 · The sweep leaves an unfinished upload outside the connection's families
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `families` and `abortUploads` of [sweep.go](../../internal/blob/sweep.go); unit
 `TestR_STOR_026_TheSweepLeavesUploadsOutsideTheFamilies`.
 
@@ -16650,7 +16629,7 @@ the whole bucket on a connection without one. Another program's upload lost its 
 
 ### Q-STOR-1343 · The host of a public address is a DNS name or an IP address
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `ParseAddress` of [settings.go](../../internal/downloadlinks/settings.go); unit `TestR_STOR_072_TheLinksHost`.
 
 Context: the test link answers a ready shell command around a URL whose host an administrator typed, and a URL's host may hold a quote.
@@ -16664,7 +16643,7 @@ Context: the test link answers a ready shell command around a URL whose host an 
 
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Test:
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Test:
 `TestR_API_055_ThePicturesOfAProjectAndARepository`.
 
 | Event | The picture |
@@ -16684,7 +16663,7 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 
 ### Q-STOR-1220 · A cell of a cleanup run's report is never a formula
 
-Status: **Decided by the development agent on 2026-12-25** (SR-080) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: a package's name, a path and a message come from whoever deployed, and the report opened in a spreadsheet ran them as formulas.
 
@@ -16697,7 +16676,7 @@ Context: a package's name, a path and a message come from whoever deployed, and 
 
 ### Q-STOR-1221 · A repository's list says of an instance-wide rule what it does to that repository
 
-Status: **Decided by the development agent on 2026-12-25** (SR-088) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: the list showed the whole rule to a repository's manager: selectors that name other repositories, the installation's counts, the
 last run with both, and the administrators who wrote it.
@@ -16714,7 +16693,7 @@ last run with both, and the administrators who wrote it.
 
 ### Q-STOR-1380 · A write from the spool is compared with the upload before it completes
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-BLOBWRITE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 **Built:** `preparePart`, `plainSum` and `passReader` of [transfer.go](../../internal/blob/transfer.go), used by `putMultipart` and by
@@ -16746,7 +16725,7 @@ Cost, one run on a development machine: the commit of 256 MiB in parts of 16 MiB
 
 ### Q-STOR-1381 · A hash that decides whether two texts are the same is SHA-256
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-HASHKEY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** the unique index of the property values and the key of a row of the audit log (R-OPS-056) hash with SHA-256, not MD5.
@@ -16767,7 +16746,7 @@ statements insert with `ON CONFLICT DO NOTHING`: the second value of such a pair
 
 ### Q-STOR-2210 · A remote marks a file an upload would refuse, and no copy takes it
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYMARK-1, SR-114 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-114 of the security review) — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
@@ -16807,7 +16786,7 @@ The version's page and `files[].unread` of the API say it.
 
 ### Q-STOR-8750 · A marked file is read again once per release, and after its limits changed
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-REREAD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** the selection and the stamp in [internal/packages/reread](../../internal/packages/reread/reread.go), the job `remote-reread` in
@@ -16956,7 +16935,7 @@ the caller's subject and no request, and its fetches were charged to nobody.
 
 ### Q-STOR-21380 · A caller's share of the spool covers what it uploads, fetches and reads while it arrives
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-ARRIVINGHOLD-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands
 until the owner objects. **Built:** [R-STOR-004](#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing) "The share of one
 caller".
 
@@ -17198,7 +17177,7 @@ R-STOR-118.
 
 ### Q-STOR-36060 · A deploy by checksum is a download of its source
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-34) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `deployLinked` and `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go). Tests:
 `TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource` (unit), `deployByChecksum` of `TestR_STOR_020_ItemProperties` (integration, area
 `files`).
@@ -17223,7 +17202,7 @@ commit; the files that were only considered record nothing. A file that is refus
 
 ### Q-STOR-36070 · A copy out of a remote reads the upstream's list first, and takes the documents its format names
 
-Status: **Decided by the development agent** on 2026-12-27 (package GAP-58) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner
 objects. Built: `unitFetch` of [files/copy.go](../../internal/files/copy.go), `ShareCopyDocuments` and `InsertCopiedDocument` of
 [copy.sql](../../internal/meta/postgres/queries/copy.sql); the contract is `CopyFetch` and `ClosureItem.Document` of
 [formats/copy.go](../../internal/formats/copy.go).
@@ -17278,7 +17257,7 @@ counts unwritten logs one warning per buffer with their number; there is no metr
 
 ### Q-STOR-192670 · A restore claims the name it gives a repository as a first publish does
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-RESTORECLAIM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `shadowTrash` of [trash.go](../../internal/files/trash.go), `RestoreSpec.Claims` and `claimOf` of
 [restore.go](../../internal/items/restore.go) with the name of `TrashUnit.Name`, `claimRestored` of
 [hooks.go](../../internal/formathost/hooks.go). Tests: unit `TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName`,
@@ -17302,7 +17281,7 @@ refuses no restore. A backup's replay claims nothing: the journal holds the clai
 
 ### Q-STOR-192680 · A copy asks once per transaction what its files share
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-COPYBATCH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** `sourceGates.readAll` of [copy_source.go](../../internal/files/copy_source.go), `LiveAll` of
 [read.go](../../internal/items/read.go), `shareSources`, `sharedFolders` and `copyRun` of [copy.go](../../internal/items/copy.go). Tests: unit
 `TestR_STOR_019_ACopyAsksOnceWhatItsFilesShare`, `TestR_STOR_019_ACopyForgetsAFolderItNoLongerHolds`,
@@ -17335,7 +17314,7 @@ file of the folder.
 
 ### Q-STOR-207320 · A restore and a permanent removal ask for the owners of their packages
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-RESTOREOWNER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** `askOwners`, `CheckRestore` and `CheckRemoval` of [hooks.go](../../internal/formathost/hooks.go),
 `trashRemovals` of [formats.go](../../internal/files/formats.go), `RestoreSpec.Owners` and `PurgeSpec.Check` of
 [restore.go](../../internal/items/restore.go). Tests: unit `TestR_AUTHZ_018_ARestoreAsksAsARemovalAndAnswersPerPackage`,
@@ -17367,7 +17346,7 @@ Context: R-AUTHZ-018 reserves the changes of a package to its owners and to hold
 
 ### Q-STOR-15330 · A job that nothing starts again waits for the object store
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-INDEXBUILDAGAIN-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects. **Built:** `TroubleOf` of [trouble.go](../../internal/blob/trouble.go), `KindSpec.Waits` of
 [kinds.go](../../internal/jobs/kinds.go), `settleFailure` of [worker.go](../../internal/jobs/worker.go) with the query `WaitJob` of
 [jobs.sql](../../internal/meta/postgres/queries/jobs.sql), `WaitsForStore` and `FirstFailure` of
@@ -17451,7 +17430,7 @@ which many addresses together could fill. What an anonymous caller fetches count
 
 ### Q-STOR-51500 · Whoever chooses a repository's sets sees every set, without its repositories
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `ListAvailableRepositoryPropertySets` of [properties_api.go](../../internal/api/v1/properties_api.go). Test: a subtest
 of `TestR_STOR_020_ItemProperties` (integration, area `files`).
 
@@ -17471,7 +17450,7 @@ them for the repositories' use. Which repositories have a set stays with `reposi
 
 ### Q-STOR-51501 · The count of a recursive change is asked before it and stops at the bound
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `PropertiesReach` of [files/properties.go](../../internal/files/properties.go) and
 [items/properties.go](../../internal/items/properties.go). Test: a subtest of `TestR_STOR_020_ItemProperties` (integration, area `files`).
 
@@ -17488,7 +17467,7 @@ bound, not with the exact number, which only a count of the whole folder gives. 
 
 ### Q-STOR-8240 · A restore and a copy hand the shadowing check the path they store
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWRESTORE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until
 the owner objects. **Built:** `shadowTrash` of [trash.go](../../internal/files/trash.go), `shadowUnits` of
 [copy.go](../../internal/files/copy.go), `CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go). Tests:
 `TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath` and `TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits`
@@ -17519,7 +17498,7 @@ R-REPO-048; [formats/conda.md](formats/conda.md) H-4110, [formats/alpine.md](for
 
 ### Q-STOR-8300 · A restore's job keeps a name the shadowing check refused refused for its attempt
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `shadowTrash` and `runRestoreJob` of [trash.go](../../internal/files/trash.go), `shadowUnits` and
 `runCopyJob` of [copy.go](../../internal/files/copy.go). Tests: `TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused`,
 `TestR_STOR_019_ACopyJobKeepsARefusedNameRefused` (unit).
@@ -17540,7 +17519,7 @@ R-STOR-019.
 
 ### Q-STOR-60750 · An act of several packages takes all their package rows before its first unit
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-COPYLOCKORDER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects. **Built:** `inPackageOrder` of [items/lock_packages.go](../../internal/items/lock_packages.go),
 `Hooks.LockPackages` of [formathost/hooks.go](../../internal/formathost/hooks.go), `DropUnusedPackages` of
 [packages.sql](../../internal/meta/postgres/queries/packages.sql), and `LockPackages` of
@@ -17578,7 +17557,7 @@ root's. In which order does an act of several packages take its rows?
 
 ### Q-STOR-70210 · A format's property is cut where it is written
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGTEXT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until
 the owner objects. **Built:** `properties` of [writer.go](../../internal/packages/writer.go) with `MaxValueLength` of
 [properties.go](../../internal/properties/properties.go). Tests: unit `TestR_STOR_020_AFormatsPropertyIsCutAtTheLongestValue`, integration
 `TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned`.
@@ -17599,7 +17578,7 @@ subdirectory of at most 255 bytes) are short.
 
 ### Q-STOR-79990 · A copy asks what the target refuses before it fetches, and a look at a repository leaves no record
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYFETCHORDER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `targetRefusal` and `unitFetch.complete` of [files/copy.go](../../internal/files/copy.go), `Caller.mayKnow` and
 `Caller.writesOrKnows` of [files/copy_source.go](../../internal/files/copy_source.go), `TrashRepo` and `decideTrash` of
 [files/trash.go](../../internal/files/trash.go). Tests, all unit: `TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch`,
@@ -17621,7 +17600,7 @@ recorded once per request and once per job.
 
 ### Q-STOR-79970 · A file a format fetches for itself is fetched by a call that takes no writer
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-OWNFETCHCOUNT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `RemoteFetcher.FetchOwn` of [remote.go](../../internal/formats/remote.go),
 [fetch_own.go](../../internal/formathost/fetch_own.go), `serve` of [ingest.go](../../internal/formathost/ingest.go). Tests: unit
 `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload`,
@@ -17646,7 +17625,7 @@ R-OPS-015.
 
 ### Q-STOR-80000 · A property's value keeps its direction marks, and the screens show them
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-KEYBLANK-1, with SRF-VALUEBIDI-1) — selected from the options
+Status: **Decided by the development agent** on 2026-12-31 (with SRF-VALUEBIDI-1) — selected from the options
 below; it stands until the owner objects. **Built:** `<quader-literal-text>` of
 [literal-text.ts](../../web/src/app/shared/ui/literal-text.ts), [direction-marks.ts](../../web/src/app/shared/direction-marks.ts), the block
 and the editor of properties, `validate` of [sets.go](../../internal/properties/sets/sets.go). Tests: unit `TestR_STOR_020_KeysAndValues`,
@@ -17679,7 +17658,7 @@ Only the twelve controls get a mark: a joiner stands in Persian words and in emo
 
 ### Q-STOR-91480 · The caller's share of the spool is asked before the budget
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-SPOOLWHO-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `take` of [spool.go](../../internal/blob/spool.go). **Tests:**
 `TestR_STOR_004_ABodyItsCallersShareRefusesTakesNoWindowFromAnybodyElse` of [window_test.go](../../internal/blob/window_test.go).
 
@@ -17699,7 +17678,7 @@ the share also serves who waited.
 
 ### Q-STOR-104190 · A staged fill holds one part on its caller's share, from its start to its end
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-STAGEDPARTS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Extends Q-STOR-28730. **Built:** `HoldPart`, `KeepPart` and `LeaveShare` of
 [spool_part.go](../../internal/blob/spool_part.go), `inStagedRoom` and `stagedRoom` of
 [staged_bound.go](../../internal/proxy/staged_bound.go). **Tests:** `TestR_STOR_004_*` of
@@ -17724,7 +17703,7 @@ staged only once its first part is full; from there on it holds the part without
 
 ### Q-STOR-104200 · A fetch waits for another fill's stage before it takes its slot
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-STAGEDPARTS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. **Built:** `seekStageFirst` and `seekStage` of [resume.go](../../internal/proxy/resume.go), called by `run` of
 [fetch.go](../../internal/proxy/fetch.go). **Tests:** `TestR_STOR_118_AFetchThatWaitsForAStagesClaimHoldsNoSlot`,
 `TestR_REPO_043_AFetchReadsItsAddressUnderItsSlot` of
@@ -17763,7 +17742,7 @@ and revoke ask `deploy` alone, so who may no longer read still ends a link. **Ap
 
 ### Q-STOR-115255 · The links of a generated file end with it
 
-Status: **Decided by the development agent** (package SRF-LINKDELETEDORDER-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner
 objects. **Built:** `removeGenerated` of [publish.go](../../internal/items/publish.go). Test: a case of
 `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted` (area `files`).
 
@@ -17780,7 +17759,7 @@ revoked, by an index (R-API-088).
 
 ### Q-STOR-90170 · One run of a copy asks for the checks of at most 100 files
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYSCAN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `sourceGates` and `maxCopyChecks` of [files/copy_source.go](../../internal/files/copy_source.go), `refuseUnit` of
 [files/copy.go](../../internal/files/copy.go), `Serve.HoldAsking` of [gate/serve.go](../../internal/signatures/gate/serve.go) and the `Ask` of
 both gates. Tests: unit `TestR_STOR_019_ACopyAsksForTheCheckItWaitsFor`, `TestR_STOR_019_AJobsBatchesShareWhatTheyAskFor`,
@@ -17803,7 +17782,7 @@ none.
 
 ### Q-STOR-90180 · A kept file inside a version is counted like one the caller may not read
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYNAME-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `visible`, `readUnits` and `planned` of [files/copy_source.go](../../internal/files/copy_source.go), `tryCopy` of
 [files/copy.go](../../internal/files/copy.go). Tests, all unit: `TestR_STOR_019_AKeptFileOfAVersionIsCounted`,
 `TestR_STOR_019_AVersionPlannedAgainIsAskedAgain`.
@@ -17825,7 +17804,7 @@ then, whether the remote brought a file or not. A file that is removed or replac
 
 ### Q-STOR-90200 · A companion that a copy brings later is named at the held file
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-COMPANION-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects. **Built:** `nameCompanions` of [pypi/copy.go](../../internal/formats/pypi/copy.go), `noteAttestations` of
 [rubygems/copy.go](../../internal/formats/rubygems/copy.go); unit `TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed`,
 `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`; a step each of the integration tests of `pypilocal` and `rubygemslocal`.
@@ -17846,7 +17825,7 @@ attestations. Whose right a copy of companions alone needs stays Q-STOR-861.
 
 ### Q-STOR-207270 · A text in a key has a bound at its door, not a digest in the index
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-KEYTEXT-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: an entry of a PostgreSQL index holds at most 2,704 bytes. A SCIM `externalId`, an issuer URL, a CVE identifier and the claims a CI

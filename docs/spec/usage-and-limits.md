@@ -4420,7 +4420,7 @@ the probe's queue row carries it, `limits.Engine.Resume` and the flush count it 
 
 ### Q-LIM-316 · A finished transfer's place is handed to the caller's next transfer on its replica
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-PLACEBACK-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-LIM-017 lets the end of a transfer cost no round trip, so an ended lease leaves Valkey with a flush. A caller that opens more
@@ -4447,7 +4447,7 @@ client.
 
 ### Q-LIM-660 · An Owner names in a rule only the tokens and CI projects its project knows
 
-Status: **Decided by the development agent on 2026-12-25** (SR-085) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: the answer of a rule names its token's account and its CI project's path. An Owner could write a rule for any ID and read the
 names of other projects from it.
@@ -4462,7 +4462,7 @@ names of other projects from it.
 
 ### Q-LIM-661 · A project and its repositories hold at most 1,000 rules
 
-Status: **Decided by the development agent on 2026-12-25** (SR-087) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: every operation of the limits and every replica's index reads all rules, and nothing bounded how many an Owner writes.
 
@@ -4477,7 +4477,7 @@ Context: every operation of the limits and every replica's index reads all rules
 
 ### Q-LIM-662 · An Owner opens the detail of a subject its project's usage of the last 30 days shows
 
-Status: **Decided by the development agent on 2026-12-25** (SR-093) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: the project's subject detail answered for every user and CI issuer of the installation, so it told an Owner who exists.
 
@@ -4490,7 +4490,7 @@ Context: the project's subject detail answered for every user and CI issuer of t
 
 ### Q-LIM-663 · A profile's use and authors are for a holder of `limits:read`
 
-Status: **Decided by the development agent on 2026-12-25** (SR-227) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: an Owner of any project reads the profiles to pick one, and read with them how many rules of the installation use each and which
 administrators wrote it.
@@ -4504,7 +4504,7 @@ administrators wrote it.
 
 ### Q-LIM-664 · The blocks of a place are refused before the place is looked up
 
-Status: **Decided by the development agent on 2026-12-25** (SR-092) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: the place filter was resolved first, so a missing place of another project was a 404 and an existing one a 403.
 
@@ -4518,7 +4518,7 @@ Context: the place filter was resolved first, so a missing place of another proj
 
 ### Q-LIM-665 · The explanation of a CI project follows the bound of a user's
 
-Status: **Decided by the development agent on 2026-12-25** (SR-228) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: the explanation names a CI project's path, and an Owner could ask for any issuer and project ID.
 
@@ -4533,7 +4533,7 @@ sentence names the 24 hours. **Applied in the spec:** R-LIM-035. Code: `ownerSee
 
 ### Q-LIM-666 · A block marks a row of a narrowed usage list only at a place the row's usage was counted at
 
-Status: **Decided by the development agent on 2026-12-25** (SR-270) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner objects.
 
 Context: a project's usage list marked a subject `blocked`, with the end, for a block anywhere in the installation.
 
@@ -4547,7 +4547,7 @@ Context: a project's usage list marked a subject `blocked`, with the end, for a 
 
 ### Q-LIM-780 · A batch that comes back obeys the buffer's bound
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `putRow` and `putEvent` of [buffer.go](../../internal/limits/usage/buffer.go); unit
 `TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes`.
 
@@ -4563,7 +4563,7 @@ could add another `max_buffered_keys` keys.
 
 ### Q-LIM-4170 · The class of writes counts what publishes, not the steps of a blob's upload
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. What Q-LIM-59 says of `package_write` (a pull spends one unit, which pushes the burst holds) held until this decision; the
 profiles' figures, which the owner decided there, are unchanged.
 
@@ -4588,7 +4588,7 @@ step is said by its route since [Q-LIM-34980](#q-lim-34980--the-route-says-that-
 
 ### Q-LIM-4171 · A token request is taken for the caller the token service authenticated, and can be refused there
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. It revises Q-LIM-48.
 
 Context: the token service counted a token request for its caller and left the decision to the caller's next request (Q-LIM-48). With
@@ -4610,7 +4610,7 @@ of [charge.go](../../internal/limits/charge.go), `Engine.check` of [engine.go](.
 
 ### Q-LIM-10040 · A block Valkey did not take stays due, and is recorded once Valkey holds it
 
-Status: **Decided by the development agent on 2026-12-27** (packages SRF-BLOCKDELAY-1, SRF-BLOCKMARKERLOST-1) — selected from the
+Status: **Decided by the development agent on 2026-12-27** — selected from the
 options below; it stands until the owner objects.
 
 Context: a flush counts the refusals and finds a block due, the next one sets its marker (R-LIM-025). When that round failed, the
@@ -4636,7 +4636,7 @@ the count in Valkey stays above the limit, so the next refused request finds the
 
 ### Q-LIM-17250 · One subject's transfers hold at most half of an endpoint's request slots on a replica
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-46) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: `parallelTransfers` counts a subject's transfers in the whole installation and knows no endpoint. The built-in Technical figure
@@ -4664,7 +4664,7 @@ endpoint's `max_in_flight`. In `audit` nothing is refused (Q-LIM-4), so the shar
 
 ### Q-LIM-17251 · A Docker Hub remote without an account starts with an anonymous ceiling
 
-Status: **Decided by the owner (2026-12-27): (a)**, as the development agent had built it (package GAP-46). It is the one exception to
+Status: **Decided by the owner (2026-12-27): (a)**, as the development agent had built it. It is the one exception to
 his "none is set by default"
 ([Q-LIM-16](#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) for this one upstream.
 
@@ -4763,7 +4763,7 @@ no longest wait and name the true one.
 
 ### Q-LIM-60490 · The hour of a Bastion profile is what its rate admits in an hour, and the anonymous burst is the flood protection's
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-HOURLYBUILDS-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-LIM-046, R-BAS-092, Q-LIM-59 (normal use never meets a built-in figure). A used-up hour gives back its 3,600th part a second, and
@@ -4796,7 +4796,7 @@ The anonymous burst is 2,500, the flood protection's: both count the anonymous r
 
 ### Q-LIM-15190 · The hour of Anonymous, Restricted and Standard is what the rate admits in an hour, Technical's is twice its promise
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-MAINHOURS-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-LIM-010, R-LIM-042, [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients) (normal

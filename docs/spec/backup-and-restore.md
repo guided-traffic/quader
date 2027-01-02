@@ -4167,7 +4167,7 @@ then. The refusal names the connection and the time of the last sign and says to
 
 ### Q-BAK-137 · A displaced replica writes nothing: its uploads and its journal objects are refused
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-24) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Closes H-3671.
 
 Context: the fence of Q-BAK-134 stopped deletes only. A displaced replica's uploads landed in the restored installation's locations as
@@ -4192,7 +4192,7 @@ next run ships it.
 
 ### Q-BAK-138 · The replay applies an entry cut into parts once it holds every part
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built**: `journal.Part`, `Handler.PartOf` and `Object.Parts` of [internal/journal](../../internal/journal/object.go), the
 groups of [parts.go](../../internal/journal/replay/parts.go); unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`.
 
@@ -4210,7 +4210,7 @@ order. A resumed replay applies the same group again and the handler answers `al
 
 ### Q-BAK-139 · A displaced replica's shipper stops for good with one ERROR line
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-41) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built**: `Stopped` and `displace` of [ship.go](../../internal/journal/ship/ship.go), `shipperStopped` of
 [wire_journal.go](../../internal/app/wire_journal.go); unit `TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying`.
 
@@ -4260,7 +4260,7 @@ identifier derived from both public keys, so that readers can hold several while
 
 ### Q-BAK-142 · The signature is an object beside the manifest, written right before it
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -4275,7 +4275,7 @@ after it.
 
 ### Q-BAK-143 · A trusted key is the whole public key in the configuration, a key file the two seeds in one line
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Option (what `trusted_keys` holds) | For | Against |
@@ -4291,7 +4291,7 @@ mode, because a Secret volume with an `fsGroup` is group-readable by design.
 
 ### Q-BAK-144 · A signing key the installation does not trust is refused, a trusted key without a signing key is allowed
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Combination | `create` | Why |
@@ -4305,7 +4305,7 @@ Declined: to refuse the last row as well. A backup that needs `--accept-unauthen
 
 ### Q-BAK-145 · A refused backup counts for nothing, is deleted by nobody but the operator, and stops the pool sweep
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Option (what retention does with a refused backup) | For | Against |
@@ -4334,7 +4334,7 @@ failed cannot be changed.
 
 ### Q-BAK-147 · `keygen` writes the key to a file and prints only the public half
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -4348,7 +4348,7 @@ through a pipe.
 
 ### Q-BAK-148 · A blob list is held to its manifest at every read
 
-Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 Context: the sweep checked a blob list's SHA-256 and then read it a second time to merge it, and the restore reads it three times and
@@ -4364,7 +4364,7 @@ the files are compared with it.
 
 ### Q-BAK-190 · A table file is read up to the sizes its manifest names
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-159) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 Context: a table file was decompressed to its end before its SHA-256 was compared. Whoever writes to the target could put a file of the same
@@ -4381,7 +4381,7 @@ stored size there that decompresses to far more, also below a valid signature, a
 
 ### Q-BAK-191 · An object with another reported checksum is not taken for a blob already copied
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-165) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 | Option (what the existence check takes for the blob) | For | Against |
@@ -4394,7 +4394,7 @@ objects.
 
 ### Q-BAK-192 · A backup is encrypted to post-quantum age keys and to no others
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-161) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 Context: a backup is kept for years in a store others may copy, so whoever breaks X25519 later reads what was copied today. age has a type
@@ -4410,7 +4410,7 @@ of key against that since release 1.3, and the backup's signature is post-quantu
 
 ### Q-BAK-900 · A foreign name is quoted where it is printed, and a manifest names only the files a backup writes
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-TERMINAL-1, finding SR-244) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it
 stands until the owner objects.
 
 Context: `backup verify`, `backup list`, the restore's checks, `admin storage offline` and the import's report print names that come from a
@@ -4430,7 +4430,7 @@ otherwise; `--json` does not use it. **Applied in the spec:** R-BAK-003. Built: 
 
 ### Q-BAK-1970 · With `--json`, standard output is the document and nothing else
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRF-BAK-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the owner
 objects.
 
 Context: `quader backup restore --json` wrote its warnings, the replay's lines and the next steps to standard output, before the report. No
@@ -4447,7 +4447,7 @@ command's own run in `TestR_BAK_020_CommandExitCodes`.
 
 ### Q-BAK-1971 · An unauthenticated restore names the stores it reads the journal from
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRF-BAK-2, finding SR-158) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects.
 
 Context: the restore reads the revocation journal where the manifest says the source kept it, with its blob-store credential or the one of
@@ -4465,7 +4465,7 @@ quotes them (Q-BAK-900). **Applied in the spec:** R-BAK-035.
 
 ### Q-BAK-8520 · The dev object store has one login per role
 
-Status: **Decided by the development agent** on 2026-12-27 (package GAP-38) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner
 objects.
 
 Context: the drills ran with one S3 login that could do everything, so they could not show that a backup or a restore completes with the
@@ -4488,7 +4488,7 @@ namespace refused a write to a bucket that is not its own.
 
 ### Q-BAK-17350 · A completed backup is recorded in the revocation journal, and a restore refuses a manifest that differs from its record
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BACKUPWITNESS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects.
 
 Context: a signature says who made a backup, not that it is the newest one, nor that the installation completed it. The revocation journal
