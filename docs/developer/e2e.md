@@ -450,12 +450,13 @@ entered as a finding with its set, run, window and readings; it gets a line in [
 
 On the CI runner the job's Docker daemon (the privileged `dind` container) sees the cgroup root of the whole machine. The runner pods, and the steps
 of the small jobs (compilers, linters, test binaries), are under `kubepods` (`cpu.weight` 1250). Where the daemon puts the containers it starts (the
-kind nodes, k6, the image builders, the integration jobs' service containers) depends on the runner class:
+kind nodes, k6, the image builders, the integration jobs' service containers) depends on the runner's definition; both self-hosted classes have the second form
+([releasing.md](releasing.md#ci)):
 
-| Class | The daemon's cgroup parent | What it means for a leg |
+| The runner's daemon | Its cgroup parent | What it means for a leg |
 |---|---|---|
-| `self-hosted` | the top-level `/docker` (`cpu.weight` 100), shared by every such daemon on the machine | when the machine's 32 CPUs are all asked for, every kind cluster in `/docker` together keeps a small share beside `kubepods`; no pod's memory limit counts the containers |
-| `large` (since 2026-11-18) | `/kubepods/burstable/pod<uid>/docker` inside the job's own runner pod (kubelet cgroup driver cgroupfs) | the leg's containers share the pod's CPU request and its memory limit (28 GiB): an OOM kill at that limit is possible, and `cg:kubepods` now contains the `large` legs' kind nodes |
+| without a setting | the top-level `/docker` (`cpu.weight` 100), shared by every such daemon on the machine | when the machine's 32 CPUs are all asked for, every kind cluster in `/docker` together keeps a small share beside `kubepods`; no pod's memory limit counts the containers |
+| in the pod's cgroup | `/kubepods/burstable/pod<uid>/docker` inside the job's own runner pod (kubelet cgroup driver cgroupfs) | the leg's containers share the pod's CPU request and its memory limit (28 GiB on `large`): an OOM kill at that limit is possible, and `cg:kubepods` contains the legs' kind nodes |
 
 The recorder does not assume either: at the start it looks for the cgroup of the first kind node in the daemon's cgroup tree (a one-off helper
 container, down to six levels) and takes its parent, and says in the log what it found:
@@ -498,11 +499,11 @@ How to read one:
    Replace `host` by `node:quader-worker` to see which node carried it (a node's cgroup has pressure of its own: look for the node that is far above the others). `mem_`, `io_` and `cpu_full` are the same arithmetic with columns 8, 19 and 6.
    A node's `cpu_full` (every task of the node waiting at once) far above a tenth of its `some` means the node as a whole got no CPU, which a busy pod inside it does not cause.
 2. **Who used the CPU?** The difference of two `cpu_usage_us` over the time between them is the number of CPUs in use. `host` is the whole machine, the sum of the
-   `node:` rows is the leg's kind cluster. The rest depends on the class (the first line of `README.txt` says which):
-   - `self-hosted`: `cg:kubepods` is the runner pods (the small jobs' compilers and tests, and the `large` legs), `cg:docker` every `self-hosted` job's container
+   `node:` rows is the leg's kind cluster. The rest depends on the daemon's cgroup parent (the first line of `README.txt` says which):
+   - the top-level `/docker`: `cg:kubepods` is the runner pods (the small jobs' compilers and tests), `cg:docker` every such job's container
      on the machine, and `cg:docker` minus the leg's containers (the `node:` rows, and the `cgd:` rows that `containers.tsv` names) another leg's kind nodes and builders.
-   - `large`: `daemon:parent` is the leg's containers (kind nodes, k6, helpers) and nothing else, `daemon:pod` that plus the `runner` and `dind` containers,
-     `cg:kubepods` minus `daemon:pod` the other runner pods (small jobs and the other `large` legs), `cg:docker` the `self-hosted` jobs' containers and image builds.
+   - inside the pod: `daemon:parent` is the leg's containers (kind nodes, k6, helpers) and nothing else, `daemon:pod` that plus the `runner` and `dind` containers,
+     `cg:kubepods` minus `daemon:pod` the other runner pods (small jobs and the other `large` legs), `cg:docker` the containers of daemons without the setting.
    ```shell
    awk -F, 'NR > 1 && $22 != "" && $2 ~ /^(host|cg:kubepods|cg:docker|daemon:|node:)/ { k = int($1/10000)*10 " " $2; if (!(k in t0)) { t0[k] = $1; u0[k] = $22 }; t1[k] = $1; u1[k] = $22 }
      END { for (k in t0) if (t1[k] > t0[k]) printf "%s %5.1f\n", k, (u1[k]-u0[k])/(t1[k]-t0[k])/1000 }' samples.csv | sort -k1,1n -k2,2
@@ -529,7 +530,7 @@ How to read one:
 What it does not show: a stall inside a single pod that the nodes' cgroups do not see (the pods have no CPU limits on kind, so throttling is not part of it), beyond
 its CPU time in `pods.csv`; which runner pods or jobs the neighbours were (the cgroups carry pod uids and container ids only: the job list of the runs in the window, with
 `started_at`, `completed_at` and `runner_name`, names them, and the runner cluster's `Scheduled` events give their node for an hour);
-on Docker Desktop the `cg:` rows are the VM's and have no neighbours; on `self-hosted` the daemon's parent is shared, so `containers.tsv` is the only
+on Docker Desktop the `cg:` rows are the VM's and have no neighbours; with a daemon in the top-level `/docker` the parent is shared, so `containers.tsv` is the only
 way to tell the leg's `cgd:` rows from a neighbour's and there is no pod memory to record; the search for the daemon's parent stops at six levels below
 the root (the `large` layout is five); 
 the edge's timestamps have whole seconds because its image's `date` has no more; the log copy polls every 2 seconds, so a log that the kubelet removes within
