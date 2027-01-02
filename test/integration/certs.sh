@@ -48,7 +48,9 @@ ossl() {
 }
 if [ "$mode" = new ]; then
   ossl genrsa -out ca.key 2048
-  ossl req -x509 -new -key ca.key -sha256 -days 365 -subj "/CN=quader integration CA" -out ca.crt
+  # keyUsage: Python 3.13 and newer refuse a CA without it.
+  ossl req -x509 -new -key ca.key -sha256 -days 365 -subj "/CN=quader integration CA" \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out ca.crt
   out="ca.key ca.crt"
 else
   awk "/-BEGIN CERTIFICATE-/ { f = \"ca.crt\" } /-BEGIN .*PRIVATE KEY-/ { f = \"ca.key\" } f { print > f }"
