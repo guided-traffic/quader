@@ -6028,16 +6028,17 @@ Normative rules:
   never picks up a kind introduced in N.
 - Enqueue modes:
   - `exclusive`: no new job while one with the same key is queued or running. A conflicting enqueue
-    returns the existing job. Maintenance tasks use this mode, and their manual trigger answers
-    `409` with that job ([operations-and-observability.md](operations-and-observability.md)).
+    returns the existing job. Maintenance tasks use this mode; their manual trigger moves a job that
+    waits for a later time to now and answers `409` with any other
+    ([operations-and-observability.md](operations-and-observability.md) R-OPS-019).
   - `coalesce`: at most one job waits while another runs, so work that arrives during a run is not
     lost. Automatic index rebuilds (the job-built exception of R-ARCH-012) use this mode. Jobs with
     the same key never run at the same time. An enqueue that meets the **waiting** job of its key
     adjusts it and does not queue a second (Q-ARCH-384): when its run time is earlier, the waiting job
     moves to that time (never later), and when the enqueue carries a merge of arguments (`MergeArgs`),
     the waiting job's arguments become the merged ones. The result says `moved` and `merged`. A running
-    job is never touched. `exclusive` is unchanged: its conflicting enqueue returns the existing job as
-    it is. An enqueue without a merge of arguments is one statement that inserts the waiting job or
+    job is never touched. An `exclusive` enqueue returns the existing job as it is, unless it asks for
+    the move (`MoveWaiting`, the manual trigger of a task): a waiting job moves then as above. An enqueue without a merge of arguments is one statement that inserts the waiting job or
     takes its row `FOR KEY SHARE`; only one that moves the job updates the row, so enqueuers of one key
     do not wait for each other's commit, and the run of the job waits for each of them before its handler
     starts; an enqueue that shared a job which was claimed meanwhile queues the next one. No enqueue,
@@ -7624,7 +7625,7 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
      - The trigger answers `409` with code `key_ring_incompatible` while the rings are
        incompatible, that is, while a live replica's ring lacks a key ID that is active anywhere or
        that a sealed value references. Running then would seal values that replica cannot open.
-     - While a run is queued or running, the trigger answers `409` with that job.
+     - While a run is due or running, the trigger answers `409` with that job (R-OPS-019).
   4. When `quader admin secrets status` or `GET /api/v1/system/encryption` reports no values under
      the old ID, and no restore may go to a point in time before the newest journal entry the key signed
      ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove its file and roll out again.

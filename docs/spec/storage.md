@@ -4024,7 +4024,7 @@ requirement fixes the two collection tasks, their parameters and results.
 
   | Method | Path | Body | Result |
   |---|---|---|---|
-  | `POST` | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | `{"dryRun": false}` | `202 {"job": {…}}`; `409 {"job": {…}}` with the active job while any collection run is queued or running |
+  | `POST` | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | `{"dryRun": false}` | `202 {"job": {…}}`; `409 {"job": {…}}` with the active job while any collection run is due or running (R-OPS-019) |
   | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `trashFailed` (deletions that could not be purged, counted in `errors` too), `refused`, `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
   | `GET` | `/api/v1/system/jobs/{id}` | — | one run |
   | `POST` | `/api/v1/system/jobs/{id}/cancel` | — | `202`; the run stops after the current batch |

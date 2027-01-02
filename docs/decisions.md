@@ -23610,10 +23610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-167 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+168 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 167 questions</summary>
+<summary>Q-OPS: 168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23779,6 +23779,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-2260](spec/operations-and-observability.md#q-ops-2260--quader-reads-the-newest-released-version-from-its-public-chart-repository-once-a-day) | Quader reads the newest released version from its public chart repository once a day | Decided by the owner on 2026-12-25 | (a). | — |
 | [Q-OPS-5530](spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it) | A journal entry is stored as its producer wrote it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-OPS-9800](spec/operations-and-observability.md#q-ops-9800--the-upstream-log-has-no-switch-of-its-own-the-level-of-the-component-governs-it) | The upstream log has no switch of its own, the level of the component governs it | Decided by the development agent on 2026-12-26 | (a) Remove the key and say what governs the log | — |
+| [Q-OPS-12670](spec/operations-and-observability.md#q-ops-12670--run-now-moves-the-tasks-waiting-job-to-now) | Run now moves the task's waiting job to now | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-OPS-20110](spec/operations-and-observability.md#q-ops-20110--the-reason-of-a-401-or-403-comes-from-the-error-and-one-function-reports-it) | The reason of a 401 or 403 comes from the error, and one function reports it | Decided by the development agent on 2026-12-31 | (a) The error carries the reason, and the one function every error answer renders through reports it to the record | — |
 | [Q-OPS-21280](spec/operations-and-observability.md#q-ops-21280--the-spools-used-bytes-say-what-holds-them-and-the-log-names-who) | The spool's used bytes say what holds them, and the log names who | Decided by the development agent on 2026-12-31 | (a) The gauge by `kind`, four values that always exist; the caller that holds half or more in the warning's log line, by its ID | — |
 | [Q-OPS-34420](spec/operations-and-observability.md#q-ops-34420--a-name-in-an-audit-event-passes-the-token-rules-alone) | A name in an audit event passes the token rules alone | Decided by the development agent on 2027-01-01 | (a). | — |

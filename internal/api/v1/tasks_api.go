@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"sort"
 	"time"
 
@@ -181,8 +182,9 @@ func (s *Server) RunTask(w http.ResponseWriter, r *http.Request, name string, _ 
 }
 
 // enqueueTask checks the task's precondition and enqueues the run in tx, with
-// the audit event of the trigger. A run that exists already (the exclusive key
-// is held) is 409 with that job.
+// the audit event of the trigger. A job of the task that waits for a later time
+// is moved to now and is the answer (Q-OPS-12670); one that is due, that runs or
+// that does something else is 409, which rolls a move back.
 func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t jobs.TaskInfo, args json.RawMessage) (Outcome, error) {
 	if t.Name == KindSecretsReencrypt {
 		// R-OPS-019: while a live replica's ring lacks a key that is active elsewhere
@@ -196,7 +198,7 @@ func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t
 			return Outcome{}, err
 		}
 	}
-	spec := jobs.EnqueueSpec{Kind: t.Kind, TargetKind: "task", TargetKey: t.Name, CreatedBy: callerID(ctx)}
+	spec := jobs.EnqueueSpec{Kind: t.Kind, TargetKind: "task", TargetKey: t.Name, CreatedBy: callerID(ctx), MoveWaiting: true}
 	if args != nil {
 		spec.Args = args
 	} else if string(t.Args) != "{}" {
@@ -210,7 +212,7 @@ func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t
 		return Outcome{}, err
 	}
 	ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
-	if !res.Created {
+	if !res.Created && (!res.Moved || !runsAs(res.Job, t, args, s.o.API.TaskArgs[t.Name])) {
 		return Outcome{}, errs.E(errs.Conflict, errs.CodeConflict,
 			"A run of this task, or of a task that shares its exclusive key, was queued or running when this one was asked for.",
 			errs.WithExtension("job", ref))
@@ -227,6 +229,19 @@ func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t
 		Header: map[string]string{"Location": jobLocation(r, res.Job.ID)},
 		Body:   gen.JobReferenceEnvelope{Job: ref},
 	}, nil
+}
+
+// runsAs reports whether the waiting job does what a trigger of the task with the parameters asked does: it is of the task's kind, and
+// the task's type (proto) reads the same parameters from both. What else a job carries, a cursor for example, is no parameter.
+func runsAs(job jobs.Job, t jobs.TaskInfo, asked json.RawMessage, proto func() any) bool {
+	if job.Kind != t.Kind || proto == nil {
+		return job.Kind == t.Kind
+	}
+	if asked == nil {
+		asked = t.Args
+	}
+	want, has := proto(), proto()
+	return json.Unmarshal(orEmptyObject(asked), want) == nil && json.Unmarshal(orEmptyObject(job.Args), has) == nil && reflect.DeepEqual(want, has)
 }
 
 func orEmptyObject(raw json.RawMessage) []byte {

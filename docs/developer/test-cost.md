@@ -16521,3 +16521,13 @@ The builder's lists and its units in hand (spec/bastion.md R-BAS-105, Q-BAS-1823
 | Web unit, render | one reason more in the cases of §1123 | unchanged | none | none |
 
 With 25 formats the same: a list and a unit in hand know no format.
+
+## 1125. What "Run now" of a task whose job waits adds (SRF-RUNNOWWAITING-1, 2027-01-02)
+
+The manual trigger of a task (spec/operations-and-observability.md R-OPS-019, Q-OPS-12670). Measured on a machine beside other runs.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `api` | `TestR_OPS_019_RunNowTakesTheWaitingJob`: one web replica, no worker, 12 requests | 0.4 s beside the area's start of a replica | two job rows | the job `integration`: 0.4 s |
+
+With 25 formats the same: a task's trigger knows no format.

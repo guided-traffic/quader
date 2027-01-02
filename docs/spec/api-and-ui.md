@@ -4310,7 +4310,7 @@ of R-OPS-019 (one path per function, Q-API-9 and R-API-020):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| POST | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | Start an incremental or a full collection run (`dryRun`); 202 with the job; 409 with the active job while any collection run is queued or running | `admin` |
+| POST | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | Start an incremental or a full collection run (`dryRun`); 202 with the job; 409 with the active job while any collection run is due or running (R-OPS-019) | `admin` |
 | GET | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full`, `/api/v1/system/jobs/{id}` | Runs; each job's result carries the counts and reclaimed bytes defined by [storage.md](storage.md) | `system.read` |
 | POST | `/api/v1/system/jobs/{id}/cancel` | Stop a run after the current batch | `admin` |
 | GET | `/api/v1/storage/summary` | Blob and repository usage, the figures per connection (P1, R-STOR-028; built, `getStorageSummary`; `404` before the first run) | `settings:read`, the `storage.read` of [operations-and-observability.md](operations-and-observability.md) |

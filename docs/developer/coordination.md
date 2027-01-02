@@ -138,7 +138,8 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    A rollback leaves no job and publishes no wake-up. `Enqueue` needs a `meta.Tx` created by `internal/meta/postgres`.
    `EnqueueNow` runs in a transaction of its own.
 
-   `Exclusive`: no new job while one with the key is queued or running (Q-STOR-13). `Coalesce`: at most one waiting job while another
+   `Exclusive`: no new job while one with the key is queued or running (Q-STOR-13); `EnqueueSpec.MoveWaiting` moves one that waits for
+   a later time to the enqueue's. `Coalesce`: at most one waiting job while another
    runs; jobs with one key never run together. An enqueue with a mode and no key uses the kind's name. A key on a kind without a mode is an error.
    A job that does what one request asked takes `jobs.RequestKey(kind, parts...)` over the whole request and its subject, never a text
    put together from its paths (storage.md Q-STOR-867).

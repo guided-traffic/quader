@@ -119,7 +119,7 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | `getJob` | `GET /api/v1/system/jobs/{id}` | authenticated; as above, a job the caller may not see answers `404`; `Retry-After: 2` while it has not ended |
 | `cancelJob` | `POST /api/v1/system/jobs/{id}/cancel` | authenticated; `settings:write` or the caller who started the job through a session or an inheriting token (`403` for a reader who did not, and for the starter's narrowed token, Q-API-215), `409` for a finished job |
 | `listTasks` | `GET /api/v1/system/tasks` | `settings:read` |
-| `runTask` | `POST /api/v1/system/tasks/{name}/run` | `settings:write`; optional `Idempotency-Key`; `202` with the job, `409` with the running job |
+| `runTask` | `POST /api/v1/system/tasks/{name}/run` | `settings:write`; optional `Idempotency-Key`; `202` with the job, a waiting one moved to now included; `409` with a job that is due or runs |
 | `getEncryptionStatus` | `GET /api/v1/system/encryption` | `settings:read` |
 | `getMigrationStatus` | `GET /api/v1/system/migrations` | `settings:read`; the report of `quader migrate status` from the same code (`postgres.Report` on the replica's pool, [database.md](database.md#the-migration-report-postgresreport-quader-migrate-status-get-apiv1systemmigrations)), for the answering replica's binary; `503` without a database |
 | `listFormats` | `GET /api/v1/formats` | public; 401 for an anonymous caller while no `public` level opens anything ([repositories.md](repositories.md#http-operations)); each format with its `upstreamPresets` (R-REPO-062) |
@@ -590,8 +590,8 @@ share one database and one Valkey.
   (an entry stops start-up and names the key). `POST …/run` checks the optional parameters against the type the task
   declares in `Services.TaskArgs` (`blob.GCJobArgs` for `gc` and `gc-full`, `blob.NewSweepJobArgs` for `orphan-sweep`) and, when that type
   has a `Validate` method, its bounds (a `422` with the field, the orphan sweep's `minAge` and `connection`), enqueues in a transaction with the
-  `system.task_triggered` event, and answers `409` with the existing job when the exclusive key (`gc` for both collection
-  tasks) is held. A `web` replica only enqueues; the integration test `TestGarbageCollectionTrigger` shows the run on the
+  `system.task_triggered` event. A job of the task that waits for a later time is moved to now and answered (`MoveWaiting`), where
+  `runsAs` finds it does what was asked for; any other job that holds the key (`gc` for both collection tasks) is the `409`. A `web` replica only enqueues; the integration test `TestGarbageCollectionTrigger` shows the run on the
   `worker`.
 - **Key-ring status** ([encryption_api.go](../../internal/api/v1/encryption_api.go)): `secrets.KeyRing.BuildReport`
   ([report.go](../../internal/secrets/report.go)), the one report that `quader admin secrets status`

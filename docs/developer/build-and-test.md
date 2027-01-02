@@ -1071,7 +1071,7 @@ Each area and test still fails on what it holds, checked by planting it in the p
   its next poll after that, up to `jobs.poll_interval` (2 s) later. The world's replicas poll every 200 ms now
   (`QUADER_JOBS_POLL_INTERVAL`, as other areas set it), and the Bastions of `TestR_BAS_109` run their catalogue round every second,
   the least `bastion.gui.poll_interval` takes (2 s before; the wait "more than a poll" with the link cut is 1.5 s, 2.5 before). The
-  debounce stays: it is the product's constant, and the job's run-now answers 409 while a debounced run waits. `TestR_BAS_104` waits
+  debounce stays: it is the product's constant. `TestR_BAS_104` waits
   for three debounced runs, `TestR_BAS_109` for two.
 - **`backup`:** `TestR_BAK_021_Resumption` restored its nine points and the replica check one after the other, each into a
   destination of its own; they run side by side now, at most four at a time. A destination has its own database, created empty

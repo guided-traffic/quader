@@ -1069,9 +1069,11 @@ export interface paths {
         /**
          * Run a maintenance task now
          * @description Enqueues a run of the task and answers `202` with the job and its `Location`. The `web`
-         *     replica that answers only enqueues; a `worker` replica executes the run (R-ARCH-001). While a
-         *     run of the task, or of a task that shares its exclusive key (`gc` and `gc-full`), is queued or
-         *     running, the answer is `409` with that job. A task with a precondition that fails answers
+         *     replica that answers only enqueues; a `worker` replica executes the run (R-ARCH-001). A job of
+         *     the task that waits for a later time, for example for its retry, is moved to now and answered
+         *     with `202`. A job that is due or runs, that belongs to a task of the same exclusive key (`gc`
+         *     and `gc-full`) or that has other parameters than the body asks for is answered with `409` and
+         *     stays as it is. A task with a precondition that fails answers
          *     `409` with the code of the precondition (`key_ring_incompatible` for `secrets-reencrypt`) and
          *     enqueues nothing. The optional body holds the task's parameters, for example
          *     `{"dryRun": true}` for garbage collection. Starting a run is audited as `system.task_triggered`.
@@ -36335,7 +36337,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The run is queued. */
+            /** @description The run is queued, or the waiting one is due now. */
             202: {
                 headers: {
                     Location: components["headers"]["Location"];

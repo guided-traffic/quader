@@ -84,6 +84,9 @@ type EnqueueSpec struct {
 	// waiting job's row lock, so a job that fails between a caller's read and this enqueue keeps its backoff too. The parse a Debian
 	// remote's gate queues per package request sets it (formats/debian.md Q-DEB-163). A kind in another mode refuses it.
 	KeepRetry bool
+	// MoveWaiting, for a kind in the Exclusive mode, moves the job that waits under the key to the run time of this enqueue where that is
+	// earlier, as an enqueue of a kind in the Coalesce mode always does: the manual trigger of a task sets it (Q-OPS-12670).
+	MoveWaiting bool
 }
 
 // Result is the outcome of an enqueue.
@@ -92,7 +95,7 @@ type Result struct {
 	// Created is false when a conflicting job with the same key already
 	// exists and Job is that job. The API answers 409 with it.
 	Created bool
-	// Moved is true when the job is the waiting job of a Coalesce key and this enqueue moved its run time earlier: the work was
+	// Moved is true when the job waited under the key and this enqueue moved its run time earlier: the work was
 	// asked for sooner than the waiting job would have run (Q-ARCH-384). Job carries the new run time.
 	Moved bool
 	// Merged is true when the waiting job's arguments were replaced by EnqueueSpec.MergeArgs.
@@ -290,7 +293,7 @@ const enqueueTurns = 3
 // insertJob inserts the job, or resolves the conflict on its dedup key to the existing one. No mode fails because the key's jobs are
 // claimed or end while it runs, however often (Q-ARCH-131450).
 //
-// A conflict in the Exclusive mode returns the job it met, unchanged (enqueueExclusive). A conflict in the Coalesce mode finds the waiting
+// A conflict in the Exclusive mode returns the job it met, unchanged unless the enqueue asks for the move (enqueueExclusive). A conflict in the Coalesce mode finds the waiting
 // job and adjusts it (Q-ARCH-384): an enqueue that asks for an earlier run time moves the job there, and an enqueue with MergeArgs
 // replaces the job's arguments with the merged ones. Nothing is ever moved later, and a job that is running is never touched: the
 // work that arrives during a run waits as the one job behind it. An enqueue without MergeArgs shares the waiting job's row
@@ -305,7 +308,7 @@ func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enqueu
 	case p.DedupKey != "" && DedupMode(p.DedupMode) == Coalesce:
 		return insertOrLock(ctx, qs, p, e)
 	case p.DedupKey != "":
-		return enqueueExclusive(ctx, qs, p)
+		return enqueueExclusive(ctx, qs, p, e)
 	}
 	rows, err := qs.InsertJob(ctx, p)
 	if err != nil {
@@ -319,8 +322,8 @@ func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enqueu
 
 // enqueueExclusive inserts the job unless one of the key is queued or runs, and returns that one. A job that ended between the refusal
 // and the lookup lets the insert run again. When that happens at every turn, the answer is the newest job of the key: the enqueue came
-// while it was active, as if it had been read a moment earlier.
-func enqueueExclusive(ctx context.Context, qs *q.Queries, p q.InsertJobParams) (Result, error) {
+// while it was active, as if it had been read a moment earlier. With MoveWaiting a job that waits is moved as one of a coalesce key is.
+func enqueueExclusive(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
 	for range enqueueTurns {
 		rows, err := qs.InsertJob(ctx, p)
 		if err != nil {
@@ -333,9 +336,16 @@ func enqueueExclusive(ctx context.Context, qs *q.Queries, p q.InsertJobParams) (
 		if err != nil {
 			return Result{}, err
 		}
-		if len(existing) == 1 {
-			return Result{Job: fromRow(existing[0])}, nil
+		if len(existing) == 0 {
+			continue
 		}
+		if e.MoveWaiting && existing[0].State == StateQueued {
+			if res, ok, err := adjustWaiting(ctx, qs, existing[0], p, e); ok || err != nil {
+				return res, err
+			}
+			continue // it was claimed meanwhile
+		}
+		return Result{Job: fromRow(existing[0])}, nil
 	}
 	last, err := qs.LastJobByKey(ctx, p.DedupKey)
 	if err != nil {
@@ -426,7 +436,7 @@ func jobOfCoalesced(r q.EnqueueCoalescedRow) q.Job {
 	}
 }
 
-// adjustWaiting moves the waiting job of a coalesce key to the run time of the enqueue when that is earlier, unless KeepRetry asks to
+// adjustWaiting moves the waiting job of a key to the run time of the enqueue when that is earlier, unless KeepRetry asks to
 // leave a job that waits for its retry, and merges the enqueue's arguments into it. ok is false when the job was claimed meanwhile.
 func adjustWaiting(ctx context.Context, qs *q.Queries, waiting q.Job, p q.InsertJobParams, e EnqueueSpec) (res Result, ok bool, err error) {
 	old := fromRow(waiting)

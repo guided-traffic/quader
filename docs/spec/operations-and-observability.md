@@ -3406,9 +3406,17 @@ on that key means a lease hand-over can never enqueue the same run twice.
 shares its exclusion key, is queued or running. [storage.md](storage.md)'s `gc` and `gc-full`
 share the exclusive dedup key `gc` (Q-STOR-10, R-STOR-025), through the `exclusive` enqueue mode
 of R-ARCH-016, so at most one collection run is queued or running, whichever task started it. A
-manual trigger in that state returns the existing job with `409`. A scheduled slot refused by the
-shared key is offered again on the next scheduler tick, so it is postponed, never lost
-(R-STOR-025).
+scheduled slot refused by the shared key is offered again on the next scheduler tick, so it is
+postponed, never lost (R-STOR-025).
+
+**Run now.** The manual trigger queues a run and answers `202` with its job. Where a job of the task
+waits for a later time (the retry after a failed attempt, a delayed run), the trigger moves that job
+to now and answers `202` with it
+([Q-OPS-12670](#q-ops-12670--run-now-moves-the-tasks-waiting-job-to-now)): the job keeps its attempts,
+and the event `system.task_triggered` names the caller. It answers `409` with the existing job, and
+changes nothing, where that job runs (for a task of the Coalesce mode, a run behind the running one is
+queued instead), is due already, belongs to another task of the shared key, or has other parameters
+than the trigger asks for.
 
 | Task | Semantics owned by | Default schedule |
 |---|---|---|
@@ -3493,7 +3501,7 @@ API:
 | Method and path | Request | Response | Permission |
 |---|---|---|---|
 | `GET /api/v1/system/tasks` | `limit`, `cursor` (Q-OPS-48) | `200` per task: `name`, `schedule`, `enabled`, `nextRunAt`, `running`, `lastRun{jobId,startedAt,finishedAt,outcome,replica}`; `schedule` and `nextRunAt` are `null` for a manual-only task | `system.read` |
-| `POST /api/v1/system/tasks/{name}/run` | optional task parameters, e.g. `{"dryRun":true}` | `202 {"job":{…}}` with `Location` of the job ([api-and-ui.md](api-and-ui.md) R-API-015); `409 {"job":{…}}` if a run of the task, or of a task sharing its dedup key, is already queued or running; `409` problem when the task's precondition fails (`key_ring_incompatible` for `secrets-reencrypt`); `404` unknown task; `503` in read-only mode for mutating tasks (R-OPS-024) | system administrator |
+| `POST /api/v1/system/tasks/{name}/run` | optional task parameters, e.g. `{"dryRun":true}` | `202 {"job":{…}}` with `Location` of the job ([api-and-ui.md](api-and-ui.md) R-API-015); `409 {"job":{…}}` if a run of the task, or of a task sharing its dedup key, runs or is queued and cannot be moved to now (**Run now** above); `409` problem when the task's precondition fails (`key_ring_incompatible` for `secrets-reencrypt`); `404` unknown task; `503` in read-only mode for mutating tasks (R-OPS-024) | system administrator |
 | `GET /api/v1/system/jobs` | `kind`, `state` (the job states of R-ARCH-016: `queued`, `running`, `succeeded`, `failed`, `cancelling`, `cancelled`), `limit`, `cursor` | `200` jobs with `id`, `kind`, `state`, `replica`, `enqueuedAt`, `startedAt`, `finishedAt`, `attempt`, `progress`, `error`, `triggeredBy` | `system.read`; any other caller sees only the jobs it started (R-API-015); `triggeredBy` is `null` for a caller who did not start the job and is not internal or asks through a Bastion ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
 | `GET /api/v1/system/jobs/{id}` | — | `200` one job, including its result summary | `system.read`, or the caller started the job (R-API-015) |
 | `POST /api/v1/system/jobs/{id}/cancel` | — | `202`; the job turns `cancelling` and stops at its next checkpoint; `409` if finished | system administrator, or the caller started the job (R-API-015) |
@@ -3575,6 +3583,9 @@ maintenance:
   to another `worker` replica within `cluster.lease_retry_interval` plus 1 s, with no duplicate
   runs.
 - `POST …/tasks/storage-summary/run` twice in a row returns `202`, then `409` with the same job ID.
+- A task whose job waits for its retry: the trigger answers `202` with that job, which is due then and has the attempts it had, and the
+  audit log names the caller; asked with other parameters it answers `409` and the job waits as before
+  (`TestR_OPS_019_RunNowTakesTheWaitingJob`, integration area `api`).
 
 ### R-OPS-020 · Garbage-collection trigger
 Priority: **MVP** · Covers: API-113
@@ -3587,7 +3598,8 @@ page specifies how it is started and observed.
   blobs that never reached the collection queue. Both take the body `{"dryRun": false}` (default).
   A dry run reports what it would delete and changes nothing, the trash purge included.
 - **One run at a time.** Both tasks share the exclusive dedup key `gc`, so a trigger of either
-  while a run of either is queued or running answers `409` with that job.
+  while a run of either is due or running answers `409` with that job; a run that waits for its retry
+  is moved to now as R-OPS-019 says.
 - **Result.** The job result carries the fields of [storage.md](storage.md) R-STOR-025:
   `dryRun`, `trashPurged`, `trashFailed`, `candidates`, `kept`, `deleted`, `bytesReclaimed` and `errors`. In a
   dry run, `deleted` and `bytesReclaimed` count what a real run would delete. These figures feed
@@ -3605,7 +3617,7 @@ page specifies how it is started and observed.
   `{"dryRun":true}`. The job result shows `"dryRun": true` and counts the blob in `deleted`, and
   the object still exists in the bucket (`aws s3api head-object --bucket … --key <prefix>/sha256/…`
   succeeds). A real run then removes it, and `quader_gc_deleted_blobs_total` grows.
-- `POST …/tasks/gc-full/run` while a `gc` run is queued or running answers `409` with the `gc`
+- `POST …/tasks/gc-full/run` while a `gc` run waits or runs answers `409` with the `gc`
   job's ID.
 
 ### R-OPS-021 · Remote cache invalidation
@@ -9282,6 +9294,24 @@ the database's reach and the only one of an event the table never took.
 **Choice:** (a). The bound counts the written line, because that is what a pipeline counts, and is a key because the longest line differs
 per operator. At least 32 KiB: the event's own fields need up to 28 KiB. Where control characters would make them longer, they are cut by
 the bytes they take in the line, in the log copy only. **Applied in the spec:** R-OPS-015.
+
+### Q-OPS-12670 · Run now moves the task's waiting job to now
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-RUNNOWWAITING-1) — selected from the options below; it stands until
+the owner objects. **Built:** `enqueueTask` and `runsAs` of [tasks_api.go](../../internal/api/v1/tasks_api.go), `EnqueueSpec.MoveWaiting`
+of [queue.go](../../internal/jobs/queue.go). **Test:** `TestR_OPS_019_RunNowTakesTheWaitingJob` (integration area `api`).
+
+Context: a job of a task may wait for a later time, and a key has one waiting job. Whoever presses **Run now** wants the work now.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Move the waiting job, of a kind in either mode, where it does what was asked for (chosen)** | One answer for every task; the next attempt is used, none is added | The Exclusive mode gets an option of the enqueue |
+| (b) Move it for kinds in the Coalesce mode only | The queue as it is | Most tasks are exclusive: **Run now** after a failed attempt would refuse for the length of the backoff |
+| (c) Cancel it and queue a new one | A run with all its attempts | The job somebody watches ends `cancelled`; its checkpoint is lost |
+
+**Choice:** (a). Parameters are compared as the task's type reads them, so `{}` and `{"dryRun": false}` are the same and a waiting dry run
+is never the answer to a run; what a job carries besides them (a cursor) decides nothing. Only the trigger asks for the move: every other
+enqueue of an exclusive kind leaves the waiting job as it is. **Applied in the spec:** R-OPS-019, R-OPS-020, R-ARCH-016.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 
