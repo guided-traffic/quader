@@ -6449,7 +6449,7 @@ version, without touching the store. Since [Q-AUTHZ-199](#q-authz-199--a-delegat
 (`authz.ExpectProject`), which closes the last case, a never-edited policy replaced at version 1 (formerly H-407).
 
 **Applied in the spec:** R-AUTHZ-026 (deleting a project). Code: `internal/project/crud.go` (`Delete`); test
-`TestR_AUTHZ_026_DeleteSparesAGlobalPolicyOfTheSameName` (versions 1 and 2).
+`TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere` (versions 1 and 2).
 
 ### Q-AUTHZ-205 · An assignment names the owner it expects, and the write compares it under its locks
 

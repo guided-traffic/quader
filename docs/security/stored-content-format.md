@@ -117,8 +117,8 @@ could stand for. The commitment makes each record name exactly one data key; it 
 metadata. In this stage every copy has its own data key and record, and only Quader makes records, so no body has two. It becomes real when a
 body is read under more than one record or key, as a later level of keys per project (decision 3) would. Dormant. The handover of a data key to
 a Bastion (decision 12 (b), [bastion.md](../spec/bastion.md) R-BAS-074) does not make it real: the main installation opens the record before
-it hands the key, and the Bastion reads the body under that one key and reads no record, so its planner decided on 2026-11-22 that no
-commitment in the body is needed for it (Q-BAS-234).
+it hands the key, and the Bastion reads the body under that one key and reads no record, so it needs no
+commitment in the body (Q-BAS-234).
 
 ### H-1303 · A copy of an encrypted bucket that drops the metadata cannot be read
 
@@ -126,5 +126,5 @@ Component: the record in the object's metadata (the owner's decision 2 (e), [sto
 bucket made outside Quader. A tool that copies objects to a file system or another store without their user metadata (many do by default when
 the target is a disk) loses every record and with it every data key: the copy is ciphertext nobody can open. Quader's own copies keep it (the
 reconciliation writes records, a backup's pool keeps them, `quader admin storage offline pull` writes each record beside its object
-as `<object name>.record.json`, R-STOR-089). Live for every operator who backs up an encrypted bucket with a tool of his own; the manual says
+as `<object name>.record.json`, R-STOR-089). Live for every operator who backs up an encrypted bucket with a tool of their own; the manual says
 to copy it with `offline pull` or a tool that keeps metadata.

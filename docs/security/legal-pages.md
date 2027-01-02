@@ -1,6 +1,6 @@
 # Imprint and privacy notice
 
-Status: implemented on 2026-11-26 (R-UI-225, R-UI-226 of [api-and-ui.md](../spec/api-and-ui.md#r-ui-225--the-installation-serves-its-own-imprint-and-privacy-notice-from-the-charts-markdown),
+Status: implemented (R-UI-225, R-UI-226 of [api-and-ui.md](../spec/api-and-ui.md#r-ui-225--the-installation-serves-its-own-imprint-and-privacy-notice-from-the-charts-markdown),
 R-BAS-100 of [bastion.md](../spec/bastion.md#r-bas-100--a-bastions-own-imprint-and-privacy-notice-from-its-chart),
 [ADR-302](../decisions.md#adr-302--imprint-and-privacy-notice-are-the-installations-own-pages-from-the-charts-markdown)). The main installation
 and a Bastion each serve an imprint and a privacy notice that their operator writes as Markdown into the chart's values. This page says what

@@ -26,7 +26,7 @@ a version's package, a queue row's run), not one of its files. The perspective o
   queue an upstream's rate limit holds is listed with the upstream's name: its preset's ("Docker Hub"), else the host of the remote's
   upstream address, never a path or a query, read from the repository's configuration that both roles read already
   ([remote-curation.md](../spec/remote-curation.md) Q-CUR-176).
-- An anonymous caller's fill reads as nobody's: the principals `anonymous` and `authenticated` are not named.
+- An anonymous caller's fill reads as nobody's: the principal `anonymous` is not named.
 - Who fetched what is kept for the newest 100 downloads and at most seven days; every publication and every sweep of a replica trims it.
 - Reading is not audited, as reading a package list is not.
 
