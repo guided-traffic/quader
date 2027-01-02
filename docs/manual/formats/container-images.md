@@ -53,10 +53,10 @@ Signing tools push signatures, attestations and SBOMs as referrers or cosign's `
 | Class | What a client meets |
 |---|---|
 | Local | What you push |
-| Remote | The images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
+| Remote | Images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
 | Virtual | A tag from the first local member with it, then from the remotes in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. Pushes go to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`). A claim on `nginx` covers Docker Hub's `library/nginx` |
 
-A remote lists a tag once pulled (no `HEAD`). A multi-platform image's size counts fetched platforms, marked **≥**; its page lists up to 100. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay its image's tag shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place. A tag of 7–64 hex digits, alone or after `sha-`, stands under **Commit tags**, also on the image's page; an image only it names reads **Commit tag** with its date, also as **Latest**.
+A remote lists a tag once pulled; a `HEAD` is no pull. A multi-platform image's size counts fetched platforms, marked **≥**; its page lists up to 100. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay its image's tag shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Tags load in place. A tag of 7–64 hex digits, alone or after `sha-`, stands under **Commit tags**, also on the image's page; an image only it names reads **Commit tag** with its date, also as **Latest**.
 
 ## Kubernetes
 

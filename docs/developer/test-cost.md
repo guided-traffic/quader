@@ -16752,7 +16752,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Integration, `oci` | `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`, `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms` | below 1 s | two indexes of three and of six children, rows of bytes | its own area |
+| Integration, `oci` | `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`, `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms`, `TestR_OCI_031_ATagThatMovesWhileItIsReadIsChargedWhole` | about 1.5 s | indexes of one to seven children, rows of bytes, one annotation of 58 KiB (its size is what is tested) | its own area |
 | Unit, `internal/formats/oci` | `TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany` | milliseconds | 105 rows of the store's twin | none measurable |
 | Unit, `internal/app` | `TestR_ARCH_005_ARenderIsAStepOfTheBuildersRun`, `TestR_ARCH_005_AnAddressIsAStepOfTheBadgesRun` | milliseconds | none | none measurable |
 | Web unit | one case of `package-version.spec.ts` and one of `signature-gate.spec.ts` | below 0.2 s | fixtures of the fake API | none measurable |

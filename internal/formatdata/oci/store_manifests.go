@@ -393,20 +393,25 @@ func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths
 	return out, err
 }
 
+// childCost is what one listed child of an index holds: its row, what the format makes of it and its part of the answer.
+const childCost = 1 << 10
+
 // TagViews reads the tags with the given version ids with the facts of their manifests and, for an index, its children, at most
-// maxChildren of each tag and counted over all, in two statements however many packages the ids belong to.
+// maxChildren of each tag and counted over all, in two statements however many packages the ids belong to, and one where no tag is an
+// index. The children are charged to the request's memory by their count before they are read, outside a transaction.
 func (s *Store) TagViews(ctx context.Context, versionIDs []int64, maxChildren int) ([]rows.TagView, error) {
 	if len(versionIDs) == 0 {
 		return nil, nil
 	}
 	var out []rows.TagView
+	at := map[int64]int{}
+	var counted int64
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		out = out[:0]
+		out, counted = out[:0], 0
 		rs, err := qs.OCITagViews(ctx, versionIDs)
 		if err != nil {
 			return err
 		}
-		at := make(map[int64]int, len(rs))
 		for _, r := range rs {
 			v := rows.TagView{
 				VersionID: r.VersionID, Tag: r.Tag, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType,
@@ -419,10 +424,21 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64, maxChildren in
 			}
 			copy(v.Digest[:], r.Digest)
 			at[v.VersionID] = len(out)
+			counted += min(v.Sizes.Children, int64(maxChildren))
 			out = append(out, v)
 		}
-		if len(out) == 0 {
-			return nil
+		return nil
+	})
+	if err != nil || counted == 0 {
+		return out, err
+	}
+	if err := workmem.Hold(ctx, childCost*counted); err != nil {
+		return nil, err
+	}
+	read := int64(0)
+	err = s.read(ctx, nil, func(qs *q.Queries) error {
+		for i := range out {
+			out[i].Children = nil
 		}
 		children, err := qs.OCIChildPlatforms(ctx, q.OCIChildPlatformsParams{VersionIds: versionIDs, MaxChildren: rowLimit(maxChildren)})
 		if err != nil {
@@ -437,9 +453,16 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64, maxChildren in
 			copy(child.Digest[:], c.Digest)
 			out[i].Children = append(out[i].Children, child)
 		}
+		read = int64(len(children))
 		return nil
 	})
-	return out, err
+	if err == nil {
+		err = workmem.Hold(ctx, childCost*(read-counted)) // a tag moved to a larger index between the two reads
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // NamedLatest names, for each of the tags with the given version ids whose manifest is BuildKit's cache or that is a commit tag, the tags
@@ -524,14 +547,15 @@ func rowLimit(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) } //nol
 const factsCost = 3
 
 // TagFacts reads, for the tags with the given version ids, the facts of the manifests they point at and, of an index, of the first child
-// in platform order that stands for the image (R-OCI-039, R-OCI-040); full adds the blobs and the configurations, reads at most
-// maxChildren of the children the repository holds, and charges what it reads to the request's memory first, outside a transaction.
+// in platform order that stands for the image (R-OCI-039, R-OCI-040), of their annotations the description alone; full adds the other
+// annotations, the blobs and the configurations, reads what the repository holds of the first maxChildren children, which are the ones
+// TagViews lists, and charges what it reads to the request's memory first, outside a transaction.
 func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool, maxChildren int) ([]rows.TagFacts, error) {
 	if len(versionIDs) == 0 {
 		return nil, nil
 	}
+	var size int64
 	if full {
-		var size int64
 		if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
 			size, err = qs.OCITagFactsBytes(ctx, q.OCITagFactsBytesParams{VersionIds: versionIDs, MaxChildren: rowLimit(maxChildren)})
 			return err
@@ -575,5 +599,22 @@ func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool, max
 		}
 		return nil
 	})
-	return out, err
+	if err == nil && full {
+		err = workmem.Hold(ctx, factsCost*(factsBytes(out)-size)) // a tag moved to a larger manifest between the two reads
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// factsBytes are the bytes of the JSON values read of the tags' manifests.
+func factsBytes(tags []rows.TagFacts) int64 {
+	var n int
+	for _, t := range tags {
+		for _, m := range append(t.Children[:len(t.Children):len(t.Children)], t.Image) {
+			n += len(m.Annotations) + len(m.Blobs) + len(m.ConfigFacts) + len(m.ChartFiles)
+		}
+	}
+	return int64(n)
 }

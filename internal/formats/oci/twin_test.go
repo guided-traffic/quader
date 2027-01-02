@@ -674,8 +674,8 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 // Resolved counts nothing.
 func (proceedResolver) Resolved(*formats.Request, formats.ResolutionSource) {}
 
-// TagFacts is the twin of the statement OCITagFacts: the tag's manifest row and the rows of the children it holds, in platform order and as
-// many as the statement reads.
+// TagFacts is the twin of the statement OCITagFacts: the tag's manifest row and the rows of the children it holds, in platform order and
+// those the statement reads; its annotations are whole in a summary too.
 func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool, maxChildren int) ([]rows.TagFacts, error) {
 	t.note("TagFacts")
 	views, err := t.tagViews(ctx, versionIDs)
@@ -710,8 +710,8 @@ func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool, maxC
 			}
 		}
 		tf := rows.TagFacts{VersionID: tv.VersionID, Image: of("", t.manifests[mkey{repo, name, tv.Digest}])}
-		for _, c := range tv.Children {
-			if !full && (len(tf.Children) == 1 || c.Platform == rows.AttestationPlatform) || len(tf.Children) == maxChildren {
+		for i, c := range tv.Children {
+			if !full && (len(tf.Children) == 1 || c.Platform == rows.AttestationPlatform) || full && i >= maxChildren {
 				continue
 			}
 			if m, ok := t.manifests[mkey{repo, name, c.Digest}]; ok {

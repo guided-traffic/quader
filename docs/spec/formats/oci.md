@@ -1402,9 +1402,10 @@ Acceptance criteria:
   image of commit tags alone its newest commit tag (Q-OCI-357; `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`, area
   `postgres`, about 0.6 s, rows of bytes). The filters `deprecated` and `signed` and the sort `grade` of the package list read the same
   latest: an image whose newest tag is a build cache is found by `signed` when its `main` is signed (the same test).
-- A list reads of each tag its manifest and its first platform; the page of an index reads the bounded number of platforms, says how many
-  there are, and counts and sums over all of them (Q-OCI-86080; `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`,
-  `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms`, area `oci`; `TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany`, unit).
+- A list reads of each tag's manifest and of its first platform the media types and the description, its first 4,096 characters; the page
+  of an index reads the bounded number of platforms, says how many there are, and counts and sums over all of them (Q-OCI-86080;
+  `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`, `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms`,
+  `TestR_OCI_031_ATagThatMovesWhileItIsReadIsChargedWhole`, area `oci`; `TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany`, unit).
 
 ### R-OCI-032 · OCI on n replicas, without Valkey and during a drain
 Priority: **P1** · Covers: quader-only
@@ -7720,7 +7721,8 @@ every other caller has it recorded.
 Status: **Decided by the development agent** on 2027-01-02 (SRF-OCITAGCHILDREN-1) — selected from the options below; it stands until the
 owner objects. **Built.** R-OCI-031, R-OCI-058. Q-OCI-221 stands: a size is the sum over the platforms held.
 
-Context: an index names up to 1,000 manifests. A list shows of them what one platform says of the image, and a page shows each.
+Context: an index a client pushes names up to 10,000 manifests (R-OCI-020), one a mirror plans up to 1,000. A list shows of them what one
+platform says of the image, and a page shows each.
 
 | Option | For | Against |
 |---|---|---|
@@ -7731,8 +7733,10 @@ Context: an index names up to 1,000 manifests. A list shows of them what one pla
 **Choice:** (a).
 
 - The size, the number of platforms and the number held are summed by the statement over all children, never over the listed ones.
-- What the version page reads of the manifests (blobs, configurations, chart files) is asked for in bytes first and charged to the
-  request's memory until its answer is written; a request the replica has no room for gets the answer of
+- The facts are those of the platforms the page lists, as far as the repository holds them.
+- What the version page reads of the manifests (annotations, blobs, configurations, chart files) is asked for in bytes first and charged to
+  the request's memory until its answer is written, and every listed child by its count; what a tag holds that moved in between is charged
+  after the read. A request the replica has no room for gets the answer of
   [architecture.md](../architecture.md) R-ARCH-005, step 4. A job that renders pages charges each page to a step of its run and gives it
   back with the page (`chainRenderer.Get`, `liveBadge`).
 - An earlier image of a tag (R-OCI-058) names at most 100 platforms, with the number of the others.

@@ -1055,7 +1055,11 @@ WITH tags AS (
    WHERE e.id = ANY(SELECT -x FROM unnest($1::bigint[]) AS x)
 ), facts AS (
   SELECT t.id AS version_id, p.repo_id, false AS child, ''::text AS platform, m.digest, m.media_type, COALESCE(m.artifact_type, '') AS artifact_type,
-         COALESCE(m.blobs->'config'->>'mediaType', '') AS config_media_type, m.image, m.annotations, m.config_digest,
+         COALESCE(m.blobs->'config'->>'mediaType', '') AS config_media_type, m.image,
+         CASE WHEN $2::boolean THEN m.annotations
+              ELSE jsonb_strip_nulls(jsonb_build_object('org.opencontainers.image.description',
+                     left(btrim(m.annotations->>'org.opencontainers.image.description', E' \t\r\n'), 4096))) END AS annotations,
+         m.config_digest,
          CASE WHEN $2::boolean THEN m.blobs END AS blobs,
          CASE WHEN $2::boolean THEN m.config_facts END AS config_facts,
          CASE WHEN $2::boolean THEN m.chart_files END AS chart_files,
@@ -1069,7 +1073,11 @@ WITH tags AS (
     JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
   UNION ALL
   SELECT t.id, p.repo_id, true, COALESCE(r.platform, ''), c.digest, c.media_type, COALESCE(c.artifact_type, ''),
-         COALESCE(c.blobs->'config'->>'mediaType', ''), c.image, c.annotations, c.config_digest,
+         COALESCE(c.blobs->'config'->>'mediaType', ''), c.image,
+         CASE WHEN $2::boolean THEN c.annotations
+              ELSE jsonb_strip_nulls(jsonb_build_object('org.opencontainers.image.description',
+                     left(btrim(c.annotations->>'org.opencontainers.image.description', E' \t\r\n'), 4096))) END,
+         c.config_digest,
          CASE WHEN $2::boolean THEN c.blobs END,
          CASE WHEN $2::boolean THEN c.config_facts END,
          CASE WHEN $2::boolean THEN c.chart_files END,
@@ -1082,17 +1090,20 @@ WITH tags AS (
     JOIN packages p ON p.id = t.package_id
     CROSS JOIN LATERAL (
       SELECT e.platform, e.target
-        FROM oci_references e
-        JOIN oci_manifests h ON h.repo_id = e.repo_id AND h.name = e.name AND h.digest = e.target
-       WHERE e.repo_id = p.repo_id AND e.name = p.name AND e.manifest = t.manifest_sha256 AND e.kind = 'manifest'
-         AND ($2::boolean OR e.platform IS DISTINCT FROM 'unknown/unknown')
+        FROM (SELECT n.platform, n.target
+                FROM oci_references n
+               WHERE n.repo_id = p.repo_id AND n.name = p.name AND n.manifest = t.manifest_sha256 AND n.kind = 'manifest'
+                 AND ($2::boolean OR n.platform IS DISTINCT FROM 'unknown/unknown')
+               ORDER BY n.platform IS NOT DISTINCT FROM 'unknown/unknown', n.platform NULLS LAST, n.target
+               LIMIT CASE WHEN $2::boolean THEN $3::int END) e
+        JOIN oci_manifests h ON h.repo_id = p.repo_id AND h.name = p.name AND h.digest = e.target
        ORDER BY e.platform IS NOT DISTINCT FROM 'unknown/unknown', e.platform NULLS LAST, e.target
        LIMIT CASE WHEN $2::boolean THEN $3::int ELSE 1 END
     ) r
     JOIN oci_manifests c ON c.repo_id = p.repo_id AND c.name = p.name AND c.digest = r.target
 )
 SELECT version_id::bigint AS version_id, repo_id::bigint AS repo_id, child::boolean AS child, platform::text AS platform, digest,
-       media_type::text AS media_type, artifact_type::text AS artifact_type, config_media_type::text AS config_media_type, image, annotations,
+       media_type::text AS media_type, artifact_type::text AS artifact_type, config_media_type::text AS config_media_type, image, annotations::jsonb AS annotations,
        config_digest, blobs::jsonb AS blobs,
        config_facts::jsonb AS config_facts, chart_files::jsonb AS chart_files, config_stored::boolean AS config_stored,
        chart_deprecated::boolean AS chart_deprecated
@@ -1126,12 +1137,13 @@ type OCITagFactsRow struct {
 }
 
 // The facts of the manifests the tags with the given version ids point at, for the package screens (R-OCI-039, R-OCI-040): the tag's own
-// manifest (child false) and, for an index, the children the repository holds, in the order of OCIChildPlatforms: without with_facts
-// the first that is no attestation, whose facts stand for the image, with it at most max_children (Q-OCI-86080). The media types (the config's among them,
-// which names a model, R-OCI-047, unless the row says it is an image) and the annotations are read always (the kind and the description of a package list, R-OCI-041), and the
-// flag `deprecated` of a Helm chart's Chart.yaml, one bit
-// of the configuration that marks the version in every list (R-API-085); the blobs and the configuration only with with_facts, which the
-// version page asks for: a configuration can hold what only a caller who may read its blob may see.
+// manifest (child false) and, for an index, children the repository holds, in the order of OCIChildPlatforms: without with_facts the
+// first that is no attestation, whose facts stand for the image, with it those among the first max_children, which are the ones
+// OCIChildPlatforms lists (Q-OCI-86080). The media types (the config's among them, which names a model, R-OCI-047, unless the row says it
+// is an image) and the description are read always (the kind and the description of a package list, R-OCI-041), and the flag `deprecated`
+// of a Helm chart's Chart.yaml, one bit of the configuration that marks the version in every list (R-API-085). Without with_facts the
+// description is its first 4,096 characters and the one annotation of the answer; the other annotations, the blobs and the configuration
+// are read with with_facts, which the version page asks for: a configuration can hold what only a caller who may read its blob may see.
 func (q *Queries) OCITagFacts(ctx context.Context, arg OCITagFactsParams) ([]OCITagFactsRow, error) {
 	rows, err := q.db.Query(ctx, oCITagFacts, arg.VersionIds, arg.WithFacts, arg.MaxChildren)
 	if err != nil {
@@ -1186,12 +1198,12 @@ SELECT COALESCE(sum(octet_length(concat(m.annotations::text, m.blobs::text, m.co
   JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
   CROSS JOIN LATERAL (
     SELECT COALESCE(sum(octet_length(concat(c.annotations::text, c.blobs::text, c.config_facts::text, c.chart_files::text))), 0)::bigint AS bytes
-      FROM (SELECT h.annotations, h.blobs, h.config_facts, h.chart_files
+      FROM (SELECT e.target
               FROM oci_references e
-              JOIN oci_manifests h ON h.repo_id = e.repo_id AND h.name = e.name AND h.digest = e.target
              WHERE e.repo_id = m.repo_id AND e.name = m.name AND e.manifest = m.digest AND e.kind = 'manifest'
              ORDER BY e.platform IS NOT DISTINCT FROM 'unknown/unknown', e.platform NULLS LAST, e.target
-             LIMIT $1::int) c
+             LIMIT $1::int) r
+      JOIN oci_manifests c ON c.repo_id = m.repo_id AND c.name = m.name AND c.digest = r.target
   ) k
 `
 

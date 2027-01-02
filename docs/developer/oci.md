@@ -1005,9 +1005,11 @@ later (`describeChart`, `OCIPutChartFiles`; `readsChart` decides), `OCIPutManife
 layer, and `CopyManifests` carries it and queues the job for a copy its source had not read (`OCIUnreadAmong`). The view never opens the
 layer; a row not read shows neither, until the task `describe` reads it (Q-OCI-349).
 
-The view reads the facts with `TagFacts`: for a list's summary the annotations of the tag's manifest and of its first platform, and with
-`full` the blobs and the configurations for the version's page (`formats.ViewFacts`), of at most `maxPlatforms` children (Q-OCI-86080). The
-full read asks `OCITagFactsBytes` first and charges the request's memory with it (`workmem.Hold`). The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,
+The view reads the facts with `TagFacts`: for a list's summary the description of the tag's manifest and of its first platform (4,096 characters, cut in the statement), and with
+`full` every annotation, the blobs and the configurations for the version's page (`formats.ViewFacts`), of what the repository holds of the
+first `maxPlatforms` children, the ones `TagViews` lists (Q-OCI-86080). The full read asks `OCITagFactsBytes` first and charges the
+request's memory with it (`workmem.Hold`); `TagViews` charges `childCost` for each child it is about to list, from the counts of
+`OCITagViews`. Both hold the difference where the read brought more. The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,
 `ContentPaths`): `Service.Version` drops them unless `authz.PathReader.MayReadPath` allows the read of every config blob's path. The
 security view is [oci-image-facts.md](../security/oci-image-facts.md).
 
