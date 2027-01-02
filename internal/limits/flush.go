@@ -253,12 +253,12 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 	}
 	markers := e.addMarkers(ctx, &b, now)
 	res, local, err := e.run(ctx, &b)
-	if err != nil || local {
+	reached := err == nil && !local
+	if !reached {
 		e.keepUnsent(drops)
-	} else {
-		e.sentUnsent(unsent)
 	}
-	e.settleMarkers(ctx, markers, res, err != nil || local)
+	e.settleUnsent(unsent, reached)
+	e.settleMarkers(ctx, markers, res, !reached)
 	if err != nil {
 		e.o.Log.Warn("the charges of the download limits were not counted", "error", err)
 		return

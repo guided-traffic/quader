@@ -1266,7 +1266,8 @@ Priority: **MVP** · Covers: BEYOND-030
 - **A lease is given up in both places it may be held** ([Q-LIM-95](#q-lim-95--a-lease-is-given-up-in-both-places-it-may-be-held-and-a-drop-valkey-did-not-take-is-sent-again-until-the-leases-end)):
   on the replica's share at once, and in Valkey by the drop of the flush or of a refusal. A drop that did not reach Valkey (the batch
   ran on the share) is sent again with every flush until one reaches Valkey or the lease has ended there, its last renewal plus
-  `limits.parallel.lease`. A renewal goes to both places as well. No request waits for it.
+  `limits.parallel.lease`. A waiting download that asks again takes its unsent drop back; while a flush is sending the drop, it asks
+  under a new name, so no drop ends a lease taken after it. A renewal goes to both places as well. No request waits for it.
 - **A crashed replica** leaves its leases, which expire at their score: the subject has up to 60 s fewer slots.
 - In `audit` a lease above the limit is kept, recorded as `would_limit`, and the download goes on at once.
 
@@ -3628,12 +3629,12 @@ replica cannot tell whether a timed-out take reached Valkey. Dropping in both pl
 agent would revisit this if the late take that outruns its own drop shows in a run (a token refused in `cluster` mode within a minute
 of a slow Valkey, `quader_limits_decisions_total{figure="parallelTransfers",outcome="limited"}`).
 
-**Applied in the spec:** R-LIM-018, R-LIM-019, R-LIM-024. Code: `dropOp`, `dropLease`, `keepUnsent` in
-[engine.go](../../internal/limits/engine.go), `flushCounters` in [flush.go](../../internal/limits/flush.go). Tests: five cases of
+**Applied in the spec:** R-LIM-018, R-LIM-019, R-LIM-024. Code: `dropOp`, `dropLease`, `keepUnsent`, `forgetUnsent` in
+[engine.go](../../internal/limits/engine.go), `flushCounters` in [flush.go](../../internal/limits/flush.go). Tests: seven cases of
 `TestR_LIM_024_ParallelTransfers` in [engine_test.go](../../internal/limits/engine_test.go) on a store that is down or answers after
 running the batch: a lease taken on the share and ended by a flush that reached Valkey, one taken in Valkey and ended by a flush on the
-share, a take Valkey ran after the timeout, a lease given up at once as a waiting download does, and an unsent drop forgotten at the
-lease's end.
+share, a take Valkey ran after the timeout, a lease given up at once as a waiting download does, a download that asks again before its
+unsent drop was sent and while a flush sends it, and an unsent drop forgotten at the lease's end.
 
 ### Q-LIM-96 · A certificate subject takes the kind default of the technical tokens, and the overview lists its kind
 

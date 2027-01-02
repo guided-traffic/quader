@@ -16243,3 +16243,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render | `trash-huggingface` (three pictures), `admin-audit-commit` (two), English and German | about 12 s in each language | two models of four commits with files, under 2 KB | none: the render job alone |
 
 With 25 formats the same: one format's versions are commits.
+
+## 1103. What the places of parallel transfers add (SRF-PLACEBACK-1, 2027-01-02)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/limits` | two cases of `TestR_LIM_024_ParallelTransfers`: a waiting download asks again before its unsent drop was sent, and while a flush sends it | under 0.01 s | none | none measurable |
+
+With 25 formats the same: no format is in it.

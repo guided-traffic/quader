@@ -144,9 +144,9 @@ type Engine struct {
 	// wouldRefused remembers the window in which a would-limit of refusedPerHour was recorded per budget key.
 	wouldRefused map[string]int64
 	pacers       map[string]*pacer
-	// unsent are the lease drops that did not reach Valkey, with the end of each lease there: every flush sends them again
-	// until one reaches Valkey or the lease has ended on its own (R-LIM-024).
-	unsent map[unsentDrop]time.Time
+	// unsent are the lease drops that did not reach Valkey: every flush sends them again until one reaches Valkey, the lease has
+	// ended on its own, or its download took it again (R-LIM-024).
+	unsent map[unsentDrop]unsentState
 
 	stop chan struct{}
 	done chan struct{}
@@ -165,6 +165,12 @@ type dueBlock struct {
 // unsentDrop names a lease in Valkey whose drop is still to be sent.
 type unsentDrop struct {
 	bucket, member string
+}
+
+// unsentState is the end of an unsent drop's lease in Valkey, and whether a flush is sending the drop now.
+type unsentState struct {
+	end     time.Time
+	sending bool
 }
 
 // NewEngine creates the engine.
@@ -194,7 +200,7 @@ func NewEngine(o Options) *Engine {
 	local.Now = o.Now
 	return &Engine{
 		o: o, local: local, m: o.Metrics, active: map[*Charge]struct{}{}, due: map[string]*dueBlock{},
-		wouldRefused: map[string]int64{}, pacers: map[string]*pacer{}, unsent: map[unsentDrop]time.Time{},
+		wouldRefused: map[string]int64{}, pacers: map[string]*pacer{}, unsent: map[unsentDrop]unsentState{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
@@ -667,16 +673,27 @@ func leases(res []kv.LimitResult, op int) int64 {
 
 // addLease adds the request's lease to a batch.
 func (e *Engine) addLease(b *kv.LimitBatch, c *Charge, now time.Time) int {
-	c.mu.Lock()
-	if c.lease == nil {
-		c.lease = &lease{key: c.Key, member: e.memberOf(c), taken: now, renewed: now}
+	l := e.leaseOf(c, now)
+	if !e.forgetUnsent(l) {
+		c.mu.Lock()
+		c.id, c.lease = e.nextID(), nil // the drop on its way ends the old name's lease, never this one
+		c.mu.Unlock()
+		l = e.leaseOf(c, now)
 	}
-	l := *c.lease
-	c.mu.Unlock()
 	return b.Add(kv.LimitOp{
 		Kind: kv.OpLeaseTake, Bucket: kv.LimitBucket(l.key), Member: l.member,
 		Until: now.Add(e.o.LeaseTTL), Now: now, TTL: 2 * e.o.LeaseTTL,
 	})
+}
+
+// leaseOf is the lease the request holds, or a new one.
+func (e *Engine) leaseOf(c *Charge, now time.Time) lease {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lease == nil {
+		c.lease = &lease{key: c.Key, member: e.memberOf(c), taken: now, renewed: now}
+	}
+	return *c.lease
 }
 
 // parallel decides a transfer whose lease was taken with count leases in the key's set, 0 for a key without the figure
@@ -828,32 +845,53 @@ func (e *Engine) keepUnsent(ls []lease) {
 		if len(e.unsent) >= kv.MaxFallbackBuckets {
 			return
 		}
-		e.unsent[unsentDrop{bucket: kv.LimitBucket(l.key), member: l.member}] = l.renewed.Add(e.o.LeaseTTL)
+		e.unsent[unsentDrop{bucket: kv.LimitBucket(l.key), member: l.member}] = unsentState{end: l.renewed.Add(e.o.LeaseTTL)}
 	}
 }
 
-// takeUnsent returns the drops still to be sent and forgets those whose lease has ended in Valkey.
+// forgetUnsent takes back the unsent drop of a lease that is taken again under its name: sent later, it would end the lease of a
+// download that runs. It is false while a flush is sending the drop; the lease then needs another name.
+func (e *Engine) forgetUnsent(l lease) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	d := unsentDrop{bucket: kv.LimitBucket(l.key), member: l.member}
+	if e.unsent[d].sending {
+		return false
+	}
+	delete(e.unsent, d)
+	return true
+}
+
+// takeUnsent returns the drops still to be sent, marked as on their way until settleUnsent, and forgets those whose lease has ended
+// in Valkey.
 func (e *Engine) takeUnsent(now time.Time) []unsentDrop {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	out := make([]unsentDrop, 0, len(e.unsent))
-	for d, end := range e.unsent {
-		if !now.Before(end) {
+	for d, st := range e.unsent {
+		if !now.Before(st.end) {
 			delete(e.unsent, d)
 			continue
 		}
+		st.sending = true
+		e.unsent[d] = st
 		out = append(out, d)
 	}
 	return out
 }
 
-// sentUnsent forgets drops that reached Valkey.
-func (e *Engine) sentUnsent(ds []unsentDrop) {
+// settleUnsent forgets the drops a flush sent once they reached Valkey, and keeps the others for the next flush.
+func (e *Engine) settleUnsent(ds []unsentDrop, reached bool) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	for _, d := range ds {
-		delete(e.unsent, d)
+		if reached {
+			delete(e.unsent, d)
+		} else if st, ok := e.unsent[d]; ok {
+			st.sending = false
+			e.unsent[d] = st
+		}
 	}
-	e.mu.Unlock()
 }
 
 // MayFetch is step 9a of R-REPO-025 (R-LIM-022): the request would contact the upstream of the remote repository repoID; the

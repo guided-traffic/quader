@@ -26,9 +26,14 @@ type countingStore struct {
 	trips atomic.Int64
 	down  atomic.Bool
 	late  atomic.Bool
+	// before, when set, is called before a batch runs.
+	before func()
 }
 
 func (s *countingStore) Run(ctx context.Context, b *kv.LimitBatch) ([]kv.LimitResult, error) {
+	if s.before != nil {
+		s.before()
+	}
 	if s.down.Load() {
 		return nil, kv.ErrUnavailable
 	}
@@ -547,6 +552,63 @@ func TestR_LIM_024_ParallelTransfers(t *testing.T) {
 		r.e.dropLease(ctx, c)
 		r.store.down.Store(true)
 		admitN(t, r, 2)
+	})
+	one := f
+	one[ParallelTransfers] = 1
+	// another is a second replica on the rig's counters, and asks sends the take of a waiting download's question.
+	another := func(r *rig) *Engine {
+		return NewEngine(Options{Store: r.store, Index: func() *Index { return r.x }, Replica: "r2", Now: r.clk.now, LeaseTTL: time.Minute})
+	}
+	asks := func(t *testing.T, e *Engine, c *Charge) int64 {
+		t.Helper()
+		var b kv.LimitBatch
+		op := e.addLease(&b, c, e.now())
+		res, _, err := e.run(ctx, &b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res[op].Count
+	}
+	t.Run("R-LIM-024 a drop that did not reach Valkey does not end the lease its download took since", func(t *testing.T) {
+		r := newRig(t, ModeEnforce, one)
+		b := another(r)
+		first := b.Begin(anonCaller("198.51.100.9"), qname.Repo{})
+		if err := b.Admit(ctx, first); err != nil {
+			t.Fatal(err)
+		}
+		c := r.e.Begin(anonCaller("198.51.100.9"), qname.Repo{})
+		if n := asks(t, r.e, c); n != 2 {
+			t.Fatalf("the first question counted %d, want 2", n)
+		}
+		r.store.down.Store(true)
+		r.e.dropLease(ctx, c)
+		r.store.down.Store(false)
+		b.Finish(first)
+		b.Flush(ctx)
+		if n := asks(t, r.e, c); n != 1 {
+			t.Fatalf("the second question counted %d, want 1: the download's own lease counts once", n)
+		}
+		r.e.Flush(ctx)
+		if err := b.Admit(ctx, b.Begin(anonCaller("198.51.100.9"), qname.Repo{})); codeOf(err) != CodeTooManyParallelTransfers {
+			t.Fatalf("a second download beside the running one at the figure 1: %v, want %s", err, CodeTooManyParallelTransfers)
+		}
+	})
+	t.Run("R-LIM-024 nor does a drop a flush is sending while its download asks again", func(t *testing.T) {
+		r := newRig(t, ModeEnforce, one)
+		b := another(r)
+		c := r.e.Begin(anonCaller("198.51.100.9"), qname.Repo{})
+		asks(t, r.e, c)
+		r.store.down.Store(true)
+		r.e.dropLease(ctx, c)
+		r.store.down.Store(false)
+		r.store.before = func() { // the flush has read what it sends, and its batch arrives after the question
+			r.store.before = nil
+			asks(t, r.e, c)
+		}
+		r.e.Flush(ctx)
+		if err := b.Admit(ctx, b.Begin(anonCaller("198.51.100.9"), qname.Repo{})); codeOf(err) != CodeTooManyParallelTransfers {
+			t.Fatalf("a second download beside the running one at the figure 1: %v, want %s", err, CodeTooManyParallelTransfers)
+		}
 	})
 	t.Run("R-LIM-024 a drop that never reaches Valkey is not kept beyond the lease's end", func(t *testing.T) {
 		r := newRig(t, ModeEnforce, f)
