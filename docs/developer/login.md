@@ -64,7 +64,7 @@ What to have in mind first:
 | Start | `state`, `nonce`, verifier from `crypto/rand`; the binding cookie reused when present; the flow sealed into its own cookie, nothing written; 302 | `login.Handler.HandleStart`, `Service.StartFlow` |
 | Callback step 1 | the flow cookie the `state` names, opened and its expiry checked; the edge removes it once the login ends either way | `flowSealer.open`, `login.HandleCallback` |
 | Steps 2 to 5 | provider of the flow, binding hash, `iss`, the IdP's `error` | `checkResponse` |
-| Steps 6 to 8 | code exchange, ID token, userinfo; each call 10 s through the outbound client | `exchange`, `validateIDToken`, `userinfo` |
+| Steps 6 to 8 | code exchange, ID token, userinfo; each call 10 s through the outbound client; a failed call leaves an `idpAnswer` (endpoint, status, error code or failure) for the event | `exchange`, `validateIDToken`, `userinfo`, [answer.go](../../internal/auth/oidc/answer.go) |
 | Step 10 | mapping and gates, then `Provisioner.SignIn` (its transaction), then `Store.Create` (another, Q-AUTH-32) | `callback`; the edge sets the cookies and redirects, a `*LoginFailure` becomes the error page |
 | Validation | cache while the poll is fresh, otherwise a shared query; deadlines from the row; touch every 60 s | `Store.Validate` |
 | Logout | CSRF checks, the end and its change in one transaction, cookies cleared, `redirectTo` | `login.Handler.HandleLogout`, `Store.Logout`, `Service.Logout` |

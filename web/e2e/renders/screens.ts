@@ -267,7 +267,7 @@ import {
   valkeyDegraded,
   valkeyModes,
 } from './server-texts';
-import { badgeWithoutBastionPages, crateFromRemote, deletedBastionToken, dockerHubStartCeilings, malwareDiskFull, rpmFromRemote } from './state-answers';
+import { badgeWithoutBastionPages, crateFromRemote, deletedBastionToken, dockerHubStartCeilings, malwareDiskFull, rpmFromRemote, signInRefused } from './state-answers';
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelRunningWalk, downloadsPanelUnnamedWalk, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
@@ -9564,6 +9564,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-audit-data-keys', path: '/ui/admin/audit', kinds: admins, walk: auditDataKeys, tables: 'quader-audit-log quader-data-table' },
   // The refused token of a Bastion that was deleted (bastion.md Q-BAS-15533), answered in the browser and opened.
   { id: 'admin-audit-deleted-bastion', path: '/ui/admin/audit', kinds: admins, walk: deletedBastionToken, only: narrowAndWide, tables: 'quader-audit-log quader-data-table' },
+  // A sign-in the identity provider refused (R-AUTH-006), answered in the browser and opened: what the provider answered as facts.
+  { id: 'admin-audit-sign-in-refused', path: '/ui/admin/audit', kinds: ['admin'], walk: signInRefused, only: narrowAndWide, de: true, tables: 'quader-audit-log quader-data-table' },
   // An act of several items as one row (R-OPS-055, R-OPS-056), answered in the browser: a push of an image of 24 tiny layers closed and
   // opened in place beside its writes, a NuGet push, a delete of a version and of a package, files uploaded into a folder, a pull of an
   // image of 32 items opened, a pull by digest, an npm install of three packages, a pull still going on, a refusal, a file a remote's

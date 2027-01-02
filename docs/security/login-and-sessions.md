@@ -311,7 +311,9 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   to it.
 - Every login decision is recorded: `auth.login.succeeded` and `auth.login.failed`, `auth.breakglass.login` and
   `auth.breakglass.locked`, `auth.logout` and `auth.session.ended` go to the audit recorder of the replica
-  ([events_login.go](../../internal/audit/events_login.go)). No event of the local administrator is recorded as a success: a
+  ([events_login.go](../../internal/audit/events_login.go)). A failed sign-in records of a provider's answer its status and its error
+  code alone, by form and length (`errorCode` in [answer.go](../../internal/auth/oidc/answer.go)), and the error page names neither.
+  No event of the local administrator is recorded as a success: a
   sign-in with it, a lock and an unlock have the outcome `warning`, which the audit log marks and its outcome filter finds, and a
   refused sign-in `failure` ([R-AUTH-041](../spec/identity-and-authentication.md#r-auth-041--authentication-audit-events)); the `quader admin` commands write their events (actor `admin-cli`,
   pod and OS user) through an audit writer of their own, in the transaction of the change.

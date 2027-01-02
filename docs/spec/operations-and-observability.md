@@ -2762,7 +2762,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | Event | Mode | Hook | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
 | `auth.login.succeeded` | A | — | Browser OIDC login or local administrator login succeeded (INV-7) | `method` (`oidc`, `breakglass`), `issuer`, `session_id` |
-| `auth.login.failed` | A | — | Login failed | `reason` (`oidc_error`, `state_mismatch`, `user_disabled`, `breakglass_disabled`, `bad_credentials`) |
+| `auth.login.failed` | A | — | Browser OIDC login failed; the reason is the event's ([R-AUTH-006](identity-and-authentication.md#r-auth-006--callback-handling-and-id-token-validation)) | `method`, `provider`, `issuer`, `purpose`, `idp_error`, `idp_endpoint`, `idp_status`, `idp_error_code`, `idp_failure` |
 | `auth.logout` | A | — | Session ended by the user | `session_id` |
 | `ci.exchange.succeeded`, `.denied`, `.replayed`, `.repeated` | T, A, A, A | — | A CI token exchange (INV-10): issued, refused, a used single-use `jti`, a `jti` exchanged more often than `ci.replay.warn_after_exchanges`; the full table is [ci-federation.md](ci-federation.md) R-CI-020 (it replaces the earlier `auth.ci_exchange_denied`) | `issuer`, `reason`, `token_id`, `mappings`, the claim snapshot after verification |
 | `token.rejected` | A | — | A well-formed Quader token (valid checksum) was unknown, revoked or expired | `token_id` if known, `token_type`, `reason`, `count`, `repeat_of` (summaries only) |

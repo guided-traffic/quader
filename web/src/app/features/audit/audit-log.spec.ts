@@ -91,6 +91,31 @@ describe('Audit log', () => {
     expect(actor.firstElementChild).not.toBe(kind);
   });
 
+  it('R-UI-037 R-AUTH-006 a failed sign-in says what the identity provider answered, and what helps where its client is refused', async () => {
+    const shown = async (details: Record<string, unknown>) => {
+      const event = sampleEvent({ id: 'login', action: 'auth.login.failed', category: 'auth', outcome: 'failure', reason: 'token_exchange_failed', details });
+      const { root } = await open({ event: event.id }, (audit) => (audit.eventList = [event]));
+      const words = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const facts = [...root.querySelectorAll('section.detail dl.facts dt')].map((dt) => [words(dt), words(dt.nextElementSibling!)]);
+      return facts.filter(([name]) => name!.startsWith('Provider') || name === 'Cause');
+    };
+    expect(await shown({ provider: 'corp', idp_endpoint: 'token', idp_status: 401, idp_error_code: 'invalid_client' })).toEqual([
+      ["Provider's endpoint", 'Token endpoint'],
+      ["Provider's answer", '401 Unauthorized'],
+      ["Provider's error code", "invalid_client The client ID or the client secret in Quader does not match the provider's."],
+    ]);
+    expect(await shown({ idp_endpoint: 'userinfo', idp_failure: 'certificate_unknown_authority' })).toEqual([
+      ["Provider's endpoint", 'Userinfo endpoint'],
+      ["Provider's answer", 'No answer'],
+      ['Cause', "The server's certificate is issued by a CA Quader does not trust."],
+    ]);
+    expect(await shown({ idp_endpoint: 'token', idp_failure: 'client_secret_unreadable' })).toEqual([
+      ["Provider's endpoint", 'Token endpoint'],
+      ['Cause', 'Quader could not read its own client secret, so it sent no request.'],
+    ]);
+    expect(await shown({ provider: 'corp' })).toEqual([]);
+  });
+
   it('R-UI-283 an Ollama key is named by its description, its fingerprint behind the resource\'s button', async () => {
     const fp = 'SHA256:' + 'uHy3pGkqXo0nRzcH1d2u8mQe5wP9vT4sL7aB6fN0jK8';
     const event = sampleEvent({

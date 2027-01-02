@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { cargoRepos } from './cargo';
 import { controllerAtWork, pods, scannersWithCalls } from './malware-controller';
+import { Schema } from './answer';
 import { changeAnswer, reloadWith } from './reload';
 import { rpmRepos } from './rpm';
 import { otherProject } from './seed';
@@ -9,7 +10,7 @@ import { settleAct } from './settle';
 /**
  * States of screens the seed cannot hold, each one answer of the API changed in the browser from the server's own (Q-ARCH-1108): a
  * scanner whose disk is full, a version a remote holds whose upstream withdrew it, the ceilings a new Docker Hub remote starts with, the
- * token of a deleted Bastion and a repository whose Bastion shows no pages. Nothing is written. The controls are found by their place,
+ * token of a deleted Bastion, a sign-in the identity provider refused and a repository whose Bastion shows no pages. Nothing is written. The controls are found by their place,
  * never by their words. A state that a component can show alone is a component state instead (docs/developer/web-ui.md, Dialog states).
  */
 
@@ -82,31 +83,50 @@ export async function* dockerHubStartCeilings(page: Page): AsyncGenerator<string
   yield '';
 }
 
-/** **Token rejected** of a Bastion that was deleted (bastion.md Q-BAS-15533), its event opened. */
-export async function* deletedBastionToken(page: Page): AsyncGenerator<string> {
-  const id = '01a208c6-2bda-776d-a125-d83c6b9ca7ac';
-  const hint = ['qdr', 'bst', '7Kq2'].join('_');
+/** The audit log with its first event changed by `over` and opened. */
+async function* auditEventOpened(page: Page, over: Partial<Schema<'AuditEvent'>>): AsyncGenerator<string> {
   await reloadWith<'AuditRowList'>(page, (url) => url.pathname === '/api/v1/audit/rows', (body) => {
     const [first, ...rest] = body.items;
     if (!first) return body;
-    const rejected = {
-      ...first.event,
-      action: 'token.rejected',
-      category: 'token',
-      outcome: 'failure' as const,
-      reason: 'revoked',
-      actor: { type: 'anonymous', id: null, name: null, tokenId: null, authMethod: null },
-      source: { ip: '198.51.100.24', userAgent: null },
-      resource: { type: 'token', id, name: hint },
-      repository: null,
-      path: null,
-      details: { reason: 'revoked', hint, owner: 'bastion:partner-exchange-frankfurt' },
-    };
-    return { ...body, items: [{ event: rejected, group: null }, ...rest] };
+    const nobody = { type: 'anonymous', id: null, name: null, tokenId: null, authMethod: null };
+    const event = { ...first.event, outcome: 'failure' as const, actor: nobody, repository: null, path: null, ...over };
+    return { ...body, items: [{ event, group: null }, ...rest] };
   });
   await page.locator('main table.data tbody td a.details-link').first().click();
   await expect(page.locator('main section.detail dl.facts')).toBeVisible();
   yield '';
+}
+
+/** **Token rejected** of a Bastion that was deleted (bastion.md Q-BAS-15533), its event opened. */
+export function deletedBastionToken(page: Page): AsyncGenerator<string> {
+  const hint = ['qdr', 'bst', '7Kq2'].join('_');
+  return auditEventOpened(page, {
+    action: 'token.rejected',
+    category: 'token',
+    reason: 'revoked',
+    source: { ip: '198.51.100.24', userAgent: null },
+    resource: { type: 'token', id: '01a208c6-2bda-776d-a125-d83c6b9ca7ac', name: hint },
+    details: { reason: 'revoked', hint, owner: 'bastion:partner-exchange-frankfurt' },
+  });
+}
+
+/** **Sign-in failed** because the identity provider refused Quader's client (identity-and-authentication.md R-AUTH-006), its event opened. */
+export function signInRefused(page: Page): AsyncGenerator<string> {
+  return auditEventOpened(page, {
+    action: 'auth.login.failed',
+    category: 'auth',
+    reason: 'token_exchange_failed',
+    resource: { type: null, id: null, name: null },
+    details: {
+      method: 'oidc',
+      provider: 'corporate',
+      issuer: 'https://login.example.com/realms/platform',
+      purpose: 'login',
+      idp_endpoint: 'token',
+      idp_status: 401,
+      idp_error_code: 'invalid_client',
+    },
+  });
 }
 
 /** The panel **Badge** of a package whose repository's Bastion shows no pages: the snippets name this installation (R-API-087, Q-API-485). */

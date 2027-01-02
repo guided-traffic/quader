@@ -14,7 +14,7 @@ import (
 
 // Reason codes of a failed login (R-AUTH-006, R-AUTH-007, R-AUTH-008,
 // R-AUTH-011). They are the reason of auth.login.failed and shown on the error
-// page; the cause of each stays in the log.
+// page; the cause of each stays in the log, and what an endpoint of the provider answered stands in the event (idpAnswer).
 const (
 	ReasonFlowExpired      = "flow_expired"
 	ReasonProviderMismatch = "provider_mismatch"
@@ -57,6 +57,8 @@ type loginError struct {
 	// detail is shown to the user (the IdP's error_description, escaped and
 	// truncated by the error page).
 	detail string
+	// answer is what the provider's endpoint answered, for the audit event alone.
+	answer idpAnswer
 }
 
 func (e *loginError) Error() string {

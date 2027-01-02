@@ -161,6 +161,9 @@ type LoginFailure struct {
 	Detail string
 	// Provider says the identity provider is at fault (502).
 	Provider bool
+	// Refused says the provider answered that it does not accept quader's request at its token or userinfo endpoint; Unasked that
+	// quader could not send the request at all. Neither: there was no usable answer.
+	Refused, Unasked bool
 	// Unavailable says a dependency of quader did not answer (503).
 	Unavailable bool
 }
@@ -313,8 +316,8 @@ func (p *Provider) checkResponse(in CallbackInput, flow flowState) *loginError {
 	}
 	if code := qv.Get("error"); code != "" {
 		return &loginError{
-			reason: ReasonIDPError, idp: true, cause: fmt.Errorf("the provider answered %s", code),
-			detail: qv.Get("error_description"),
+			reason: ReasonIDPError, idp: true, cause: fmt.Errorf("the provider answered %q", errorCode(code)),
+			detail: qv.Get("error_description"), answer: idpAnswer{endpoint: endpointAuthorization, code: errorCode(code)},
 		}
 	}
 	if qv.Get("code") == "" {
@@ -327,7 +330,16 @@ func (p *Provider) checkResponse(in CallbackInput, flow flowState) *loginError {
 type tokenResponse struct {
 	IDToken     string `json:"id_token"`
 	AccessToken string `json:"access_token"`
-	Error       string `json:"error"`
+}
+
+// exchangeFailed is a failed step 6, with what the token endpoint answered.
+func exchangeFailed(a idpAnswer, cause error) *loginError {
+	return &loginError{reason: ReasonTokenExchange, idp: true, cause: cause, answer: a}
+}
+
+// userinfoFailed is a failed step 8, with what the userinfo endpoint answered.
+func userinfoFailed(a idpAnswer, cause error) *loginError {
+	return &loginError{reason: ReasonUserinfoFailed, idp: true, cause: cause, answer: a}
 }
 
 // exchange is step 6: the code at the token endpoint with the PKCE verifier and
@@ -343,7 +355,7 @@ func (p *Provider) exchange(ctx context.Context, code, verifier string) (idToken
 	case "client_secret_basic", "client_secret_post":
 		secret, err := p.secret.get()
 		if err != nil {
-			return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: fmt.Errorf("client secret: %w", err)}
+			return "", "", exchangeFailed(idpAnswer{endpoint: endpointToken, failure: failureSecretUnusable}, fmt.Errorf("client secret: %w", err))
 		}
 		if p.cfg.ClientAuthMethod == "client_secret_basic" {
 			// RFC 6749 §2.3.1: both parts form-encoded before the Basic encoding.
@@ -362,7 +374,7 @@ func (p *Provider) exchange(ctx context.Context, code, verifier string) (idToken
 	ctx = outbound.WithCredentialInBody(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, doc.TokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: err}
+		return "", "", exchangeFailed(idpAnswer{endpoint: endpointToken, failure: failureEndpointInvalid}, err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
@@ -371,17 +383,21 @@ func (p *Provider) exchange(ctx context.Context, code, verifier string) (idToken
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: err}
+		return "", "", exchangeFailed(noAnswer(endpointToken, err), err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocument))
 	if err != nil {
-		return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: err}
+		return "", "", exchangeFailed(noAnswer(endpointToken, err), err)
 	}
 	var tr tokenResponse
 	_ = json.Unmarshal(body, &tr)
 	if resp.StatusCode != http.StatusOK || tr.IDToken == "" {
-		return "", "", &loginError{reason: ReasonTokenExchange, idp: true, cause: fmt.Errorf("token endpoint: status %d, error %q", resp.StatusCode, tr.Error)}
+		a := answered(endpointToken, resp, body)
+		if resp.StatusCode == http.StatusOK {
+			a.failure = failureNoIDToken
+		}
+		return "", "", exchangeFailed(a, fmt.Errorf("token endpoint: status %d, error %q", a.status, a.code))
 	}
 	return tr.IDToken, tr.AccessToken, nil
 }
@@ -397,26 +413,30 @@ func (p *Provider) userinfo(ctx context.Context, access, sub string) (claims, *l
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, doc.UserinfoEndpoint, nil)
 	if err != nil {
-		return nil, &loginError{reason: ReasonUserinfoFailed, idp: true, cause: err}
+		return nil, userinfoFailed(idpAnswer{endpoint: endpointUserinfo, failure: failureEndpointInvalid}, err)
 	}
 	req.Header.Set("Authorization", "Bearer "+access)
 	req.Header.Set("Accept", "application/json")
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return nil, &loginError{reason: ReasonUserinfoFailed, idp: true, cause: err}
+		return nil, userinfoFailed(noAnswer(endpointUserinfo, err), err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocument))
 	if err != nil {
-		return nil, &loginError{reason: ReasonUserinfoFailed, idp: true, cause: err}
+		return nil, userinfoFailed(noAnswer(endpointUserinfo, err), err)
 	}
 	ct := resp.Header.Get("Content-Type")
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(ct, "application/json") {
-		return nil, &loginError{reason: ReasonUserinfoFailed, idp: true, cause: fmt.Errorf("userinfo: status %d, content type %q (only JSON is supported)", resp.StatusCode, ct)}
+		a := answered(endpointUserinfo, resp, body)
+		if resp.StatusCode == http.StatusOK {
+			a.failure = failureNotJSON
+		}
+		return nil, userinfoFailed(a, fmt.Errorf("userinfo: status %d, error %q, content type %q (only JSON is supported)", a.status, a.code, ct))
 	}
 	c, err := decodeClaims(body)
 	if err != nil {
-		return nil, &loginError{reason: ReasonUserinfoFailed, idp: true, cause: err}
+		return nil, userinfoFailed(idpAnswer{endpoint: endpointUserinfo, status: resp.StatusCode, failure: failureUnreadable}, err)
 	}
 	if got, _ := c["sub"].(string); got != sub {
 		return nil, fail(ReasonUserinfoMismatch, errors.New("the userinfo sub is not the ID token's"))
@@ -462,7 +482,8 @@ func (s *Service) succeeded(ctx context.Context, src audit.Source, p *Provider, 
 func (s *Service) failed(ctx context.Context, in CallbackInput, p *Provider, purpose string, lerr *loginError) *LoginFailure {
 	s.m.Attempt("oidc", "failure", lerr.reason)
 	s.log.Info("login failed", "provider", p.ID, "reason", lerr.reason, "error", lerr.cause)
-	d := map[string]string{"method": "oidc", "provider": p.ID, "issuer": p.cfg.Issuer}
+	d := map[string]any{"method": "oidc", "provider": p.ID, "issuer": p.cfg.Issuer}
+	lerr.answer.details(d)
 	if purpose != "" {
 		d["purpose"] = purpose
 	}
@@ -475,5 +496,8 @@ func (s *Service) failed(ctx context.Context, in CallbackInput, p *Provider, pur
 		Type: audit.EventAuthLoginFailed, Actor: audit.Actor{Kind: "anonymous"}, Outcome: audit.Failure, Reason: lerr.reason,
 		Source: in.Source, Details: details,
 	})
-	return &LoginFailure{Reason: lerr.reason, Detail: detail, Provider: lerr.idp, Unavailable: lerr.unavailable}
+	return &LoginFailure{
+		Reason: lerr.reason, Detail: detail, Provider: lerr.idp, Unavailable: lerr.unavailable,
+		Refused: lerr.answer.refused(), Unasked: lerr.answer.failure == failureSecretUnusable || lerr.answer.failure == failureEndpointInvalid,
+	}
 }

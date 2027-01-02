@@ -16704,3 +16704,15 @@ A copy that marks a stored version runs one statement more, in the round trip of
 as before ([Q-VULN-15570](../spec/vulnerability-scanning.md#q-vuln-15570--a-job-resolves-a-finding-only-while-its-version-holds-the-files-it-read-fetched-or-not)).
 
 With 25 formats the same: the mark and the resolve are one for every format.
+
+## 1139. What the provider's answer in a failed sign-in adds (SRF-TOKENREFUSAL-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth/oidc` | `TestR_AUTH_006_TheEventSaysWhatTheProviderAnswered` (nine answers) and `TestR_AUTH_006_ATimeLimitAndTheProvidersRedirectAreToldApart` | below 0.1 s, 20 ms of it a time limit | 10 KB in the largest answer, loopback listeners | none measurable |
+| Unit, `internal/api/login` | `TestR_AUTH_006_AFailedRequestToTheProviderSaysWhoseTheFaultIs`: two reasons, three failures, two languages | milliseconds | pages of 1 KB | none measurable |
+| Web unit | one case of `audit-log.spec.ts` with four events | 0.2 s | fixtures of the fake API | none measurable |
+
+With 25 formats the same: no format is part of a sign-in.

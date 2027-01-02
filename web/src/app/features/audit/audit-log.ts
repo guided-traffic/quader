@@ -43,6 +43,7 @@ import { actLabel, auditVersion, groupSize, groupSubject, groupTook, isFileItem 
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
 import { Target, auditPathHashes, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
+import { providerFacts } from './provider-answer';
 import { pathHashes, storedPathWords } from '../../shared/folder-names';
 import { VersionWords } from '../../shared/upstream-downloads/download-subject';
 import { HashDetails, HashFact, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
@@ -299,6 +300,8 @@ export class AuditLog {
   });
   protected readonly selectedFailure = failureOf(this.selected);
   protected readonly details = computed(() => valueOf(this.selected)?.details ?? {});
+  /** What the identity provider answered a failed sign-in, none for every other event. */
+  protected readonly providerFacts = computed(() => providerFacts(this.details() as Record<string, unknown>));
   /** The fingerprint an event keeps in its details (an Ollama key's, R-UI-283): a detail of its resource, behind its button. */
   protected readonly fingerprint = computed(() => {
     const f = (this.details() as Record<string, unknown>)['fingerprint'];

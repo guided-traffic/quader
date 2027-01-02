@@ -22,7 +22,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `auth.breakglass.login` | after the request | `check`, `factor`, `securityKey`, `session_id`, `signatureCounter`, `usernameMatched` |
 | `auth.breakglass.unlocked` | with the change | `was_locked` |
 | `auth.csrf_failed` | after the request | `check`, `method`, `path`, `session_id` |
-| `auth.login.failed` | after the request | `idp_error`, `issuer`, `method`, `provider`, `purpose` |
+| `auth.login.failed` | after the request | `idp_endpoint`, `idp_error`, `idp_error_code`, `idp_failure`, `idp_status`, `issuer`, `method`, `provider`, `purpose` |
 | `auth.login.succeeded` | after the request | `issuer`, `method`, `provider`, `purpose`, `session_id` |
 | `auth.logout` | after the request | `rp_initiated`, `session_id` |
 | `auth.registry_token.denied` | after the request | `count`, `credential`, `reason`, `repeat_of` |

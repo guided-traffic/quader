@@ -416,6 +416,20 @@
               >)
             }
           </dd>
+          <!-- What the identity provider answered a failed sign-in (R-AUTH-006): its endpoint, its status, its error code or why there was none. -->
+          @for (f of providerFacts(); track f.name) {
+            <dt>{{ f.label }}</dt>
+            <dd>
+              @if (f.code) {
+                <code translate="no">{{ f.text }}</code>
+              } @else {
+                {{ f.text }}
+              }
+              @if (f.note) {
+                &ngsp;<span class="fact-secondary">{{ f.note }}</span>
+              }
+            </dd>
+          }
           <dt i18n="@@audit.col.actor">Actor</dt>
           <dd>
             @if (actorLink(e); as link) {

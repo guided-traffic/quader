@@ -1,6 +1,7 @@
 package login
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // The HTTP level of the browser login without a database: what the edge parses,
@@ -136,6 +138,42 @@ func TestR_AUTH_048_LocalChallengeEdge(t *testing.T) {
 			t.Fatalf("Set-Cookie %q", c)
 		}
 	})
+}
+
+// TestR_AUTH_006_AFailedRequestToTheProviderSaysWhoseTheFaultIs: the error page of a token or userinfo request that failed says in the
+// visitor's language whether the provider refused Quader, gave no usable answer or was not asked, leads to the audit log and shows the
+// request ID its event carries; another reason shows none. Unit, no network; milliseconds.
+func TestR_AUTH_006_AFailedRequestToTheProviderSaysWhoseTheFaultIs(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	page := func(f oidc.LoginFailure, accept string) string {
+		r := httptest.NewRequest(http.MethodGet, "/auth/oidc/corp/callback", nil)
+		r.Header.Set("Accept-Language", accept)
+		rec := httptest.NewRecorder()
+		router := httpserver.NewClientRouter()
+		router.HandleFunc(RouteCallback, func(w http.ResponseWriter, r *http.Request) { writeErrorPage(w, r, &f, "") })
+		httpserver.Chain{Router: router, TraceID: func(context.Context) string { return id }}.Handler().ServeHTTP(rec, r)
+		return rec.Body.String()
+	}
+	for _, reason := range []string{oidc.ReasonTokenExchange, oidc.ReasonUserinfoFailed} {
+		for _, c := range []struct {
+			f      oidc.LoginFailure
+			en, de string
+		}{
+			{oidc.LoginFailure{Refused: true}, "The identity provider did not accept Quader&#39;s request.", "Der Identitätsanbieter hat die Anfrage von Quader nicht angenommen."},
+			{oidc.LoginFailure{Unasked: true}, "The fault is Quader&#39;s, not yours.", "Das liegt an Quader, nicht an Ihren Eingaben."},
+			{oidc.LoginFailure{}, "Quader got no usable answer from the identity provider.", "Quader hat vom Identitätsanbieter keine brauchbare Antwort bekommen."},
+		} {
+			c.f.Reason, c.f.Provider = reason, true
+			for accept, want := range map[string]string{"en": c.en, "de": c.de} {
+				if body := page(c.f, accept); !strings.Contains(body, want) || !strings.Contains(body, `<code id="request-id">`+id+`</code>`) {
+					t.Errorf("%+v in %s: want %q and the request ID in %s", c.f, accept, want, body)
+				}
+			}
+		}
+	}
+	if body := page(oidc.LoginFailure{Reason: oidc.ReasonFlowExpired}, "en"); strings.Contains(body, "request-id") {
+		t.Errorf("an expired flow, which has no more to look up, shows a request ID: %s", body)
+	}
 }
 
 func TestR_AUTH_006_ErrorPage(t *testing.T) {

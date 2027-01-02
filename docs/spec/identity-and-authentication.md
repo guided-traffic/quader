@@ -536,8 +536,8 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
 4. If the response carries `iss`, it MUST equal the issuer. If discovery advertises
    `authorization_response_iss_parameter_supported: true`, `iss` is mandatory
    ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)). Otherwise `issuer_mismatch`.
-5. If the response carries `error`, the error code is recorded (`idp_error`). The IdP's
-   `error_description` is shown HTML-escaped and truncated to 200 characters.
+5. If the response carries `error`, the login fails with `idp_error`. The event carries the error code and, as `idp_error`, the
+   IdP's `error_description`, which is also shown, HTML-escaped and truncated to 200 characters.
 
 **Exchanging the code (step 6):**
 
@@ -549,6 +549,20 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
    The request follows no redirect: its body carries the code, the verifier and, with `client_secret_post`, the client secret, which
    a `307` or `308` would send again to the host it names. A redirect fails the login with `token_exchange_failed`
    (`outbound.WithCredentialInBody`).
+
+**What a failed request to the provider says** ([Q-AUTH-88200](#q-auth-88200--a-failed-request-to-the-provider-says-what-was-answered-to-the-administrator-and-whose-the-fault-is-to-the-person)).
+`auth.login.failed` with `token_exchange_failed` (step 6) or `userinfo_failed` (step 8) carries:
+
+| Member | Value |
+|---|---|
+| `idp_endpoint` | The endpoint asked: `token` or `userinfo` (`authorization` for the error of step 5) |
+| `idp_status` | The HTTP status, where it answered |
+| `idp_error_code` | The error code of the answer's body, or of its Bearer challenge, where it is one by [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) §5.2 and at most 64 characters long |
+| `idp_failure` | Why there was no answer to use: a reason of a connection test ([api-and-ui.md](api-and-ui.md) R-UI-288), such as `timeout`, `connection_refused` or `certificate_unknown_authority`; `no_id_token`, `not_json`, `answer_unreadable`; or, when nothing was sent, `client_secret_unreadable`, `endpoint_invalid` |
+
+No other byte of the answer (its `error_description` included) and nothing of the request is in the event. The error page says in the
+visitor's language whether the provider refused Quader, gave no usable answer or was not asked, and shows the request ID, the event's
+trace ID; it names no status, no error code and nothing of the configuration.
 
 **Validating the ID token (step 7).** This follows
 [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.3.7:
@@ -607,6 +621,10 @@ Acceptance criteria:
   (`TestR_AUTH_006_ACallbackRefusesAFlowCookieThatIsNotThisBrowsersLiveFlow`, unit).
 - A token endpoint that answers `307` to another host fails the login with `token_exchange_failed`, and that host receives nothing
   (`TestR_AUTH_006_TheTokenRequestFollowsNoRedirect`, unit).
+- A token endpoint that answers `401` with `invalid_client` leaves an event with that status and code; an `error` with other characters or
+  longer than a code leaves the status alone; a `200` without an ID token says `no_id_token`
+  (`TestR_AUTH_006_TheEventSaysWhatTheProviderAnswered`, `TestR_AUTH_006_ATimeLimitAndTheProvidersRedirectAreToldApart`,
+  `TestR_AUTH_006_AFailedRequestToTheProviderSaysWhoseTheFaultIs`, unit).
 - The test IdP is switched to issue tokens:
   - with a wrong `nonce`, the login gives `nonce_mismatch`;
   - signed with an unpublished key, it gives `id_token_invalid`;
@@ -4607,7 +4625,7 @@ or authorization codes.
 
 | Event | Emitted by | Persisted |
 |---|---|---|
-| `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
+| `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages; a failed one with what the provider's endpoint answered (`idp_endpoint`, `idp_status`, `idp_error_code`, `idp_failure`) | yes |
 | `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username; with security keys declared, `securityKey` (the key of a sign-in, R-AUTH-048), `signatureCounter: not_grown` when the key's counter did not grow (Q-AUTH-20124) and for a refusal `factor` (`password` or `security_key`) with `check` | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation` | R-AUTH-047: provider, account, login, `how`, `by` (user, admin, configuration), the call and count of a use, the `outcome` of a revocation; never a token | yes; `.used` and `.provider_revocation` asynchronous |
@@ -9106,6 +9124,26 @@ the event `user.external_changed` beside `user.created`, so that the journal kno
 not covered ([H-5180](../security/visibility.md#h-5180--a-person-who-was-external-only-through-a-group-comes-back-internal-when-their-account-is-younger-than-the-restore-point)).
 
 **Applied in the spec:** R-AUTH-041, R-AUTH-044; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
+
+### Q-AUTH-88200 · A failed request to the provider says what was answered to the administrator and whose the fault is to the person
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-TOKENREFUSAL-1) — selected from the options below; it stands until
+the owner objects. Code: [answer.go](../../internal/auth/oidc/answer.go), [page.go](../../internal/api/login/page.go),
+[provider-answer.ts](../../web/src/app/features/audit/provider-answer.ts).
+
+Context: R-AUTH-006 steps 6 and 8. Who looks after the provider's client reads the audit log, and need not read the container's log.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The event carries the endpoint, the status, the error code and, without a usable answer, the reason a connection test has; the page names whose the fault is and the request ID (chosen) | The cause is read where the failure is; the reasons have their words in both languages; what is recorded of the answer is bounded by its form and its length | The provider's own sentence stays unread |
+| (b) The `error_description` too | The provider's own words | Free text of another server, which may repeat what was sent, in a log that is exported |
+| (c) The status and the code on the error page as well | No look into the log | It tells a person who is not signed in about the configuration, and they cannot act on it |
+
+**Choice:** (a). `invalid_client` has a sentence of its own in the audit log, since it always means the same: the client ID or the client
+secret in Quader does not match the provider's.
+
+**Applied in the spec:** R-AUTH-006, R-AUTH-041; [api-and-ui.md](api-and-ui.md) R-UI-037;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-016.
 
 ### Q-AUTH-36550 · A credential refused without a lookup is no failed credential
 

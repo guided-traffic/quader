@@ -34,11 +34,15 @@ func init() {
 			`"method":{"enum":["oidc","breakglass"]},"provider":{"type":"string"},"issuer":{"type":"string"},` +
 			`"session_id":{"type":"string"},"purpose":{"enum":["login","reauth"]}},"additionalProperties":false}`,
 	})
+	// idp_endpoint, idp_status, idp_error_code and idp_failure say what the provider's endpoint answered, or why there was no answer to use
+	// (R-AUTH-006, Q-AUTH-88200): of the answer its status and its error code alone.
 	Register(EventType{
 		Name: EventAuthLoginFailed, Category: CategoryAuth, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
 			`"method":{"enum":["oidc"]},"provider":{"type":"string"},"issuer":{"type":"string"},` +
-			`"idp_error":{"type":"string","maxLength":200},"purpose":{"enum":["login","reauth"]}},"additionalProperties":false}`,
+			`"idp_error":{"type":"string","maxLength":200},"idp_endpoint":{"enum":["authorization","token","userinfo"]},` +
+			`"idp_status":{"type":"integer"},"idp_error_code":{"type":"string","maxLength":64},"idp_failure":{"type":"string","maxLength":64},` +
+			`"purpose":{"enum":["login","reauth"]}},"additionalProperties":false}`,
 	})
 	// The three events of the break-glass account are never recorded as a success: what happened has the outcome warning,
 	// which is how the audit log says that an administrator should look (R-AUTH-014, R-AUTH-041, Q-AUTH-423).

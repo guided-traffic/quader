@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/auth/oidc"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/webui"
 )
 
@@ -19,6 +20,7 @@ const errorPageHTML = `<!doctype html>
 <h1>{{.T.Title}}</h1>
 <p>{{.T.Failed}} <code id="reason">{{.Reason}}</code></p>
 {{if .Hint}}<p id="hint">{{.Hint}}</p>{{end}}
+{{if .RequestID}}<p>{{.T.Request}} <code id="request-id">{{.RequestID}}</code></p>{{end}}
 {{if .Detail}}<p>{{.T.Provider}} <q id="detail">{{.Detail}}</q></p>{{end}}
 <p><a href="/ui/login">{{.T.Again}}</a></p>
 </body>
@@ -26,7 +28,7 @@ const errorPageHTML = `<!doctype html>
 `
 
 // pageWords are the fixed texts of the error page in one language.
-type pageWords struct{ Title, Failed, Provider, Again string }
+type pageWords struct{ Title, Failed, Provider, Request, Again string }
 
 // pageLocales are the languages of the error page, the web interface's (R-UI-001); the first is the last resort. They are
 // functions, not package variables, so the package holds no state (R-ARCH-032).
@@ -35,14 +37,41 @@ func pageLocales() []string { return []string{"en", "de"} }
 // wordsOf are the fixed texts of the error page in lang; an unknown language reads English.
 func wordsOf(lang string) pageWords {
 	if lang == "de" {
-		return pageWords{"Anmeldung fehlgeschlagen", "Die Anmeldung konnte nicht abgeschlossen werden. Grund:", "Der Identitätsanbieter meldete:", "Anmeldung neu starten"}
+		return pageWords{"Anmeldung fehlgeschlagen", "Die Anmeldung konnte nicht abgeschlossen werden. Grund:", "Der Identitätsanbieter meldete:", "Anfrage-ID:", "Anmeldung neu starten"}
 	}
-	return pageWords{"Sign-in failed", "The sign-in could not be completed. Reason:", "The identity provider said:", "Start the sign-in again"}
+	return pageWords{"Sign-in failed", "The sign-in could not be completed. Reason:", "The identity provider said:", "Request ID:", "Start the sign-in again"}
+}
+
+// providerHint says in lang whose the fault of a failed request to the provider is and where its reason stands, and nothing of the
+// configuration, which the person, who is not signed in, has no part in (Q-AUTH-88200).
+func providerHint(f *oidc.LoginFailure, lang string) string {
+	german := lang == "de"
+	switch {
+	case f.Refused && german:
+		return "Der Identitätsanbieter hat die Anfrage von Quader nicht angenommen. An Ihren Eingaben liegt es nicht. Starten Sie die " +
+			"Anmeldung neu; schlägt sie wieder fehl, findet ein Administrator den Grund im Audit-Protokoll, unter dieser Anfrage-ID."
+	case f.Refused:
+		return "The identity provider did not accept Quader's request. What you entered is not the reason. Start the sign-in again; if " +
+			"it fails again, an administrator finds the reason in the audit log, under this request ID."
+	case f.Unasked && german:
+		return "Quader konnte den Identitätsanbieter nicht fragen. Das liegt an Quader, nicht an Ihren Eingaben. Ein Administrator findet " +
+			"den Grund im Audit-Protokoll, unter dieser Anfrage-ID."
+	case f.Unasked:
+		return "Quader could not ask the identity provider. The fault is Quader's, not yours. An administrator finds the reason in the " +
+			"audit log, under this request ID."
+	case german:
+		return "Quader hat vom Identitätsanbieter keine brauchbare Antwort bekommen. An Ihren Eingaben liegt es nicht. Starten Sie die " +
+			"Anmeldung neu; schlägt sie wieder fehl, findet ein Administrator den Grund im Audit-Protokoll, unter dieser Anfrage-ID."
+	}
+	return "Quader got no usable answer from the identity provider. What you entered is not the reason. Start the sign-in again; if it " +
+		"fails again, an administrator finds the reason in the audit log, under this request ID."
 }
 
 // hintOf says in lang what the person can do about a reason the code alone does not explain, or "" for every other reason.
-func hintOf(reason, lang string) string {
-	switch reason {
+func hintOf(f *oidc.LoginFailure, lang string) string {
+	switch f.Reason {
+	case oidc.ReasonTokenExchange, oidc.ReasonUserinfoFailed:
+		return providerHint(f, lang)
 	case oidc.ReasonPendingLinkUnverified:
 		// Q-AUTH-671: the account of this name waits for its first sign-in, and the public issuer links it only by the address.
 		if lang == "de" {
@@ -88,8 +117,12 @@ func writeErrorPage(w http.ResponseWriter, r *http.Request, f *oidc.LoginFailure
 	// A failed login is rare; the template is parsed where it is used, so the
 	// package holds no state (R-ARCH-032).
 	page := template.Must(template.New("login-error").Parse(errorPageHTML))
+	hint, requestID := hintOf(f, lang), ""
+	if f.Reason == oidc.ReasonTokenExchange || f.Reason == oidc.ReasonUserinfoFailed {
+		requestID = httpserver.RequestID(r.Context()) // the trace ID of the event the hint leads to
+	}
 	_ = page.Execute(w, struct {
-		Lang, Reason, Hint, Detail string
-		T                          pageWords
-	}{lang, f.Reason, hintOf(f.Reason, lang), f.Detail, wordsOf(lang)})
+		Lang, Reason, Hint, RequestID, Detail string
+		T                                     pageWords
+	}{lang, f.Reason, hint, requestID, f.Detail, wordsOf(lang)})
 }

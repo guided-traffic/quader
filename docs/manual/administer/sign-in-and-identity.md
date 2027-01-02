@@ -234,11 +234,11 @@ Sign-ins are recorded (`auth.login.succeeded`, `auth.login.failed`); **Sign-in f
 
 | Reason | Cause |
 |---|---|
-| `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback is another browser's |
+| `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | Over 10 minutes, or another browser's callback |
 | `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Check `allowed_signing_algs`, `clock_skew`, clocks, repeated claims |
-| `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
+| `username_invalid`, `username_taken`, `not_provisioned` | A missing, reserved or taken username, or `jit` off without a pre-provisioned user |
 | `pending_link_unverified` | [Users from claims](#users-from-claims) |
-| `local_administrator` | The identity is linked to the local administrator: check the database |
+| `local_administrator` | Linked to the local administrator: see the database |
 | `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
-| `token_exchange_failed` | Check the client secret; the log has the provider's answer (`invalid_client`) |
-| `idp_error`, `userinfo_failed`, `provider_unavailable` | The provider's error or silence |
+| `token_exchange_failed`, `userinfo_failed` | Refused, or no usable answer: see **Details**. `invalid_client`: wrong client ID or secret |
+| `idp_error`, `provider_unavailable` | The provider's error or silence |
