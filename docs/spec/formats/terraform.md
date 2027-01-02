@@ -2463,7 +2463,8 @@ the query).
 epoch, so the same archive gives the same stored bytes. The rewritten archive has no announced length, so the engine holds the client's
 answer until the item is stored: a refused archive is a `502`, never a cut transfer. Since
 [Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names) up to 64 MiB of the
-upstream's compressed bytes are kept while they pass, for a second pass when the archive holds a link.
+upstream's compressed bytes are kept while they pass, for a second pass when the archive holds a link
+([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)).
 
 **Applied in the spec:** R-TF-017.
 
@@ -3021,9 +3022,7 @@ owner objects. Built before (R-TF-023): the documentation is read from the membe
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the
 owner objects.
 
-The subdirectory of a remote's module (`//<dir>` of its location) lived only in the stored download answer. With that answer purged and
-the version removed upstream, the download answer of a held version asked the upstream, got `404` and failed, though the archive and
-its README were stored.
+The subdirectory of a remote's module (`//<dir>` of its location) stands in the stored download answer. If it stood only there, then with that answer purged and the version removed upstream the download answer of a held version would ask the upstream, get `404` and fail, though the archive and its README are stored.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3088,8 +3087,8 @@ Status: **Decided by the development agent** ([ADR-623](../../decisions.md#adr-6
 wants the resolved commit, so a ref is never resolved twice. Measured with one `curl` each on 2026-12-15: github.com, gitlab.com and
 bitbucket.org answer a protocol version 2 `POST <repo>/git-upload-pack` without the `GET …/info/refs` first. Bounds: 64 MiB of pack,
 200,000 objects, a delta depth of 64, 10,000 entries and 1 GiB of the tree; a submodule and a `.git` entry are refused (go-getter
-clones submodules; Quader does not fetch a second repository); a SHA-256 repository is refused. A symbolic link was refused until
-[Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names) stored it as a copy.
+clones submodules; Quader does not fetch a second repository); a SHA-256 repository is refused. A symbolic link is stored as a copy
+([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)).
 
 **Applied in the spec:** R-TF-017. Code: [git_source.go](../../../internal/formats/terraform/git_source.go),
 [git_pack.go](../../../internal/formats/terraform/git_pack.go); the test server [gitstub](../../../test/gitstub/gitstub.go).
@@ -3305,8 +3304,7 @@ nothing until another zip of its version queues it. A set whose version is in th
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.**
 
-A later run wrote the index's count into `listed` and asked again for every page not held, so `listed` stood higher than the set could
-reach, by the pages not served, until the run came to them again, and stayed so when the run stopped before.
+If a later run writes the index's count into `listed` and asks again for every page not held, `listed` stands higher than the set can reach, by the pages not served, until the run comes to them again, and stays so when the run stops before.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3340,8 +3338,7 @@ cause and no count of attempts. **Applied in the spec:** R-TF-024.
 Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. **Built.**
 
-A source on another host is fetched only when its host is a further host of the remote (R-REPO-043), so an operator had to know and type
-`*.s3.*.amazonaws.com` before a module of S3 installed. The creation form offers the well-known upstreams as buttons (CLAUDE.md, "Remote
+A source on another host is fetched only when its host is a further host of the remote (R-REPO-043), so an operator has to know and type `*.s3.*.amazonaws.com` before a module of S3 installs. The creation form offers the well-known upstreams as buttons (CLAUDE.md, "Remote
 repositories"); the sources a module's download names are the same kind of choice.
 
 | Option | What it means | Cost [I] | For | Against |

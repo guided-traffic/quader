@@ -5219,7 +5219,7 @@ cache serves stale package metadata", their changelogs) reads the deployment tar
 
 **Applied in the spec:** R-NPM-009 (the form of the synthetic `_rev` and the refusal), R-NPM-017 (the table and the pnpm bullet),
 R-NPM-018 (the body's `_rev`), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the open sentence);
-[e2e.md](../../developer/e2e.md#findings-of-the-npm-tests). Code: `refuseMergedRev`, `MergedRev` of
+[e2e.md](../../developer/e2e.md#what-the-npm-clients-do). Code: `refuseMergedRev`, `MergedRev` of
 [rev.go](../../../internal/formats/npm/rev.go), the guide's [maintain.md](../../../internal/formats/npm/guide/maintain.md) and
 [troubleshooting.md](../../../internal/formats/npm/guide/troubleshooting.md); tests `TestR_NPM_009_TheMergedRevisionIsRecognisedByItsForm`
 (unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). The matrix pins pnpm 11.29.1 and
