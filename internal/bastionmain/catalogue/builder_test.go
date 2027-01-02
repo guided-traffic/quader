@@ -112,7 +112,7 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 	body, ok := f.body(base, u)
 	switch {
 	case (u.Path == "/api/v1/malware/signatures" || u.Path == "/api/v1/vulnerabilities/database") && f.daily == 0:
-		return catalogue.Answer{Status: http.StatusServiceUnavailable, ContentType: "application/problem+json", Body: []byte(`{"status":503}`)}, nil
+		return catalogue.Answer{Status: http.StatusServiceUnavailable, ContentType: "application/problem+json", Body: []byte(`{"status":503,"code":"unavailable"}`)}, nil
 	case !ok:
 		return catalogue.Answer{Status: http.StatusNotFound, ContentType: "application/problem+json", Body: []byte(`{"status":404}`)}, nil
 	case strings.HasPrefix(u.Path, "/api/v1/signatures/objects/") && f.object != "":
@@ -176,7 +176,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		if f.gone {
 			return `{"items":[]}`, true
 		}
-		return `{"items":[{"id":"` + pkgID + `","format":"` + format + `","name":"` + cmp.Or(f.listed, "left-pad") + `","key":"` + cmp.Or(f.key, "left-pad") + `","latestVersion":"` + f.latest + `","downloadCount":51,
+		return `{"items":[{"id":"` + pkgID + `","format":"` + format + `","name":"` + cmp.Or(f.listed, "left-pad") + `","key":"` + cmp.Or(f.key, "left-pad") + `","latestVersion":"` + f.latest + `","downloadCount":51,"repositories":["acme/npm-local"],
 			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"},
 			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","files":1,
 				"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current",
@@ -329,10 +329,15 @@ func builder(store catalogue.Store, api catalogue.Renderer) *catalogue.Builder {
 
 // builderOf is a builder of a main installation with these origins.
 func builderOf(store catalogue.Store, api catalogue.Renderer, origins ...string) *catalogue.Builder {
+	return builderAt(store, api, time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC), origins...)
+}
+
+// builderAt is builderOf at a time of the day: what failed at a run of builder is tried again a minute after it.
+func builderAt(store catalogue.Store, api catalogue.Renderer, now time.Time, origins ...string) *catalogue.Builder {
 	return catalogue.New(catalogue.Options{
 		Store: store, Renderer: api, Main: origins, PolicyHash: "policy-1", Workers: 2,
 		Ecosystems: map[string][]string{"npm": {"npm"}},
-		Now:        func() time.Time { return time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC) },
+		Now:        func() time.Time { return now },
 	})
 }
 
@@ -1097,7 +1102,7 @@ func TestR_BAS_106_TheContentsHoldEveryFileTheMainInstallationKeeps(t *testing.T
 			t.Fatalf("%s: the contents are held: %t", c.name, held)
 		}
 		if !held {
-			run(t, b, reg(true, true))
+			run(t, builderAt(store, api, time.Date(2026, 11, 26, 12, 1, 0, 0, time.UTC), mainOrigin, otherBase, bastionURL), reg(true, true))
 			c.held, raw = c.files, store.Raw(regID)[path]
 		}
 		if err := json.Unmarshal(raw, &got); err != nil {

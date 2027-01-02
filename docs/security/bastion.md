@@ -833,7 +833,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309 and H-2311 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315, H-5301 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309, H-2311 to H-2314 and H-5306, of the catalogue at the Bastion (W-35's P7), H-2315, H-5301 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -1328,13 +1328,31 @@ or a file withdrawn from one that stays waits for that one's turn. What the publ
 and with it the set-ups and the indexes of that project or repository; a Bastion hides what the stored set does not name
 ([Q-BAS-376](../spec/bastion.md#q-bas-376--the-public-set-hides-a-package-while-none-of-its-repositories-is-in-it)). Until the run's end stay the rows of a deleted package in the
 indexes of everything else, and until its package's turn the set-up of a version of a package that another public repository holds too. A
-narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A
-unit whose render fails keeps what was withdrawn inside it until a run renders it; `QuaderBastionCatalogueFailing` reports it. Live with every narrowing;
+narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A unit whose render
+fails keeps what was withdrawn inside it for an hour after the first render that left its content behind and until the next run reaches it,
+and has no document then ([H-5306](#h-5306--a-package-whose-render-keeps-failing-has-no-page-on-the-bastion));
+`QuaderBastionCatalogueFailing` reports it. Live with every narrowing;
 the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite; derived, under 1.2 h for a first
 build of 100,000 versions). A signal missed (Valkey
 unavailable) leaves a change to the hourly reconciliation, but a level, a grant and a block arrive through change areas (`repo_config`,
 `authz`), whose poll does not lose one. What holds: the package API of a Bastion decides every download at the main installation (R-BAS-011);
-the catalogue only shows. A package whose rendering fails keeps its documents until a run renders it; the log names it.
+the catalogue only shows.
+
+### H-5306 · A package whose render keeps failing has no page on the Bastion
+
+Stage: the builder's units (R-BAS-105, [Q-BAS-182335](../spec/bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)).
+Subject: the pages of a public package, of a Terraform version's documentation or of a repository's files whose render fails on a read
+other than the open findings, or on its write. The unit keeps its documents for an hour after the first render that left its content
+behind, so that what was withdrawn inside it has a bound ([H-2311](#h-2311--a-narrowing-stays-in-the-catalogue-until-the-next-run)); the
+first run after that hour deletes them, and a unit that never stood whole has none from its first failure. A package's page, the page of its
+newest version and its documentation then say that the page is not available at the moment, to a search engine with `503` and
+`Retry-After: 900`; the address of another version answers `404` meanwhile; the two other kinds read as a unit that is not built yet. It
+lasts until a render succeeds: the builder tries after 1, 5 and 15 minutes, then every hour, and in the run that sees a change of the unit,
+without an end; where the attempts of a run end alike, it leaves some to the next. The hour is ended by a run: one that ends before the
+unit's turn, or whose deletion cannot be written, leaves the documents to the next. Dormant while no render fails. What holds: every
+download, the package's row in the index, the lists and the search stay; a failure of the open findings alone takes only them away; a unit
+of which only the times of its checks are behind keeps its page; the Bastion's pages say neither why nor since when, and
+`QuaderBastionCatalogueFailing` reports it.
 
 ### H-2312 · What the fingerprint does not see waits for another change of the package
 
@@ -1457,7 +1475,7 @@ Stage: the reader's hiding (R-BAS-112, Q-BAS-376). Subject: a package held by tw
 reader hides by package: the package stays shown because one of its repositories is public, and its documents still list the versions only
 the narrowed repository held until the builder's run renders the package again, which the replica takes at its round 8 s after the feed's
 entry or at its poll. Live for those seconds. What holds: the package's downloads are decided at the main installation per version
-(R-BAS-084).
+(R-BAS-084), and a package whose render fails shows them for at most an hour ([H-2311](#h-2311--a-narrowing-stays-in-the-catalogue-until-the-next-run)).
 
 ### H-2324 · A page of one release asks a replica of another for a file its bundle lacks
 

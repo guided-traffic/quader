@@ -1,4 +1,4 @@
-interface version 42
+interface version 43
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -17,6 +17,7 @@ const CatalogueIndex CatalogueKind = "index"
 const CatalogueModuleView CatalogueKind = "moduleView"
 const CataloguePackage CatalogueKind = "package"
 const CataloguePackageImages CatalogueKind = "packageImages"
+const CataloguePackageState CatalogueKind = "packageState"
 const CataloguePackageVulnerabilities CatalogueKind = "packageVulnerabilities"
 const CatalogueProjectIndex CatalogueKind = "projectIndex"
 const CatalogueProviderDocPage CatalogueKind = "providerDocPage"
@@ -338,6 +339,9 @@ type CatalogueNamespaces: field Kind string `json:"kind"`
 type CatalogueNamespaces: field Marker string `json:"marker"`
 type CatalogueNamespaces: field Nested bool `json:"nested"`
 type CatalogueNamespaces: field Separator string `json:"separator"`
+type CataloguePackageStateDocument struct
+type CataloguePackageStateDocument: field Unread []CatalogueKind `json:"unread,omitempty"`
+type CataloguePackageStateDocument: field Withheld bool `json:"withheld,omitempty"`
 type CataloguePath struct
 type CataloguePath: field Client string
 type CataloguePath: field EntryName string

@@ -1549,10 +1549,10 @@ tests:
   - name: "QuaderBastionCatalogueFailing fires per Bastion whose units fail run after run on whichever worker, and not for one without a failure"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"partners\"}", values: "0x10 1x119 2x119 3x119"}
-      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w2\",bastion=\"partners\"}", values: "0x70 1x119 2x119 3x59"}
-      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"edge\"}", values: "0x370"}
-      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"other\",pod=\"w1\",bastion=\"elsewhere\"}", values: "0+1x370"}
+      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"partners\",reason=\"database_timeout\"}", values: "0x10 1x119 2x119 3x119"}
+      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w2\",bastion=\"partners\",reason=\"answer_failed\"}", values: "0x70 1x119 2x119 3x59"}
+      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"edge\",reason=\"database_timeout\"}", values: "0x370"}
+      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"other\",pod=\"w1\",bastion=\"elsewhere\",reason=\"database_timeout\"}", values: "0+1x370"}
     alert_rule_test:
       - {eval_time: 3h, alertname: QuaderBastionCatalogueFailing, exp_alerts: []}
       - eval_time: 4h
@@ -1561,12 +1561,12 @@ tests:
           - exp_labels: {severity: "warning", bastion: "partners"}
             exp_annotations:
               summary: "Parts of the public web interface of the Bastion partners are not brought up to date."
-              description: "For three hours runs of the job bastion-catalogue have failed to render some packages or repositories of the Bastion's public catalogue (R-BAS-105). The Bastion goes on showing what it has of them, also a version that was withdrawn meanwhile; its downloads are decided by the main installation as ever. The worker's log names each one with its error, \"a unit of a Bastion's public catalogue was not rendered\"."
+              description: "For three hours runs of the job bastion-catalogue have not rendered some packages or repositories of the Bastion's public catalogue whole (R-BAS-105). The Bastion shows each one without the part that failed, for at most an hour as it was, or not at all; its downloads are decided by the main installation as ever. The worker's log names each one with its error, \"a unit of a Bastion's public catalogue was not rendered\"."
 
   - name: "QuaderBastionCatalogueFailing stays silent for a run that failed once and was made good by the next"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"partners\"}", values: "0x10 3x350"}
+      - {series: "quader_bastion_catalogue_failed_units_total{namespace=\"default\",pod=\"w1\",bastion=\"partners\",reason=\"database_timeout\"}", values: "0x10 3x350"}
     alert_rule_test:
       - {eval_time: 2h, alertname: QuaderBastionCatalogueFailing, exp_alerts: []}
       - {eval_time: 4h, alertname: QuaderBastionCatalogueFailing, exp_alerts: []}

@@ -282,7 +282,7 @@
     }
     <!-- The scanning's report failed in a way that may pass: said as what it is, not as a version without a grade (R-UI-216). -->
     @if (vulnerabilitiesFailure(); as f) {
-      <quader-error-notice [error]="f" (retry)="vulnerabilitiesFailure.retry()" />
+      <quader-error-notice class="report-failure" [error]="f" (retry)="vulnerabilitiesFailure.retry()" />
     }
     <!-- A remote that holds the version and whose delivery rules do not deliver it, for every format (R-CUR-014, R-ANS-056). -->
     <quader-delivery-note [version]="d" [rulesName]="role()?.packageName || name()" />

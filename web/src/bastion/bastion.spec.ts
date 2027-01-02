@@ -66,6 +66,9 @@ describe('The Bastion application (R-UI-228)', () => {
 
     const list = reads.versions(ID)(null, 50);
     http.expectOne((r) => r.url === versions).flush({ code: 'not_found' }, gone);
+    await turn();
+    // The package's state would say that the catalogue withholds it (Q-BAS-182335); asked once for the reads that come together.
+    http.expectOne(`/ui/data/v1/packages/${ID}/state`).flush({ code: 'not_found' }, gone);
     expect(await list).toEqual(none);
     for (const images of [reads.versions(ID, { group: 'content' }), reads.namedImagesFirst(ID, {})]) {
       const page = images(null, 50);
@@ -216,6 +219,8 @@ describe('The Bastion application (R-UI-228)', () => {
       { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'Nothing is offered at this address.' },
       { status: 404, statusText: 'Not Found', headers: { 'Content-Type': 'application/problem+json' } },
     );
+    await turn();
+    http.expectOne(`/ui/data/v1/packages/${ID}/state`).flush({ code: 'not_found' }, { status: 404, statusText: 'Not Found' });
     const e = await version.catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).status).toBe(404);

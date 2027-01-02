@@ -44,6 +44,12 @@ type pieces struct {
 	// piece are the documents of the next write, raw their size; held those that wait for finish.
 	piece, held []Doc
 	raw         int
+	// lost is the first read of a part that failed in this render, without the paths it leaves out, inARow how many failed one after the
+	// other (lose); failure is what is kept of the unit's failure, nil for a unit that stands whole.
+	lost    error
+	without []string
+	inARow  int
+	failure *Failure
 }
 
 // errOvertaken fails a unit another builder wrote during its render; it stands without a fingerprint, and the next run renders it.
@@ -131,11 +137,27 @@ func (w *pieces) moved(d *rendered) bool {
 	return w.old[d.path] != hex.EncodeToString(sum[:])
 }
 
-// gone are the paths the unit holds and this render has not, in their order.
+// stay keeps the documents the unit holds at the paths match names, which this render could not read.
+func (w *pieces) stay(match func(iface.CataloguePath) bool) {
+	for at := range w.old {
+		if p, err := iface.ParseCataloguePath(at); err == nil && match(p) {
+			w.seen[at] = true
+		}
+	}
+}
+
+// gone are the paths the unit holds and this render has not, in their order; of a render of some documents those alone it could not read
+// (lose).
 func (w *pieces) gone() []string {
 	var out []string
 	if w.part {
-		return nil
+		for _, p := range w.without {
+			if w.old[p] != "" && !w.seen[p] {
+				out = append(out, p)
+			}
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
 	}
 	for p, sha := range w.old {
 		if sha != "" && !w.seen[p] {
@@ -154,7 +176,7 @@ func (w *pieces) finish(ctx context.Context, fp []byte) ([]string, error) {
 	slices.Sort(refs)
 	var u *Unit
 	if fp != nil {
-		u = &Unit{Fingerprint: fp, Refs: refs}
+		u = &Unit{Fingerprint: fp, Refs: refs, Failure: w.failure}
 	}
 	alone, err := w.r.b.o.Store.Write(ctx, w.r.reg.ID, w.unit, put, del, w.last, u)
 	if err != nil {

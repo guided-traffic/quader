@@ -1,8 +1,12 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ApiError } from '../app/api/problem';
 import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
 import { ContentsQuery, PackageVersionContents, PackageVersionScripts } from '../app/api/packages-api';
+import { VulnerabilityReads } from '../app/api/vulnerability-reads';
+import { describeProblem } from '../app/core/http/problem-messages';
+import { failureMayPass } from '../app/shared/none-on-refusal';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 
@@ -89,6 +93,49 @@ describe('The Bastion answers a query of its views (R-BAS-118)', () => {
     const { items, nextCursor } = await page;
     expect(items.map((p) => p.name)).toEqual([root, `${root}/v2`]);
     expect(nextCursor).toBeNull();
+  });
+
+  it('R-BAS-103 a document the catalogue lacks for now is a failure that may pass with its own sentence, a plain 404 is none', async () => {
+    const at = `/ui/data/v1/packages/${ID}`;
+    const ask = async <T>(read: () => Promise<T>, document: string, stateAt: string, state: object | null): Promise<unknown> => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(withInterceptors([bastionDataInterceptor])), provideHttpClientTesting(), ...provideBastionReads()],
+      });
+      http = TestBed.inject(HttpTestingController);
+      const answer = read().catch((e: unknown) => e);
+      const gone = [{ status: 404, code: 'not_found' }, { status: 404, statusText: 'Not Found' }] as const;
+      http.expectOne((r) => r.url === at + document).flush(...gone);
+      await turn();
+      const asked = http.expectOne(at + stateAt);
+      if (state) asked.flush(state);
+      else asked.flush(...gone);
+      return answer;
+    };
+    const grades = (): Promise<unknown> => TestBed.inject(VulnerabilityReads).packageReport(ID);
+    const findings = (): Promise<unknown> => TestBed.inject(VulnerabilityReads).versionReport(ID, '1');
+    const versions = (): Promise<unknown> => TestBed.inject(PackageReads).versions(ID)(null, 50);
+    const images = (): Promise<unknown> => TestBed.inject(PackageReads).versions(ID, { group: 'content' })(null, 50);
+    const version = (): Promise<unknown> => TestBed.inject(PackageReads).version(ID, '1');
+    const withheld = { withheld: true };
+    const page = "This package's page is not available at the moment. Downloads are not affected.";
+    for (const [read, document, stateAt, state, sentence] of [
+      [grades, '/vulnerabilities', '/state', { unread: ['packageVulnerabilities'] }, 'The vulnerability grades cannot be shown at the moment.'],
+      [findings, '/versions/1/vulnerabilities', '/versions/1/state', { times: {}, unread: ['vulnerabilities'] }, "This version's vulnerabilities cannot be shown at the moment."],
+      [grades, '/vulnerabilities', '/state', withheld, page],
+      [versions, '/versions', '/state', withheld, page],
+      [images, '/images', '/state', withheld, page],
+      [version, '/versions/1', '/state', withheld, page],
+    ] as const) {
+      const failure = (await ask(read, document, stateAt, state)) as ApiError;
+      expect(failureMayPass(failure)).toBe(true);
+      expect([describeProblem(failure).text, failure.isRead]).toEqual([sentence, true]);
+    }
+    // Without the mark the answer is what it was: no grades, a list left out at its bound, no version.
+    expect(failureMayPass(await ask(grades, '/vulnerabilities', '/state', null))).toBe(false);
+    expect(failureMayPass(await ask(findings, '/versions/1/vulnerabilities', '/versions/1/state', { times: {} }))).toBe(false);
+    expect(await ask(versions, '/versions', '/state', { unread: ['packageVulnerabilities'] })).toMatchObject({ items: [], leftOut: true });
+    expect(failureMayPass(await ask(version, '/versions/1', '/state', null))).toBe(false);
   });
 
   it('R-BAS-104 a set-up is found by the name its command has: a role’s package, a dataset’s Hub ID beside a model of the same ID', async () => {

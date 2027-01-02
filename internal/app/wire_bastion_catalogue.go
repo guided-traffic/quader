@@ -61,6 +61,8 @@ type bastionCatalogueArea struct{ trigger *catalogueTrigger }
 type catalogueRuntime struct {
 	builder *catalogue.Builder
 	regs    func(context.Context) ([]catalogue.Registration, error)
+	// again asks for a run after a time, at which a unit whose render failed is to be tried again (catalogue.Report.Next).
+	again func(context.Context, time.Duration) error
 }
 
 // wireBastionCatalogue builds the builder over the store of 00146 and the renderer of the management API, and the trigger that
@@ -77,7 +79,7 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 	b := catalogue.New(catalogue.Options{
 		Store: store, Renderer: lateRenderer{render}, Main: a.mainOrigins(), PolicyHash: a.readmePolicy(), DocsPolicy: docsPolicy(),
 		AnonymousRefused: anonymousRefused(a.cfg), Ecosystems: advisoryEcosystems(), Workers: catalogueWorkers, Log: a.log.With("component", "bastion-catalogue"),
-		Losses: func(bastion string, failedUnits, listsLeftOut int) {
+		Losses: func(bastion string, failedUnits map[string]int, listsLeftOut int) {
 			a.bastionMetrics().CountCatalogueLosses(bastion, failedUnits, listsLeftOut)
 		},
 		Waiting: func(ctx context.Context) bool {
@@ -86,7 +88,11 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 		},
 	})
 	registrations := a.catalogueRegistrations(in, id)
-	a.catalogue.set(catalogueRuntime{builder: b, regs: registrations})
+	runAfter := func(ctx context.Context, d time.Duration) error {
+		_, err := co.queue.EnqueueNow(ctx, jobs.EnqueueSpec{Kind: KindBastionCatalogue, Delay: d})
+		return err
+	}
+	a.catalogue.set(catalogueRuntime{builder: b, regs: registrations, again: runAfter})
 	t := &catalogueTrigger{
 		signals: co.signals, log: a.log,
 		active: func(ctx context.Context) bool {
@@ -96,10 +102,7 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 			regs, err := registrations(ctx)
 			return err == nil && slices.ContainsFunc(regs, func(r catalogue.Registration) bool { return r.GUI })
 		},
-		enqueue: func(ctx context.Context) error {
-			_, err := co.queue.EnqueueNow(ctx, jobs.EnqueueSpec{Kind: KindBastionCatalogue, Delay: catalogueDebounce})
-			return err
-		},
+		enqueue: func(ctx context.Context) error { return runAfter(ctx, catalogueDebounce) },
 		drift: func(ctx context.Context) (bool, error) {
 			regs, err := registrations(ctx)
 			if err != nil {
@@ -138,7 +141,8 @@ func anonymousRefused(cfg *config.Config) bool {
 }
 
 // registerBastionCatalogueJobs registers the job and its task (R-BAS-105): one run at a time in the installation (Coalesce: a change
-// during a run waits as the one job behind it), on the default queue, the reconciliation every hour.
+// during a run waits as the one job behind it), on the default queue, the reconciliation every hour. A run that leaves units whose render
+// failed asks for the next one at the time the first of them is due (Q-BAS-182335); a trigger moves that job earlier.
 func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 	r.RegisterKind(KindBastionCatalogue, jobs.KindSpec{
 		Queue: "default", DedupMode: jobs.Coalesce, MaxAttempts: 3,
@@ -148,10 +152,13 @@ func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 				return err
 			}
 			rep, err := c.builder.Run(ctx, regs)
+			if !rep.Next.IsZero() && ctx.Err() == nil {
+				err = errors.Join(err, c.again(ctx, max(time.Until(rep.Next), catalogueDebounce)))
+			}
 			if rerr := run.SetResult(map[string]any{
 				"built": rep.Built, "dropped": rep.Dropped, "stopped": rep.Stopped, "rendered": rep.Rendered,
 				"listed": rep.Listed, "checked": rep.Checked, "unchecked": rep.Unchecked, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed,
-				"listsLeftOut": rep.ListsLeftOut, "swept": rep.Swept,
+				"reduced": rep.Reduced, "withheld": rep.Withheld, "waiting": rep.Waiting, "listsLeftOut": rep.ListsLeftOut, "swept": rep.Swept,
 			}); rerr != nil && err == nil {
 				err = rerr
 			}

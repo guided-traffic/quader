@@ -16479,3 +16479,19 @@ Measured on `darwin/arm64` beside other runs [V].
 | Web unit | one sentence in an existing case of `grade-words.spec.ts` | none | none | none |
 
 With 25 formats the same: no format is part of the first three, and the sentence is Terraform's.
+
+## 1122. What a package the Bastion's catalogue cannot render adds (SRF-CATALOGUEFAILED-1, 2027-01-02)
+
+The record of a unit that failed, its attempts and its hour, and what the Bastion's pages say of it (spec/bastion.md Q-BAS-182335). Measured on
+the development machine beside other runs [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | the eleven tests of [failure_test.go](../../internal/bastionmain/catalogue/failure_test.go), the clock an option; one with 20 packages | 0.3 s [V] | a fake management API, documents of bytes | the job `unit tests`: 0.3 s |
+| Unit, `internal/bastion/gui`, `iface` | a withheld package's page for a crawler; the path of a package's state | under 0.01 s | none | none measurable |
+| Chart | the cases of the alert `QuaderBastionCatalogueFailing` | unchanged | series | none |
+| Web unit | one case in `reads.spec.ts`, one answer more in `bastion.spec.ts` | under 0.1 s [I] | answers of bytes | none measurable |
+| Integration, `bastion` | the subtest `R-BAS-105 a unit's failure` and the step `aFailingPackageWaitsForItsAttempt` in a world that is there: two runs of the builder | under 5 s [I] | one package of the world, two rows | the job `integration`: under 5 s [I] |
+| Render | `bastion-package-failing`, two widths | 6.6 s, German 6.7 s [V] | answers in the browser | one leg of the renders: 6.6 s |
+
+With 25 formats the same: a unit's failure knows no format.

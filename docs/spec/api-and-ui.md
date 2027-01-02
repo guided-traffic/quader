@@ -14204,6 +14204,10 @@ Priority: **P1** · Covers: quader-only
   search of packages finds a file.
 - **The column Vulnerabilities of a package's versions**: the catalogue's document of the package's grades per version
   ([bastion.md](bastion.md) R-BAS-128, built by W35-P9e), which `packageReport` reads; the view is unchanged.
+- **What the catalogue lacks for now** ([Q-BAS-182335](bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)):
+  a package's grades or a version's findings that could not be read have a notice in their place, a package that is withheld one in place
+  of its page, and each is read again by itself (R-UI-216). Every list and every search still shows the package. The reads ask the
+  package's state only after a `404` ([package-state.ts](../../web/src/bastion/data/package-state.ts)).
 
 *Built on 2026-11-26 (W-35's P9; the download and the namespace as text by W-35's P9b):* [start-page.ts](../../web/src/bastion/pages/start-page.ts),
 [package-list-page.ts](../../web/src/bastion/pages/package-list-page.ts), [package-pages.ts](../../web/src/bastion/pages/package-pages.ts),
@@ -14220,6 +14224,8 @@ Acceptance criteria:
   ([refs.spec.ts](../../web/src/app/api/refs.spec.ts), milliseconds) `R-UI-229 a file's download is the Bastion's package route …` (an
   npm, a NuGet, a generic and an image route name their repository) and `R-UI-229 a content route of the main installation …` (it still
   does, a data path does not).
+- Rendered (rule 11): `bastion-package-failing`, English and German, light and dark, at 1,440 and 390 px: a package without its grades, a
+  version without its findings, a withheld package.
 - Unit ([files.spec.ts](../../web/src/bastion/files.spec.ts), under a second): `R-UI-229 the file reads ask the repository's documents in
   the catalogue spelling, a folder in pages of the view's size` (a file, a folder cut into pages, a nested folder, a file's set-up, a
   folder's upload refused without a request), `R-UI-229 a file's page shows its path with Download through the

@@ -58,13 +58,47 @@ DELETE FROM bastion_catalogue_state WHERE bastion_id = sqlc.arg(bastion_id)::tex
 SELECT bastion_id::text AS bastion_id FROM bastion_catalogue_state;
 
 -- name: BastionCatalogueUnits :many
--- The units of a registration with their fingerprints and the signature objects they name.
-SELECT unit, fingerprint, refs FROM bastion_catalogue_unit WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid;
+-- The units of a registration with their fingerprints, the signature objects they name and how a failing one stands (Q-BAS-182335).
+SELECT unit, fingerprint, refs, failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject
+  FROM bastion_catalogue_unit WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid;
 
 -- name: BastionCatalogueUnitSet :exec
-INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs)
-VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(unit)::text, sqlc.arg(fingerprint)::bytea, sqlc.arg(refs)::text[])
-ON CONFLICT (bastion_id, unit) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, refs = EXCLUDED.refs;
+-- A unit as a render leaves it, with its failure or none.
+INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs,
+        failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject)
+VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(unit)::text, sqlc.arg(fingerprint)::bytea, sqlc.arg(refs)::text[],
+        sqlc.arg(failure)::text, sqlc.narg(failed_at)::timestamptz, sqlc.narg(state_at)::timestamptz, sqlc.narg(until_at)::timestamptz,
+        sqlc.narg(tried_at)::timestamptz, sqlc.arg(attempts)::integer, sqlc.arg(reason)::text, sqlc.arg(code)::text, sqlc.arg(target)::text,
+        sqlc.arg(status)::integer, sqlc.arg(failed_print)::bytea, sqlc.arg(subject)::jsonb)
+ON CONFLICT (bastion_id, unit) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, refs = EXCLUDED.refs,
+        failure = EXCLUDED.failure, failed_at = EXCLUDED.failed_at, state_at = EXCLUDED.state_at, until_at = EXCLUDED.until_at,
+        tried_at = EXCLUDED.tried_at, attempts = EXCLUDED.attempts, reason = EXCLUDED.reason, code = EXCLUDED.code, target = EXCLUDED.target,
+        status = EXCLUDED.status, failed_print = EXCLUDED.failed_print, subject = EXCLUDED.subject;
+
+-- name: BastionCatalogueUnitFail :exec
+-- The failure of a unit whose documents, fingerprint and signature objects stay as they are.
+INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs,
+        failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject)
+VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(unit)::text, ''::bytea, '{}'::text[],
+        sqlc.arg(failure)::text, sqlc.narg(failed_at)::timestamptz, sqlc.narg(state_at)::timestamptz, sqlc.narg(until_at)::timestamptz,
+        sqlc.narg(tried_at)::timestamptz, sqlc.arg(attempts)::integer, sqlc.arg(reason)::text, sqlc.arg(code)::text, sqlc.arg(target)::text,
+        sqlc.arg(status)::integer, sqlc.arg(failed_print)::bytea, sqlc.arg(subject)::jsonb)
+ON CONFLICT (bastion_id, unit) DO UPDATE SET
+        failure = EXCLUDED.failure, failed_at = EXCLUDED.failed_at, state_at = EXCLUDED.state_at, until_at = EXCLUDED.until_at,
+        tried_at = EXCLUDED.tried_at, attempts = EXCLUDED.attempts, reason = EXCLUDED.reason, code = EXCLUDED.code, target = EXCLUDED.target,
+        status = EXCLUDED.status, failed_print = EXCLUDED.failed_print, subject = EXCLUDED.subject;
+
+-- name: BastionCatalogueUnitsFailing :many
+-- The failing units of the registrations, each registration's first per_bastion by their first failure, with the number of all of them
+-- and the first failure of all: what the registration's card says (api-and-ui.md R-UI-240).
+SELECT f.bastion_id::text AS bastion_id, f.total, f.unit, f.failure, f.failed_at, f.state_at, f.until_at, f.tried_at, f.attempts, f.reason,
+       f.code, f.target, f.status, f.subject
+  FROM (SELECT u.*, count(*) OVER (PARTITION BY u.bastion_id) AS total,
+               row_number() OVER (PARTITION BY u.bastion_id ORDER BY u.failed_at, u.unit) AS place
+          FROM bastion_catalogue_unit u
+         WHERE u.bastion_id = ANY(sqlc.arg(bastion_ids)::text[]::uuid[]) AND u.failed_at IS NOT NULL) f
+ WHERE f.place <= sqlc.arg(per_bastion)::bigint
+ ORDER BY f.bastion_id, f.failed_at, f.unit;
 
 -- name: BastionCatalogueUnitOpen :exec
 -- A unit some of whose documents were written has no fingerprint until the rest is: a render that ends in between is done again. It keeps

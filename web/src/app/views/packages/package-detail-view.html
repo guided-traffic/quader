@@ -72,7 +72,7 @@
     </div>
 
     @if (reportFailure(); as f) {
-      <quader-error-notice [error]="f" (retry)="reportFailure.retry()" />
+      <quader-error-notice class="report-failure" [error]="f" (retry)="reportFailure.retry()" />
     }
     <quader-data-table
       class="versions-table"

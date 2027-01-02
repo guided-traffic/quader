@@ -642,8 +642,8 @@ installation's ingress or its Service.
   `quader_bastion_forwarded_requests_total{bastion, class, egress}` (`class` of R-BAS-013, `egress` `listed`, `unlisted` or `none` of R-BAS-017) and `quader_bastion_forwarded_bytes_total{bastion, class}`
   (the caller's class, `anonymous` or `authenticated`, R-BAS-090); `bastion` is the registration name, bounded by
   `bastions.max_registrations`.
-- What the builder of the public catalogue lost at a worker: `quader_bastion_catalogue_failed_units_total{bastion}` and
-  `quader_bastion_catalogue_lists_left_out_total{bastion}` (R-BAS-105).
+- What the builder of the public catalogue lost at a worker: `quader_bastion_catalogue_failed_units_total{bastion, reason}`
+  and `quader_bastion_catalogue_lists_left_out_total{bastion}` (R-BAS-105).
 - **Every refusal of a recognized Bastion is counted by its reason**
   ([Q-BAS-87350](#q-bas-87350--what-the-main-installation-refuses-of-a-bastion-is-counted-by-its-reason)):
   `quader_bastion_refused_requests_total{bastion, reason}`, once per refused request, a forward and an interface call alike, beside
@@ -7634,6 +7634,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `projects/<project>/index/<n>` | a page of the index of one project's public packages, the project's own counts (R-BAS-130) |
 | `repositories/<project>/<repo>/index/<n>` | a page of the index of one repository's public packages, the repository's own counts; only while the repositories are shown (R-BAS-130, R-BAS-131) |
 | `packages/<id>` | a package (`<id>` is the package's catalogue ID) |
+| `packages/<id>/state` | what the catalogue lacks of the package for now ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)): `{"unread": ["packageVulnerabilities"]}`, its open findings per version, or `{"withheld": true}`, everything; only while one of them holds (`iface.CataloguePackageStateDocument`, interface version 43) |
 | `packages/<id>/versions` | its versions list |
 | `packages/<id>/vulnerabilities` | its open findings per version: each version's grade and counts (R-BAS-128) |
 | `packages/<id>/images` | an image's list by content: one entry per manifest, led by its highest tag, the other tags as `aliases` (R-BAS-130) |
@@ -7643,7 +7644,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `packages/<id>/versions/<v>/docs/files/<file...>` | a file of the docs tree |
 | `packages/<id>/versions/<v>/provider-docs`, `…/provider-docs/<kind>/<slug>` | a Terraform provider version's documentation index and one of its pages ([formats/terraform.md](formats/terraform.md) R-TF-023; interface version 29, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)) |
 | `packages/<id>/versions/<v>/module-views/<kind>/<name>` | a Terraform module version's submodule or example with its README (R-TF-022; interface version 29) |
-| `packages/<id>/versions/<v>/state` | the times of the version's documents (built, checked, scanned) |
+| `packages/<id>/versions/<v>/state` | the times of the version's documents (built, checked, scanned); `omitted` names what a bound left out, `unread` what the builder could not read, the open findings (`vulnerabilities`) |
 | `state` | the catalogue's state (`iface.CatalogueStateDocument`): the time of the last run that changed a document, today's signatures of the malware scan ([malware-scanning.md](malware-scanning.md) R-MAL-042) and today's vulnerability database of the image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052) |
 | `formats` | the main installation's formats (`iface.CatalogueFormatsDocument`): every format of `GET /api/v1/formats` in its order with its key, name, classes, clients (id and name), pattern subject, package names, system only, namespaces, signature kinds, whether it is scanned and whether it has a wiki; nothing else of that answer (interface version 30, [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes)) |
 | `setup/<project>/<repo>/<client>[/<id>[/<v>]]` | the client set-up of a repository, of a package without a version (an image's, the pull by digest; R-BAS-130), or of a package's version (by the package's catalogue ID) |
@@ -7782,6 +7783,9 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   list by content, a folder, one row of an index that is longer than a page) is left out, logged and counted ([Q-BAS-166521](#q-bas-166521--what-the-builder-loses-is-counted-per-registration)); what it names is held, and the Bastion answers the list `404`, for which its page says that the
   main installation shows it (R-UI-228). A page of an index holds 100 rows, fewer where their bytes pass the bound. The catalogue has no bound over all
   ([Q-BAS-166520](#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)). A path the grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
+- **A part that cannot be read.** The open findings of a package or of a version whose read fails are left out alone: a kept document of
+  them is deleted, the package's or the version's state names them in `unread`, and everything else is current. Neither state says why
+  or since when ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)).
 
 *Built on 2026-11-26 (W-35's P6):* [builder.go](../../internal/bastionmain/catalogue/builder.go),
 [render.go](../../internal/bastionmain/catalogue/render.go), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go).
@@ -7879,7 +7883,10 @@ Priority: **P1** · Covers: quader-only
 - **The registration's own documents.**
   The documents of the registration as a whole
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
-  their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
+  their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)). One that
+  cannot be read stays as it was while the others are written, and is read again after 15 minutes; the run counts them as one unit that
+  failed. Without one of before the run fails at its end. Only the index of all packages is read before the units, and a run that cannot
+  read it ends there.
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
   is deleted whole, before the run renders anything. What the public set lost is stored before that, and the set-ups and the indexes of a
   project or a repository that left it are deleted with those units; what it gained is stored at the run's end
@@ -7891,8 +7898,16 @@ Priority: **P1** · Covers: quader-only
   last, so a unit whose render ended in between is rendered again at the next run, whatever its facts are then. A writer that finds the
   unit written by another one since it read it writes its rows and leaves the unit without a fingerprint; the run counts the unit as
   failed, and the next one renders it from fresh rows.
-- **Losses are counted.** A unit whose render fails goes on with what the catalogue has of it, and the next run renders it again. The
-  worker counts it in `quader_bastion_catalogue_failed_units_total{bastion}`, a list left out in
+- **A unit whose render fails** ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)) is `reduced` while only its open findings cannot be read, `kept` as it was while
+  another read or the write fails, and `withheld` an hour after the first render that left its content behind; a unit that never stood
+  whole is withheld at once. It is tried again after 1, 5 and 15 minutes and then every hour, and in the run that sees a change of its
+  fingerprint; the job asks for the run of the earliest attempt itself. An attempt begins with the read that failed last and ends there
+  when it fails again. After three attempts in a row that end alike the run leaves the others to the next one, a minute later: no attempt
+  is counted for them, and their hour goes on. `bastion_catalogue_unit` keeps the failure until the unit stands whole; the job's result counts `reduced`,
+  `withheld` and `waiting` beside `failed`.
+- **Losses are counted.** The worker counts a unit that was tried and is not whole in
+  `quader_bastion_catalogue_failed_units_total{bastion, reason}` (`database_timeout`, `answer_failed`, `answer_unreadable`,
+  `store_failed`; `overtaken` and `run_ended`, of which no failure is kept), a list left out in
   `quader_bastion_catalogue_lists_left_out_total{bastion}`; the alert `QuaderBastionCatalogueFailing`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-045) fires when units fail run after run ([Q-BAS-166521](#q-bas-166521--what-the-builder-loses-is-counted-per-registration)).
 
@@ -7943,6 +7958,17 @@ Acceptance criteria:
   `TestR_BAS_105_AnIndexPageIsWithinTheBoundOfADocument`, `TestR_BAS_105_LossesAreCounted`,
   `TestR_BAS_105_WhatIsGoneIsDeletedBeforeARender`, `TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst` (also when the run
   ends early), milliseconds;
+  ([failure_test.go](../../internal/bastionmain/catalogue/failure_test.go)) `TestR_BAS_105_WhatCannotBeReadOfAPackageLeavesTheRestOfIt`,
+  `TestR_BAS_105_AChangeOfAReducedPackageIsRenderedAtOnce`,
+  `TestR_BAS_105_TheFindingsOfManyVersionsAreNotAskedOneAfterTheOther`,
+  `TestR_BAS_105_APackageThatCannotBeRenderedStaysForAnHour`,
+  `TestR_BAS_105_APackageOnlyItsChecksTimesAreBehindStays`,
+  `TestR_BAS_105_APackageNeverRenderedIsWithheld`,
+  `TestR_BAS_105_AWithholdingThatCannotBeWrittenIsTriedAgainAtOnce`,
+  `TestR_BAS_105_ARunDoesNotRepeatAReadThatKeepsFailing`,
+  `TestR_BAS_105_AReducedPackageThatIsDueIsRenderedWhole`,
+  `TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther`,
+  `TestR_MAL_042_AReadThatFailedIsNotAScanningThatIsOff`, milliseconds;
   ([catalogue_memory_test.go](../../internal/app/catalogue_memory_test.go)) `TestR_BAS_105_TheChartCountsTheCatalogueBuilder`;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
@@ -7955,7 +7981,9 @@ Acceptance criteria:
   public remote changes the version's anonymous answer and the package's fingerprint, and its removal brings both back; a rule or a
   request of one name changes that package's fingerprint and no other's, a rule of a section those of its remote.
 - Integration (area `bastion`, inside `TestR_BAS_101_TheBatchReadCutsInTheDatabase`): a piece keeps the unit's signature objects and takes
-  its fingerprint, and the last write leaves none where another writer wrote the unit. The chart's rule tests: `QuaderBastionCatalogueFailing`.
+  its fingerprint, and the last write leaves none where another writer wrote the unit; a unit's failure is kept, listed by its first
+  failure and cleared by a whole write. Inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`: the job asks for the run
+  of a failing package's next attempt, which renders it whole. The chart's rule tests: `QuaderBastionCatalogueFailing`.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
   [catalogue_sync_test.go](../../test/integration/bastion/catalogue_sync_test.go)): a later sync of npm's advisory data moves the time of
   a version's check on the Bastion, about 1 s, no data more.
@@ -8620,7 +8648,10 @@ Priority: **P1** · Covers: quader-only
   shown, R-BAS-132), indexed, its canonical address the one spelling of the path
   without a query; a folder's text links its entries, the first 100
   ([Q-BAS-483](#q-bas-483--a-public-generic-repositorys-folders-and-files-are-pages-a-crawler-finds-and-indexes)). While the replica holds
-  no state a page is `503` with `Retry-After: 30`, `noindex` and the title "Quader" alone (R-BAS-117).
+  no state a page is `503` with `Retry-After: 30`, `noindex` and the title "Quader" alone (R-BAS-117). The page of a package the catalogue withholds
+  and that of its newest version are `503` with `Retry-After: 900` and `noindex`, and say that the package's page is not available at the moment;
+  the address of another version is `404`, since the index names the newest one alone
+  ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)).
 - **Cost** ([Q-BAS-410](#q-bas-410--a-pages-head-and-text-are-written-per-request-without-a-cache)). Two or three documents of the
   catalogue per page, as a person's browser reads them a moment later, a model's page its versions list besides (Q-BAS-569); nothing is
   kept per address.
@@ -8644,6 +8675,7 @@ Acceptance criteria:
   in the text; not ready `503`; the text hidden under the page's nonce; a description with `</script>` closes nothing; a sentinel in a
   version's `metadata` is on no page); `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText` (a model's newest version, its four links by
   refs, former ref, date and stored time, and two commits' titles in both languages, no hash outside an address, Q-BAS-569);
+  `TestR_BAS_121_APackageTheCatalogueWithholdsComesBack` (the package's and a version's page in both languages);
   [page_test.go](../../internal/bastion/gui/page/page_test.go):
   `TestR_BAS_121_TheAddressGrammarIsTheApplicationsRoutes` (twenty-two addresses, the one spelling of a route, the absolute address).
 - Vitest ([search-engines.spec.ts](../../web/src/bastion/search-engines.spec.ts)): the page holds both slots and no `<title>` of its own.
@@ -22758,7 +22790,7 @@ the bound of a document.
 | (b) The job fails with a unit | The jobs' own alert | One broken package repeats the whole run and looks like a broken builder |
 | (c) A list above the bound is cut and the page says so | The first rows are shown | A new field and a sentence on three screens, for a length derived at about 65,000 rows that nobody has shown |
 
-**Choice:** (a). Lists left out have no alert: nothing is wrong that an operator can mend. **Applied in the spec:** R-BAS-104, R-BAS-105,
+**Choice:** (a), the units by the reason of the failure. Lists left out have no alert: nothing is wrong that an operator can mend. **Applied in the spec:** R-BAS-104, R-BAS-105,
 [ha-and-helm.md](ha-and-helm.md) R-HA-045. Code: `Options.Losses` of [builder.go](../../internal/bastionmain/catalogue/builder.go),
 `CountCatalogueLosses` of [metrics.go](../../internal/bastionmain/metrics.go).
 
@@ -22862,3 +22894,53 @@ Q-BAS-473, Q-BAS-549, Q-BAS-583, H-472. Code: `Charge.Bytes`, `Charge.Served` an
 [budget.go](../../internal/bastion/budget/budget.go), `admitRead` and `payRead` of [engine/budget.go](../../internal/bastion/engine/budget.go),
 `fillRun.pay` of [fill.go](../../internal/bastion/engine/fill.go), `miss` and `fetchShared` of [readflow.go](../../internal/bastion/engine/readflow.go),
 `prepaid` of [request.go](../../internal/bastion/engine/request.go).
+
+### Q-BAS-182335 · A package whose render fails is shown without what failed, for at most an hour as it was, and then not at all
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-CATALOGUEFAILED-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-103, R-BAS-104, R-BAS-105. The builder reads some dozen answers for a package, and any of them can fail. Downloads are
+decided at the main installation whatever the catalogue holds (R-BAS-011); this is about the pages.
+
+**What the Bastion shows**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The documents of before until a render succeeds | The page never goes | A deleted or blocked version stays on it without a bound |
+| (b) Nothing from the first failure on | Nothing is stale | One slow answer takes a public package's page away |
+| (c) The package without the part that failed; where another read fails, the documents of before for at most an hour, then none (chosen) | A slow statement costs a column, not the page; what was withdrawn is bounded by the hour the hourly run has for a missed trigger | Two kinds of failure, and a document for the package's state |
+
+**What may fail alone**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The open findings of a package and of a version (chosen) | The main installation's page works without them too and says so ([api-and-ui.md](api-and-ui.md#r-ui-216--a-failure-shows-every-fact-of-its-answer) R-UI-216); they are the reads computed over a package's whole history | The README or the set-up still cost the render |
+| (b) Every read | The most is shown | Each needs its own sentence on the page, and a page without its versions or its set-up helps nobody |
+
+**When a failing unit is tried again**
+
+| Option | For | Against |
+|---|---|---|
+| (a) At every run | Nothing to keep | A busy installation pays the failed read at every run, and every other package waits for it |
+| (b) After a growing time alone | A bounded cost | A change of the package, which may be the cure or a withdrawal, waits |
+| (c) After a growing time, and at once when its fingerprint changed, without an end (chosen) | One read per attempt; a change is tried in the run it starts | The failure is kept per unit |
+
+**Choice:** (c) The package without the part that failed, or, where another read fails, the documents of before for at most an hour and then
+none, (a) where the open findings of a package and of a version alone may fail on their own, and (c) tried again after a growing time and at
+once when its fingerprint changed, without an end. The hour counts from the first render that left the unit's content behind: while only the times of its checks are
+behind, nothing it shows was narrowed, and it keeps its documents. A change of a reduced unit's content is rendered without the first
+read, since everything but the part is current. After three reads of a part that failed in a row the render asks for no further one of
+the package. What a visitor meets: a grade or a version's findings that "cannot be shown at the moment", or "This package's page is not
+available at the moment. Downloads are not affected."; the index, the search and the package's row stay. A search engine gets `503` with
+`Retry-After` for the page of a withheld package and of its newest version, so it keeps their entries, and `404` for any other version,
+which may be gone (R-BAS-121). Where three attempts of a run end alike one after the other, the cause is likely not the units': the run
+leaves the other attempts to the next one, a minute later, which begins with the units untried longest. Their hour begins and ends all the
+same, and a unit that changed and does not fail is rendered whatever the others do. The documentation of a Terraform version and the files
+of a generic repository, the other units, have the same steps and the same hour; their pages read as those of a unit that is not built
+yet. Today's signatures and vulnerability database are left out of the catalogue's state for an answer that says the scanning is off, and
+for no other failure: then the state keeps what it said. So does every other document of the registration as a whole that cannot be read, and
+the rest is written: with that write a package that is no longer public leaves the index. One that was never written fails the run at its
+end, so that no repository is named without its set-up and its index (Q-BAS-167280). **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-105. Code:
+[failure.go](../../internal/bastionmain/catalogue/failure.go), `lose` and `finish` of the unit's writer, migration
+`00446_bastion_catalogue_failures`, [package-state.ts](../../web/src/bastion/data/package-state.ts).

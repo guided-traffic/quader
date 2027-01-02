@@ -800,6 +800,57 @@ func (q *Queries) BastionCatalogueUnitDelete(ctx context.Context, arg BastionCat
 	return err
 }
 
+const bastionCatalogueUnitFail = `-- name: BastionCatalogueUnitFail :exec
+INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs,
+        failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject)
+VALUES ($1::text::uuid, $2::text, ''::bytea, '{}'::text[],
+        $3::text, $4::timestamptz, $5::timestamptz, $6::timestamptz,
+        $7::timestamptz, $8::integer, $9::text, $10::text, $11::text,
+        $12::integer, $13::bytea, $14::jsonb)
+ON CONFLICT (bastion_id, unit) DO UPDATE SET
+        failure = EXCLUDED.failure, failed_at = EXCLUDED.failed_at, state_at = EXCLUDED.state_at, until_at = EXCLUDED.until_at,
+        tried_at = EXCLUDED.tried_at, attempts = EXCLUDED.attempts, reason = EXCLUDED.reason, code = EXCLUDED.code, target = EXCLUDED.target,
+        status = EXCLUDED.status, failed_print = EXCLUDED.failed_print, subject = EXCLUDED.subject
+`
+
+type BastionCatalogueUnitFailParams struct {
+	BastionID   string
+	Unit        string
+	Failure     string
+	FailedAt    pgtype.Timestamptz
+	StateAt     pgtype.Timestamptz
+	UntilAt     pgtype.Timestamptz
+	TriedAt     pgtype.Timestamptz
+	Attempts    int32
+	Reason      string
+	Code        string
+	Target      string
+	Status      int32
+	FailedPrint []byte
+	Subject     json.RawMessage
+}
+
+// The failure of a unit whose documents, fingerprint and signature objects stay as they are.
+func (q *Queries) BastionCatalogueUnitFail(ctx context.Context, arg BastionCatalogueUnitFailParams) error {
+	_, err := q.db.Exec(ctx, bastionCatalogueUnitFail,
+		arg.BastionID,
+		arg.Unit,
+		arg.Failure,
+		arg.FailedAt,
+		arg.StateAt,
+		arg.UntilAt,
+		arg.TriedAt,
+		arg.Attempts,
+		arg.Reason,
+		arg.Code,
+		arg.Target,
+		arg.Status,
+		arg.FailedPrint,
+		arg.Subject,
+	)
+	return err
+}
+
 const bastionCatalogueUnitLast = `-- name: BastionCatalogueUnitLast :one
 SELECT COALESCE(max(seq), 0)::bigint AS last FROM bastion_catalogue
  WHERE bastion_id = $1::text::uuid AND unit = $2::text
@@ -874,9 +925,16 @@ func (q *Queries) BastionCatalogueUnitRows(ctx context.Context, arg BastionCatal
 }
 
 const bastionCatalogueUnitSet = `-- name: BastionCatalogueUnitSet :exec
-INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs)
-VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text[])
-ON CONFLICT (bastion_id, unit) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, refs = EXCLUDED.refs
+INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs,
+        failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject)
+VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text[],
+        $5::text, $6::timestamptz, $7::timestamptz, $8::timestamptz,
+        $9::timestamptz, $10::integer, $11::text, $12::text, $13::text,
+        $14::integer, $15::bytea, $16::jsonb)
+ON CONFLICT (bastion_id, unit) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, refs = EXCLUDED.refs,
+        failure = EXCLUDED.failure, failed_at = EXCLUDED.failed_at, state_at = EXCLUDED.state_at, until_at = EXCLUDED.until_at,
+        tried_at = EXCLUDED.tried_at, attempts = EXCLUDED.attempts, reason = EXCLUDED.reason, code = EXCLUDED.code, target = EXCLUDED.target,
+        status = EXCLUDED.status, failed_print = EXCLUDED.failed_print, subject = EXCLUDED.subject
 `
 
 type BastionCatalogueUnitSetParams struct {
@@ -884,29 +942,67 @@ type BastionCatalogueUnitSetParams struct {
 	Unit        string
 	Fingerprint []byte
 	Refs        []string
+	Failure     string
+	FailedAt    pgtype.Timestamptz
+	StateAt     pgtype.Timestamptz
+	UntilAt     pgtype.Timestamptz
+	TriedAt     pgtype.Timestamptz
+	Attempts    int32
+	Reason      string
+	Code        string
+	Target      string
+	Status      int32
+	FailedPrint []byte
+	Subject     json.RawMessage
 }
 
+// A unit as a render leaves it, with its failure or none.
 func (q *Queries) BastionCatalogueUnitSet(ctx context.Context, arg BastionCatalogueUnitSetParams) error {
 	_, err := q.db.Exec(ctx, bastionCatalogueUnitSet,
 		arg.BastionID,
 		arg.Unit,
 		arg.Fingerprint,
 		arg.Refs,
+		arg.Failure,
+		arg.FailedAt,
+		arg.StateAt,
+		arg.UntilAt,
+		arg.TriedAt,
+		arg.Attempts,
+		arg.Reason,
+		arg.Code,
+		arg.Target,
+		arg.Status,
+		arg.FailedPrint,
+		arg.Subject,
 	)
 	return err
 }
 
 const bastionCatalogueUnits = `-- name: BastionCatalogueUnits :many
-SELECT unit, fingerprint, refs FROM bastion_catalogue_unit WHERE bastion_id = $1::text::uuid
+SELECT unit, fingerprint, refs, failure, failed_at, state_at, until_at, tried_at, attempts, reason, code, target, status, failed_print, subject
+  FROM bastion_catalogue_unit WHERE bastion_id = $1::text::uuid
 `
 
 type BastionCatalogueUnitsRow struct {
 	Unit        string
 	Fingerprint []byte
 	Refs        []string
+	Failure     string
+	FailedAt    pgtype.Timestamptz
+	StateAt     pgtype.Timestamptz
+	UntilAt     pgtype.Timestamptz
+	TriedAt     pgtype.Timestamptz
+	Attempts    int32
+	Reason      string
+	Code        string
+	Target      string
+	Status      int32
+	FailedPrint []byte
+	Subject     json.RawMessage
 }
 
-// The units of a registration with their fingerprints and the signature objects they name.
+// The units of a registration with their fingerprints, the signature objects they name and how a failing one stands (Q-BAS-182335).
 func (q *Queries) BastionCatalogueUnits(ctx context.Context, bastionID string) ([]BastionCatalogueUnitsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCatalogueUnits, bastionID)
 	if err != nil {
@@ -916,7 +1012,93 @@ func (q *Queries) BastionCatalogueUnits(ctx context.Context, bastionID string) (
 	items := []BastionCatalogueUnitsRow{}
 	for rows.Next() {
 		var i BastionCatalogueUnitsRow
-		if err := rows.Scan(&i.Unit, &i.Fingerprint, &i.Refs); err != nil {
+		if err := rows.Scan(
+			&i.Unit,
+			&i.Fingerprint,
+			&i.Refs,
+			&i.Failure,
+			&i.FailedAt,
+			&i.StateAt,
+			&i.UntilAt,
+			&i.TriedAt,
+			&i.Attempts,
+			&i.Reason,
+			&i.Code,
+			&i.Target,
+			&i.Status,
+			&i.FailedPrint,
+			&i.Subject,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bastionCatalogueUnitsFailing = `-- name: BastionCatalogueUnitsFailing :many
+SELECT f.bastion_id::text AS bastion_id, f.total, f.unit, f.failure, f.failed_at, f.state_at, f.until_at, f.tried_at, f.attempts, f.reason,
+       f.code, f.target, f.status, f.subject
+  FROM (SELECT u.bastion_id, u.unit, u.fingerprint, u.refs, u.failure, u.failed_at, u.state_at, u.until_at, u.tried_at, u.attempts, u.reason, u.code, u.target, u.status, u.failed_print, u.subject, count(*) OVER (PARTITION BY u.bastion_id) AS total,
+               row_number() OVER (PARTITION BY u.bastion_id ORDER BY u.failed_at, u.unit) AS place
+          FROM bastion_catalogue_unit u
+         WHERE u.bastion_id = ANY($1::text[]::uuid[]) AND u.failed_at IS NOT NULL) f
+ WHERE f.place <= $2::bigint
+ ORDER BY f.bastion_id, f.failed_at, f.unit
+`
+
+type BastionCatalogueUnitsFailingParams struct {
+	BastionIds []string
+	PerBastion int64
+}
+
+type BastionCatalogueUnitsFailingRow struct {
+	BastionID string
+	Total     int64
+	Unit      string
+	Failure   string
+	FailedAt  pgtype.Timestamptz
+	StateAt   pgtype.Timestamptz
+	UntilAt   pgtype.Timestamptz
+	TriedAt   pgtype.Timestamptz
+	Attempts  int32
+	Reason    string
+	Code      string
+	Target    string
+	Status    int32
+	Subject   json.RawMessage
+}
+
+// The failing units of the registrations, each registration's first per_bastion by their first failure, with the number of all of them
+// and the first failure of all: what the registration's card says (api-and-ui.md R-UI-240).
+func (q *Queries) BastionCatalogueUnitsFailing(ctx context.Context, arg BastionCatalogueUnitsFailingParams) ([]BastionCatalogueUnitsFailingRow, error) {
+	rows, err := q.db.Query(ctx, bastionCatalogueUnitsFailing, arg.BastionIds, arg.PerBastion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BastionCatalogueUnitsFailingRow{}
+	for rows.Next() {
+		var i BastionCatalogueUnitsFailingRow
+		if err := rows.Scan(
+			&i.BastionID,
+			&i.Total,
+			&i.Unit,
+			&i.Failure,
+			&i.FailedAt,
+			&i.StateAt,
+			&i.UntilAt,
+			&i.TriedAt,
+			&i.Attempts,
+			&i.Reason,
+			&i.Code,
+			&i.Target,
+			&i.Status,
+			&i.Subject,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

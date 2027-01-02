@@ -15,7 +15,7 @@ const (
 	MetricForwardedRequests = "quader_bastion_forwarded_requests_total"
 	MetricForwardedBytes    = "quader_bastion_forwarded_bytes_total"
 	MetricRefusedRequests   = "quader_bastion_refused_requests_total"
-	// The builder's losses (R-BAS-105): units of a catalogue not rendered, and lists above the bound of a document.
+	// The builder's losses (R-BAS-105): units of a catalogue not rendered whole by reason, and lists above the bound of a document.
 	MetricCatalogueFailedUnits  = "quader_bastion_catalogue_failed_units_total"
 	MetricCatalogueListsLeftOut = "quader_bastion_catalogue_lists_left_out_total"
 )
@@ -83,16 +83,18 @@ type Metrics struct {
 	// RefusalReason. What a stage behind the recognition answers a forward is no refusal of it.
 	Refused *prometheus.CounterVec
 	// CatalogueFailedUnits counts the units (packages, file repositories, documentation of Terraform versions) of a registration's public
-	// catalogue whose render failed, CatalogueListsLeftOut the lists left out because they are above the bound of a document.
+	// catalogue whose render failed or went without a part, by reason (catalogue.LossReasons), CatalogueListsLeftOut the lists left out because they are above the bound of a document.
 	CatalogueFailedUnits  *prometheus.CounterVec
 	CatalogueListsLeftOut *prometheus.CounterVec
 }
 
-// CountCatalogueLosses counts what a run of the catalogue's builder lost for the registration named bastion; none starts its series. Nil
-// metrics count nothing.
-func (m *Metrics) CountCatalogueLosses(bastion string, failedUnits, listsLeftOut int) {
+// CountCatalogueLosses counts what a run of the catalogue's builder lost for the registration named bastion, the units by reason; none
+// starts its series. Nil metrics count nothing.
+func (m *Metrics) CountCatalogueLosses(bastion string, failedUnits map[string]int, listsLeftOut int) {
 	if m != nil {
-		m.CatalogueFailedUnits.WithLabelValues(bastion).Add(float64(failedUnits))
+		for reason, n := range failedUnits {
+			m.CatalogueFailedUnits.WithLabelValues(bastion, reason).Add(float64(n))
+		}
 		m.CatalogueListsLeftOut.WithLabelValues(bastion).Add(float64(listsLeftOut))
 	}
 }
@@ -125,8 +127,8 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 		}, []string{"bastion", "reason"}),
 		CatalogueFailedUnits: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricCatalogueFailedUnits,
-			Help: "Units (packages, file repositories, documentation of Terraform versions) of a Bastion's public catalogue that a run did not render, by registration (R-BAS-105).",
-		}, []string{"bastion"}),
+			Help: "Units (packages, file repositories, documentation of Terraform versions) of a Bastion's public catalogue that a run did not render whole, by registration and reason (database_timeout, answer_failed, answer_unreadable, store_failed, overtaken, run_ended) (R-BAS-105).",
+		}, []string{"bastion", "reason"}),
 		CatalogueListsLeftOut: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricCatalogueListsLeftOut,
 			Help: "Lists of a Bastion's public catalogue left out because they are above the bound of a document, each time one is rendered, by registration (R-BAS-104).",

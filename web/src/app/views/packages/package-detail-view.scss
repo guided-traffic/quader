@@ -1,3 +1,9 @@
+// The grades that cannot be shown (R-UI-216), apart from the table under them.
+.report-failure {
+  display: block;
+  margin-block-end: var(--quader-space-3);
+}
+
 // The facts under the name: the format's badge, then the number of versions and the latest one on the same line.
 .pkg-meta {
   display: flex;

@@ -1,3 +1,9 @@
+// The findings that cannot be shown (R-UI-216), apart from the facts above them.
+.report-failure {
+  display: block;
+  margin-block-start: var(--quader-space-3);
+}
+
 // The ClamAV definitions (R-UI-194): the detached signature and the members under the files, and the folds of the digests, each set
 // apart by the room of a block; a digest breaks inside itself rather than push a phone's page sideways.
 .clamav-files {

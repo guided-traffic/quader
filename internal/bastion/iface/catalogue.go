@@ -152,6 +152,16 @@ type CatalogueStateDocument struct {
 	Vulnerabilities *CatalogueVulnerabilityDatabase `json:"vulnerabilities"`
 }
 
+// CataloguePackageStateDocument is the document of a package's state ([CataloguePackageState], path "packages/<id>/state"), which the
+// catalogue holds only while one of its members is set (Q-BAS-182335). It says neither why nor since when.
+type CataloguePackageStateDocument struct {
+	// Unread names the kinds of the package's documents the catalogue could not read and holds none of: packageVulnerabilities. A version's
+	// state names those of the version alike, in its member unread (vulnerabilities).
+	Unread []CatalogueKind `json:"unread,omitempty"`
+	// Withheld is set while the catalogue holds no other document of the package, though the package is public: its index row stands.
+	Withheld bool `json:"withheld,omitempty"`
+}
+
 // CatalogueFormatsDocument is the document of the main installation's formats ([CatalogueFormats], path "formats"), which the
 // Bastion's pages read where the main installation's read GET /api/v1/formats (R-BAS-129): every format of the installation in that
 // answer's order, with what a page of a visitor shows of it. What only a form of the main installation reads (presets, defaults, the
@@ -248,14 +258,17 @@ const (
 	// CataloguePackageVulnerabilities is a package's open findings per version: the grade and the counts of every version
 	// (R-BAS-128), the main installation's anonymous answer of GET /api/v1/packages/{id}/vulnerabilities.
 	CataloguePackageVulnerabilities CatalogueKind = "packageVulnerabilities" // packages/<id>/vulnerabilities
-	CatalogueVersion                CatalogueKind = "version"                // packages/<id>/versions/<v>
-	CatalogueReadme                 CatalogueKind = "readme"                 // packages/<id>/versions/<v>/readme
-	CatalogueVulnerabilities        CatalogueKind = "vulnerabilities"        // packages/<id>/versions/<v>/vulnerabilities
-	CatalogueSignatures             CatalogueKind = "signatures"             // packages/<id>/versions/<v>/signatures
-	CatalogueContents               CatalogueKind = "contents"               // packages/<id>/versions/<v>/contents
-	CatalogueDocs                   CatalogueKind = "docs"                   // packages/<id>/versions/<v>/docs
-	CatalogueDocEntry               CatalogueKind = "docEntry"               // packages/<id>/versions/<v>/docs/entries/<type>/<name>
-	CatalogueDocFile                CatalogueKind = "docFile"                // packages/<id>/versions/<v>/docs/files/<file...>
+	// CataloguePackageState is what a package's pages lack at the moment ([CataloguePackageStateDocument]); a package whose documents
+	// are whole has none (R-BAS-105, Q-BAS-182335).
+	CataloguePackageState    CatalogueKind = "packageState"    // packages/<id>/state
+	CatalogueVersion         CatalogueKind = "version"         // packages/<id>/versions/<v>
+	CatalogueReadme          CatalogueKind = "readme"          // packages/<id>/versions/<v>/readme
+	CatalogueVulnerabilities CatalogueKind = "vulnerabilities" // packages/<id>/versions/<v>/vulnerabilities
+	CatalogueSignatures      CatalogueKind = "signatures"      // packages/<id>/versions/<v>/signatures
+	CatalogueContents        CatalogueKind = "contents"        // packages/<id>/versions/<v>/contents
+	CatalogueDocs            CatalogueKind = "docs"            // packages/<id>/versions/<v>/docs
+	CatalogueDocEntry        CatalogueKind = "docEntry"        // packages/<id>/versions/<v>/docs/entries/<type>/<name>
+	CatalogueDocFile         CatalogueKind = "docFile"         // packages/<id>/versions/<v>/docs/files/<file...>
 	// CatalogueProviderDocs, CatalogueProviderDocPage and CatalogueModuleView are a Terraform version's documentation beside its README
 	// (R-BAS-124): a provider's index and one page of it (formats/terraform.md R-TF-023), a module's submodule or example with its README
 	// (R-TF-022), the main installation's anonymous answers of GET …/provider-docs, …/provider-docs/{kind}/{slug} and
@@ -374,6 +387,8 @@ func (p CataloguePath) String() string {
 		return "packages/" + e(p.Package) + "/vulnerabilities"
 	case CataloguePackageImages:
 		return "packages/" + e(p.Package) + "/images"
+	case CataloguePackageState:
+		return "packages/" + e(p.Package) + "/state"
 	case CatalogueProjectIndex:
 		return "projects/" + e(p.Project) + "/index/" + strconv.Itoa(p.Index)
 	case CatalogueRepositoryIndex:
@@ -562,6 +577,10 @@ func parsePackagePath(raw, segs []string, bad func() (CataloguePath, error)) (Ca
 	}
 	if n == 3 && raw[2] == "images" {
 		p.Kind = CataloguePackageImages
+		return p, nil
+	}
+	if n == 3 && raw[2] == "state" {
+		p.Kind = CataloguePackageState
 		return p, nil
 	}
 	if raw[2] != "versions" {

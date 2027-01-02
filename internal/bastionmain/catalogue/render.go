@@ -27,15 +27,23 @@ type Renderer interface {
 	Get(ctx context.Context, bastion, base, target string) (Answer, error)
 }
 
-// errRender is a read that did not answer what the builder needs: a status other than 200 and 404, or a body that does not read.
+// errRender is a read that did not answer what the builder needs: a status other than 200 and 404, or a body that does not read
+// (unreadable). code is the problem's code; status is 0 for a read without an answer.
 type errRender struct {
-	target string
-	status int
-	detail string
+	target     string
+	status     int
+	code       string
+	detail     string
+	unreadable bool
 }
 
 func (e errRender) Error() string {
 	return fmt.Sprintf("catalogue: GET %s answered %d %s", e.target, e.status, e.detail)
+}
+
+// unreadable is the failure of an answer the builder cannot read.
+func unreadable(target string, a Answer, err error) errRender {
+	return errRender{target: target, status: a.Status, detail: "a body that does not read: " + err.Error(), unreadable: true}
 }
 
 // reader is one registration's view of the renderer: its principal ID and its base URL.
@@ -48,8 +56,11 @@ type reader struct {
 // wiki of a repository whose wiki is not public).
 func (rd reader) get(ctx context.Context, target string) (Answer, bool, error) {
 	a, err := rd.r.Get(ctx, rd.bastion, rd.base, target)
-	if err != nil {
+	switch {
+	case err != nil && ctx.Err() != nil:
 		return Answer{}, false, err
+	case err != nil:
+		return Answer{}, false, errRender{target: target, detail: err.Error()}
 	}
 	switch a.Status {
 	case http.StatusOK:
@@ -57,7 +68,11 @@ func (rd reader) get(ctx context.Context, target string) (Answer, bool, error) {
 	case http.StatusNotFound, http.StatusUnauthorized, http.StatusForbidden:
 		return a, false, nil
 	}
-	return a, false, errRender{target: target, status: a.Status, detail: strings.TrimSpace(string(firstBytes(a.Body, 300)))}
+	var problem struct {
+		Code string `json:"code"`
+	}
+	_ = json.Unmarshal(a.Body, &problem) // an answer that is no problem has no code
+	return a, false, errRender{target: target, status: a.Status, code: problem.Code, detail: strings.TrimSpace(string(firstBytes(a.Body, 300)))}
 }
 
 // json reads target into v; found as get.
@@ -69,7 +84,7 @@ func (rd reader) json(ctx context.Context, target string, v any) (Answer, bool, 
 	dec := json.NewDecoder(bytes.NewReader(a.Body))
 	dec.UseNumber()
 	if err := dec.Decode(v); err != nil {
-		return a, false, errRender{target: target, status: a.Status, detail: "a body that does not read: " + err.Error()}
+		return a, false, unreadable(target, a, err)
 	}
 	return a, true, nil
 }

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -288,6 +289,31 @@ func (w *world) projectView(docs map[string][]byte, hide *atomic.Bool) {
 	}
 }
 
+// aFailingPackageWaitsForItsAttempt (R-BAS-105, Q-BAS-182335): a run passes over a package whose last render failed a moment ago and asks,
+// while it runs, for the run at which its next attempt is due; at an attempt that succeeds the package stands whole again. Two runs of the
+// builder; the failure is written into the package's row, which a run alone would leave only for a slow or broken installation.
+func (w *world) aFailingPackageWaitsForItsAttempt() {
+	w.t.Helper()
+	unit := w.st.Text(`SELECT min(unit) FROM bastion_catalogue WHERE path LIKE 'packages/%' AND sha256 IS NOT NULL`)
+	w.st.Exec(`UPDATE bastion_catalogue_unit SET failure = 'kept', failed_at = now(), state_at = now(), tried_at = now(), attempts = 1,
+		failed_print = fingerprint, reason = 'store_failed', subject = $2 WHERE unit = $1`, unit,
+		`{"kind":"package","format":"npm","name":"plain-lib","key":"plain-lib","repository":"`+npmLocal+`"}`)
+	w.runBuilder()
+	testenv.WaitFor(w.t, "the run the next attempt is due at", 30*time.Second, func() bool {
+		return w.st.Text(`SELECT count(*)::text FROM job WHERE kind = 'bastion-catalogue' AND state = 'queued'
+			AND run_at BETWEEN now() + interval '10 seconds' AND now() + interval '61 seconds'`) == "1"
+	})
+	if got := w.st.Text(`SELECT result->>'waiting' FROM job WHERE kind = 'bastion-catalogue' AND state = 'succeeded' ORDER BY finished_at DESC LIMIT 1`); got != "1" {
+		w.t.Errorf("the run passed over %s failing units, want 1", got)
+	}
+	w.st.Exec(`UPDATE bastion_catalogue_unit SET tried_at = now() - interval '2 minutes' WHERE unit = $1`, unit)
+	w.st.Exec(`UPDATE job SET run_at = now() WHERE kind = 'bastion-catalogue' AND state = 'queued'`)
+	testenv.WaitFor(w.t, "the package whole after the attempt of that run", 30*time.Second, func() bool {
+		return w.st.Text(`SELECT failure || ' ' || attempts::text FROM bastion_catalogue_unit WHERE unit = '`+unit+`'`) == " 0"
+	})
+	w.builderIdle()
+}
+
 // TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch: the catalogue of a registration whose web interface is on holds
 // the public packages within the debounce of their publish, every document is free of the main installation's base URL, of
 // another Bastion's and of the management API's path, a level lowered to private deletes what fell out, and the web interface
@@ -371,6 +397,7 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	}
 	w.namesGradesAndTheFormOfATime(docs)
 	w.projectView(docs, &hide)
+	w.aFailingPackageWaitsForItsAttempt()
 	w.theRulesOfARemoteReachTheCatalogue()
 	w.documentationFollowsTheWikiAndTheSwitch(&docsOn)
 
@@ -522,7 +549,59 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-BAS-105 a unit's failure", func(t *testing.T) { keepsAFailure(t, store, id) })
 	t.Run("R-BAS-103 the longest path", func(t *testing.T) { keepsTheLongestPath(t, store, id) })
+}
+
+// keepsAFailure (R-BAS-105, Q-BAS-182335): a failure is kept whole beside a unit that stands as it was and of a unit never written; a piece
+// written keeps it, and a write without one clears it.
+func keepsAFailure(t *testing.T, store *catalogue.DB, id string) {
+	t.Helper()
+	at := time.Date(2026, 12, 1, 14, 5, 0, 0, time.UTC)
+	f := catalogue.Failure{
+		State: catalogue.StandsKept, Since: at, StateAt: at.Add(time.Minute), Until: at.Add(time.Hour), TriedAt: at.Add(2 * time.Minute), Attempts: 3,
+		Reason: catalogue.ReasonDatabaseTimeout, Target: "/api/v1/packages/p9", Code: "database_timeout", Status: 503, Print: []byte{9},
+		Subject: catalogue.Subject{Kind: catalogue.SubjectPackage, Format: "npm", Name: "left-pad", Key: "left-pad", Repository: "acme/npm-local"},
+	}
+	unit := func(name string) catalogue.Unit {
+		units, err := store.Units(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u := units[name]
+		if u.Failure != nil {
+			for _, x := range []*time.Time{&u.Failure.Since, &u.Failure.StateAt, &u.Failure.Until, &u.Failure.TriedAt} {
+				*x = x.UTC()
+			}
+		}
+		return u
+	}
+	write := func(u catalogue.Unit) {
+		if _, err := store.Write(t.Context(), id, "p9", nil, nil, 0, &u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(catalogue.Unit{Fingerprint: []byte{1}, Refs: []string{"aa"}})
+	for _, name := range []string{"p9", "never"} {
+		if err := store.Fail(t.Context(), id, name, f); err != nil {
+			t.Fatal(err)
+		}
+		if got := unit(name); !reflect.DeepEqual(got.Failure, &f) || (len(got.Refs) == 1) != (name == "p9") || (len(got.Fingerprint) == 1) != (name == "p9") {
+			t.Errorf("%s: %+v, %+v", name, got, got.Failure)
+		}
+	}
+	f.State, f.Until = catalogue.StandsReduced, time.Time{}
+	write(catalogue.Unit{Fingerprint: []byte{2}, Failure: &f})
+	if _, err := store.Put(t.Context(), id, "p9", nil, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := unit("p9"); !reflect.DeepEqual(got.Failure, &f) || len(got.Fingerprint) != 0 {
+		t.Errorf("after a piece: %+v, %+v", got, got.Failure)
+	}
+	write(catalogue.Unit{Fingerprint: []byte{3}})
+	if got := unit("p9"); got.Failure != nil {
+		t.Errorf("after a whole render: %+v", got.Failure)
+	}
 }
 
 // keepsTheLongestPath (R-BAS-103): a document at a path of exactly iface.MaxCataloguePathBytes bytes that do not compress is kept, read by

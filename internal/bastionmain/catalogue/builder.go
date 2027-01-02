@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -26,6 +25,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/cataloguebounds"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -54,6 +54,9 @@ const contentsPage = 1000
 // scriptsMember is the member of a version's contents that holds its scripts, and the name of the scripts among what the version's state
 // says was left out.
 const scriptsMember = "scripts"
+
+// unreadMember is the member of a version's state that names the documents that could not be read, beside omitted (Q-BAS-182335).
+const unreadMember = "unread"
 
 // statesFor is how long the versions' states take the times of newer checks for vulnerabilities before a run that waits ends it: a
 // change that hides something waits that long and for the packages in hand, and a catalogue that changes all the time still gets every
@@ -132,9 +135,9 @@ type Options struct {
 	DocumentBytes int
 	// PieceBytes is how many raw bytes of a unit's documents are written at a time; pieceBytes without one.
 	PieceBytes int
-	// Losses takes, for every registration a run builds and by its name, how many units were not rendered and how many lists were left out
-	// at the bound of a document since the last call (R-BAS-105); nil: nobody counts them.
-	Losses func(bastion string, failedUnits, listsLeftOut int)
+	// Losses takes, for every registration a run builds and by its name, how many units were not rendered whole, by every one of LossReasons,
+	// and how many lists were left out at the bound of a document since the last call (R-BAS-105); nil: nobody counts them.
+	Losses func(bastion string, failedUnits map[string]int, listsLeftOut int)
 	// Waiting reports whether another run waits for the end of this one, a change that came meanwhile; nil: none ever does. The part of a
 	// run that brings the versions' states up to the newest check for vulnerabilities then ends early (statesFor), and the next run goes on.
 	Waiting func(context.Context) bool
@@ -180,8 +183,13 @@ type Report struct {
 	// Rendered counts the units rendered whole, Listed those of which only what carries a malware check was rendered again (only their
 	// checks changed, Q-MAL-133), Checked those of which only the versions' states took the time of a newer check for vulnerabilities
 	// (Q-BAS-44950), Unchecked those left to the next run, which waited, Documents the documents written, Deleted the paths deleted, Failed
-	// the units whose rendering failed (kept as they were, rendered again at the next run).
+	// the units whose rendering failed.
 	Rendered, Listed, Checked, Unchecked, Documents, Deleted, Failed int
+	// Reduced counts the units this run left without a part it could not read, Withheld those of Failed it left without a document, Waiting
+	// the failing units it did not try, since none of them was due nor changed (Q-BAS-182335).
+	Reduced, Withheld, Waiting int
+	// Next is when the first of the failing units is to be tried again, the zero time without one.
+	Next time.Time
 	// ListsLeftOut counts the lists above the bound of a document, which the catalogue does not hold.
 	ListsLeftOut int
 	// Swept counts the documents no row names any more.
@@ -358,18 +366,31 @@ type run struct {
 	rep        *Report
 	mu         sync.Mutex
 	changed    bool
-	// failed and leftOut are the units not rendered and the lists left out at the bound of a document since the last call of tell.
-	failed, leftOut int
+	// failed and leftOut are the units not rendered whole, by reason, and the lists left out at the bound of a document since the last call
+	// of tell.
+	failed  map[string]int
+	leftOut int
+	// still is how the last probe ended, alike how many in a row ended so (spent).
+	still string
+	alike int
+	// ownUnread is set once a document of the registration as a whole could not be read, missing are the failures of those the catalogue
+	// holds none of before either (unread).
+	ownUnread bool
+	missing   error
 }
 
 // tell hands the losses since the last call to who counts them (Options.Losses), also none.
 func (r *run) tell() {
 	r.mu.Lock()
 	failed, leftOut := r.failed, r.leftOut
-	r.failed, r.leftOut = 0, 0
+	r.failed, r.leftOut = nil, 0
 	r.mu.Unlock()
 	if r.b.o.Losses != nil {
-		r.b.o.Losses(r.reg.Name, failed, leftOut)
+		by := map[string]int{}
+		for _, reason := range LossReasons() {
+			by[reason] = failed[reason]
+		}
+		r.b.o.Losses(r.reg.Name, by, leftOut)
 	}
 }
 
@@ -563,11 +584,22 @@ type entry struct {
 	Name   string `json:"name"`
 	// Key is the normalized name, which the store knows the package by: it differs from Name where a format shows another one.
 	Key string `json:"key"`
-	raw []byte // the stripped summary, part of the package's fingerprint
+	// Repositories are the public repositories that hold it, `<project>/<key>`.
+	Repositories []string `json:"repositories"`
+	raw          []byte   // the stripped summary, part of the package's fingerprint
 }
 
 // stored is the name the store keeps the package's facts under.
 func (e entry) stored() string { return cmp.Or(e.Key, e.Name) }
+
+// subject names the package, or a version's documentation, for who reads its failure.
+func (e entry) subject(kind, version string) Subject {
+	s := Subject{Kind: kind, Format: e.Format, Name: e.Name, Key: e.stored(), Version: version}
+	if len(e.Repositories) > 0 {
+		s.Repository = e.Repositories[0]
+	}
+	return s
+}
 
 // units deletes the units that are gone, renders every unit whose fingerprint changed, and the documents of the registration as a whole. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
 func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
@@ -614,17 +646,19 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		want[e.ID] = true
 		f := facts[PackageKey{Format: e.Format, Name: e.stored()}]
 		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks, r.b.checked(e.Format, f, syncs))
-		switch renderOf(kept, e.ID, fp) {
+		what, retry := r.planned(kept, e.ID, fp)
+		subject := e.subject(SubjectPackage, "")
+		switch what {
 		case renderLists:
 			kinds := []iface.CatalogueKind{iface.CatalogueVersion}
 			if !samePart(kept[e.ID].Fingerprint, fp, partTimes) {
 				kinds = append(kinds, iface.CatalogueVulnerabilities)
 			}
-			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderLists, do: func(ctx context.Context, w *pieces) error { return r.lists(ctx, w, e, kinds) }})
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderLists, subject: subject, do: func(ctx context.Context, w *pieces) error { return r.lists(ctx, w, e, kinds) }})
 		case renderStates:
-			stateTasks = append(stateTasks, task{unit: e.ID, fp: fp, what: renderStates, do: func(ctx context.Context, w *pieces) error { return r.checkTimes(ctx, w, e) }})
+			stateTasks = append(stateTasks, task{unit: e.ID, fp: fp, what: renderStates, subject: subject, do: func(ctx context.Context, w *pieces) error { return r.checkTimes(ctx, w, e) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error { return r.pkg(ctx, w, e, repos) }})
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderAll, subject: subject, retry: retry, do: func(ctx context.Context, w *pieces) error { return r.pkg(ctx, w, e, repos) }})
 		}
 		// A Terraform version's documentation is a unit of its own (Q-BAS-586): its set is rendered when its fingerprint changes, and
 		// the package's render reads nothing of it. Only while docs is on; a wiki that is not public renders it empty.
@@ -635,8 +669,9 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 			unit := "tfdocs/" + e.ID + "/" + version
 			want[unit] = true
 			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "", "")
-			if renderOf(kept, unit, fp) != renderNone {
-				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error {
+			if what, retry := r.planned(kept, unit, fp); what != renderNone {
+				subject := e.subject(SubjectDocumentation, version)
+				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, subject: subject, retry: retry, do: func(ctx context.Context, w *pieces) error {
 					return r.versionDocs(ctx, w, e, version, repos)
 				}})
 			}
@@ -650,11 +685,13 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		want[unit] = true
 		f := repoFacts[rp.name()]
 		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content), f.Checks, "")
-		switch renderOf(kept, unit, fp) {
+		what, retry := r.planned(kept, unit, fp)
+		subject := Subject{Kind: SubjectFiles, Format: rp.format, Repository: rp.name()}
+		switch what {
 		case renderLists:
-			tasks = append(tasks, task{unit: unit, fp: fp, what: renderLists, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, false) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderLists, subject: subject, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, false) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, true) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderAll, subject: subject, retry: retry, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, true) }})
 		}
 	}
 
@@ -754,27 +791,52 @@ type task struct {
 	fp   []byte
 	// what the unit needs: of renderLists and renderStates do writes some of its documents, and the rest of what it holds is kept.
 	what render
-	do   func(context.Context, *pieces) error
+	// subject names the unit in its failure; retry is the failure this render is another attempt on, whose read it starts with (probe).
+	subject Subject
+	retry   *Failure
+	do      func(context.Context, *pieces) error
 }
 
-// unit renders a task and answers the signature objects its unit names then.
-func (r *run) unit(ctx context.Context, t task, kept map[string]Unit) ([]string, error) {
+// tried is when the unit was tried last, zero for one that is no attempt on a failure.
+func (t task) tried() time.Time {
+	if t.retry == nil {
+		return time.Time{}
+	}
+	return t.retry.TriedAt
+}
+
+// unit renders a task and answers the signature objects its unit names then, and its failure where it stands without a part.
+func (r *run) unit(ctx context.Context, t task, kept map[string]Unit) ([]string, *Failure, error) {
+	if err := r.probe(ctx, t.retry); err != nil {
+		return nil, nil, err
+	}
+	u := kept[t.unit]
 	var refs []string
 	if t.what != renderAll {
-		refs = kept[t.unit].Refs
+		refs = u.Refs
 	}
 	w, err := r.open(ctx, t.unit, t.what != renderAll, refs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if t.what != renderAll {
+		// What the unit lacks it lacks still: only a whole render makes a reduced unit whole.
+		w.failure = u.Failure
 	}
 	if err := t.do(ctx, w); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return w.finish(ctx, t.fp)
+	if w.lost != nil {
+		f := r.failureOf(t, u, w.lost)
+		f.stands(StandsReduced, u.Failure)
+		w.failure = &f
+	}
+	refs, err = w.finish(ctx, t.fp)
+	return refs, w.failure, err
 }
 
-// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails keeps
-// what it held beside the documents already written, and the next run renders it again; the error of a run whose context ended is answered.
+// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails stands as fail
+// leaves it; the error of a run whose context ended is answered.
 func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, refs map[string][]string) error {
 	var (
 		wg   sync.WaitGroup
@@ -787,28 +849,7 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 		go func() {
 			defer wg.Done()
 			for t := range next {
-				ur, err := r.unit(ctx, t, kept)
-				if err == nil {
-					r.mu.Lock()
-					refs[t.unit] = ur
-					switch t.what {
-					case renderLists:
-						r.rep.Listed++
-					case renderStates:
-						r.rep.Checked++
-					default:
-						r.rep.Rendered++
-					}
-					r.mu.Unlock()
-					continue
-				}
-				r.mu.Lock()
-				r.rep.Failed++
-				r.failed++
-				r.mu.Unlock()
-				r.b.o.Log.Warn("a unit of a Bastion's public catalogue was not rendered; the next run renders it again",
-					"bastion", r.reg.Name, "unit", t.unit, "error", err)
-				if ctx.Err() != nil {
+				if err := r.work(ctx, t, kept, refs); err != nil {
 					errM.Lock()
 					errs = append(errs, err)
 					errM.Unlock()
@@ -816,6 +857,8 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 			}
 		}()
 	}
+	// The attempts on units that failed come last, the one untried longest first: the run may leave the later ones to the next (spent).
+	slices.SortStableFunc(tasks, func(a, b task) int { return a.tried().Compare(b.tried()) })
 	for _, t := range tasks {
 		select {
 		case next <- t:
@@ -825,6 +868,96 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 	close(next)
 	wg.Wait()
 	return errors.Join(errs...)
+}
+
+// work renders one task, keeps what came of it in refs and in the run's report, and answers the error of a run that ended.
+func (r *run) work(ctx context.Context, t task, kept map[string]Unit, refs map[string][]string) error {
+	if r.spent(t) {
+		r.leave(ctx, t, kept, refs)
+		return nil
+	}
+	own, f, err := r.unit(ctx, t, kept)
+	if err != nil {
+		return r.notRendered(ctx, t, kept, refs, err)
+	}
+	tried := f != nil && f != kept[t.unit].Failure
+	if tried {
+		r.warn(t, f, "a unit of a Bastion's public catalogue stands without a part that could not be read; it is tried again")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	refs[t.unit] = own
+	switch t.what {
+	case renderLists:
+		r.rep.Listed++
+	case renderStates:
+		r.rep.Checked++
+	default:
+		r.rep.Rendered++
+	}
+	if f != nil {
+		r.reduces(f, tried)
+	}
+	return nil
+}
+
+// notRendered counts a unit whose render ended with err and keeps its failure (fail). The end of the run is no failure of the unit, and
+// one another run wrote at the same time stands without a fingerprint: the next run renders both.
+func (r *run) notRendered(ctx context.Context, t task, kept map[string]Unit, refs map[string][]string, err error) error {
+	reason := reasonOf(err)
+	if ctx.Err() != nil || reason == reasonOvertaken {
+		r.b.o.Log.Warn("a unit of a Bastion's public catalogue was not rendered; the next run renders it again",
+			"bastion", r.reg.Name, "unit", t.unit, "error", err)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.rep.Failed++
+		if ctx.Err() != nil {
+			r.lose(reasonRunEnded)
+			return err
+		}
+		r.lose(reason)
+		r.due(r.b.o.Now().Add(retryAfter(1)))
+		return nil
+	}
+	own, f, ferr := r.fail(ctx, t, kept, err)
+	r.warn(t, f, "a unit of a Bastion's public catalogue was not rendered; it is tried again", "error", err)
+	if ferr != nil {
+		r.notKept(t, ferr)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ferr != nil {
+		// The unit stands as its row says, which this attempt is not in.
+		r.rep.Failed++
+		r.lose(reason)
+		r.due(r.b.o.Now().Add(retryAfter(1)))
+		return nil
+	}
+	refs[t.unit] = own
+	if f.State == StandsReduced {
+		r.reduces(f, true)
+		return nil
+	}
+	r.rep.Failed++
+	if f.State == StandsWithheld {
+		r.rep.Withheld++
+	}
+	r.lose(reason)
+	r.due(f.Next())
+	return nil
+}
+
+// notKept logs that what came of a failed attempt could not be written.
+func (r *run) notKept(t task, err error) {
+	r.b.o.Log.Warn("the failure of a unit of a Bastion's public catalogue was not kept", "bastion", r.reg.Name, "unit", t.unit, "error", err)
+}
+
+// warn logs how a unit stands after a failed attempt.
+func (r *run) warn(t task, f *Failure, msg string, more ...any) {
+	r.b.o.Log.Warn(msg, append([]any{
+		"bastion", r.reg.Name, "unit", t.unit, "stands", string(f.State), "since", f.Since, "attempts", f.Attempts, "next", f.Next(),
+		"reason", f.Reason, "target", f.Target, "status", f.Status, "code", f.Code,
+	}, more...)...)
 }
 
 // rendered is one document before it is kept.
@@ -988,10 +1121,27 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 			projects = append(projects, rp.project)
 		}
 	}
-	for _, p := range projects {
-		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", "project", p), func(i int) iface.CataloguePath {
-			return iface.CataloguePath{Kind: iface.CatalogueProjectIndex, Project: p, Index: i}
+	global.inARow = 0
+	index := func(scope, name string, at iface.CataloguePath) error {
+		stay := func() {
+			global.stay(func(p iface.CataloguePath) bool { p.Index = 0; return p == at })
+		}
+		if global.spent() {
+			r.stays(global, errUntried{}, at.String(), stay)
+			return nil
+		}
+		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", scope, name), func(i int) iface.CataloguePath {
+			page := at
+			page.Index = i
+			return page
 		}); err != nil {
+			return r.unread(ctx, global, err, at.String(), stay)
+		}
+		global.inARow = 0
+		return nil
+	}
+	for _, p := range projects {
+		if err := index("project", p, iface.CataloguePath{Kind: iface.CatalogueProjectIndex, Project: p}); err != nil {
 			return err
 		}
 	}
@@ -999,9 +1149,7 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 		return nil
 	}
 	for _, rp := range repos {
-		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", "repository", rp.name()), func(i int) iface.CataloguePath {
-			return iface.CataloguePath{Kind: iface.CatalogueRepositoryIndex, Project: rp.project, Repository: rp.key, Index: i}
-		}); err != nil {
+		if err := index("repository", rp.name(), iface.CataloguePath{Kind: iface.CatalogueRepositoryIndex, Project: rp.project, Repository: rp.key}); err != nil {
 			return err
 		}
 	}
@@ -1040,7 +1188,7 @@ func (r *run) docOf(a Answer, rw Rewrite, path iface.CataloguePath, target strin
 	if path.Kind != iface.CatalogueSignatureObject {
 		var err error
 		if p, err = prepare(a.Body, a.ContentType, rw, keep); err != nil {
-			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
+			return nil, unreadable(target, a, err)
 		}
 	}
 	if len(p.Body) > r.b.o.DocumentBytes {
@@ -1074,9 +1222,14 @@ func (r *run) pkg(ctx context.Context, w *pieces, e entry, repos []repo) error {
 	// The open findings per version, the grade column of the versions' table (R-BAS-128): the anonymous answer counts the open statuses
 	// alone (W-35's B.4b), and the strip takes each grade's checkedAt out without a state to keep it in, since the column does not show
 	// it; the version's own report keeps its time in the version's state.
-	pv, err := r.doc(ctx, iface.CataloguePath{Kind: iface.CataloguePackageVulnerabilities, Package: e.ID}, base+"/vulnerabilities", nil, &none)
-	if err != nil {
+	gradesAt := iface.CataloguePath{Kind: iface.CataloguePackageVulnerabilities, Package: e.ID}
+	pv, err := r.doc(ctx, gradesAt, base+"/vulnerabilities", nil, &none)
+	if lost, err := w.lose(ctx, gradesAt, err); err != nil {
 		return err
+	} else if lost {
+		if err := w.packageState(e.ID, iface.CataloguePackageStateDocument{Unread: []iface.CatalogueKind{gradesAt.Kind}}); err != nil {
+			return err
+		}
 	}
 	if err := w.hold(pv); err != nil {
 		return err
@@ -1178,7 +1331,7 @@ func (r *run) versionStates(ctx context.Context, w *pieces, e entry, versions []
 			return err
 		}
 		for i, version := range some {
-			d, err := r.versionState(ctx, e, version, paths[i], kept[paths[i]], kinds)
+			d, err := r.versionState(ctx, w, e, version, paths[i], kept[paths[i]], kinds)
 			if err != nil {
 				return err
 			}
@@ -1192,7 +1345,7 @@ func (r *run) versionStates(ctx context.Context, w *pieces, e entry, versions []
 
 // versionState is one of versionStates from the state kept; nil where none is kept, or none that reads: the version's next whole render
 // writes it.
-func (r *run) versionState(ctx context.Context, e entry, version, path string, kept []byte, kinds []iface.CatalogueKind) (*rendered, error) {
+func (r *run) versionState(ctx context.Context, w *pieces, e entry, version, path string, kept []byte, kinds []iface.CatalogueKind) (*rendered, error) {
 	var state map[string]any
 	dec := json.NewDecoder(bytes.NewReader(kept))
 	dec.UseNumber()
@@ -1204,8 +1357,13 @@ func (r *run) versionState(ctx context.Context, e entry, version, path string, k
 		times = map[string]any{}
 	}
 	for _, k := range kinds {
-		if err := r.retime(ctx, e, version, k, times); err != nil {
+		unread, err := r.retime(ctx, w, e, version, k, times)
+		if err != nil {
 			return nil, err
+		}
+		if unread {
+			delete(times, string(k))
+			state[unreadMember] = []iface.CatalogueKind{k}
 		}
 	}
 	state["times"] = times
@@ -1219,29 +1377,46 @@ func (r *run) versionState(ctx context.Context, e entry, version, path string, k
 // retime reads a version's document of a kind, the version itself (iface.CatalogueVersion) or its open findings
 // (iface.CatalogueVulnerabilities), and puts the times it has now into times, the times of the version's state. The findings are read
 // only where the state has times of them: without any the catalogue keeps no such document or one that was never checked, and the version's
-// whole render writes both. An answer without the document leaves the times as they are.
-func (r *run) retime(ctx context.Context, e entry, version string, kind iface.CatalogueKind, times map[string]any) error {
+// whole render writes both. An answer without the document leaves the times as they are, and so do findings no longer asked for after
+// several that could not be read (pieces.spent): their document is current, its time alone is not. unread is true for findings that could
+// not be read, whose document goes (pieces.lose).
+func (r *run) retime(ctx context.Context, w *pieces, e entry, version string, kind iface.CatalogueKind, times map[string]any) (unread bool, _ error) {
 	target := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
-	if kind == iface.CatalogueVulnerabilities {
-		if _, ok := times[string(kind)]; !ok {
-			return nil
+	part := kind == iface.CatalogueVulnerabilities
+	if part {
+		if _, ok := times[string(kind)]; !ok || w.spent() {
+			return false, nil
 		}
 		target += "/vulnerabilities"
 	}
-	a, ok, err := r.rd.get(ctx, target)
-	if err != nil || !ok {
-		return err
+	p, ok, err := r.prepared(ctx, target)
+	if part {
+		if lost, err := w.lose(ctx, iface.CataloguePath{Kind: kind, Package: e.ID, Version: version}, err); err != nil || lost {
+			return lost, err
+		}
 	}
-	p, err := Prepare(a.Body, a.ContentType, r.rw)
-	if err != nil {
-		return errRender{target: target, status: a.Status, detail: err.Error()}
+	if err != nil || !ok {
+		return false, err
 	}
 	if len(p.Times) > 0 {
 		times[string(kind)] = p.Times
 	} else {
 		delete(times, string(kind))
 	}
-	return nil
+	return false, nil
+}
+
+// prepared reads target and prepares its answer; false for none.
+func (r *run) prepared(ctx context.Context, target string) (Prepared, bool, error) {
+	a, ok, err := r.rd.get(ctx, target)
+	if err != nil || !ok {
+		return Prepared{}, false, err
+	}
+	p, err := Prepare(a.Body, a.ContentType, r.rw)
+	if err != nil {
+		return Prepared{}, false, unreadable(target, a, err)
+	}
+	return p, true, nil
 }
 
 // kept reads the documents of paths as the catalogue keeps them, raw; a path it holds none of, or none that reads, is absent.
@@ -1336,7 +1511,8 @@ func (r *run) version(ctx context.Context, w *pieces, e entry, f format, version
 			return nil, err
 		}
 	}
-	if err := add(at(iface.CatalogueVulnerabilities), vt+"/vulnerabilities"); err != nil {
+	unread, err := r.findings(ctx, w, at(iface.CatalogueVulnerabilities), vt+"/vulnerabilities", times, &omitted)
+	if err != nil {
 		return nil, err
 	}
 	if err := add(at(iface.CatalogueSignatures), vt+"/signatures"); err != nil {
@@ -1368,6 +1544,9 @@ func (r *run) version(ctx context.Context, w *pieces, e entry, f format, version
 	if len(omitted) > 0 {
 		state["omitted"] = omitted
 	}
+	if unread {
+		state[unreadMember] = []iface.CatalogueKind{iface.CatalogueVulnerabilities}
+	}
 	sb, err := json.Marshal(state)
 	if err != nil {
 		return nil, err
@@ -1376,6 +1555,20 @@ func (r *run) version(ctx context.Context, w *pieces, e entry, f format, version
 		return nil, err
 	}
 	return holders, w.add(ctx, vd)
+}
+
+// findings renders a version's open findings, a part of its page (pieces.lose): unread is true where they could not be read, or where the
+// ones of the versions before could not so that they are not asked for (pieces.spent). Another failure than the read's is answered.
+func (r *run) findings(ctx context.Context, w *pieces, path iface.CataloguePath, target string, times map[string]any, omitted *[]string) (unread bool, _ error) {
+	if w.spent() {
+		w.without = append(w.without, path.String())
+		return true, nil
+	}
+	d, err := r.doc(ctx, path, target, times, omitted)
+	if lost, err := w.lose(ctx, path, err); err != nil || lost {
+		return lost, err
+	}
+	return false, w.add(ctx, d)
 }
 
 // contents renders a package's contents: of a Debian package the whole kept file list and the scripts of its package file always, the changelog and the
@@ -1422,7 +1615,7 @@ func (r *run) contents(ctx context.Context, w *pieces, format string, p iface.Ca
 // debContents renders the contents of a Debian package file with every file the main installation keeps of its list, which the Bastion's
 // page filters and continues in the browser (Q-BAS-151330). The operation answers at most contentsPage files a read: a longer list is read
 // in pages and joined, the changelog and the copyright file with the first page alone. Where the pages are not of one reading of one
-// package file the reading starts once more; after that the package stays as the catalogue has it until the next run.
+// package file the reading starts once more; after that the package's render fails.
 func (r *run) debContents(ctx context.Context, p iface.CataloguePath, target string, times map[string]any, omitted *[]string) (*rendered, error) {
 	for range 2 {
 		a, ok, err := r.rd.get(ctx, withQuery(target, "limit", strconv.Itoa(contentsPage)))
@@ -1437,7 +1630,7 @@ func (r *run) debContents(ctx context.Context, p iface.CataloguePath, target str
 			return r.docOf(a, r.rw, p, target, times, omitted, nil)
 		}
 	}
-	return nil, fmt.Errorf("catalogue: GET %s: the package file was read again between the pages of its files", target)
+	return nil, errRender{target: target, status: http.StatusOK, unreadable: true, detail: "the package file was read again between the pages of its files"}
 }
 
 // fileHead is what two pages of one reading of a package file have in common.
@@ -1462,7 +1655,7 @@ type filePage struct {
 func (r *run) joinFiles(ctx context.Context, target string, a *Answer) (bool, error) {
 	var first filePage
 	if err := json.Unmarshal(a.Body, &first); err != nil {
-		return false, errRender{target: target, status: a.Status, detail: err.Error()}
+		return false, unreadable(target, *a, err)
 	}
 	if first.Files == nil || len(first.Files.Items) >= first.Files.Kept {
 		return true, nil
@@ -2111,14 +2304,22 @@ func (r *run) file(ctx context.Context, w *pieces, rp repo, f format, at, path s
 
 // wholeRegistration renders the documents that belong to no package: the signature objects the units name, the set-up of every public
 // repository per client of its format, the formats (FormatsDocument), the anchors to verify signatures offline, and the index of every
-// project and repository (R-BAS-130), which global holds as it holds the index of all packages.
+// project and repository (R-BAS-130), which global holds as it holds the index of all packages. One that cannot be read holds back no other
+// (unread).
 func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []repo, refs map[string][]string) error {
 	var none []string
 	add := func(p iface.CataloguePath, target string) error {
+		at := p.String()
+		stay := func() { global.seen[at] = true }
+		if global.spent() {
+			r.stays(global, errUntried{}, at, stay)
+			return nil
+		}
 		d, err := r.doc(ctx, p, target, nil, &none)
 		if err != nil {
-			return err
+			return r.unread(ctx, global, err, at, stay)
 		}
+		global.inARow = 0
 		return global.add(ctx, d)
 	}
 	objects := map[string]bool{}
@@ -2153,11 +2354,50 @@ func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []rep
 	return r.scopedIndexes(ctx, global, repos)
 }
 
+// ownStep is when a document of the registration as a whole that could not be read is read again: no attempt is kept of it.
+const ownStep = 15 * time.Minute
+
+// stays leaves a document of the registration as a whole as the catalogue holds it, and notes err where it holds none.
+func (r *run) stays(global *pieces, err error, at string, stay func()) {
+	stay()
+	if global.old[at] == "" {
+		r.missing = errors.Join(r.missing, err)
+	}
+}
+
+// unread takes the failure of a read of a document of the registration as a whole, the one at the path at: stay keeps what the catalogue
+// holds of it, the run goes on, so that what is public no longer leaves the index, and the next one reads it again after ownStep. Where it
+// holds none, the run fails once everything else is written, so that the public set does not name what has no document (Q-BAS-167280). The
+// registration counts as one unit not rendered whole. Reads that pass the database's bound one after the other end the reads of their kind
+// (pieces.spent). Any other failure is the run's and is answered.
+func (r *run) unread(ctx context.Context, global *pieces, err error, at string, stay func()) error {
+	var e errRender
+	if ctx.Err() != nil || !errors.As(err, &e) {
+		return err
+	}
+	r.stays(global, err, at, stay)
+	reason := reasonOf(err)
+	if global.inARow++; reason != ReasonDatabaseTimeout {
+		global.inARow = 0
+	}
+	r.b.o.Log.Warn("a document of a Bastion's public catalogue that belongs to no package could not be read; the one of before stays",
+		"bastion", r.reg.Name, "reason", reason, "target", e.target, "status", e.status, "code", e.code)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.ownUnread {
+		r.ownUnread = true
+		r.rep.Failed++
+		r.lose(reason)
+	}
+	r.due(r.b.o.Now().Add(ownStep))
+	return nil
+}
+
 // writeGlobal keeps the documents of the registration as a whole, and the catalogue's state document (iface.CatalogueStateDocument)
 // with the time of the last run that changed a document (R-BAS-103: the documents carry no time; the state does) and today's
 // signatures of the malware scan (R-MAL-042, Q-BAS-490), and the base URL the documents were rendered on (R-BAS-135), which each
 // Bastion replaces with its own. A run that changed no document keeps the state's time, so a run that changed neither a document nor
-// the signatures writes nothing.
+// the signatures writes nothing. Of a read that failed the state keeps what it said.
 func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	statePath := iface.CataloguePath{Kind: iface.CatalogueState}.String()
 	r.mu.Lock()
@@ -2166,24 +2406,34 @@ func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	// The state's own row is no change of the catalogue.
 	gone := slices.DeleteFunc(global.gone(), func(p string) bool { return p == statePath })
 	changed = changed || len(global.piece)+len(global.held)+len(gone) > 0
-	malware, err := r.malware(ctx)
-	if err != nil {
-		return err
-	}
-	vulns, err := r.vulnerabilityDatabase(ctx)
-	if err != nil {
-		return err
+	malware, malwareErr := r.malware(ctx)
+	vulns, vulnsErr := r.vulnerabilityDatabase(ctx)
+	for _, err := range []error{malwareErr, vulnsErr} {
+		if err != nil {
+			if err := r.unread(ctx, global, err, statePath, func() {}); err != nil {
+				return err
+			}
+		}
 	}
 	state := iface.CatalogueStateDocument{
 		BuiltAt: r.b.o.Now().UTC().Format(time.RFC3339), BaseURL: r.reg.BaseURL, Malware: malware, Vulnerabilities: vulns,
 	}
-	if !changed && global.old[statePath] != "" {
+	if (!changed || malwareErr != nil || vulnsErr != nil) && global.old[statePath] != "" {
 		prev, err := r.state(ctx, statePath)
 		if err != nil {
 			return err
 		}
-		if prev != nil && prev.BuiltAt != "" {
+		if prev == nil {
+			prev = &iface.CatalogueStateDocument{}
+		}
+		if !changed && prev.BuiltAt != "" {
 			state.BuiltAt = prev.BuiltAt
+		}
+		if malwareErr != nil {
+			state.Malware = prev.Malware
+		}
+		if vulnsErr != nil {
+			state.Vulnerabilities = prev.Vulnerabilities
 		}
 	}
 	sb, err := json.Marshal(state)
@@ -2194,8 +2444,10 @@ func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	if err := global.hold(&rendered{path: statePath, body: sb}); err != nil {
 		return err
 	}
-	_, err = global.finish(ctx, []byte{})
-	return err
+	if _, err := global.finish(ctx, []byte{}); err != nil {
+		return err
+	}
+	return r.missing
 }
 
 // state reads the catalogue's state document as it is kept; nil when none is or it does not read, and it is written anew.
@@ -2255,12 +2507,12 @@ func (r *run) vulnerabilityDatabase(ctx context.Context) (*iface.CatalogueVulner
 	return &v, nil
 }
 
-// today reads one of the public answers of what the main installation checks with today into v; false for none: a 503 while the
-// scanning is off, a 404 or a 401 where the anonymous caller is not admitted.
+// today reads one of the public answers of what the main installation checks with today into v; false for none: the 503 unavailable of a
+// scanning that is off, a 404 or a 401 where the anonymous caller is not admitted. Another 503 is a read that failed.
 func (r *run) today(ctx context.Context, target string, v any) (bool, error) {
 	_, ok, err := r.rd.json(ctx, target, v)
 	var e errRender
-	if errors.As(err, &e) && e.status == http.StatusServiceUnavailable {
+	if errors.As(err, &e) && e.status == http.StatusServiceUnavailable && e.code == errs.CodeUnavailable {
 		return false, nil
 	}
 	return ok, err

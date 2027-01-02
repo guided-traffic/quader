@@ -217,6 +217,16 @@ func (m *Memory) Write(_ context.Context, id, unit string, put []catalogue.Doc, 
 	return alone, nil
 }
 
+// Fail implements catalogue.Store.
+func (m *Memory) Fail(_ context.Context, id, unit string, f catalogue.Failure) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u := m.reg(id).units[unit]
+	u.Failure = &f
+	m.reg(id).units[unit] = u
+	return nil
+}
+
 func (m *Memory) writeRows(id, unit string, put []catalogue.Doc, del []string) error {
 	m.Writes++
 	for _, d := range put {

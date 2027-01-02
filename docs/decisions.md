@@ -19845,10 +19845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-574 questions on [spec/bastion.md](spec/bastion.md).
+575 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 574 questions</summary>
+<summary>Q-BAS: 575 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20418,12 +20418,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-152060](spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) | A contact from outside the listed networks is shown as unlisted and counts as no replica | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-BAS-166510](spec/bastion.md#q-bas-166510--scripts-left-out-of-a-catalogue-are-named-as-the-scripts-and-the-scripts-held-by-their-file) | Scripts left out of a catalogue are named as the scripts, and the scripts held by their file | Decided by the development agent on 2027-01-01 (package SRF-BASTIONSCRIPTLABEL-1) | (a) `omitted` has the word `scripts` of its own; the page says that they do not fit and where they are shown; above the scripts of one file of several stands "Scripts of" and its path | — |
 | [Q-BAS-166520](spec/bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all) | The builder writes a unit in pieces, and the catalogue has no bound over all | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) No bound over all; a unit is written about 8 MiB raw at a time, its lists, its deletions and its fingerprint last | — |
-| [Q-BAS-166521](spec/bastion.md#q-bas-166521--what-the-builder-loses-is-counted-per-registration) | What the builder loses is counted per registration | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) Two counters by registration at the worker, failed units and lists left out; an alert for units that fail run after run | — |
+| [Q-BAS-166521](spec/bastion.md#q-bas-166521--what-the-builder-loses-is-counted-per-registration) | What the builder loses is counted per registration | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a), the units by the reason of the failure. | — |
 | [Q-BAS-167100](spec/bastion.md#q-bas-167100--a-packages-fingerprint-reads-the-delivery-rules-that-name-it) | A package's fingerprint reads the delivery rules that name it | Decided by the development agent on 2027-01-01 (package SRF-BASTIONRULELATE-1) | (a) The remote's mode, its rules of sections, the rules of the package's own name, and whether a request holds its versions back | — |
 | [Q-BAS-167130](spec/bastion.md#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there) | The limits of a Bastion are watched at the main installation and not enforced there | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-BAS-167140](spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget) | A request the Bastion answers with its own challenge counts in a class of its own and in no budget | Decided by the development agent on 2027-01-01 (package SRF-SIGNEDINBURST-1) | (a) A class `challenge` with a bucket of its own and the figures of `limits.flood.authenticated`, and no request of a budget | — |
 | [Q-BAS-167280](spec/bastion.md#q-bas-167280--what-the-public-set-lost-is-stored-at-the-start-of-a-run-what-it-gained-at-its-end) | What the public set lost is stored at the start of a run, what it gained at its end | Decided by the development agent on 2027-01-02 (package SRF-PUBLICSETFIRST-1) | (a) The start stores what the old and the new set share, the end stores the new one | — |
 | [Q-BAS-182330](spec/bastion.md#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up) | The caller that leads a fill pays every byte it reads, and none starts for a caller whose byte figure is used up | Decided by the development agent on 2027-01-01 (package SRF-FILLPAYER-1) | (a) The leader pays the bytes the fill reads, as it reads them; the byte figures are asked before the fill starts | — |
+| [Q-BAS-182335](spec/bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all) | A package whose render fails is shown without what failed, for at most an hour as it was, and then not at all | Decided by the development agent on 2027-01-02 (package SRF-CATALOGUEFAILED-1) | (c) The package without the part that failed, or, where another read fails, the documents of before for at most an hour and then none, (a) where the open findings of a package and of a version alone may fail on their own, and (c) tried again after a growing time and at once when its fingerprint changed, without an end. | — |
 | [Q-BAS-182390](spec/bastion.md#q-bas-182390--a-bastion-at-an-address-its-registration-does-not-list-is-served-and-a-sign-says-so) | A Bastion at an address its registration does not list is served, and a sign says so | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-BAS-182400](spec/bastion.md#q-bas-182400--an-attack-that-passes-through-a-bastion-is-a-kind-of-its-own) | An attack that passes through a Bastion is a kind of its own | Decided by the development agent on 2027-01-02 | (a). | — |
 

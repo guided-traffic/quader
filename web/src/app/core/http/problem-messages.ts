@@ -8,6 +8,7 @@ import { describeAccessProblem } from './problem-messages-access';
 import { describeCiProblem } from './problem-messages-ci';
 // <<< M4 ci
 // >>> M5b bastion
+import { describeMissingForNow } from './missing-for-now';
 import { describeBastionProblem } from './problem-messages-bastion';
 // <<< M5b bastion
 // >>> M4b vulnerabilities
@@ -215,7 +216,7 @@ function ciProblem(error: ApiError): ProblemText | null {
 
 // >>> M5b bastion
 function bastionProblem(error: ApiError): ProblemText | null {
-  const text = describeBastionProblem(error.code);
+  const text = describeBastionProblem(error.code) ?? describeMissingForNow(error.code);
   return text === null ? null : { text, known: true };
 }
 // <<< M5b bastion

@@ -9,6 +9,8 @@ interface VersionState {
   readonly times?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** What the catalogue left out of the version at the bound of a document. */
   readonly omitted?: readonly string[];
+  /** What the catalogue's builder could not read of the version and holds nothing of (bastion.md Q-BAS-182335). */
+  readonly unread?: readonly string[];
 }
 
 /** How long one read of a version's state serves the documents of the version a page reads with it. */
@@ -40,6 +42,11 @@ export class VersionTimes {
   /** Whether the catalogue left the named part of the version out at the bound of a document. */
   async leftOut(packageId: string, version: string, part: string): Promise<boolean> {
     return (await this.state(packageId, version))?.omitted?.includes(part) ?? false;
+  }
+
+  /** Whether the named part of the version could not be read for the catalogue, which holds none until it can. */
+  async unread(packageId: string, version: string, part: string): Promise<boolean> {
+    return (await this.state(packageId, version))?.unread?.includes(part) ?? false;
   }
 
   private state(packageId: string, version: string): Promise<VersionState | null> {

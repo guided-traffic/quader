@@ -28,6 +28,9 @@ type Texts struct {
 	TooManyHeading, Again    string
 	// The page of a disabled Bastion (R-BAS-133): it names no administrator's act, as an outage would read.
 	UnavailableHeading, UnavailableText string
+	// PackageWithheld is what the page of a package says whose documents the catalogue withholds (Q-BAS-182335), the application's
+	// sentence.
+	PackageWithheld string
 	// UpstreamDescription is the project upstream's description and WellKnown the names of the repositories the product declares in
 	// it, by key, in the application's words (R-UI-272): the stored texts are the product's English, as the main installation stores
 	// them (R-REPO-066), and the application words them by key (web/src/app/core/upstream-project.ts).
@@ -173,6 +176,7 @@ func TextsOf(locale string) Texts {
 			},
 			TooManyHeading:      "Zu viele Anfragen",
 			Again:               "Die Seite versucht es von selbst erneut.",
+			PackageWithheld:     "Die Seite dieses Pakets ist im Moment nicht verfügbar. Downloads sind davon nicht betroffen.",
 			UnavailableHeading:  "Nicht verfügbar",
 			UnavailableText:     "Zurzeit nicht verfügbar. Versuchen Sie es später noch einmal.",
 			UpstreamDescription: "Die öffentlichen Registrys, die diese Installation jedem Projekt anbietet.",
@@ -202,6 +206,7 @@ func TextsOf(locale string) Texts {
 		},
 		TooManyHeading:      "Too many requests",
 		Again:               "The page tries again by itself.",
+		PackageWithheld:     "This package's page is not available at the moment. Downloads are not affected.",
 		UnavailableHeading:  "Not available",
 		UnavailableText:     "Not available at the moment. Try again later.",
 		UpstreamDescription: "The public registries this installation offers to every project.",

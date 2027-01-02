@@ -157,7 +157,7 @@ stage for every request on `/api/v1/bastion/…` (the outcome from the status of
 caller's (`anonymous`, `authenticated`, R-BAS-090) and not the marking's: whom the main installation accepted, where the rule `over_limits` of R-BAS-9350 counts a request without a credential by what it carries; `quader_bastion_sign_open{bastion,reason,kind}`, 1 while a sign is open (R-BAS-9350, a gauge source of `bastionmain.Signs` that every replica
 reads from PostgreSQL), `quader_bastion_refused_requests_total{bastion,reason}`, what a
 recognized Bastion's request was refused for before a handler did its work, a forward and an interface call alike, and on a worker
-`quader_bastion_catalogue_failed_units_total{bastion}` and `quader_bastion_catalogue_lists_left_out_total{bastion}`, what the builder of the
+`quader_bastion_catalogue_failed_units_total{bastion,reason}` and `quader_bastion_catalogue_lists_left_out_total{bastion}`, what the builder of the
 public catalogue lost (R-BAS-105; `Options.Losses` of the builder, called after every registration's run, also with zero, which starts the
 series; `QuaderBastionCatalogueFailing` alerts on the first); all but the gauge are
 defined once in [bastionmain/metrics.go](../../internal/bastionmain/metrics.go) and registered once by `App.bastionMetrics`. The `bastion` label is the registration's

@@ -37,13 +37,21 @@ func (h *Handler) fill(w http.ResponseWriter, r *http.Request, locale, nonce str
 	tail := strings.TrimPrefix(r.URL.EscapedPath(), webui.MountPath+locale+"/")
 	a := pg.Parse(locale, tail, r.URL.Query())
 	p, status := h.describe(r.Context(), a)
-	if status != http.StatusOK {
+	switch status {
+	case http.StatusOK:
+	case http.StatusServiceUnavailable:
+		// A package the catalogue withholds comes back: a crawler keeps the address (Q-BAS-182335).
+		w.Header().Set("Retry-After", strconv.Itoa(int(withheldRetry/time.Second)))
+	default:
 		// A page the application shows as not found is answered so: a crawler drops the address (D15), a person reads the same
 		// page as before.
 		p = h.notFound(a)
 	}
 	return webui.Fill{Status: status, Head: h.pages.Head(p, nonce), Body: h.pages.Body(p)}
 }
+
+// withheldRetry is the Retry-After of the page of a package the catalogue withholds: a step of the builder's attempts.
+const withheldRetry = 15 * time.Minute
 
 // describe reads what the page of an address shows; a status other than 200 is a page the catalogue does not show.
 func (h *Handler) describe(ctx context.Context, a pg.Address) (pg.Page, int) {
@@ -521,6 +529,18 @@ func (h *Handler) packagePage(ctx context.Context, a pg.Address) (pg.Page, int) 
 	e, ok, err := h.o.Catalogue.Lookup(a.Format, a.Name)
 	if err != nil || !ok || !h.inProject(e, a.Project) {
 		return pg.Page{}, http.StatusNotFound
+	}
+	var st iface.CataloguePackageStateDocument
+	if h.readJSON(ctx, iface.CataloguePath{Kind: iface.CataloguePackageState, Package: e.ID}, &st) && st.Withheld {
+		// The index vouches for the newest version alone: another one may be gone, and its address is not one to come back to.
+		if a.Kind == pg.Version && a.Version != e.LatestVersion {
+			return pg.Page{}, http.StatusNotFound
+		}
+		return pg.Page{
+			Locale: a.Locale, Title: e.Name, Heading: e.Name, Lead: t.PackageWithheld, Noindex: true, Legal: h.legalLinks(a.Locale),
+			Crumbs: append(h.projectTrail(a.Locale, a.Project, h.hidden()),
+				pg.Link{Text: t.Packages, Href: local(a.Locale, pg.Address{Kind: pg.List, Project: a.Project}.Route())}),
+		}, http.StatusServiceUnavailable
 	}
 	version := a.Version
 	if version == "" {

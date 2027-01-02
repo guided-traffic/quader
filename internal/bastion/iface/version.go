@@ -161,4 +161,7 @@ package iface
 // [DownloadsRequest.Sequence]), its dropped count and its usage, so a batch whose answer was lost is counted once. And
 // (R-BAS-019, Q-BAS-151980) the format table's constantRoutes, the paths of a format whose one answer a Bastion gives itself
 // ([ConstantRoute]).
-const InterfaceVersion = 42
+//
+// Version 43 (R-BAS-103, R-BAS-105, Q-BAS-182335): the catalogue's document of a package's state ([CataloguePackageState]) and the member
+// unread of a version's, which name what the catalogue could not read or withholds.
+const InterfaceVersion = 43

@@ -37,8 +37,7 @@ name a repository's key, since clients need it. **Switch it off** the same way: 
 ## What becomes public
 
 The catalogue holds exactly what a visitor without a session reads on the main installation: the **Public** repositories of **Public**
-projects ([Public content](../administer/sign-in-and-identity.md#public-content-and-requests-without-a-credential)). It shows all of it,
-and nothing more. While the main installation admits no request without a credential, the catalogue is empty and the card says why.
+projects ([Public content](../administer/sign-in-and-identity.md#public-content-and-requests-without-a-credential)). While the main installation admits no request without a credential, the catalogue is empty and the card says why.
 
 | A visitor reads | Left out, whatever the level |
 |---|---|
@@ -67,12 +66,12 @@ model's texts and an image's commands, build history and environment. An address
 above a text the page says how many were. Of a version with several package files the page shows the scripts of one and names it. Scripts
 and lists that do not fit the Bastion's catalogue are shown by the main installation; the page says so.
 
-In the top bar a visitor picks another language from a list and switches between light and dark. Without a choice the pages follow the
-visitor's system; a choice stays in their browser until they switch back.
+The top bar switches the language, and between light and dark. Without a choice the pages follow the visitor's system; a choice stays in
+their browser.
 
 Each page ends with **As of** and the date and time of the replica's copy ("As of today 8:49 AM" on the reader's day). Older than
 [`bastion.gui.stale_after`](../reference/configuration.md#bastion), a band says "This information is from \<date and time\>. Newer
-information is not available right now." The pages read newer information by themselves.
+information is not available right now."
 
 ## How current the pages are
 
@@ -80,7 +79,11 @@ The main installation builds five seconds after a change. What is public no long
 of its versions are there. A narrowing (a repository made private, a version deleted) makes each
 replica read at once, a new version reaches it at its next round. While the Bastion cannot reach the main installation, it serves its
 last copy, a repository made private included; downloads are still decided by the main installation.
-A signature's end date shows there within about an hour after it has passed; whether a gate serves the artifact is decided at the date itself.
+
+A package that cannot be brought up to date says so on its page: its vulnerability grades are missing, or after an hour the whole page.
+Downloads are not affected, and Quader tries again by itself.
+
+A signature's end date shows within about an hour after it has passed; a gate decides at the date itself.
 
 ## Kept or lost across a restart
 
@@ -97,7 +100,7 @@ anything the main installation did not publish.
 
 The catalogue takes a share of the cache, [`bastion.gui.max_bytes`](../reference/configuration.md#bastion), reserved whether or not
 the interface is on. Nothing evicts it: above its share it stays whole and `QuaderBastionCatalogueOverBound` fires. The default holds
-about 290,000 public versions *(derived from a measurement of about 15 KiB per version)*.
+about 290,000 public versions *(derived from about 15 KiB per version)*.
 
 ### The memory of the documentation search
 

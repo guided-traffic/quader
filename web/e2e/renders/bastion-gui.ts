@@ -139,6 +139,53 @@ const leftOutAnswers = [
 ];
 
 /**
+ * What a Bastion's catalogue lacks of a package for now (bastion.md Q-BAS-182335), answered in the browser: the grades of its versions
+ * (the versions' table, then the package's own page), a version's findings in their tab, and the whole package.
+ */
+async function* packageFailing(page: Page): AsyncGenerator<string> {
+  const gone = { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'Nothing is offered at this address.' };
+  // The catalogue's document of a package's state (bastion.md R-BAS-103).
+  type PackageState = { readonly unread?: readonly string[]; readonly withheld?: boolean };
+  const says = (body: PackageState) => (route: Route) => answerAs<PackageState>(route, body);
+  const notice = async (): Promise<void> => {
+    await expect(page.locator('main quader-error-notice').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  };
+  const [state, grades] = [/\/ui\/data\/v1\/packages\/[^/]+\/state$/, /\/ui\/data\/v1\/packages\/[^/]+\/vulnerabilities$/];
+  await page.route(state, says({ unread: ['packageVulnerabilities'] }));
+  await page.route(grades, (route: Route) => problem(route, gone));
+  await page.reload();
+  await notice();
+  yield '';
+  await page.unroute(state);
+  await page.unroute(grades);
+  const [times, findings] = [/\/ui\/data\/v1\/packages\/[^/]+\/versions\/[^/]+\/state$/, /\/ui\/data\/v1\/packages\/[^/]+\/versions\/[^/]+\/vulnerabilities$/];
+  await page.route(times, (route: Route) => amendAs<object>(route, (held) => ({ ...held, unread: ['vulnerabilities'] })));
+  await page.route(findings, (route: Route) => problem(route, gone));
+  await page.goto(`${pkg(publicGradedPackage)}?tab=vulnerabilities`);
+  await notice();
+  yield 'version';
+  await page.unroute(times);
+  await page.unroute(findings);
+  const all = /\/ui\/data\/v1\/packages\/pkg_[^/]+(?:\/|$)/;
+  await page.route(all, (route: Route) => (state.test(new URL(route.request().url()).pathname) ? says({ withheld: true })(route) : problem(route, gone)));
+  await page.goto(pkg(publicGradedPackage));
+  await notice();
+  yield 'withheld';
+  await page.goto(`${pkg(publicGradedPackage)}/-/versions`);
+  await notice();
+  yield 'withheld-versions';
+  await page.unroute(all);
+}
+
+const failingNotices = [
+  { match: /The vulnerability grades cannot be shown at the moment\.|Die Schwachstellen-Bewertungen können im Moment nicht angezeigt werden\./, why: 'the walk answers a package without its grades' },
+  { match: /This version's vulnerabilities cannot be shown at the moment\.|Die Schwachstellen dieser Version können im Moment nicht angezeigt werden\./, why: 'the walk answers a version without its findings' },
+  { match: /This package's page is not available at the moment\.|Die Seite dieses Pakets ist im Moment nicht verfügbar\./, why: 'the walk answers a withheld package' },
+];
+const failingAnswers = [{ match: /^GET \/ui\/data\/v1\/packages\/\S+ answered 404$/, why: 'the walk answers what the catalogue lacks for now as the Bastion does' }];
+
+/**
  * The files of a Debian package at the Bastion (bastion.md Q-BAS-151330): the list with the line that names its architecture, filtered, and
  * continued past its first page, all in the document the catalogue holds.
  */
@@ -410,6 +457,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-package', path: pkg(publicGradedPackage), kinds: ['anonymous'], de: true },
   // The lists the catalogue left out, each with its sentence in the place of its rows.
   { id: 'bastion-lists-left-out', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], walk: listsLeftOut, only: [1440, 390], expected: leftOutAnswers, de: true },
+  // What the catalogue lacks for now: the grades, a version's findings, the whole package.
+  { id: 'bastion-package-failing', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], walk: packageFailing, only: [1440, 390], expected: failingAnswers, notices: failingNotices, de: true },
   // Its table of versions: the column Security, the size under the version and the row's command as an icon, a table from 1,024 px.
   { id: 'bastion-package-versions', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true, tables: 'quader-data-table.versions-table' },
   {

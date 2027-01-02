@@ -618,6 +618,18 @@ type BastionCatalogueUnit struct {
 	Unit        string
 	Fingerprint []byte
 	Refs        []string
+	Failure     string
+	FailedAt    pgtype.Timestamptz
+	StateAt     pgtype.Timestamptz
+	UntilAt     pgtype.Timestamptz
+	TriedAt     pgtype.Timestamptz
+	Attempts    int32
+	Reason      string
+	Code        string
+	Target      string
+	Status      int32
+	FailedPrint []byte
+	Subject     json.RawMessage
 }
 
 type BastionContact struct {

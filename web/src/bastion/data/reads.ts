@@ -56,6 +56,7 @@ import { seg } from '../../app/api/query';
 import { BastionData, DATA_ROOT } from './http';
 import type { CatalogueFormats } from './answers';
 import { narrowContents } from './contents';
+import { PackageStates, missingForNow } from './package-state';
 import { BastionRepositories } from './repositories';
 import { descriptorOf } from './formats';
 import { VersionTimes } from './times';
@@ -81,7 +82,7 @@ function segments(path: string): string {
 }
 
 /** A 404: the catalogue does not hold the document, which the main installation's reads answer as "none" where they do. */
-function missing(e: unknown): boolean {
+function missing(e: unknown): e is ApiError {
   return e instanceof ApiError && e.status === 404;
 }
 
@@ -121,6 +122,7 @@ function heldBy(items: readonly PackageVersionSummary[], filters: VersionFilters
 export class BastionPackageReads extends PackageReads {
   private readonly data = inject(BastionData);
   private readonly times = inject(VersionTimes);
+  private readonly states = inject(PackageStates);
   /** The catalogue's document of an image names at most 100 of its other tags, and there is no server to ask for more (Q-UI-51470). */
   override readonly searchesTags = false;
   /** The catalogue holds the files of a version's first package file alone (bastion.md Q-BAS-151331). */
@@ -169,7 +171,7 @@ export class BastionPackageReads extends PackageReads {
     if (filters.group === 'content') return this.imagePages(packageId, filters, (all) => all);
     const pages = this.data.page<PackageVersionSummary>(`${packagePath(packageId)}/versions`);
     return async (cursor, limit) => {
-      const page = await pages(cursor, limit).catch(leftOut<PackageVersionSummary>);
+      const page = await this.states.judge(packageId, pages(cursor, limit)).catch(leftOut<PackageVersionSummary>);
       return { ...page, items: heldBy(page.items, filters) };
     };
   }
@@ -185,7 +187,8 @@ export class BastionPackageReads extends PackageReads {
     order: (all: readonly PackageVersionSummary[]) => readonly PackageVersionSummary[],
   ): PageFetcher<PackageVersionSummary> {
     return async (cursor, limit): Promise<Page<PackageVersionSummary>> => {
-      const document = await this.data.get<Page<PackageVersionSummary>>(`${packagePath(packageId)}/images`).catch(leftOut<PackageVersionSummary>);
+      const images = this.data.get<Page<PackageVersionSummary>>(`${packagePath(packageId)}/images`);
+      const document = await this.states.judge(packageId, images).catch(leftOut<PackageVersionSummary>);
       if (document.leftOut) return document;
       const all = order(heldBy(document.items, filters));
       const from = cursor === null ? 0 : Number(cursor);
@@ -195,7 +198,8 @@ export class BastionPackageReads extends PackageReads {
   }
 
   override version(packageId: string, version: string): Promise<PackageVersion> {
-    return this.times.with(packageId, version, 'version', this.data.get<PackageVersion>(versionPath(packageId, version)));
+    const document = this.states.judge(packageId, this.data.get<PackageVersion>(versionPath(packageId, version)));
+    return this.times.with(packageId, version, 'version', document);
   }
 
   override async readme(packageId: string, version: string): Promise<PackageReadme | null> {
@@ -372,10 +376,17 @@ export class BastionClientSetupReads extends ClientSetupReads {
 export class BastionVulnerabilityReads extends VulnerabilityReads {
   private readonly data = inject(BastionData);
   private readonly times = inject(VersionTimes);
+  private readonly states = inject(PackageStates);
 
-  override versionReport(packageId: string, version: string): Promise<VulnerabilityVersionReport> {
+  /** A version's report; one that could not be read for the catalogue fails as what may pass, and is no version without a scan. */
+  override async versionReport(packageId: string, version: string): Promise<VulnerabilityVersionReport> {
     const report = this.data.get<VulnerabilityVersionReport>(`${versionPath(packageId, version)}/vulnerabilities`);
-    return this.times.with(packageId, version, 'vulnerabilities', report);
+    try {
+      return await this.times.with(packageId, version, 'vulnerabilities', report);
+    } catch (e) {
+      if (!missing(e) || !(await this.times.unread(packageId, version, 'vulnerabilities'))) throw e;
+      throw missingForNow(e, 'version_findings_unread');
+    }
   }
 
   /**
@@ -384,7 +395,7 @@ export class BastionVulnerabilityReads extends VulnerabilityReads {
    * row of a repository, which names its own, shows the grade over every public repository that holds the version (R-BAS-128).
    */
   override packageReport(packageId: string): Promise<VulnerabilityPackageReport> {
-    return this.data.get<VulnerabilityPackageReport>(`${packagePath(packageId)}/vulnerabilities`);
+    return this.states.judge(packageId, this.data.get<VulnerabilityPackageReport>(`${packagePath(packageId)}/vulnerabilities`), true);
   }
 
   override findings(): PageFetcher<VulnerabilityFinding> {

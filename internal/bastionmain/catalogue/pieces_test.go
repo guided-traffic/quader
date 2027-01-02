@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue/cataloguetest"
@@ -158,8 +159,8 @@ func TestR_BAS_105_AUnitIsWrittenInPieces(t *testing.T) {
 	}
 }
 
-// TestR_BAS_105_AUnitWhoseWritesEndedIsRenderedAgain: after a write that failed between two pieces the unit counts as failed and the next
-// run completes it; it does so too when the unit's facts are again the ones it was last rendered at, so no document of the render that
+// TestR_BAS_105_AUnitWhoseWritesEndedIsRenderedAgain: after a write that failed between two pieces the unit counts as failed and its
+// next attempt completes it; it does so too when the unit's facts are again the ones it was last rendered at, so no document of the render that
 // ended stays. Unit, milliseconds, a piece of 2 KiB.
 func TestR_BAS_105_AUnitWhoseWritesEndedIsRenderedAgain(t *testing.T) {
 	key := catalogue.PackageKey{Format: "npm", Name: "left-pad"}
@@ -170,13 +171,21 @@ func TestR_BAS_105_AUnitWhoseWritesEndedIsRenderedAgain(t *testing.T) {
 		api := &versionsAPI{fakeAPI: newFake(), n: 1}
 		store := &writesStore{Memory: cataloguetest.New()}
 		store.Packages[key] = catalogue.Facts{Content: "f1"}
-		b := catalogue.New(catalogue.Options{Store: store, Renderer: api, Main: []string{mainOrigin}, Workers: 1, PieceBytes: 2 << 10})
+		now := time.Date(2026, 12, 1, 14, 5, 0, 0, time.UTC)
+		b := catalogue.New(catalogue.Options{
+			Store: store, Renderer: api, Main: []string{mainOrigin}, Workers: 1, PieceBytes: 2 << 10, Now: func() time.Time { return now },
+		})
 		run(t, b, reg(true, true))
 
 		api.n, store.Packages[key], store.unit, store.fail = 6, catalogue.Facts{Content: "f2"}, pkgID, 3
 		if rep := run(t, b, reg(true, true)); rep.Failed != 1 || rep.Rendered != 0 {
 			t.Fatalf("%s: the run whose write failed: %+v", c.name, rep)
 		}
+		units, err := store.Units(t.Context(), regID)
+		if f := units[pkgID].Failure; err != nil || f == nil || f.Reason != catalogue.ReasonStoreFailed {
+			t.Errorf("%s: the failure kept: %+v, %v", c.name, f, err)
+		}
+		now = now.Add(time.Minute)
 		api.n, store.Packages[key] = c.versions, catalogue.Facts{Content: c.facts}
 		if rep := run(t, b, reg(true, true)); rep.Failed != 0 || rep.Rendered != 1 {
 			t.Errorf("%s: the run after it: %+v, want the unit rendered", c.name, rep)
@@ -213,10 +222,17 @@ func TestR_BAS_105_LossesAreCounted(t *testing.T) {
 		calls := 0
 		b := catalogue.New(catalogue.Options{
 			Store: store, Renderer: &versionsAPI{fakeAPI: newFake(), n: c.n, refuse: c.refuse}, Main: []string{mainOrigin}, Workers: 1, DocumentBytes: 4 << 10,
-			Losses: func(bastion string, failed, lists int) {
+			Losses: func(bastion string, failed map[string]int, lists int) {
 				calls++
 				l := got[bastion]
-				got[bastion] = loss{l.failed + failed, l.lists + lists}
+				for _, reason := range catalogue.LossReasons() {
+					n, ok := failed[reason]
+					if !ok || n > 0 && reason != catalogue.ReasonAnswerFailed {
+						t.Errorf("%s: %q counts %d, %v", c.name, reason, n, ok)
+					}
+					l.failed += n
+				}
+				got[bastion] = loss{l.failed, l.lists + lists}
 			},
 		})
 		rep := run(t, b, reg(true, true))
@@ -353,17 +369,19 @@ func TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst(t *testing.T
 		{name: "a wiki is closed", before: func(*setAPI) {}, after: func(a *setAPI) { a.closed = true }, first: "acme/files acme/npm-local", end: "acme/files acme/npm-local"},
 		{name: "a repository comes", before: func(a *setAPI) { a.disabled = true }, after: func(a *setAPI) { a.disabled = false }, first: files, end: both},
 	} {
-		store, api := cataloguetest.New(), &setAPI{versionsAPI: versionsAPI{fakeAPI: newFake(), n: 1}}
+		store, api := &refusing{Memory: cataloguetest.New()}, &setAPI{versionsAPI: versionsAPI{fakeAPI: newFake(), n: 1}}
 		c.before(api)
 		b := catalogue.New(catalogue.Options{Store: store, Renderer: api, Main: []string{mainOrigin}, Workers: 1})
 		run(t, b, reg(true, true))
 
 		c.after(api)
 		set, paths := "", []string(nil)
-		api.at, api.during = "/api/v1/packages/"+pkgID, func() { set, paths = publicOf(t, store), keys(store.Raw(regID)) }
-		api.refuse = "/repositories/files/client-setup"
+		api.at, api.during = "/api/v1/packages/"+pkgID, func() {
+			set, paths = publicOf(t, store), keys(store.Raw(regID))
+			store.refuse = true
+		}
 		if _, err := b.Run(t.Context(), []catalogue.Registration{reg(true, true)}); err == nil {
-			t.Fatalf("%s: the run whose set-up is refused ended well", c.name)
+			t.Fatalf("%s: the run whose writes are refused ended well", c.name)
 		}
 		if after := publicOf(t, store); set != c.first || after != c.first {
 			t.Errorf("%s: the set at the first render is %q and after the run %q, want %q", c.name, set, after, c.first)
@@ -374,7 +392,7 @@ func TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst(t *testing.T
 			t.Errorf("%s: the repository's set-up and index are held: %v, want %v: %q", c.name, held, want, paths)
 		}
 
-		api.refuse = ""
+		store.refuse = false
 		if rep := run(t, b, reg(true, true)); rep.Failed != 0 || publicOf(t, store) != c.end {
 			t.Errorf("%s: the next run %+v leaves the set %q, want %q", c.name, rep, publicOf(t, store), c.end)
 		}

@@ -182,7 +182,7 @@ Do not disable it first, that locks out every client: look at **Blocked addresse
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to it, by anonymous or authenticated client |
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer and address: `listed`, `unlisted`, or `none` without a list |
 | `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its refused requests. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `method` or `path` an upgrade or a changed host. If those two go on, or at any `credential`, look at who uses its token |
-| `quader_bastion_catalogue_failed_units_total{bastion}` | Main installation | Packages of its web pages not updated |
+| `quader_bastion_catalogue_failed_units_total{bastion, reason}` | Main installation | Packages of its web pages not updated |
 | `quader_bastion_catalogue_lists_left_out_total{bastion}` | Main installation | Lists above 16 MiB, left out of them |
 | `quader_bastion_sign_open{bastion, reason, kind}` | Main installation | 1 while a [sign](#when-a-bastion-does-what-no-bastion-does) is open; `reason` names it |
 | `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above one Bastion's share of a replica's memory; it retries. If it stays, look at who uses its token |

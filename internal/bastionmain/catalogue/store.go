@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -39,10 +40,12 @@ func NewDoc(path string, raw []byte) (Doc, error) {
 	return Doc{Path: path, SHA256: sha256.Sum256(raw), Size: len(raw), Gzip: buf.Bytes()}, nil
 }
 
-// Unit is what the builder keeps of a unit between runs: the fingerprint it was rendered at and the signature objects it names.
+// Unit is what the builder keeps of a unit between runs: the fingerprint it was rendered at, the signature objects it names, and the
+// failure of its last render, nil for a unit that stands whole.
 type Unit struct {
 	Fingerprint []byte
 	Refs        []string
+	Failure     *Failure
 }
 
 // State is the builder's state of a registration.
@@ -108,6 +111,8 @@ type Store interface {
 	// the unit's fingerprint (nil u deletes the unit), in one transaction. Where the unit holds a number above last, somebody else wrote
 	// it since: the unit then stands without a fingerprint, and Write answers false.
 	Write(ctx context.Context, id, unit string, put []Doc, del []string, last int64, u *Unit) (bool, error)
+	// Fail keeps the failure of a unit whose documents, fingerprint and signature objects stay as they are.
+	Fail(ctx context.Context, id, unit string, f Failure) error
 	// Finish records what a run leaves, and at its start the public set without what it lost, with the salt and the base URL of before.
 	Finish(ctx context.Context, id string, salt []byte, base string, public iface.CataloguePublic, changed bool) error
 	// Sweep deletes the documents no row names.
@@ -228,7 +233,17 @@ func (s *DB) Units(ctx context.Context, id string) (map[string]Unit, error) {
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.BastionCatalogueUnits(ctx, id)
 		for _, r := range rows {
-			out[r.Unit] = Unit{Fingerprint: r.Fingerprint, Refs: r.Refs}
+			u := Unit{Fingerprint: r.Fingerprint, Refs: r.Refs}
+			if r.Failure != "" {
+				u.Failure = &Failure{
+					State: Standing(r.Failure), Since: r.FailedAt.Time, StateAt: r.StateAt.Time, Until: r.UntilAt.Time, TriedAt: r.TriedAt.Time,
+					Attempts: int(r.Attempts), Reason: r.Reason, Code: r.Code, Target: r.Target, Status: int(r.Status), Print: r.FailedPrint,
+				}
+				if err := json.Unmarshal(r.Subject, &u.Failure.Subject); err != nil {
+					return err
+				}
+			}
+			out[r.Unit] = u
 		}
 		return err
 	})
@@ -289,9 +304,43 @@ func (s *DB) Write(ctx context.Context, id, unit string, put []Doc, del []string
 		if !alone {
 			fp = []byte{}
 		}
-		return qs.BastionCatalogueUnitSet(ctx, q.BastionCatalogueUnitSetParams{BastionID: id, Unit: unit, Fingerprint: fp, Refs: refs})
+		f, err := failureRow(id, unit, u.Failure)
+		if err != nil {
+			return err
+		}
+		return qs.BastionCatalogueUnitSet(ctx, q.BastionCatalogueUnitSetParams{
+			BastionID: id, Unit: unit, Fingerprint: fp, Refs: refs, Failure: f.Failure, FailedAt: f.FailedAt, StateAt: f.StateAt, UntilAt: f.UntilAt,
+			TriedAt: f.TriedAt, Attempts: f.Attempts, Reason: f.Reason, Code: f.Code, Target: f.Target, Status: f.Status,
+			FailedPrint: f.FailedPrint, Subject: f.Subject,
+		})
 	})
 	return alone, err
+}
+
+// Fail implements [Store].
+func (s *DB) Fail(ctx context.Context, id, unit string, f Failure) error {
+	row, err := failureRow(id, unit, &f)
+	if err != nil {
+		return err
+	}
+	return s.tx(ctx, func(qs *q.Queries) error { return qs.BastionCatalogueUnitFail(ctx, row) })
+}
+
+// failureRow is a unit's failure as its columns hold it, those of a unit that stands whole for nil.
+func failureRow(id, unit string, f *Failure) (q.BastionCatalogueUnitFailParams, error) {
+	if f == nil {
+		return q.BastionCatalogueUnitFailParams{BastionID: id, Unit: unit, FailedPrint: []byte{}, Subject: json.RawMessage("{}")}, nil
+	}
+	subject, err := json.Marshal(f.Subject)
+	row := q.BastionCatalogueUnitFailParams{
+		BastionID: id, Unit: unit, Failure: string(f.State), Attempts: int32(min(f.Attempts, math.MaxInt32)), Reason: f.Reason, Code: f.Code, //nolint:gosec // G115: bounded
+		Target: f.Target, Status: int32(f.Status), FailedPrint: append([]byte{}, f.Print...), Subject: subject, //nolint:gosec // G115: an HTTP status
+	}
+	row.FailedAt.Time, row.FailedAt.Valid = f.Since, !f.Since.IsZero()
+	row.StateAt.Time, row.StateAt.Valid = f.StateAt, !f.StateAt.IsZero()
+	row.UntilAt.Time, row.UntilAt.Valid = f.Until, !f.Until.IsZero()
+	row.TriedAt.Time, row.TriedAt.Valid = f.TriedAt, !f.TriedAt.IsZero()
+	return row, err
 }
 
 // writeRows keeps the documents put and marks the paths del deleted. The number block is reserved on the registration's state row in the

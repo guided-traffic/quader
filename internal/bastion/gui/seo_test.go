@@ -528,3 +528,35 @@ func TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText(t *testing.T) {
 		}
 	}
 }
+
+// TestR_BAS_121_APackageTheCatalogueWithholdsComesBack: while the catalogue withholds a package, its page, its versions and a version
+// answer 503 with Retry-After and the sentence in the visitor's language, not indexed, and not as a page that is gone; the address of a
+// version the index does not name answers 404. Its state is read beside the data. Unit, milliseconds.
+func TestR_BAS_121_APackageTheCatalogueWithholdsComesBack(t *testing.T) {
+	r := seoReader()
+	for path := range r.docs {
+		if strings.HasPrefix(path, "packages/"+pkgID) {
+			delete(r.docs, path)
+		}
+	}
+	r.docs["packages/"+pkgID+"/state"] = []byte(`{"withheld":true}`)
+	h := seoGUI(t, r, nil)
+	const pkg = "/projects/acme/packages/npm/@acme/ui"
+	for target, want := range map[string]string{
+		"/ui/en" + pkg:                 "<p>This package&#39;s page is not available at the moment. Downloads are not affected.</p>",
+		"/ui/de" + pkg + "/-/versions": "<p>Die Seite dieses Pakets ist im Moment nicht verfügbar. Downloads sind davon nicht betroffen.</p>",
+		"/ui/en" + pkg + "@1.1.0":      "<h1>@acme/ui</h1>",
+	} {
+		rec := do(h, http.MethodGet, target)
+		if body := rec.Body.String(); rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "900" ||
+			!strings.Contains(body, want) || !strings.Contains(body, `<meta name="robots" content="noindex">`) {
+			t.Errorf("%s = %d, Retry-After %q:\n%s", target, rec.Code, rec.Header().Get("Retry-After"), body)
+		}
+	}
+	if rec := do(h, http.MethodGet, "/ui/en"+pkg+"@0.9.0"); rec.Code != http.StatusNotFound || rec.Header().Get("Retry-After") != "" {
+		t.Errorf("another version: %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	if rec := do(h, http.MethodGet, "/ui/data/v1/packages/"+pkgID+"/state"); rec.Code != http.StatusOK || rec.Body.String() != `{"withheld":true}` {
+		t.Errorf("the state: %d %s", rec.Code, rec.Body)
+	}
+}
