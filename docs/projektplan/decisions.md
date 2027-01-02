@@ -6,6 +6,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
 without him stands here the same way until its package writes the decision block; those entries say so in their title.
 
+## 2027-01-02 · No new package is started
+
+The owner: "Wir fangen jetzt keine neuen Pakete mehr an. Bitte die laufenden abschließen, alles dokumentieren".
+
+What is being built that day is finished and lands. Everything else of the run waits for his word to go on: the rest of the
+documentation pass, the closing of the run with its nightly workflow and its measurements, the preparation of W-42 and the
+clean-up. [open.md](open.md#1--next-in-this-order) names the order.
+
 ## 2027-01-01 · The status badges take the usual shape of a badge
 
 Quader's badge in a README stood apart from the badges beside it. The owner saw rendered sheets of three looks and took the
