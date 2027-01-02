@@ -49095,6 +49095,10 @@ components:
               chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
               first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms` (at most 100, with the
               number of the others in `platformsMore`), `keptUntil`) and their number `earlierCount`.
+            - Ollama (formats/ollama.md R-OLL-018): `kind` (`model`, `list`), `manifest`, `config`, `layers` (the first 100, with the
+              number of the others in `moreLayers`), a list's `children`, `moreTexts` (the number of text layers the page does not
+              read, only where some are left out, Q-OLL-15530), and `modelFacts`, `texts`, `params` and `cloud`, which are content of
+              the blobs and absent for a caller who may not read them.
             - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
               the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
             - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,

@@ -106462,7 +106462,7 @@
     <unit id="pkg.image.media-type">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:254</note>
-        <note category="location">src/app/views/packages/ollama-model.ts:282</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:292</note>
         <note category="location">src/app/views/packages/package-version-view.html:1724,1725</note>
         <note category="location">src/app/views/packages/package-version-view.html:1769,1770</note>
         <note category="location">src/app/views/packages/package-version-view.ts:2146</note>
@@ -107764,7 +107764,7 @@
     </unit>
     <unit id="pkg.ollama.cloud">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:136</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:140</note>
       </notes>
       <segment>
         <source>Cloud model: runs at <ph id="0" equiv="host" disp="c.host"/>, nothing to download.</source>
@@ -107772,7 +107772,7 @@
     </unit>
     <unit id="pkg.ollama.section.template">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:143</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:147</note>
       </notes>
       <segment>
         <source>Template</source>
@@ -107780,7 +107780,7 @@
     </unit>
     <unit id="pkg.ollama.section.system">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:145</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:149</note>
       </notes>
       <segment>
         <source>System prompt</source>
@@ -107788,7 +107788,7 @@
     </unit>
     <unit id="pkg.ollama.section.license">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:147</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:151</note>
       </notes>
       <segment>
         <source>License</source>
@@ -107796,7 +107796,7 @@
     </unit>
     <unit id="pkg.ollama.child-unnamed">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:156</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:160</note>
       </notes>
       <segment>
         <source>A model the list names no runner of</source>
@@ -107804,7 +107804,7 @@
     </unit>
     <unit id="pkg.ollama.children">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:171,172</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:176,177</note>
       </notes>
       <segment>
         <source>Models of this list</source>
@@ -107812,7 +107812,7 @@
     </unit>
     <unit id="pkg.ollama.children-hint">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:172,173</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:177,178</note>
       </notes>
       <segment>
         <source>Ollama picks the one its runner reads.</source>
@@ -107820,15 +107820,31 @@
     </unit>
     <unit id="pkg.ollama.section.params">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:188,189</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:193,194</note>
       </notes>
       <segment>
         <source>Parameters</source>
       </segment>
     </unit>
+    <unit id="pkg.ollama.texts-more">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:213,214</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 more text of this model is not shown here.} other {<ph id="0" equiv="INTERPOLATION"/> more texts of this model are not shown here.}}</source>
+      </segment>
+    </unit>
+    <unit id="pkg.ollama.texts-files">
+      <notes>
+        <note category="location">src/app/views/packages/ollama-model.ts:214,216</note>
+      </notes>
+      <segment>
+        <source>Layers in the tab Files</source>
+      </segment>
+    </unit>
     <unit id="pkg.ollama.no-texts">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:207,210</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:217,220</note>
       </notes>
       <segment>
         <source>This model has no template, system prompt, parameters or license.</source>
@@ -107836,7 +107852,7 @@
     </unit>
     <unit id="pkg.ollama.text-cut">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:216,217</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:226,227</note>
       </notes>
       <segment>
         <source>Shown are the first <ph id="0" equiv="INTERPOLATION" disp="{{ shown(t) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(t.size) }}"/>.</source>
@@ -107844,7 +107860,7 @@
     </unit>
     <unit id="pkg.ollama.text-download">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:218,221</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:228,231</note>
       </notes>
       <segment>
         <source>Download it whole</source>
@@ -107852,7 +107868,7 @@
     </unit>
     <unit id="pkg.ollama.children-caption">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:278</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:288</note>
       </notes>
       <segment>
         <source>Models of this list by runner and format</source>
@@ -107860,7 +107876,7 @@
     </unit>
     <unit id="pkg.ollama.params-caption">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:279</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:289</note>
       </notes>
       <segment>
         <source>Parameters of this model</source>
@@ -107868,7 +107884,7 @@
     </unit>
     <unit id="pkg.ollama.col.model">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:281</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:291</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -107876,7 +107892,7 @@
     </unit>
     <unit id="pkg.ollama.col.param">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:285</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:295</note>
       </notes>
       <segment>
         <source>Parameter</source>
@@ -107884,7 +107900,7 @@
     </unit>
     <unit id="pkg.ollama.col.value">
       <notes>
-        <note category="location">src/app/views/packages/ollama-model.ts:286</note>
+        <note category="location">src/app/views/packages/ollama-model.ts:296</note>
       </notes>
       <segment>
         <source>Value</source>

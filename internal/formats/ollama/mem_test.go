@@ -36,6 +36,8 @@ type twin struct {
 	deleted []rows.ManifestDeleted
 	// fileVersions are the version IDs StoredFile was asked by.
 	fileVersions []int64
+	// filePaths are the paths StoredFile was asked for, in order.
+	filePaths []string
 	// puts counts the calls of PutManifest by digest; mostAsked is the most paths one call of ExistingItems named.
 	puts      map[string]int
 	mostAsked int
@@ -307,7 +309,7 @@ func (t *twin) modelSize(name string, d [32]byte) (int64, bool) {
 // document. It records the version IDs it is asked by, which the view's tests compare with the version's.
 func (t *twin) StoredFile(ctx context.Context, versionID int64, path string, max int64) ([]byte, int64, bool, error) {
 	t.mu.Lock()
-	t.fileVersions = append(t.fileVersions, versionID)
+	t.fileVersions, t.filePaths = append(t.fileVersions, versionID), append(t.filePaths, path)
 	t.mu.Unlock()
 	if v, ok := t.listedTag(versionID); ok && path == TagPath(v.name, v.tag) {
 		return v.doc[:min(max, int64(len(v.doc)))], int64(len(v.doc)), true, nil

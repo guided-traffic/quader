@@ -388,6 +388,26 @@ export function ollamaRemoteForm(chooseProject: (page: Page) => Promise<void>): 
 }
 
 /**
+ * A model with more texts than its page reads (R-OLL-018): seven licences stand beside its parameters, and one sentence names the number of
+ * the others and leads to the tab Files. The tag's answer is changed in the browser.
+ */
+export async function* ollamaManyTexts(page: Page): AsyncGenerator<string> {
+  await page.route('**/api/v1/packages/*/versions/*', (route) =>
+    amend<'PackageVersion'>(route, (body) => {
+      const license = (i: number) => {
+        const line = `License ${i} of this model: use, copy and share it under the terms of its author.`;
+        return { role: 'license', text: line, size: line.length, path: `team/llama3.2/_blobs/sha256:${i.toString(16).padStart(64, '0')}` };
+      };
+      return { ...body, metadata: { ...body.metadata, texts: Array.from({ length: 7 }, (_, i) => license(i + 1)), moreTexts: 192 } };
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="ollama-more-texts"]')).toBeVisible();
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
  * A cloud model's page (formats/ollama.md R-OLL-018, Q-OLL-66): the seed cannot fetch glm-5.4:cloud, so the tag's answer is changed in the
  * browser into what the server answers for it, a config of 302 bytes that names ollama.com and no layer: the sentence where it runs in
  * place of a size, the facts its config names, no sections.

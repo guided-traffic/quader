@@ -2778,6 +2778,19 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
     await expectAccessible(r.root);
   });
 
+  it('R-OLL-018 a model with more texts than its page reads says how many are left and leads to its layers', async () => {
+    const r = await open({ format: 'ollama', version: '3b' }, (fake) => {
+      ollamaFixture(fake);
+      fake.versionList.find((v) => v.version === '3b')!.metadata!['moreTexts'] = 192;
+    }, 'team/llama3.2');
+    const more = r.root.querySelector('[data-testid="ollama-more-texts"]')!;
+    expect(text(more)).toBe('192 more texts of this model are not shown here. Layers in the tab Files');
+    expect(more.querySelector('a')!.getAttribute('href')).toContain('tab=files');
+    await expectAccessible(r.root);
+    const plain = await openOllama('3b');
+    expect(plain.root.querySelector('[data-testid="ollama-more-texts"]')).toBeNull();
+  });
+
   it("R-OLL-018 R-UI-283 Details hold the model's other facts, the manifest's digest with its copy and the layers by role; Files name them", async () => {
     const r = await openOllama('3b', 'details');
     const facts = r.root.querySelector('[data-testid="ollama-facts"]')!;

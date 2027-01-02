@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { encodePath } from '../../api/refs';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
@@ -68,6 +69,8 @@ export interface OllamaModel {
   readonly moreLayers: number;
   readonly children: readonly OllamaChild[];
   readonly texts: readonly OllamaText[];
+  /** The text layers beyond those the page reads (at most eight and 1 MiB together), which the tab Files lists. */
+  readonly moreTexts: number;
   readonly params: readonly OllamaParam[];
 }
 
@@ -96,6 +99,7 @@ export function ollamaModelOf(metadata: Rec | undefined): OllamaModel | null {
     texts: records(metadata['texts'])
       .map((t) => ({ role: str(t, 'role'), text: str(t, 'text'), size: num(t, 'size'), truncated: t['truncated'] === true, masked: num(t, 'masked'), path: str(t, 'path') }))
       .filter((t) => t.text.trim() !== ''),
+    moreTexts: num(metadata, 'moreTexts'),
     params: records(metadata['params'])
       .map((p) => ({ key: str(p, 'key'), values: Array.isArray(p['values']) ? (p['values'] as unknown[]).filter((v): v is string => typeof v === 'string') : [] }))
       .filter((p) => p.key !== ''),
@@ -158,12 +162,13 @@ export function childName(c: OllamaChild): string {
 
 /**
  * The sections of a model on its tab **Model** (R-OLL-018): the template, the system prompt, the parameters as a table of their members
- * and the licences, each as text and never as markup; a text above 256 KiB says that it is cut and links its download. A list's tab lists
- * its models by runner and format, each digest behind its checksums button.
+ * and the licences, each as text and never as markup; a text above 256 KiB says that it is cut and links its download, and the texts
+ * beyond the bound of the page are named by their number. A list's tab lists its models by runner and format, each digest behind its
+ * checksums button.
  */
 @Component({
   selector: 'quader-ollama-model',
-  imports: [DataTable, HashDetails, MaskedNote, NgTemplateOutlet],
+  imports: [DataTable, HashDetails, MaskedNote, NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (model(); as m) {
@@ -203,7 +208,12 @@ export function childName(c: OllamaChild): string {
         @for (t of licenses(); track t.path) {
           <ng-container *ngTemplateOutlet="textSection; context: { $implicit: t }" />
         }
-        @if (m.texts.length === 0 && m.params.length === 0) {
+        @if (m.moreTexts > 0) {
+          <p class="hint" data-testid="ollama-more-texts">
+            <ng-container i18n="@@pkg.ollama.texts-more">{m.moreTexts, plural, =1 {1&nbsp;more text of this model is not shown here.} other {{{ m.moreTexts }}&nbsp;more texts of this model are not shown here.}}</ng-container
+            >&ngsp;<a [routerLink]="[]" [queryParams]="{ tab: 'files' }" queryParamsHandling="merge" i18n="@@pkg.ollama.texts-files">Layers in the tab Files</a>
+          </p>
+        } @else if (m.texts.length === 0 && m.params.length === 0) {
           <p class="hint" data-testid="ollama-no-texts" i18n="@@pkg.ollama.no-texts">This model has no template, system prompt, parameters or license.</p>
         }
       }

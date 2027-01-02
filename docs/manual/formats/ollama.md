@@ -70,7 +70,7 @@ create or switch it on; its settings say under **Upstream details** who did and 
 
 ## A model's page
 
-A tag's page opens on the tab **Model** (**Models** for a model list): the parameters, the quantisation, the format and the architecture, then the template, the system prompt, the parameters as a table and the licence. A text longer than 256 KiB is cut and links its download. A model list shows its children by runner and format.
+A tag's page opens on the tab **Model** (**Models** for a model list): the parameters, the quantisation, the format and the architecture, then the template, the system prompt, the parameters as a table and the licence. A text longer than 256 KiB is cut and links its download. The page shows up to eight texts and 1 MiB of them together; for more it says how many are left, and the tab **Files** lists the layers. A model list shows its children by runner and format.
 
 | Tab | What it shows |
 |---|---|

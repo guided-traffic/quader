@@ -798,7 +798,9 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 model says where it runs …" of `package-version.spec.ts`; render `package-version-ollama-cloud`. A tag stored without the config or a
 text layer its page reads (a client that fetched the manifest alone) is incomplete, and its page takes the facts, the texts and the params
 from the oldest copy of the same manifest digest that holds them (CARD-FOLLOW, [api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content));
-unit `TestR_OLL_018_ATagWithoutTheBlobsItsPageReadsIsIncomplete`.
+unit `TestR_OLL_018_ATagWithoutTheBlobsItsPageReadsIsIncomplete`. The bound of the texts (Q-OLL-15530): `textLayers` of
+[view_model.go](../../../internal/formats/ollama/view_model.go); unit `TestR_OLL_018_AModelsPageReadsAtMostEightTexts`,
+`TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard`, a web unit; render `package-version-ollama-texts`.
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).
@@ -812,7 +814,8 @@ R-UI-283).
 
 - The facts are the version's `metadata.modelFacts` (R-UI-287), read from the config blob (at most 64 KiB) when the page is shown, and the
   sections from the text layers (each shown up to 256 KiB, a longer one says so and links its download), through the blob store
-  (Q-OLL-14); nothing of them is stored in a table.
+  (Q-OLL-14); nothing of them is stored in a table. The page reads at most eight text layers and 1 MiB of them together, and names the
+  number of the others with a link to the tab **Files** ([Q-OLL-15530](#q-oll-15530--a-models-page-reads-at-most-eight-texts-and-1-mib-of-them)).
 - A cloud model (Q-OLL-66) is a model whose config names a `remote_host`: its metadata member `cloud` names the host and the model there
   (content of the config, as `modelFacts` is), and its size is unknown in every list (`ViewSize.Unknown`), never the config's bytes. A
   tag no larger than 64 KiB is read for it once more, its manifest and config.
@@ -2078,6 +2081,30 @@ Context: a remote's manifest declares its sizes before any layer is there. Two l
 | (b) Refuse a manifest whose sum passes the largest number | Such a model is never shown | A lookup of the upstream has to show the tag anyway, so the sum needs the stop there too |
 
 **Choice:** (a).
+
+### Q-OLL-15530 · A model's page reads at most eight texts and 1 MiB of them
+
+Status: **Decided by the development agent** on 2027-01-02 (SRF-OLLAMATEXTS-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-OLL-018. Q-OLL-14 stands: the page reads the layers when it is shown, each up to 256 KiB.
+
+Context: a manifest may name any number of text layers. A model carries up to five: a template, a system prompt, parameters and licences.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first eight in the manifest's order, 1 MiB together; the others are named by their number (chosen) | A model's page is whole; what a page costs has a bound | A ninth text is read by its download |
+| (b) A count alone | One number | Eight texts of 256 KiB are 2 MiB of a page nobody reads |
+| (c) The texts one by one on request | No bound needed | A route and a control for what no model has |
+
+**Choice:** (a).
+
+- The parameters, which the page decodes into its table, are read first where they stand behind the bound.
+- The bytes read, the text made of them and the values of the parameters are charged to the request's memory guard before they are read,
+  and stay charged until the request ends. A replica without room answers as for the manifest.
+- `moreTexts` is a fact of the manifest, as `moreLayers` is. The page says it in one sentence that leads to the tab **Files**.
+- The copy another repository lends (api-and-ui.md Q-UI-2413) is read by the same function.
+
+**Applied in the spec:** R-OLL-018. Code: `textLayers` and `textsOf` of
+[view_model.go](../../../internal/formats/ollama/view_model.go), [ollama-model.ts](../../../web/src/app/views/packages/ollama-model.ts).
 
 ## What this does not cover
 

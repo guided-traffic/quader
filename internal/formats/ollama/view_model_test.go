@@ -9,6 +9,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // describe pushes nothing: it reads the version rows of the name and asks the view for the tag's page as the core asks, with the
@@ -25,7 +27,7 @@ func (fx *fixture) describe(name, tag string) (formats.ViewData, bool) {
 	}
 	ref := fx.h.Ref()
 	v := formats.ViewVersion{ID: vs[i].ID, Repo: formats.RepoRef{Name: ref.Name, Format: ref.Format}, Package: name, Version: tag}
-	fx.twin.fileVersions = nil
+	fx.twin.fileVersions, fx.twin.filePaths = nil, nil
 	got, err := viewAdapter{}.Describe(fx.t.Context(), fx.h, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
 	if err != nil {
 		fx.t.Fatal(err)
@@ -161,6 +163,92 @@ func TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren(t *testing.T
 		if got := sizes[v.ID]; got.Bytes != want[v.Version] || got.Partial || got.Unknown {
 			t.Errorf("size of %s = %+v, want %d bytes", v.Version, got, want[v.Version])
 		}
+	}
+}
+
+// TestR_OLL_018_AModelsPageReadsAtMostEightTexts: of a model with more texts than the page reads, the first eight in the manifest's order
+// are read and the others are named by their number; the parameters behind the bound are among the eight; texts whose sizes come to more
+// than 1 MiB end the read before the eighth; and a model of five texts has all of them and no number. Unit, milliseconds; layers of one
+// byte, and one body of 256 KiB and a few bytes five times.
+func TestR_OLL_018_AModelsPageReadsAtMostEightTexts(t *testing.T) {
+	const license, params = "application/vnd.ollama.image.license", "application/vnd.ollama.image.params"
+	ones := make([]blob, 200)
+	for i := range ones {
+		ones[i] = blob{license, []byte{byte(i)}}
+	}
+	long := make([]blob, 5)
+	for i := range long {
+		long[i] = blob{license, []byte(strings.Repeat("x", maxTextBytes+i))}
+	}
+	temperature := blob{params, []byte(`{"temperature":1}`)}
+	cfg := blob{"application/vnd.docker.container.image.v1+json", []byte(`{"model_format":"gguf"}`)}
+	for _, c := range []struct {
+		name   string
+		layers []blob
+		read   []blob
+		left   any
+	}{
+		{"many", ones, ones[:8], 192},
+		{"params-behind", append(slices.Clone(ones), temperature), append([]blob{temperature}, ones[:7]...), 193},
+		{"params-within", append([]blob{ones[0], temperature}, ones[1:]...), append([]blob{temperature}, ones[:7]...), 193},
+		{"long", long, long[:4], 1},
+		{"long-params-behind", append(slices.Clone(long), temperature), append([]blob{temperature}, long[:3]...), 2},
+		{"five", append(slices.Clone(ones[:4]), temperature), append([]blob{temperature}, ones[:4]...), nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fx := newFixture(t)
+			name := "team/" + c.name
+			putBlobs(fx.h, name, append([]blob{cfg}, c.layers...)...)
+			if r, err := pushManifest(fx.h, name, "1", TypeModel, manifestOf(cfg, c.layers)); err != nil || r.Code != http.StatusCreated {
+				t.Fatalf("push: %v %v", err, r)
+			}
+			d, _ := fx.describe(name, "1")
+			want := make([]string, 0, len(c.read))
+			for _, b := range c.read {
+				want = append(want, BlobPath(name, b.digest()))
+			}
+			got := slices.Clone(fx.twin.filePaths[2:]) // after the tag's manifest and the config
+			slices.Sort(got)
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("read %d texts, want the %d the page shows", len(got), len(want))
+			}
+			if left := d.Metadata["moreTexts"]; left != c.left {
+				t.Errorf("moreTexts = %v, want %v", left, c.left)
+			}
+			if _, ok := d.Metadata[memberParams]; ok != slices.ContainsFunc(c.layers, func(b blob) bool { return b.mediaType == params }) {
+				t.Errorf("params = %v, want the model's", d.Metadata[memberParams])
+			}
+		})
+	}
+}
+
+// TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard: what a page reads of a model's texts is charged to the request before it is
+// read, its parameters by the values they hold, and stays charged until the request ends; a replica without room reads none. Unit,
+// milliseconds; bytes.
+func TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard(t *testing.T) {
+	const name = "team/charged"
+	cfg, layers := model("a")
+	params := []byte(`{"stop":["a","b"]}`)
+	layers = append(layers, blob{"application/vnd.ollama.image.params", params})
+	fx := newFixture(t)
+	putBlobs(fx.h, name, append([]blob{cfg}, layers...)...)
+	m, err := Parse(manifestOf(cfg, layers), TypeModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := formats.ViewVersion{Package: name, Version: "1"}
+	c := &charger{}
+	if _, err := textsOf(workmem.With(t.Context(), c), fx.twin, v, m); err != nil {
+		t.Fatal(err)
+	}
+	template := int64(len(layers[1].data))
+	if want := []int64{2 * template, 2 * int64(len(params)), workmem.JSONCost(params)}; !slices.Equal(c.asked, want) || c.held != want[0]+want[1]+want[2] {
+		t.Errorf("charged %v and held %d, want %v, all of it held", c.asked, c.held, want)
+	}
+	fx.twin.filePaths = nil
+	if _, err := textsOf(workmem.With(t.Context(), &charger{refuse: true}), fx.twin, v, m); !untrusted.NoRoom(err) || len(fx.twin.filePaths) != 0 {
+		t.Errorf("without room: %v after %d reads, want the memory guard's refusal and no read", err, len(fx.twin.filePaths))
 	}
 }
 

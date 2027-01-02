@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A model on the package screens (formats/ollama.md R-OLL-018, api-and-ui.md R-UI-287, Q-OLL-14): the tag's manifest, its config and its
@@ -24,7 +25,9 @@ import (
 //	moreLayers  the number of layers beyond them: a model in safetensors has one per tensor
 //	children    [{digest, mediaType, runner, format}] of a list
 //	modelFacts  [{key, value, plain}] of the config, the platform's block of a model's facts; the first four plain
-//	texts       [{role, text, size, truncated, path}] of the template, the system prompt and the licences, each up to 256 KiB
+//	texts       [{role, text, size, truncated, path}] of the template, the system prompt and the licences, each up to 256 KiB, of the
+//	            eight text layers and 1 MiB the page reads at most
+//	moreTexts   the number of text layers beyond them, a fact of the manifest
 //	params      [{key, values}] of the params layer's JSON object, by key
 //	cloud       {host, model} of a cloud model, whose config names the host it runs at (cloud.go, Q-OLL-66)
 //
@@ -35,6 +38,9 @@ import (
 const (
 	maxConfigBytes = 64 << 10
 	maxTextBytes   = 256 << 10
+	// maxTexts and maxTextsBytes bound the text layers the page reads, and their bytes together (Q-OLL-15530).
+	maxTexts      = 8
+	maxTextsBytes = 1 << 20
 	// maxViewLayers bounds the layers the page lists.
 	maxViewLayers = 100
 )
@@ -50,7 +56,10 @@ const (
 )
 
 // textRoles are the layers the page reads, in the order of its sections: the texts, then params, which the page shows as a table.
-func textRoles() []string { return []string{"template", "system", "license", "params"} }
+func textRoles() []string { return []string{"template", "system", "license", roleParams} }
+
+// roleParams is the layer the page decodes into a table.
+const roleParams = "params"
 
 type viewManifest struct {
 	Digest    string `json:"digest"`
@@ -202,56 +211,109 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 			}
 		}
 	}
-	texts, params, read, missing, err := textsOf(ctx, st, v, m)
+	t, err := textsOf(ctx, st, v, m)
 	if err != nil {
 		return err
 	}
-	d.Incomplete = d.Incomplete || missing
-	if len(texts) > 0 {
-		d.Metadata[memberTexts] = texts
+	d.Incomplete = d.Incomplete || t.missing
+	if t.more > 0 {
+		d.Metadata["moreTexts"] = t.more
 	}
-	if len(params) > 0 {
-		d.Metadata[memberParams] = params
+	if len(t.texts) > 0 {
+		d.Metadata[memberTexts] = t.texts
 	}
-	if paths = append(paths, read...); len(paths) > 0 {
+	if len(t.params) > 0 {
+		d.Metadata[memberParams] = t.params
+	}
+	if paths = append(paths, t.paths...); len(paths) > 0 {
 		d.ContentMetadata = []string{memberModelFacts, memberTexts, memberParams, memberCloud}
 		d.ContentPaths = paths
 	}
 	return nil
 }
 
-// textsOf reads the template, the system prompt, the licences and the params, each layer once, in the order of the page's sections;
-// missing says that one of those layers is not stored.
-func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) (texts []viewText, params []viewParam, paths []string,
-	missing bool, err error,
-) {
+// layerTexts is what the page reads of a model's text layers.
+type layerTexts struct {
+	texts  []viewText
+	params []viewParam
+	// paths are the layers read.
+	paths []string
+	// missing says that one of them is not stored.
+	missing bool
+	// more is the number of text layers beyond the bounds, which are not read.
+	more int
+}
+
+// textLayers are the text layers the page reads, each layer once: the first maxTexts in the manifest's order whose sizes, each counted up
+// to maxTextBytes, come to at most maxTextsBytes together. The params layer, which the page decodes, is taken first where it stands
+// behind those bounds. more is the number of the others.
+func textLayers(m *Manifest) (read []Descriptor, more int) {
+	var all []Descriptor
 	seen := map[string]bool{}
+	for _, l := range m.Layers {
+		if slices.Contains(textRoles(), roleOf(l.MediaType)) && !seen[l.Digest] {
+			seen[l.Digest] = true
+			all = append(all, l)
+		}
+	}
+	n := textsWithin(all)
+	if at := slices.IndexFunc(all, func(l Descriptor) bool { return roleOf(l.MediaType) == roleParams }); at >= n {
+		params := all[at]
+		all = slices.Insert(slices.Delete(all, at, at+1), 0, params)
+		n = textsWithin(all)
+	}
+	return all[:n], len(all) - n
+}
+
+// textsWithin is how many of the first of these layers the page's bounds hold.
+func textsWithin(all []Descriptor) int {
+	var sum int64
+	for i, l := range all {
+		if sum += min(l.Size, maxTextBytes); i == maxTexts || sum > maxTextsBytes {
+			return i
+		}
+	}
+	return len(all)
+}
+
+// textsOf reads the template, the system prompt, the licences and the params as far as the page's bounds (textLayers), in the order of the
+// page's sections. What it reads is charged to the request's memory guard before it is read and stays charged until the request ends: the
+// bytes and the text made of them, and of the params the values they hold.
+func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) (out layerTexts, err error) {
+	layers, more := textLayers(m)
+	out.more = more
 	for _, role := range textRoles() {
-		for _, l := range m.Layers {
-			if roleOf(l.MediaType) != role || seen[l.Digest] {
+		for _, l := range layers {
+			if roleOf(l.MediaType) != role {
 				continue
 			}
-			seen[l.Digest] = true
+			bound := min(l.Size, maxTextBytes)
+			if err := workmem.Hold(ctx, 2*bound); err != nil {
+				return layerTexts{}, err
+			}
 			path := BlobPath(v.Package, l.Digest)
-			body, size, found, err := st.StoredFile(ctx, int64(v.ID), path, maxTextBytes)
+			body, size, found, err := st.StoredFile(ctx, int64(v.ID), path, bound)
 			if err != nil {
-				return nil, nil, nil, false, err
+				return layerTexts{}, err
 			}
 			if !found {
-				missing = true
+				out.missing = true
 				continue
 			}
-			paths = append(paths, path)
-			if role == "params" && size <= maxTextBytes {
+			out.paths = append(out.paths, path)
+			if role == roleParams && size == int64(len(body)) {
+				if err := workmem.Hold(ctx, workmem.JSONCost(body)); err != nil {
+					return layerTexts{}, err
+				}
 				if p, ok := paramsOf(body); ok {
-					params = append(params, p...)
+					out.params = append(out.params, p...)
 					continue
 				}
 			}
-			texts = append(texts, viewText{Role: role, Text: strings.ToValidUTF8(string(body), "�"), Size: size, Truncated: size > int64(len(body)), Path: path})
+			out.texts = append(out.texts, viewText{Role: role, Text: strings.ToValidUTF8(string(body), "�"), Size: size, Truncated: size > int64(len(body)), Path: path})
 		}
 	}
-	return texts, params, paths, missing, nil
+	return out, nil
 }
 
 // roleOf is a layer's role, the last word of its media type ("model", "template"); a type that is none of Ollama's is "other".

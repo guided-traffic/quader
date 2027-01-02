@@ -88,7 +88,7 @@ import { withVerify } from './verify';
 import { boundRepository, boundSetup, boundSetupWithoutLogin, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
 import { conanRevisionRule, revisionsTicked } from './conan-cleanup';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
-import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRemoteTerms, ollamaRepos, ollamaSetup } from './ollama';
+import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaManyTexts, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRemoteTerms, ollamaRepos, ollamaSetup } from './ollama';
 import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { OUTDATED_DAILY, clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
@@ -8080,6 +8080,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-ollama-details', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-ollama-files', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-ollama-list', path: ver(O, ollamaModel, ollamaModel.list), kinds: ['plain'], de: true },
+  // A model with more texts than its page reads: their number and the way to its layers; the tag's answer changed in the browser.
+  { id: 'package-version-ollama-texts', path: ver(O, ollamaModel, ollamaModel.tag), kinds: ['plain'], walk: ollamaManyTexts, de: true },
   // A cloud model (Q-OLL-66, ollama.ts): where it runs in place of a size, no sections; the tag's answer changed in the browser.
   { id: 'package-version-ollama-cloud', path: ver(O, ollamaModel, ollamaModel.tag), kinds: ['plain'], walk: ollamaCloudModel, de: true },
   // A model an Ollama remote fetched (cached.ts): its tag is a version with the page of a pushed model, its time the fetch's.

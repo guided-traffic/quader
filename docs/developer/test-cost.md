@@ -16779,3 +16779,15 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Unit, `internal/ci` | `TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob` | milliseconds | the fixtures of the profiles | none measurable |
 
 With 25 formats the same: a CI system adds one line, a format nothing.
+
+## 1146. What the bound of a model's texts adds (SRF-OLLAMATEXTS-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ollama` | `TestR_OLL_018_AModelsPageReadsAtMostEightTexts`, `TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard` | below 0.05 s | 200 layers of one byte; five of 256 KiB, made in memory | none measurable |
+| Web unit | one case of `package-version.spec.ts` | below 0.2 s | a fixture of the fake API | none measurable |
+| Render | the screen `package-version-ollama-texts` | the time of one screen | an answer changed in the browser | none: a part of the renders a change of the page starts |
+
+With 25 formats the same: no other format is part of it.
