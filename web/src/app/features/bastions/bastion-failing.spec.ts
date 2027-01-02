@@ -1,5 +1,5 @@
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bastion, BastionsApi } from '../../api/bastions-api';
 import { FakeBastionsApi, sampleBastion, sampleBastionContact } from '../../api/testing/fakes-bastions';
 import { seriousViolations } from '../../testing/axe';
@@ -11,13 +11,12 @@ import { BastionList } from './bastion-list';
 import { CatalogueFailing, CatalogueFailure } from './bastion-state';
 
 // What a Bastion's card says of the packages its web interface does not show up to date (R-UI-240, bastion.md Q-BAS-182335). The times are
-// today's in the browser's zone, as the card writes them. Answers of a few hundred bytes; milliseconds.
+// those of one day in the browser's zone, as the card writes them, and the clock stands at 14:10 of that day: the fake stamps each read
+// with it, and the card judges the next attempt by that stamp. Answers of a few hundred bytes; milliseconds.
 
 const clock = (time: string): string => {
-  const at = new Date();
   const [h, m] = time.split(':').map(Number);
-  at.setHours(h!, m, 0, 0);
-  return at.toISOString();
+  return new Date(2026, 11, 2, h, m).toISOString();
 };
 const NOW = Date.parse(clock('14:10'));
 
@@ -48,7 +47,11 @@ const withFailing = (failing: CatalogueFailing | null, over: Partial<Bastion> = 
   });
 
 describe("What a Bastion's web interface does not show up to date (R-UI-240)", () => {
-  afterEach(() => clearTranslations());
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+  afterEach(() => {
+    vi.useRealTimers();
+    clearTranslations();
+  });
 
   it('R-UI-240 each state, each reason and the next attempt is one sentence, in English and in German', () => {
     const grades = failure({ state: 'reduced', until: null, target: '/api/v1/packages/pkg_1/vulnerabilities' });
