@@ -290,7 +290,7 @@ the token service that issues it ([token.go](../../internal/api/registry/token.g
 
 Subject: every registry token, of every principal and the anonymous one; the repositories and actions of its grant.
 
-Live since the registry root mounts `/v2/`. A registry token is bound to an endpoint, a principal, a Quader token and
+Live. A registry token is bound to an endpoint, a principal, a Quader token and
 a grant, not to the client that requested it: whoever holds it can present it from any address until it expires or its Quader token is
 revoked. Docker and containerd keep it in memory, but a client's debug log, a proxy that records `Authorization` headers or a crash dump
 can carry it.

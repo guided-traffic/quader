@@ -1,9 +1,8 @@
 # What a provider still sees of encrypted content
 
-Status: specified on 2026-11-22 ([storage.md](../spec/storage.md) R-STOR-075, R-STOR-086, R-STOR-088;
-[backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-031; [bastion.md](../spec/bastion.md) R-BAS-061). The Bastion's cache with a key
-is built ([security/bastion.md](bastion.md#with-a-cache-key)); the encrypted connections of the main installation are built (package 3),
-their backups too (package 4), and the Helm chart accepts `encrypted: true` (package 6). A connection that is not encrypted, which is the
+Status: built ([storage.md](../spec/storage.md) R-STOR-075, R-STOR-086, R-STOR-088;
+[backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-031; [bastion.md](../spec/bastion.md) R-BAS-061): the Bastion's cache with a key ([bastion.md](bastion.md#with-a-cache-key)), the encrypted connections of the main
+installation, their backups, and `encrypted: true` in the Helm chart. A connection that is not encrypted, which is the
 default, shows its provider every blob in the clear under its SHA-256, as [object-store-connections.md](object-store-connections.md) says.
 
 The perspective of this page is a party that can list and read a bucket but holds no key: the provider and its operators, a principal its
@@ -46,7 +45,7 @@ is fixed (28 bytes per 64 KiB and 68 bytes), so the plaintext size follows exact
 (a public tarball, a known image layer) is confirmed with good probability by its size alone, keyed names notwithstanding. Live on every
 encrypted connection. Padding objects to size classes would narrow it at a price in storage that nobody has chosen; the owner has not been asked.
 
-*Not built, decided on 2026-12-02 by the development agent (decision #30):* no padding. The encryption protects contents; a match of the
+*Not built, decided on 2026-12-02 by the development agent:* no padding. The encryption protects contents; a match of the
 size confirms only an artifact whose size is public anyway, and padding would charge every installation's storage for it.
 
 ### H-1313 · A provider sees when objects are written and read
@@ -59,11 +58,11 @@ can point at a popular artifact. Live on every connection, encrypted or not; no 
 
 Component: the pool of a backup ([backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-031, Q-BAK-65). Subject: blobs of encrypted
 connections in a backup. A pool object keeps the ciphertext and the record but is named `pool/sha256/<h0h1>/<h2h3>/<digest>.<key id>`
-(R-BAK-032, built with package 4: a name that carries the storage key's identifier so that a retired connection's keys can be destroyed), so a
+(R-BAK-032: a name that carries the storage key's identifier so that a retired connection's keys can be destroyed), so a
 reader of the backup's
 target confirms known files by name, which the keyed names hide at the connection. Live for every backup of an installation with an encrypted
 connection; it adds nothing while the database files beside it are readable (H-48), and is the leak where R-BAK-027 encrypts them. The
-owner chose no keyed names for the pool for now (2026-11-29, Q-BAK-6 and Q-BAK-65).
+owner chose no keyed names for the pool for now (Q-BAK-6 and Q-BAK-65).
 
 ### H-1315 · An encrypted connection without keyed names lets a lister confirm stored files
 
@@ -78,7 +77,7 @@ entries. The journal lies plain on every connection: a provider reads which toke
 identifier, which files, packages, groups, claims and policies a journaled change concerned, by name, and when; its entries are signed, not encrypted, and a holder of a runtime credential can still overwrite or delete one
 ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). The marker names the
 installation and the connection; the probes are random. Live on every encrypted connection; the journal holds identifiers, names and paths, no content. The
-destruction of a retired connection's keys is journaled ([storage.md](../spec/storage.md) R-STOR-099, built with package 7): its entry tells
+destruction of a retired connection's keys is journaled ([storage.md](../spec/storage.md) R-STOR-099): its entry tells
 every provider of a connection that does not drain which connection's keys were destroyed and when, by identifiers only.
 
 ### H-1317 · A plain connection beside an encrypted one keeps the content in the clear

@@ -1,6 +1,6 @@
 # OCI blob uploads and the cross-repository mount
 
-Status: built in T-16 work package 5 (R-OCI-011, R-OCI-012,
+Status: built (R-OCI-011, R-OCI-012,
 [ADR-175](../decisions.md#adr-175--the-upload-and-mount-handlers-hold-the-protocol-and-the-host-holds-the-session-and-the-link),
 [Q-OCI-110](../spec/formats/oci.md#q-oci-110--a-mount-that-cannot-be-served-opens-a-session-and-says-nothing-more-and-one-function-parses-its-source) to
 [Q-OCI-114](../spec/formats/oci.md#q-oci-114--the-grant-on-the-source-of-a-mount-is-the-registry-roots-check-the-read-right-is-the-hosts-link)).

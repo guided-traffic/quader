@@ -1,6 +1,6 @@
 # Upload sessions
 
-Status: built in T-16 work package 1 (R-STOR-011, [Q-OCI-12](../spec/formats/oci.md#q-oci-12--uploads-use-the-sessions-of-r-stor-011-mounts-name-their-source-no-automatic-mount),
+Status: built (R-STOR-011, [Q-OCI-12](../spec/formats/oci.md#q-oci-12--uploads-use-the-sessions-of-r-stor-011-mounts-name-their-source-no-automatic-mount),
 [ADR-162](../decisions.md#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy),
 [Q-STOR-170](../spec/storage.md#q-stor-170--the-collection-run-aborts-a-live-session-for-its-idle-time-and-an-open-one-for-its-age) to
 [Q-STOR-175](../spec/storage.md#q-stor-175--a-part-upload-is-sent-under-a-freshly-renewed-claim-and-ends-before-its-lease-does)).

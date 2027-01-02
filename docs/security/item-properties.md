@@ -1,6 +1,6 @@
 # Item properties: who reads them, who writes them
 
-Status: built on 2026-12-06 ([storage.md](../spec/storage.md) R-STOR-009, R-STOR-020, R-STOR-021,
+Status: built ([storage.md](../spec/storage.md) R-STOR-009, R-STOR-020, R-STOR-021,
 [api-and-ui.md](../spec/api-and-ui.md) R-API-026).
 
 The perspective of this page is what a property is in terms of access: who reads the keys and values on a file or folder, who may write

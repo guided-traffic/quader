@@ -135,5 +135,5 @@ marked, at most 256 exports and 256 imports, the rest counted. The module's laye
 
 The registry passes a writer through the signature gate so that a signing tool can read what it signs (Q-SIG-211); `/files/`, whose
 decision holds the page's configuration, has no such pass. A person who may push to a repository whose signature gate refuses an unsigned
-image sees its configuration held on the page while `docker pull` serves it to them. Live since the hold; real for a writer of a gated
+image sees its configuration held on the page while `docker pull` serves it to them. Live; real for a writer of a gated
 repository before the image is signed; nothing is shown that should not be.

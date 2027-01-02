@@ -1,12 +1,12 @@
 # Several object-store connections: who can read, change or delete a copy, and what Quader believes about one
 
-Status: specified on 2026-11-22 ([storage.md](../spec/storage.md) R-STOR-050 to R-STOR-063, R-STOR-026, R-STOR-027,
+Status: built ([storage.md](../spec/storage.md) R-STOR-050 to R-STOR-063, R-STOR-026, R-STOR-027,
 R-STOR-035; [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-072; [backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-030;
-[ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy)),
-built: the connections, their copies, the commit and the reads over them, the marker and the start check per connection, the
+[ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy)):
+the connections, their copies, the commit and the reads over them, the marker and the start check per connection, the
 reconciliation that copies every blob to every connection, fills a new one and drains an old one, the scrub with its repair and the
 operator check per connection, sessions on their connection, collection per copy and the orphan sweep per connection, the backup and the
-restore per connection and the journal per connection, and since 2026-11-23 the connections' read-only API, shown since 2026-11-26 on the page Settings ›
+restore per connection and the journal per connection, and the connections' read-only API, shown on the page Settings ›
 Storage (R-STOR-061, R-STOR-028, R-UI-262; [storage.md](../spec/storage.md#several-object-store-connections), the status there). What
 [privilege-footprint.md](privilege-footprint.md) and
 [transport-encryption.md](transport-encryption.md) say of the object store holds for each connection.
@@ -274,7 +274,7 @@ connection loses more than a thousand copies; dormant otherwise.
 
 ### H-2429 · The items of a finding are read when the page asks
 
-Component: the findings as the API names their items (R-STOR-108; the reading of W-37 package P4). Subject: which artifact a damaged copy
+Component: the findings as the API names their items (R-STOR-108). Subject: which artifact a damaged copy
 belonged to. A finding stores the digest, not the item; the items that reference the digest are read at request time, so an item deleted
 since is not named, and an item stored since under the same content is named although it did not exist when the copy was found. Live for
 every finding older than the last change of its items; what it costs is a name, never a digest.

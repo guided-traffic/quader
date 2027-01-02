@@ -118,8 +118,8 @@ the manifest, and pushes it again after more than the grace.
 Component: `oci-sweep` and `ollama-sweep` (Q-OCI-362). Subject: an image or a model whose manifest is stored, whose row is lost, and whose name
 the sweep has nothing to remove from, because another image of the name names all its layers; or whose manifest cannot be read again. An
 image answers 404 `MANIFEST_UNKNOWN` until it is pushed again, a model is served; no bytes are lost. Every other case ends with the hourly
-run. **Dormant**: the one fault known to lose a row, an image deleted twice with one deletion purged and the other restored, is fixed. What
-makes it real: an installation where that happened before 2026-12-22, or a fault not known. It closes with a comparison of every stored
+run. **Dormant**: no fault that loses a row is known. What
+makes it real: a fault not known. It closes with a comparison of every stored
 manifest with its row (Q-OCI-362 (b)).
 
 ### H-756 · The memory bound of the crafted manifests is measured on the heap of the test process

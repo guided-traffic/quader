@@ -1,14 +1,13 @@
 # The stored format of an encrypted connection: what it authenticates and what it withstands
 
-Status: specified on 2026-11-22 ([storage.md](../spec/storage.md) R-STOR-048, R-STOR-075 to R-STOR-091;
-[ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring));
-the format itself is built ([internal/blob/blobcrypt](../../internal/blob/blobcrypt/doc.go), its vectors checked by an independent
+Status: built ([storage.md](../spec/storage.md) R-STOR-048, R-STOR-075 to R-STOR-091;
+[ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring)):
+the format itself ([internal/blob/blobcrypt](../../internal/blob/blobcrypt/doc.go), its vectors checked by an independent
 implementation, [stored-content-encryption.md](../developer/stored-content-encryption.md#the-vectors-and-their-independent-check)), and the
 Bastion's cache seals with it once its chart gives it a key, its record in front of each object's body rather than in metadata
 ([bastion.md](bastion.md#with-a-cache-key), Q-BAS-212). The main installation writes and reads through it on every connection with
-`encrypted: true` since package 3 (2026-11-22, [stored-content-encryption.md](../developer/stored-content-encryption.md#package-3-encrypted-connections-as-built)):
-the store's writer, its reader and the upload sessions; the jobs of R-STOR-087, the backup's pool and the restore since package 4
-(2026-11-23, [stored-content-encryption.md](../developer/stored-content-encryption.md#package-4-as-built)). On a plain connection
+`encrypted: true`: the store's writer, its reader, the upload sessions, the jobs of R-STOR-087, the backup's pool and the restore
+([stored-content-encryption.md](../developer/stored-content-encryption.md)). On a plain connection
 [object-store-connections.md](object-store-connections.md) describes what a reader of a bucket can do: read every blob, and replace one that
 only a full read then finds.
 
@@ -126,6 +125,6 @@ commitment in the body is needed for it (Q-BAS-234).
 Component: the record in the object's metadata (the owner's decision 2 (e), [storage.md](../spec/storage.md) R-STOR-077). Subject: copies of a
 bucket made outside Quader. A tool that copies objects to a file system or another store without their user metadata (many do by default when
 the target is a disk) loses every record and with it every data key: the copy is ciphertext nobody can open. Quader's own copies keep it (the
-reconciliation writes records, a backup's pool keeps them (package 4), `quader admin storage offline pull` writes each record beside its object
+reconciliation writes records, a backup's pool keeps them, `quader admin storage offline pull` writes each record beside its object
 as `<object name>.record.json`, R-STOR-089). Live for every operator who backs up an encrypted bucket with a tool of his own; the manual says
 to copy it with `offline pull` or a tool that keeps metadata.

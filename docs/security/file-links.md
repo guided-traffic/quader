@@ -1,8 +1,8 @@
 # Links to one stored file: a credential in a path
 
-Status: built on 2026-12-01 at the main installation ([storage.md](../spec/storage.md) R-STOR-112, R-STOR-113,
+Status: built at the main installation ([storage.md](../spec/storage.md) R-STOR-112, R-STOR-113,
 [authorization.md](../spec/authorization.md) R-AUTHZ-044, [api-and-ui.md](../spec/api-and-ui.md) R-API-088) and at a Bastion
-([bastion.md](../spec/bastion.md) R-BAS-139); bound to its creator on 2026-12-09 (Q-STOR-644 to Q-STOR-647).
+([bastion.md](../spec/bastion.md) R-BAS-139); a link is bound to its creator (Q-STOR-644 to Q-STOR-647).
 
 The perspective of this page is what changes when a file is opened by whoever holds an address: what the address is, what it opens and
 under which ceilings, what keeps it out of other hands, and what a holder, a guesser and a taken-over component can do.
@@ -88,7 +88,7 @@ What makes it real: a holder who must not learn that a publisher's file is held 
 
 ### H-2490 · A link not used recently from an address in the failed-credential timeout is refused
 
-Component: the throttle of R-AUTH-038 on the link route. Subject: every holder behind a shared address. Live, narrowed on 2026-12-01
+Component: the throttle of R-AUTH-038 on the link route. Subject: every holder behind a shared address. Live, narrowed
 ([Q-STOR-542](../spec/storage.md#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address)). Once an address passed
 `auth.rate_limit.failures_per_address` failed credentials in a minute (300 by default; wrong links and wrong tokens alike), a link from it
 is looked up only if it opened its file within `auth.rate_limit.recent_token_window` (10 minutes by default) on any replica; every other

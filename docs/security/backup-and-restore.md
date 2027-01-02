@@ -105,7 +105,7 @@ a standby (the stack has none; the mapping is unit tested) and the Kubernetes be
 
 ## An encrypted connection's copies in a backup
 
-Built with package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-4-as-built) (R-BAK-031, R-BAK-032).
+The requirements are R-BAK-031 and R-BAK-032.
 The backup pod holds no key ring and no storage key: it copies an encrypted copy's object as stored, the ciphertext with the record in its
 user metadata, into the pool object `pool/sha256/<h0h1>/<h2h3>/<hex>.<key id>`, whose name carries the storage key the record names
 ([copy.go](../../internal/backup/create/copy.go)). No code of the backup decrypts, so no plaintext of an encrypted connection's blob reaches
@@ -311,7 +311,7 @@ one that is signed and does not say what the source did: only a holder of the ke
   enough to hold its lock for long (14 statements for one token, 18 for 1,200).
 - **Auto-join.** `group.updated` journals the flag before and after on every update; the replay clears a cleared flag and never sets
   one, so an entry can only stop new users from joining a group (Q-AUTH-198).
-- **Narrowings of identity and repositories** (F-72; [principal](../../internal/auth/principal/journal_replay.go),
+- **Narrowings of identity and repositories** ([principal](../../internal/auth/principal/journal_replay.go),
   [token](../../internal/auth/token/journal_replay.go) and [repository](../../internal/repository/journal_replay.go) replay handlers).
   Every replay of this group only removes or narrows, reads its entry strictly (a missing key, a wrong type or an over-long list is
   `skipped`) and, where re-applying a part could widen, fails closed.

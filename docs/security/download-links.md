@@ -1,6 +1,6 @@
 # Delivery by signed links of the object store
 
-Status: specified on 2026-11-22; built behind the API on 2026-11-22, reachable through the management API and the screens since 2026-11-23 ([storage.md](../spec/storage.md) R-STOR-014, R-STOR-070 to R-STOR-074;
+Status: built, reachable through the management API and the screens ([storage.md](../spec/storage.md) R-STOR-014, R-STOR-070 to R-STOR-074;
 [usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-040;
 [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing),
 [ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it)). Built: the format's

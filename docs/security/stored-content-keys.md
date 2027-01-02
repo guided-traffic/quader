@@ -1,20 +1,19 @@
 # The keys of the stored content: who holds which, and what losing or leaking one costs
 
-Status: specified on 2026-11-22 ([storage.md](../spec/storage.md) R-STOR-083 to R-STOR-085, R-STOR-089, R-STOR-090;
+Status: built ([storage.md](../spec/storage.md) R-STOR-083 to R-STOR-085, R-STOR-089, R-STOR-090;
 [architecture.md](../spec/architecture.md) R-ARCH-021; [backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-031;
-[bastion.md](../spec/bastion.md) R-BAS-061). The Bastion's cache key is built ([security/bastion.md](bastion.md#with-a-cache-key)). The
-keys of the main installation are built (package 2 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-2-the-keys-as-built),
-2026-11-22): the rows of `storage_keys` with their two sealed columns, the drawing with its refusal, the keys a replica holds, the export,
-the import, a new generation and `blob.Store.CopyDataKey`. `encrypted: true` is accepted since package 3 (2026-11-22): a replica draws the
+[bastion.md](../spec/bastion.md) R-BAS-061). The Bastion's cache key is described on [bastion.md](bastion.md#with-a-cache-key). The
+keys of the main installation ([stored-content-encryption.md](../developer/stored-content-encryption.md)) are the rows of `storage_keys` with their two sealed columns, the drawing with its refusal, the keys a replica holds, the export,
+the import, a new generation and `blob.Store.CopyDataKey`. On a connection with `encrypted: true` a replica draws the
 keys of an encrypted connection at its first sight, wraps every object's data key under the active storage key, and seals an upload session's
 data key into its row with the key ring ([storage.md](../spec/storage.md) R-STOR-080, R-STOR-081). The Helm chart passes `encrypted: true`
-since package 6 (2026-11-23) and mounts nothing more for it, and `quader admin storage offline` opens the keys of an export with the files of
+and mounts nothing more for it, and `quader admin storage offline` opens the keys of an export with the files of
 the key ring, outside any installation ([storage.md](../spec/storage.md) R-STOR-089). The destruction of a retired
 connection's keys ([storage.md](../spec/storage.md) R-STOR-097 to R-STOR-103, Q-STOR-309 (b),
 [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable))
-is built (package 7, 2026-11-23); its part in the backup, the storage key in each pool object's name and the manifest's `storageKeys`
-([backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-032), is built with package 4 (2026-11-23), so the destruction judges the
-retained backups by the keys their pools hold ([storage.md](../spec/storage.md) R-STOR-100). Since package 4 the restore Job
+is built; its part in the backup, the storage key in each pool object's name and the manifest's `storageKeys`
+([backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-032), lets the destruction judge the
+retained backups by the keys their pools hold ([storage.md](../spec/storage.md) R-STOR-100). The restore Job
 opens every storage key a backup holds with the key ring before it writes, and draws the keys of an encrypted connection the backup holds
 none of (R-BAK-031).
 
@@ -78,8 +77,8 @@ to draw keys over a location that already holds objects.
 
 ## Destroying a retired connection's keys
 
-Built on 2026-11-23 ([storage.md](../spec/storage.md) R-STOR-097 to R-STOR-103, [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-054;
-[backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-032, the backup's record of the pool's keys, built with package 4).
+Built ([storage.md](../spec/storage.md) R-STOR-097 to R-STOR-103, [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-054;
+[backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-032, the backup's record of the pool's keys).
 `quader admin storage keys destroy --connection <id>` destroys every key of a connection that is retired or unrecorded: every generation of its storage key and its
 name key. The rows stay, `destroyed` and without their sealed values; a replica that still holds one of the keys destroys it at the change of
 the area `storage_keys`; a read that meets a record under a destroyed key answers `destroyed_key` and marks the copy. The command refuses
@@ -136,7 +135,7 @@ Component: the custody of the key ring ([architecture.md](../spec/architecture.m
 (`web` and `all` in development) and the restore Job hold the key ring, read `storage_keys` and keep every storage key of their configured
 connections in memory; whoever runs code in one of them, or reads its memory, opens every blob. The cut of the roles narrows nothing here,
 because `api` serves the UI's shared assets and the pictures of users, projects and repositories from the same connections. Live with `encrypted: true`; it is the same boundary the
-sealed credentials have today, now with the content behind it.
+sealed credentials have, with the content behind it.
 
 ### H-1305 · Losing the key ring loses every encrypted blob
 
@@ -224,9 +223,9 @@ and without the digest's check. Live on every interrupted `get`; the file is the
 Component: the data key of one object ([storage.md](../spec/storage.md) R-STOR-076, R-STOR-083). Subject: that object's content. No command
 writes one blob again with a new data key on the same connection; a leaked data key leaves that object readable to a holder of read access to
 the bucket until the connection is replaced. Dormant while no Bastion registration has the handover on; then live for every blob of an encrypted
-connection handed to a Bastion (decision 12 (b), [storage.md](../spec/storage.md) R-STOR-095, R-STOR-096, built on 2026-11-23), whose
+connection handed to a Bastion (decision 12 (b), [storage.md](../spec/storage.md) R-STOR-095, R-STOR-096), whose
 collection by a taken-over Bastion is [bastion-handover.md](bastion-handover.md#h-1340--a-taken-over-bastion-collects-the-data-keys-of-the-encrypted-blobs-filled-through-it)
-H-1340. Its planner decided on 2026-11-22 that no rewrite of one blob is built (Q-STOR-347): a rewrite would leave the noncurrent versions and
+H-1340. No rewrite of one blob is built (Q-STOR-347): a rewrite would leave the noncurrent versions and
 the backups' pools under the old key, and the trail `bastion.data_key.handed` names every key that left, so a later rewrite can take exactly
 those blobs.
 
