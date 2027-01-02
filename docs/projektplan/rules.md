@@ -27,7 +27,7 @@ These go into every subagent's brief.
    wrote, decided or reviewed anything, in commits, tags, release notes, pull requests, code, comments or docs; nor the name of
    the model or vendor the development runs on. The decider of a design question is written as "the development agent". Which
    model a subagent runs on is the owner's to say (2026-11-20); its name stays out of the repository. The product's agent feature
-   ([agent-plan.md](plans/agent-plan.md)) is a feature like any other (the owner, 2026-12-14, "Option a"): its code, spec,
+   ([agent.md](../spec/agent.md)) is a feature like any other (the owner, 2026-12-14, "Option a"): its code, spec,
    documentation and plan name the model API it speaks and the embedding model it ships, with its licence, as any dependency.
 2. **White-label.** The feature catalog was derived from a commercial artifact repository product the owner compares against.
    Never name or cite it, never hint at it: no product or vendor names, no "the source says", no copied wording, no vendor paths
@@ -259,7 +259,7 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   means rework and a new preview. At night a change whose option he already chose lands after the agent's own look, and its
   preview is shown in the morning. **The security fixes are the exception** (the owner, 2026-12-24: "Alles freigegeben, jetzt
   und in Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): a UI change
-  of a package of [their plan](plans/security-fixes-plan.md) lands after the agent has rendered it and looked at it, and what is
+  of a package of their plan lands after the agent has rendered it and looked at it, and what is
   found on the way is worked on and shown to him. **Until 2027-01-04 this holds for every view** (the owner, 2026-12-27: "Alle
   UI-Ansichten freigeben bis 4.1. Bitte selbstständig arbeiten.",
   [decisions.md](decisions.md#2026-12-27--every-view-is-released-until-2027-01-04)).
