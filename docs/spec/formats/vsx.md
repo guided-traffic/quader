@@ -1,10 +1,8 @@
 # VS Code extension repositories
 
-Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the rule
-leaves of VSX-1 (R-VSX-003, R-VSX-007, R-VSX-009 in part), the readers of VSX-2, the class remote of VSX-3, the gallery of VSX-4,
-Open VSX's read API of VSX-5, the curation of VSX-7, the connection test, the catalogue and the mirror of VSX-8, the setup and the page of
-VSX-9, the e2e set of VSX-10, the class local of VSX-11, the class virtual of VSX-12 and the screens and the setup of both of VSX-13 are built (each requirement's status line says what of it). Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
-package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
+Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); the classes
+remote, local and virtual are built with the gallery, Open VSX's read API, the curation, the connection test, the catalogue, the mirror, the
+setup, the screens and the e2e set (each requirement's status line says what of it). Facts marked [V] were read
 in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
 This page specifies how Quader serves extensions of the VS Code extension API (`.vsix` files) to the editors built on VS Code's code that
@@ -107,8 +105,8 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
 of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
-`TestR_VSX_001_Conformance`; the OSV ecosystem `VSCode` declared and matched, R-VSX-019; the class local and its facts,
-VSX-12: the class virtual, `virtualFacts` of [virtual.go](../../../internal/formats/vsx/virtual.go); kit `TestR_VSX_001_Conformance` over the
+`TestR_VSX_001_Conformance`; the OSV ecosystem `VSCode` declared and matched, R-VSX-019; the class local and its facts; the class virtual,
+`virtualFacts` of [virtual.go](../../../internal/formats/vsx/virtual.go); kit `TestR_VSX_001_Conformance` over the
 three classes; their setup, R-VSX-034).
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
@@ -433,7 +431,7 @@ the release age in every answer, `versionFilter` of [filter.go](../../../interna
 `handleVersions` of restquery.go).
 
 The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012), each answered from the rows
-after the remote read the extension through its engine, through the caller's view (delivery, exposure, VSX-7's filter):
+after the remote read the extension through its engine, through the caller's view (delivery, exposure, the filter of R-VSX-022 and R-VSX-023):
 
 ```mermaid
 flowchart LR
@@ -635,7 +633,7 @@ in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vs
 admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). The store's check of `openvsx-ed25519` with the key
 the remote stored, `Check` of [openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go) and the query
 `SignatureUpstreamKeys` (Q-VSX-66), shown in the section **Signatures** of the stored `.vsix`'s page; unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`,
-integration `signatures` and `vsxremote` (`remote_test.go`). 2026-12-26, package GAP-35: the setting `upstreamKeys`, `trustedKeys` of
+integration `signatures` and `vsxremote` (`remote_test.go`); the setting `upstreamKeys`, `trustedKeys` of
 [settings.go](../../../internal/formats/vsx/settings.go), and the preset's key,
 [openvsxkeys](../../../internal/formats/vsx/openvsxkeys/openvsxkeys.go)).
 
@@ -685,7 +683,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built** (the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
-`checkPresets`, kit. 2026-12-21, package VSX-8: the hint of a Marketplace host, R-VSX-017. 2026-12-26, package GAP-35: the preset's key).
+`checkPresets`, kit; the hint of a Marketplace host, R-VSX-017; the preset's key).
 
 - **One preset** (R-REPO-062, Q-VSX-8): `open-vsx`, **Open VSX**, `https://open-vsx.org/`, the default, with the extra host
   `openvsx.eclipsecontent.org` that receives no credential [V-live]; no terms mark (Q-VSX-8). It fills `upstreamKeys` with open-vsx.org's
@@ -717,7 +715,7 @@ Status: **Built**: the hints and the stages, [probe_hint.go](../../../internal/f
 (`ProbeHinter`, `ProbeStager`); unit `TestR_VSX_017_…` of [probe_hint_test.go](../../../internal/formats/vsx/probe_hint_test.go) and
 [probe_vsx_test.go](../../../internal/proxy/upstream/probe_vsx_test.go), the probe of R-REPO-065 in the kit, integration `vsxremote`
 ([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go), [rest_test.go](../../../test/integration/vsxremote/rest_test.go)).
-The probe is the search since 2026-12-22 (Q-VSX-109).
+The probe is the search (Q-VSX-109).
 
 The probe is `GET api/-/search?size=1` with the remote's credential (Q-VSX-109): the search, which Open VSX answers to whoever may read
 the registry and a Quader repository answers itself, unlike its constant `api/version` (Q-VSX-110). The stages of R-UI-288 judge it: a
@@ -1185,7 +1183,7 @@ Status: **Built** (the setting with its default, [settings.schema.json](../../..
 `releaseAge`, `heldBack` and `objectHeldBack` of [releaseage.go](../../../internal/formats/vsx/releaseage.go), `versionFilter` of
 [filter.go](../../../internal/formats/vsx/filter.go) in every answer that lists versions, the check before a fill of the `.vsix` and of
 a version's document, the column `seen_at` (Q-VSX-61); unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)). The owner's
-decision of 2026-12-20, Q-VSX-19. 2026-12-26, package GAP-35: the exceptions, `releaseAges` of `releaseage.go`.
+decision of 2026-12-20, Q-VSX-19. The exceptions: `releaseAges` of `releaseage.go`.
 
 - The format setting `minimumReleaseAge` of a remote, in days, **7** in the field when a repository is created (Q-VSX-19), 0 to 365, in the
   details of the repository, not in its creation flow: a version whose upstream `timestamp` is younger is not listed, not filled and
@@ -1341,8 +1339,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** for the e2e set (the client image [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile), the stub's
 e2e process `NewE2E` of [e2e.go](../../../test/vsxstub/e2e.go) and [cmd/vsxstub](../../../test/vsxstub/cmd/vsxstub/main.go),
 `TestR_VSX_026_VSXClients` and `TestR_VSX_026_VSXCases` of [vsx_test.go](../../../test/e2e/vsx_test.go), the job `e2e (vsx)` and the
-nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are each package's own cases (the unit
-cases, the kit and `vsxremote`, VSX-11 `vsxlocal`, VSX-12 `vsxvirtual`).
+nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are the unit cases, the kit, `vsxremote`, `vsxlocal` and
+`vsxvirtual`.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1373,8 +1371,8 @@ Other pages hold what this format adds to them: the preset's row in R-REPO-062's
 ([signatures.md](../signatures.md)); `VSCode` in R-VULN-003's list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md));
 the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-044's row of the receipt attestation
 ([signatures.md](../signatures.md)); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for
-code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and, ahead
-of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
+code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and the scheme
+`openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
 R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443); R-STOR-071's row without
 `vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464); R-MAL-016's row, R-SIG-003's
 list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime;
@@ -1477,7 +1475,7 @@ virtual repository over the local and the remote.
 | Option | For | Against |
 |---|---|---|
 | (a) Remote only | The need named: control, caching and scanning of public extensions | No place for an organization's own extensions |
-| (b) Remote, local and virtual, local and virtual planned after the remote's last package VSX-10 (chosen by the owner) | One gallery for public and own extensions; the remote's rows, renderers and checks serve all three | More work: VSX-11 to VSX-13 of the plan |
+| (b) Remote, local and virtual, local and virtual after the remote (chosen by the owner) | One gallery for public and own extensions; the remote's rows, renderers and checks serve all three | More work |
 
 **Choice:** (b). **Applied in the spec:** R-VSX-001, R-VSX-002, R-VSX-027 to R-VSX-034.
 
@@ -1681,7 +1679,7 @@ another publisher's on each registry (the counterfeit namespaces of August 2026)
 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records (chosen) | A record of the same ID and version on either registry is worth a finding a triager can dismiss | A Marketplace record may name an extension that differs on Open VSX |
 | (b) Only the upstream's own spelling | No finding from the other registry | `nrwl.angular-console` 18.95.0 would be missed where only one record existed |
 
-**Choice:** (a), amended by Q-VSX-65: every repository matches both spellings. **Applied in the spec:** R-VSX-019.
+**Choice:** (a) with Q-VSX-65: every repository matches both spellings. **Applied in the spec:** R-VSX-019.
 
 ### Q-VSX-18 · The error shape
 
@@ -2070,15 +2068,15 @@ its row of [failure.go](../../../internal/proxy/failure.go).
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: the plan put the scheme in the store with VSX-6. `Register` and kit check 18 ask every format for its declaration and its
+Context: `Register` and kit check 18 ask every format for its declaration and its
 `Detect` (R-SIG-002), and the store writes a detected candidate's scheme into `signature_objects`, whose `CHECK` refuses a scheme it does
 not list. Without the scheme, the first fill of a signed `.vsix` fails in the store.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | Until VSX-6 the store shows no verdict for a signature the fill already checked (closed by VSX-6: Q-VSX-66) |
-| (b) `Detect` finds nothing until VSX-6 | No scheme before its check | The declaration names a signature that nothing detects; kit check 18 wants a candidate |
-| (c) The scheme `unknown` until VSX-6 | No migration of the list | A wrong row VSX-6 has to rewrite |
+| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until it has the check (chosen) | The store keeps the signature from the first fill; the check comes alone | Until then the store shows no verdict for a signature the fill already checked (settled by Q-VSX-66) |
+| (b) `Detect` finds nothing until the check exists | No scheme before its check | The declaration names a signature that nothing detects; kit check 18 wants a candidate |
+| (c) The scheme `unknown` until the check exists | No migration of the list | A wrong row to rewrite |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-015; [signatures.md](../signatures.md) R-SIG-001's list of schemes. Built: `Detect` of
 [signatures.go](../../../internal/formats/vsx/signatures.go), the `CHECK` of
@@ -2089,13 +2087,13 @@ not list. Without the scheme, the first fill of a signed `.vsix` fails in the st
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: VSX-3 declares every route and answers them `404` until VSX-4, VSX-5 and VSX-7 (the plan). A route has one kind, and R-VSX-002's
+Context: every route is declared and answers `404` until its reads are built. A route has one kind, and R-VSX-002's
 file route is "Download or Metadata". A remote's fill needs the `.sha256`, the `.sigzip` and the key stored before it, and `ovsx verify`
 reads them below the repository.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The file route split into the `.vsix` (Download) and its other files (Metadata); the `.vsix`, the `.sha256`, the `.sigzip` and the key answered as stored; every other route `404` "This repository does not answer this request yet." (chosen) | What the fill stores is served at once; the delivery rules, quotas and exposure see a download as one | Part of R-VSX-010 lands before VSX-5 |
+| (a) The file route split into the `.vsix` (Download) and its other files (Metadata); the `.vsix`, the `.sha256`, the `.sigzip` and the key answered as stored; every other route `404` "This repository does not answer this request yet." (chosen) | What the fill stores is served at once; the delivery rules, quotas and exposure see a download as one | Part of R-VSX-010 lands before the rest |
 | (b) Every route `404` until its package | The plan's cut | A remote stores files it cannot serve; the integration area could not show a fill |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-002. Built: the routes of [routes.go](../../../internal/formats/vsx/routes.go),
@@ -2141,16 +2139,16 @@ followed without the credential.
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: the plan puts the setting `minimumReleaseAge` in VSX-3's schema and its effect in VSX-7. A remote created between the two keeps
+Context: the setting `minimumReleaseAge` comes into the schema before its effect is built. A remote created between the two keeps
 the value 7 and serves every version.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The field with its default, in the details; its description says it is kept and not applied yet (chosen) | A remote created now holds the owner's value when VSX-7 lands; the screen says what it does today | A field without an effect until VSX-7 |
-| (b) No field before VSX-7 | No field without an effect | A remote created before VSX-7 has no value, and the default would have to be written into it later |
+| (a) The field with its default, in the details; its description says it is kept and not applied yet (chosen) | A remote created now holds the owner's value when the effect comes; the screen says what it does today | A field without an effect until then |
+| (b) No field before its effect | No field without an effect | A remote created before has no value, and the default would have to be written into it later |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-022. Built: [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
-unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`. Since VSX-7 the value applies, and the field's description says what it
+unit `TestR_VSX_022_TheMinimumReleaseAgeIsAValueInTheField`. The value applies, and the field's description says what it
 does (R-VSX-022, Q-VSX-61).
 
 ### Q-VSX-50 · A lookup answers what its criteria name and leaves out what names nothing
@@ -2159,7 +2157,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects.
 
 Context: VS Code's update check puts every installed extension into one filter, those with a UUID as `ExtensionId`, the others as
-`ExtensionName`, with a page size of their count [V-doc]. VSX-1 parses a value of any text; R-VSX-003 refuses an ID outside Open VSX's
+`ExtensionName`, with a page size of their count [V-doc]. The parser takes a value of any text; R-VSX-003 refuses an ID outside Open VSX's
 rule `400` on a path. Open VSX's adapter leaves out what it does not find.
 
 | Option | For | Against |
@@ -2176,7 +2174,7 @@ rule `400` on a path. Open VSX's adapter leaves out what it does not find.
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: R-VSX-009 keeps the pair of a foreign UUID and its extension "in a row"; the plan gave VSX-4 no migration. The remote engine
+Context: R-VSX-009 keeps the pair of a foreign UUID and its extension "in a row". The remote engine
 keeps every document it reads with its period, its negative entry and its stale serving (R-VSX-012).
 
 | Option | For | Against |
@@ -2219,8 +2217,8 @@ serves them from the `.vsix`.
 | (b) The members unpacked at the fill and stored as items | One read per file | A copy of every web extension; many small items |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-008. Built: `serveMember` and `readMember` of
-[assets.go](../../../internal/formats/vsx/assets.go); unit `TestR_VSX_008_AMemberIsReadFromTheStoredVSIX`. *Amended on 2026-12-30:* a web
-resource and an `unpkg` path are parts of the `.vsix` and are decided as its download.
+[assets.go](../../../internal/formats/vsx/assets.go); unit `TestR_VSX_008_AMemberIsReadFromTheStoredVSIX`. A web resource and an `unpkg` path
+are parts of the `.vsix` and are decided as its download.
 
 ### Q-VSX-54 · A search's page is at most 100 hits, each read as a lookup
 
@@ -2325,7 +2323,7 @@ Context: VS Code 1.151 builds `<serviceUrl>/vscode/{publisher}/{name}/latest` fr
 | Option | For | Against |
 |---|---|---|
 | (a) The path a route of its own, answered by the handler of `latest` (chosen) | The editor gets the answer open-vsx.org gives; one request less to fail; no namespace collides, as the path has five segments and `latest`'s four | A route Open VSX's server does not declare |
-| (b) `404`, as VSX-4 answered | Open VSX's server as written | The editor's read fails where open-vsx.org answers it, and it falls back to its query |
+| (b) `404` | Open VSX's server as written | The editor's read fails where open-vsx.org answers it, and it falls back to its query |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-008. Built: `parseGallery` and the route `vsx.gallery.latest.vscode` of
 [routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
@@ -2413,14 +2411,14 @@ gallery's property `Microsoft.VisualStudio.Code.ExtensionPack` and `ExtensionDep
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
-Context: VSX-4 declared one asset route of the kind Download for the `.vsix`, a version's documents and the web resources, and `unpkg`
-as a Download (H-4540 of VSX-4). The kind decides the admission, the download limits and the malware gate of a request (R-LIM-036,
+Context: one asset route of the kind Download could serve the `.vsix`, a version's documents and the web resources, and `unpkg` as a Download.
+The kind decides the admission, the download limits and the malware gate of a request (R-LIM-036,
 R-MAL-013).
 
 | Option | For | Against |
 |---|---|---|
 | (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest (chosen) | Every route has one kind; a README is metadata as every format's document is; the `.vsix`'s gates stay the download's | A member's first read waits until the whole `.vsix` is stored, at most 256 MiB; the fill and the member's read are admitted as the file's download is (R-LIM-007, R-LIM-022) |
-| (b) One route of the kind Download, as VSX-4 left it | One route | Documents counted and paced as downloads and not gated as one, the gap VSX-4 named |
+| (b) One route of the kind Download | One route | Documents counted and paced as downloads and not gated as one |
 | (c) Members as a Download route, documents as metadata | None over (a): the fill is admitted as a download on either route | A web extension's every file counted as a download of the `.vsix` |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-008. Built: the routes `vsx.gallery.asset`, `vsx.gallery.asset.document` and
@@ -2587,19 +2585,19 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects.
 
 Context: the page's README (R-API-029) is gated by the repository's wiki level ([authorization.md](../authorization.md) R-AUTHZ-034),
-but the gallery has served the same readme since VSX-4 as an asset (`Content.Details`), as a member of the `.vsix` (`unpkg`,
-`WebResources`) and as a file of Open VSX's API, none of which asks the wiki check. With the facts' `Wiki` false a repository's wiki
+but the gallery serves the same readme as an asset (`Content.Details`), as a member of the `.vsix` (`unpkg`,
+`WebResources`) and as a file of Open VSX's API. With the facts' `Wiki` false a repository's wiki
 level is its artifacts level (`baseline.Wiki = baseline.Artifacts` of `internal/repository/visibility.go`), so both paths answer the same
 callers.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike (chosen) | No route answers a caller the page refuses; nothing new on the gallery's routes | A repository offers no wiki level of its own for extensions |
+| (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike | No route answers a caller the page refuses; nothing new on the gallery's routes | A repository offers no wiki level of its own for extensions |
 | (b) `Wiki` true now | The wiki level is offered | The gallery's three routes would serve the readme to a caller the page refuses, until each asks the wiki check; kit check 15 fails on them |
-| (c) `Wiki` true with the gallery's readme routes asking `Host.WikiReadable` | The level is offered and holds everywhere | Work on the routes of VSX-4 and the kit's fixture, outside this package |
+| (c) `Wiki` true with the gallery's readme routes asking `Host.WikiReadable` (chosen) | The level is offered and holds everywhere | Work on the gallery's routes and the kit's fixture |
 
-**Choice:** (a) with package VSX-9; **(c) since package VSX-11** (the same day), which asks the wiki check at every route that hands out
-a readme (Q-VSX-86) and closes H-4608. **Applied in the spec:** R-VSX-008, R-VSX-025 and the row of R-AUTHZ-034. Built: `Wiki` in
+**Choice:** (c): every route that hands out a readme asks the wiki check (Q-VSX-86). **Applied in the spec:** R-VSX-008, R-VSX-025 and the row
+of R-AUTHZ-034. Built: `Wiki` in
 [format.go](../../../internal/formats/vsx/format.go), `wikiReadable` of [local.go](../../../internal/formats/vsx/local.go); kit check 15,
 unit `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`.
 
@@ -2888,7 +2886,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects.
 
 Context: R-VSX-034 named a tab **ovsx publish**. The setup page has one tab per client and the steps Configure, Install and Publish in it
-(R-UI-121); ovsx has its tab since VSX-9. Its reads send no token (R-VSX-006), its publish does.
+(R-UI-121); ovsx has its tab. Its reads send no token (R-VSX-006), its publish does.
 
 | Option | For | Against |
 |---|---|---|
@@ -3060,9 +3058,9 @@ until the owner objects. Built: `routeVersion` of [routes.go](../../../internal/
 integration `vsxlocal` and `vsxvirtual` (`publish_test.go`). [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
 
 Context: ovsx 1.5.0 reads `api/version` with no credential and adds its token as `?token=` to every request that carries one when the
-answer fails or names a version below 1.3.0 [V-doc] `registry.ts` `tokenQuery`. From VSX-11 (2026-12-21) the route was a read decided
-like every read, so a `private` or `internal` repository answered it `401` and every publish to one put the token into its URL, a PAT and
-the exchange's token alike. Quader never read it, and its log redacts `token`; a proxy in front of Quader logs the URL as it came.
+answer fails or names a version below 1.3.0 [V-doc] `registry.ts` `tokenQuery`. If the route were a read decided like every read, a `private` or
+`internal` repository would answer it `401`, and every publish to one would put the token into its URL, a PAT and the exchange's token alike.
+Quader never reads it, and its log redacts `token`; a proxy in front of Quader logs the URL as it came.
 
 | Option | For | Against |
 |---|---|---|
@@ -3522,7 +3520,7 @@ checks either (H-4432).
 ### H-4447 · A publisher blocked in a remote member stays installed where a local member uses its namespace
 
 Component: the virtual's control manifest (R-VSX-033, Q-VSX-32). Subject: a publisher `<ns>` that a remote member blocks by `<ns>.*` while
-a local member of the same virtual holds or claims names below `<ns>.`. **Live** since VSX-12 in such a virtual: the
+a local member of the same virtual holds or claims names below `<ns>.`. **Live** in such a virtual: the
 manifest does not name the publisher, so VSCodium and code-server do not remove what they installed of it from the remote; its downloads
 and updates are refused.
 

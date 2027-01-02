@@ -3473,11 +3473,11 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). **Rationale:** (b) cannot work: the engine records a URL-map row only when the document and the archive classify under the
 same non-empty package. The name has no slash-free form, so it cannot collide with a collection (`<ns>.<name>`). The lookup document has no
 package; each role of its answer is decided by its package, as a search hit is. Include and exclude patterns and delivery rules of a remote
-match `role/<id>` (the format's pattern subject is the name), so an operator who limits a remote to `acme.*` also hides every role ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)). Revisit when
-an operator needs to select roles by owner and name: the lookup then has to be stored per role.
+match `role/<id>` (the format's pattern subject is the name), so an operator who limits a remote to `acme.*` also hides every role ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)).
 
-**Revised on 2026-11-25** (R-ANS-056, [Q-ANS-110](#q-ans-110--roles-are-readable-through-a-remote-and-published-inside-a-collection)): the
-lookup is now stored per role, for the screens. The package stays `role/<id>` for the patterns, the rules and the grants: a rule written as
+The lookup is stored per role, for the screens (R-ANS-056,
+[Q-ANS-110](#q-ans-110--roles-are-readable-through-a-remote-and-published-inside-a-collection)). The package stays `role/<id>` for the patterns,
+the rules and the grants: a rule written as
 `geerlingguy.pip` would name a collection, and the owner and name of a role can change at the upstream while its id stays. The screens show
 the package by its display name `<owner>.<name>`, say which name the rules see, and the tab Upstream looks a role up by it (Q-ANS-115).
 
@@ -4675,9 +4675,9 @@ spec:** R-ANS-053, R-ANS-062.
 
 ### Q-ANS-145 · A gated repository takes a signature on the screen, at the upload and at the version's page
 
-Decided by the development agent — selected from the options below; it stands until the owner objects. Revised on 2026-12-03: (a) made a
-screen publish into a gated repository a dead end; the same day the operation of R-SIG-031 took a virtual repository, so a version behind a
-gated virtual repository is signed on the screen too. Context: the signature gate of a repository (R-SIG-061) acts at download and never refuses
+Decided by the development agent — selected from the options below; it stands until the owner objects. A version behind a gated virtual
+repository is signed on the screen too, since the operation of R-SIG-031 takes a virtual repository. Context: the signature gate of a repository
+(R-SIG-061) acts at download and never refuses
 an upload (Q-SIG-79); `ansible-galaxy collection publish` sends no signature; a detached signature of `MANIFEST.json` is posted with the
 operation of R-SIG-031.
 

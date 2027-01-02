@@ -1,10 +1,9 @@
 # Helm chart repositories
 
-Status: specified on 2026-12-12 for block B's F3 and built whole: HELM-1's leaves (names, versions, `Chart.yaml`, the index writer), the
+Status: specified on 2026-12-12 and built whole: the leaves (names, versions, `Chart.yaml`, the index writer), the
 format with the class local, its upload, its index, provenance files and removal, the class remote reading its
 upstream's index with its presets, catalogue and mirror, the class virtual merging its members, the view and
-the extractors, the setup, the guide and the screens and the e2e set `helm`. Every requirement names the package of
-[helm-plan.md](../../projektplan/plans/helm-plan.md) that built it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
+the extractors, the setup, the guide and the screens and the e2e set `helm`. Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
 This page specifies how Quader serves Helm charts in chart repositories: the format `helm` with the classes `local`, `remote` and
@@ -57,8 +56,8 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 | A `401` without credentials makes `helm repo add` fail; with `--username` and `--password-stdin` Helm sends Basic credentials, to the repository's own host only, unless `--pass-credentials` is given | [V-live] | R-HELM-002, R-HELM-020 |
 | An archive URL in the index may be relative; Helm resolves it against the repository URL with a trailing slash; `+` stays literal in the path | [V-live] | Q-HELM-6 |
 | Helm reads an index in JSON or in YAML; YAML is read strictly: a field Helm does not know refuses the whole index; an entry that fails Helm's validation of a chart (name, SemVer version, `type`, maintainers) is skipped with a warning; two dependencies with one name or alias pass the index loader, which ignores that error, and fail Helm's chart loader | [V-doc] `loadIndex` and `ignoreSkippableChartValidationError` of `repo/index.go` | R-HELM-006, R-HELM-007 |
-| Helm reads `Chart.yaml` and an index through `sigs.k8s.io/yaml`: YAML 1.1 into generic values, then JSON into its structs. An unquoted number or boolean in a text field becomes its text as Go writes a 32-bit float or an integer (`version: 1.10` is `1.1`, `appVersion: 0755` is `493`, `yes` is `true`); a key matches its field without regard to case; anchors and merge keys are followed | [V-live] Helm 4.3.1's `chart.Metadata` decode over a test's text, HELM-1 | R-HELM-005, Q-HELM-26 |
-| Helm's loader reads `requirements.yaml` over `Chart.yaml` whatever the `apiVersion` (for v2 with a warning). Its archive reader drops the first segment of an entry's name, cleans the rest, refuses a file outside the chart's directory, takes `\` for a separator and removes a UTF-8 byte order mark from every file | [V-doc] `LoadFiles` of `pkg/chart/v2/loader/load.go` and `LoadArchiveFiles` of `pkg/chart/loader/archive/archive.go`, Helm 4.3.1 and 3.22.0, HELM-P2 | R-HELM-005 |
+| Helm reads `Chart.yaml` and an index through `sigs.k8s.io/yaml`: YAML 1.1 into generic values, then JSON into its structs. An unquoted number or boolean in a text field becomes its text as Go writes a 32-bit float or an integer (`version: 1.10` is `1.1`, `appVersion: 0755` is `493`, `yes` is `true`); a key matches its field without regard to case; anchors and merge keys are followed | [V-live] Helm 4.3.1's `chart.Metadata` decode over a test's text | R-HELM-005, Q-HELM-26 |
+| Helm's loader reads `requirements.yaml` over `Chart.yaml` whatever the `apiVersion` (for v2 with a warning). Its archive reader drops the first segment of an entry's name, cleans the rest, refuses a file outside the chart's directory, takes `\` for a separator and removes a UTF-8 byte order mark from every file | [V-doc] `LoadFiles` of `pkg/chart/v2/loader/load.go` and `LoadArchiveFiles` of `pkg/chart/loader/archive/archive.go`, Helm 4.3.1 and 3.22.0 | R-HELM-005 |
 | Helm reads an index of at most 100 MiB (`MaxIndexGetSize`) and 100,000 versions (`MaxIndexEntries`) | [V-doc] | Q-HELM-14 |
 | `helm install`, `helm template` and `helm pull --verify` compare the archive with the entry's `digest` and keep archives in a cache keyed by it; a plain `helm pull` does not compare | [V-live], [V-doc] `chart_downloader.go` | R-HELM-007 |
 | `--verify` fetches `<archive URL>.prov` and checks it against the user's keyring | [V-doc] | R-HELM-008, R-HELM-023 |
@@ -80,7 +79,7 @@ Status: **Built** ([format.go](../../../internal/formats/helm/format.go) registe
 `TestR_HELM_001_Conformance`; the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
 the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them;
 the class remote with `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`,
-`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `Search` since HELM-8, Q-HELM-33), `VersionCanon` and
+`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup`, `NoLevels` and `Search`, Q-HELM-33), `VersionCanon` and
 `DownloadUnit` ([remote.go](../../../internal/formats/helm/remote.go)), `priorityMembers` ([virtual.go](../../../internal/formats/helm/virtual.go)),
 `helm` among `RemoteFormatName` of the API, and the kit's remote checks 4, 22, 23, 24 and 28;
 `Deprecator` ([deprecation.go](../../../internal/formats/helm/deprecation.go)), `VersionLiner` ([cleanup.go](../../../internal/formats/helm/cleanup.go))
@@ -122,7 +121,7 @@ descriptor; `GET /api/v1/formats` returns it:
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `PackagesLocker`, `RawDeployer`, `ScreenPublisher`, `Deprecator`,
   `VersionLiner` and `DependencyRanges`, and no `RemovalLocker` (Q-HELM-29); on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`,
-  `ProbeHinter`, `NameServer` and `DocumentNamedArtifacts` in the form HELM-P1 gives it ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570). It
+  `ProbeHinter`, `NameServer` and `DocumentNamedArtifacts` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570). It
   implements no `VulnerabilityAdapter` (R-HELM-022) and no `Yanker`: Helm has no yank.
 - **Two flavors of Helm charts, two formats.** A chart pushed with `helm push` to an `oci://` address is an OCI artifact of the format
   `oci`, shown as a chart (R-OCI-042); a chart in a chart repository (`index.yaml`) is this format's. A user of the first runs
@@ -178,7 +177,7 @@ Priority: **P1** · Covers: PKG-HELM-010
 
 Status: **Built** (`Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
 `TestR_HELM_003_*`; an upload's `400` for a name Helm refuses and `409` for a name that differs from a held chart's only by case,
-unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules HELM-5).
+unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules).
 
 - A name is what `helm create` accepts: `^[a-zA-Z0-9._-]+$`, 1 to 250 characters, neither `.` nor `..` ([V-doc] `chartName` and
   `maxChartNameLength` of `chartutil/create.go`). It is a path segment as it stands.
@@ -357,8 +356,8 @@ Acceptance criteria: R-HELM-006's unit and integration cases; the e2e set instal
 Priority: **P1** · Covers: PKG-HELM-003
 
 Status: **Built** (an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
-cases and integration `TestR_HELM_009_TheChartRepositoryAPI`, built ahead of HELM-3 because the kit's checks 21 and 25 judge a read the
-format serves; the provenance file, `handleProv`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`, integration
+cases and integration `TestR_HELM_009_TheChartRepositoryAPI`; the provenance file, `handleProv`, unit
+`TestR_HELM_023_R_HELM_008_AProvenanceFile`, integration
 `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`).
 
 - An archive is served with `Content-Type: application/gzip`, `Content-Length`, a strong `ETag` and `Cache-Control: private,
@@ -377,8 +376,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-004
 
 Status: **Built** (`POST api/charts` with the form and the raw body, the checks and the answers of
-[upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the
-HELM-3: the field `prov` and `POST api/prov` ([upload_prov.go](../../../internal/formats/helm/upload_prov.go)), unit
+[upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the field
+`prov` and `POST api/prov` ([upload_prov.go](../../../internal/formats/helm/upload_prov.go)), unit
 `TestR_HELM_023_R_HELM_008_AProvenanceFile`).
 
 Helm has no command that uploads to a chart repository: `helm push` speaks only OCI. CI pipelines upload with the push plugin `helm
@@ -458,7 +457,7 @@ Priority: **P1** · Covers: PKG-HELM-005
 
 Status: **Built** (`DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
 permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository` and
-`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; the deprecation,
+`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook; the deprecation,
 [deprecation.go](../../../internal/formats/helm/deprecation.go) and the queries of [helm_view.sql](../../../internal/meta/postgres/queries/helm_view.sql),
 unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`;
 the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/formats/helm/copy.go) and the query `HelmCopyVersion` of
@@ -861,7 +860,7 @@ The client setup (R-API-030) gives each client its snippets, the token never on 
 | Client | Configure | Install | Publish |
 |---|---|---|---|
 | `helm` | `printf '%s' "$QUADER_TOKEN" \| helm repo add quader <repo> --username quader --password-stdin` | `helm repo update quader`, then `helm install my-release quader/<name> --version <version>` | `helm package ./mychart`, and the upload with `curl --config - --data-binary @mychart-0.1.0.tgz <repo>api/charts` with `user = "quader:$QUADER_TOKEN"` on standard input, as the generic format's snippet ([generic.md](generic.md) Q-GENERIC-9) |
-| `helm-push` | `helm plugin install https://github.com/chartmuseum/helm-push --version v0.11.1 --verify=false`, the version the tests run (`PushPluginVersion`); `--verify=false` because Helm 4.3.3 verifies a plugin's signature by default and the plugin's repository carries none [V-live]; the guide says to drop the flag on Helm 3, which predates it (not verified against a Helm 3 binary); then the same `helm repo add` | `helm repo update quader`, then `helm install` as `helm`'s | `helm cm-push mychart-0.1.0.tgz quader`, which takes the credentials `helm repo add` stored but not its CA file, so the guide says to give `--ca-file` again; the plugin sends the field `chart` alone, so the guide uploads a signed chart with curl's `-F chart=@… -F prov=@…` [V-live, HELM-9] |
+| `helm-push` | `helm plugin install https://github.com/chartmuseum/helm-push --version v0.11.1 --verify=false`, the version the tests run (`PushPluginVersion`); `--verify=false` because Helm 4.3.3 verifies a plugin's signature by default and the plugin's repository carries none [V-live]; the guide says to drop the flag on Helm 3, which predates it (not verified against a Helm 3 binary); then the same `helm repo add` | `helm repo update quader`, then `helm install` as `helm`'s | `helm cm-push mychart-0.1.0.tgz quader`, which takes the credentials `helm repo add` stored but not its CA file, so the guide says to give `--ca-file` again; the plugin sends the field `chart` alone, so the guide uploads a signed chart with curl's `-F chart=@… -F prov=@…` [V-live] |
 
 - A repository open to anonymous readers gets `helm repo add quader <repo>` without credentials.
 - `curl` is a publish snippet of the client `helm`, not a client of its own: a person who packages with Helm uploads with it, and the
@@ -1061,7 +1060,7 @@ Other pages hold what this format adds to them: Q-REPO-570, R-REPO-043's paragra
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1195 ([architecture.md](../architecture.md)); Q-UI-2030 and Q-UI-2031
 ([api-and-ui.md](../api-and-ui.md)); R-SIG-002's row ([signatures.md](../signatures.md)); R-OCI-042's sentence on the index-based flavor
 ([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md); R-ARCH-008's
-row of `DocumentNamedArtifacts`; the allowed leaf of `internal/archtest`; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row;
+row of `DocumentNamedArtifacts`; the allowed leaf of `internal/archtest`; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row; R-REPO-065's probe row and R-OPS-049's row;
 R-REPO-066's preset repositories and R-REPO-062's row; R-VULN-056's format list; Q-UI-2060 and Q-UI-2061
 ([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)).
 
@@ -1251,8 +1250,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-HELM-14 · A remote reads an index of at most 32 MiB, its parse charged to the memory guard
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The 32 MiB
-hold since 2026-12-25 for what is parsed at once; the index may have 128 MiB (Q-HELM-3810).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The 32 MiB hold
+for what is parsed at once; the index may have 128 MiB (Q-HELM-3810).
 
 | Option | For | Against |
 |---|---|---|
@@ -1341,9 +1340,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HELM-015.
 
-**Revised on 2026-12-16**: the check queues the fill `helm-remote-index` at each of its questions while it waits for an
-unread index, and each enqueue moved a fill that failed and waits for its retry to now, so a failing upstream was asked about once a
-second during a wait. The enqueue now keeps a waiting retry's run time (`EnqueueSpec.KeepRetry`,
+The check queues the fill `helm-remote-index` at each of its questions while it waits for an unread index. The enqueue keeps a waiting retry's
+run time (`EnqueueSpec.KeepRetry`,
 [Q-ARCH-384](../architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
 the fill's five attempts run on their backoff, whatever the number of checks. `QueueIndexFill` of
 [remote_names.go](../../../internal/formatdata/helm/remote_names.go); test:
@@ -1384,7 +1382,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (b) As (a), each image linked to the OCI repository that holds it, with its grade | The question a person asks | Needs a map from a registry host to the remotes that proxy it, and grades per caller: a package of its own, [Q-HELM-11660](#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here) |
 | (c) Templates rendered with the default values | Finds the images | Runs a chart's templates on the server, outside F3's scope |
 
-**Choice:** (a). **Applied in the spec:** R-HELM-005, R-HELM-021, R-HELM-022. HELM-7 reads the list out of the annotations the upload
+**Choice:** (a). **Applied in the spec:** R-HELM-005, R-HELM-021, R-HELM-022. Quader reads the list out of the annotations the upload
 keeps when the version is described, not at the upload: the bounds are the same, and a reading changed later holds for every stored
 version.
 
@@ -1431,7 +1429,7 @@ differ where a chart is written loosely: `version: 1.10` is `1.1` to Helm, and `
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 
-The plan listed `RemovalLocker` for HELM-3. Every hook of the format takes the package row first and the repository's revision row last;
+Every hook of the format takes the package row first and the repository's revision row last;
 a removal deletes item rows and then takes the package row in `OnItemsRemoved`. An upload of an archive or a `.prov` inserts a new item
 row, which no removal waits on, and then takes the package row, so no two transactions wait on each other in a circle; a `.prov` whose
 version a removal took meanwhile reads the version's row after the lock and is refused. An act of several charts takes their package rows
@@ -1457,9 +1455,9 @@ R-HELM-006 keyed the rendering by the caller's compiled read. The read scope say
 | (b) A fingerprint of the compiled read in the key | A narrower caller is cached too | The read scope has no fingerprint; one built here could disagree with the decision point |
 | (c) The body's digest for every caller | One path | Every `304` renders the whole index |
 
-**Choice:** (a). **Applied in the spec:** R-HELM-006. *Amended on 2026-12-18 by
-[Q-HELM-44](#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists):* the key of any other caller leaves the
-repository's revision out, so that its validator moves with what it sees and nothing else.
+**Choice:** (a). **Applied in the spec:** R-HELM-006. The key of any other caller leaves the repository's revision out
+([Q-HELM-44](#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists)), so that its validator moves with what it sees and
+nothing else.
 
 ### Q-HELM-31 · A version's data has the shape of an OCI chart's, with its chart as a member of its own
 
@@ -1467,7 +1465,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) `kind: "helm-chart"`, `chart` in the field names of R-OCI-042's chart facts, `images`, `chartFiles` as the OCI chart's (chosen) | The page's blocks are the OCI chart's (Q-UI-2030), one set of names | The web's reader of an OCI chart takes `configs[digest].chart`: HELM-8 reads `chart` as well |
+| (a) `kind: "helm-chart"`, `chart` in the field names of R-OCI-042's chart facts, `images`, `chartFiles` as the OCI chart's (chosen) | The page's blocks are the OCI chart's (Q-UI-2030), one set of names | The web's reader of an OCI chart takes `configs[digest].chart` and has to read `chart` as well |
 | (b) The OCI shape verbatim, `configs` keyed by the digest | No change in the web | A Helm version has no config blob: a key that stands for nothing |
 | (c) A shape of its own | None | A second set of blocks for the same chart, against Q-UI-2030 |
 
@@ -1490,13 +1488,13 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 
 A hint's code and a search's hint are members of enums of the API that the screen's switches name exhaustively
-(`TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`); a new member needs its sentence
-in `web/`, which is HELM-8's.
+(`TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`); a new member needs its sentence in
+`web/`.
 
 | Option | For | Against |
 |---|---|---|
-| (a) HELM-5 builds and tests the reading of an answer and the search over the rows; HELM-8 adds the codes to the API, `ProbeHinter` and `Search` with the sentences (chosen) | One change per member, with its words; the work is tested now | The connection test shows no hint and the catalogue no search until HELM-8 |
-| (b) HELM-5 adds the codes and HELM-8 the words | The API is complete earlier | A screen that meets a code without its sentence; HELM-5 touches `web/` against its plan |
+| (a) The reading of an answer and the search over the rows first; then the codes of the API, `ProbeHinter` and `Search` together with the sentences (chosen) | One change per member, with its words; the work is tested now | The connection test shows no hint and the catalogue no search until the second step |
+| (b) The codes first and the words later | The API is complete earlier | A screen that meets a code without its sentence |
 | (c) No hint and no search for Helm | Least | R-HELM-014 and Q-HELM-19 name both |
 
 **Choice:** (a); the search's hint is [ADR-453](../../decisions.md#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own). **Applied in the spec:** R-HELM-001, R-HELM-014.
@@ -1566,9 +1564,9 @@ Context: R-STOR-019 has the target's format decide a copied version as a publish
 Q-STOR-741). An upload stores the facts the index writes in `helm_versions.chart`, read from `Chart.yaml`, and the platform's deprecation
 lives in the same column (Q-HELM-32) [V, `commitArchive` of [hooks.go](../../../internal/formats/helm/hooks.go)]. A `.prov` names the
 archive's file name and SHA-256 and no repository [V, `ParseProvenance` of
-[provenance.go](../../../internal/formats/chartarchive/provenance.go)]. Corrected on 2026-12-25: a remote's row held the facts of the
-upstream's index entry, not of `Chart.yaml`, so a copy out of a remote carried what no upload had checked. Since
-[Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) the remote's fill reads the archive, and the ground holds for both classes.
+[provenance.go](../../../internal/formats/chartarchive/provenance.go)]. A remote's fill reads the archive
+([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), so the ground holds for both
+classes.
 
 | Option | For | Against |
 |---|---|---|
@@ -1597,11 +1595,10 @@ Context: a provenance file is published once per version (R-HELM-010), and one c
 ### Q-HELM-40 · A version's README and values are read through the cache the OCI format fills
 
 Status: **Superseded on 2026-12-15 by [Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)**
-(the text is kept with the version's row; the cache is gone). It was decided by the development agent on 2026-12-14,
-[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
-the text below is kept as it was decided.
+(the text is kept with the version's row). It was decided by the development agent on 2026-12-14,
+[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
 
-Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did; no gap of this page recorded it.
+Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did.
 
 | Option | For | Against |
 |---|---|---|
@@ -1635,17 +1632,17 @@ is the host's to say ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fet
 `.prov` is read in the target as every file there is, by the target's permissions alone (the owner's rule of 2026-12-10). **Applied in
 the spec:** R-HELM-012.
 
-*Changed on 2027-01-02 ([Q-HELM-15280](#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)):* the 404 of a version the index no longer lists
-says nothing of a signature; such a version is copied with the note `helm_provenance_unknown`.
+The 404 of a version the index no longer lists says nothing of a signature
+([Q-HELM-15280](#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so));
+such a version is copied with the note `helm_provenance_unknown`.
 
 ### Q-HELM-42 · A version's README and values are read once and kept with its row
 
 Status: **Decided by the development agent on 2026-12-15**
 — selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
-[Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills). Amended on 2026-12-25 by
-[Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take): a remote's fill reads the
-archive itself, as option (b), and the job `helm-describe` is gone.
+[Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills). A remote's fill reads the archive itself,
+as option (b) ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)).
 
 Context: Q-HELM-40 read a version's README and values through the replica cache of the OCI format; past its size a reader who requested
 pages in turn cost an inflation per view. An upload walks the whole archive anyway, to read `Chart.yaml` and to check it to its
@@ -2060,8 +2057,9 @@ R-REPO-043, R-REPO-029, R-STOR-019. Tests: `TestR_HELM_013_TheProvenanceFileOfAH
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
 
-Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream index without `digest`, which Helm allows. Live since
-HELM-4 for a remote whose upstream writes such entries. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against Quader's
+Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream index without `digest`, which Helm allows. Live for a remote whose
+upstream writes such entries. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against
+Quader's
 index, which states the stored digest. What makes it real: a remote of a hand-made index without digests and an attacker between Quader
 and its archive host, which TLS verification (R-REPO-039) already blocks. With `integrity.checksumPolicy: require` neither the archive nor
 its provenance file is fetched for such an entry.
@@ -2087,7 +2085,7 @@ the index (Q-CONDA-1590), a `.zst` below the bound is still kept, and the shard 
 
 Component: the remote's fill (R-HELM-013, Q-HELM-3810). Subject: an index above 32 MiB in another form than `helm repo index` gives it
 (JSON, YAML in flow style, an anchor one chart shares with another), or with more than 32 MiB for one chart; and any index above 128 MiB,
-which Helm refuses too (above 100 MiB). Live since HELM-4 for such an upstream. Every chart of it is unreachable through Quader, its stored
+which Helm refuses too (above 100 MiB). Live for such an upstream. Every chart of it is unreachable through Quader, its stored
 archives excepted. What makes it real: a server that writes a very large index as JSON; none is known, and the largest public index
 measured has 27.7 MB [V-live].
 
@@ -2115,6 +2113,6 @@ What makes it real: many pipelines publishing to one repository at the same seco
 
 Component: the local, the remote and the virtual index (R-HELM-006, R-HELM-013, R-HELM-017, Q-HELM-30). Subject: a caller with path or
 package patterns, a caller whose grants name charts alone (Q-HELM-43), and of a virtual repository a caller who does not read every member
-whole. Live since HELM-3, for a virtual since HELM-6, for a caller of some charts since NAME-INDEX. Such a caller's index
+whole. Live. Such a caller's index
 is not kept in the rendition cache, so each request, a `304` included, reads every live row of every member and decides each archive's
 path. What makes it real: CI jobs with narrow grants polling a repository of many versions.
