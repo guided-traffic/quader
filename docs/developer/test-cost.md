@@ -16777,7 +16777,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/ci` | `TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob` | milliseconds | the fixtures of the profiles | none measurable |
+| Unit, `internal/ci` | `TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob`, with four forms of CircleCI's `sub` | milliseconds | the fixtures of the profiles, four texts | none measurable |
 
 With 25 formats the same: a CI system adds one line, a format nothing.
 

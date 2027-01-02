@@ -643,7 +643,7 @@ token issued before the restore contributes through a restored mapping.
 
 The profiles of R-CI-031 to R-CI-034: GitHub Actions and Bitbucket Pipelines as named kinds, every other CI system a `generic`
 issuer with a recipe, the normalised identity, the write rule of R-CI-032, and the removal of the withdrawn job-token code
-(R-CI-022). A further CI system is one profile, one fixture and its case in the fixture test; no code path. A claim beside its roles' goes into `Job` when it names the job (a project sees it, Q-CI-37750), into `Extra` when it names the runner.
+(R-CI-022). A further CI system is one profile, one fixture and its case in the fixture test; no code path. A claim beside its roles' goes into `Job` when it names the job (a project sees it, Q-CI-37750), into `Extra` when it names the runner. A system whose `sub` names the person who started the job names the word before that part in `SubjectActor`; a project sees `*` there.
 
 ```mermaid
 flowchart LR

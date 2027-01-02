@@ -55,9 +55,12 @@ type Roles struct {
 	JobID       ClaimRef `json:"jobId,omitempty"`
 	ActorID     ClaimRef `json:"actorId,omitempty"`
 	ActorLogin  ClaimRef `json:"actorLogin,omitempty"`
-	Event       ClaimRef `json:"event,omitempty"`
-	Workflow    ClaimRef `json:"workflow,omitempty"`
-	SHA         ClaimRef `json:"sha,omitempty"`
+	// SubjectActor is the word of `sub` whose next part names the person who started the job ("user" of CircleCI); "" where `sub` names
+	// no person. A project sees `*` for that part (Q-CI-37750).
+	SubjectActor string   `json:"subjectActor,omitempty"`
+	Event        ClaimRef `json:"event,omitempty"`
+	Workflow     ClaimRef `json:"workflow,omitempty"`
+	SHA          ClaimRef `json:"sha,omitempty"`
 	// Identity are the claims that name the job's identity where the token names no repository and no branch
 	// (Azure DevOps via Entra, Kubernetes service accounts): a write mapping pins each of them with equals
 	// (R-CI-032, the owner's D4).
@@ -198,7 +201,7 @@ func (r Roles) Snapshot(c Claims) map[string]any {
 
 // ProjectView returns what a project sees of a claim snapshot (Q-CI-37750): the registered claims without the token's ID, the claims of
 // the roles that name the job, the fork claims and the list Job; of a nested claim only the member a role reads. A claim none of them names
-// is left out. The snapshot is not changed.
+// is left out, and the person in `sub` is a `*` (SubjectActor). The snapshot is not changed.
 func (r Roles) ProjectView(snapshot map[string]any) map[string]any {
 	c, out := Claims(snapshot), map[string]any{}
 	keep := func(path ClaimRef) {
@@ -230,7 +233,24 @@ func (r Roles) ProjectView(snapshot map[string]any) map[string]any {
 			keep(ref)
 		}
 	}
+	if sub, ok := out["sub"].(string); ok {
+		out["sub"] = r.withoutActor(sub)
+	}
 	return out
+}
+
+// withoutActor is sub with `*` for the part after the word SubjectActor. The parts are separated by the first of `:` and `/` the sub holds.
+func (r Roles) withoutActor(sub string) string {
+	at := strings.IndexAny(sub, ":/")
+	if r.SubjectActor == "" || at < 0 {
+		return sub
+	}
+	sep := sub[at : at+1]
+	parts := strings.Split(sub, sep)
+	if i := slices.Index(parts, r.SubjectActor); i >= 0 && i+1 < len(parts) {
+		parts[i+1] = "*"
+	}
+	return strings.Join(parts, sep)
 }
 
 // UnconfirmedCase is the case of R-CI-032 an issuer is in for its writes.

@@ -18826,6 +18826,8 @@ export interface components {
                 jobId?: components["schemas"]["CiClaimPath"];
                 actorId?: components["schemas"]["CiClaimPath"];
                 actorLogin?: components["schemas"]["CiClaimPath"];
+                /** @description The word of `sub` whose next part names the person who started the job; a project sees `*` for that part (R-CI-020). Absent where `sub` names no person. */
+                subjectActor?: string;
                 event?: components["schemas"]["CiClaimPath"];
                 workflow?: components["schemas"]["CiClaimPath"];
                 sha?: components["schemas"]["CiClaimPath"];

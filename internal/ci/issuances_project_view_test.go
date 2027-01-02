@@ -3,6 +3,7 @@ package ci
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -27,7 +28,8 @@ func leaves(prefix string, v any) []string {
 
 // TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob: of each CI system's token a project's view keeps the registered claims without the
 // token's ID and the claims that name the job and its code; no runner, no node, no pod and no person's claim. A CI system without a line here
-// fails: whoever adds one says what a project sees of it.
+// fails: whoever adds one says what a project sees of it. Of CircleCI's sub the view keeps every part but the person's, however the sub
+// separates them.
 func TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob(t *testing.T) {
 	registered := []string{"iss", "aud", "exp", "iat", "nbf", "sub"}
 	want := map[string][]string{
@@ -78,6 +80,22 @@ func TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob(t *testing.T) {
 			if !slices.Contains(registered, name) {
 				t.Errorf("%s: a project sees %s without a profile", p.ID, name)
 			}
+		}
+	}
+
+	circle, _ := profile.ByID("circleci")
+	recorded := claims.Claims(circle.Fixture.Claims)["sub"].(string)
+	const person = "6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a"
+	for sub, want := range map[string]string{
+		recorded:                             strings.Replace(recorded, ":user:"+person+":", ":user:*:", 1),
+		"org/o-1/project/p-1/user/" + person: "org/o-1/project/p-1/user/*",
+		"org:o-1:project:p-1:checkout-source:example.com/user/app":         "org:o-1:project:p-1:checkout-source:example.com/user/app",
+		"org:o-1:user:" + person + ":checkout-source:example.com/user/app": "org:o-1:user:*:checkout-source:example.com/user/app",
+	} {
+		stored := map[string]any{"sub": sub}
+		got := onlyProject(Issuance{Claims: stored}, ProjectTier("web"), circle.Roles).Claims["sub"]
+		if got != want || stored["sub"] != sub {
+			t.Errorf("circleci: a project sees sub %q, want %q; the record holds %q", got, want, stored["sub"])
 		}
 	}
 }

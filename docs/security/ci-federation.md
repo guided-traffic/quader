@@ -490,7 +490,7 @@ costs the tokens of the last `ci.token.max_ttl`, not the records of the retentio
 principal of a deleted mapping), and in both cases as not active ([Q-CI-52](../spec/ci-federation.md)). A project Owner's view of a
 record shows its own mappings and the job's identity only: the scope strings (they list every tier's items), the person who started the
 pipeline, the runner and the client address are left out of the record. Of its claim snapshot the view keeps only the claims the issuer's
-profile says name the job ([Q-CI-37750](../spec/ci-federation.md#q-ci-37750--a-project-sees-the-claims-that-name-the-job-by-the-roles-of-the-ci-system)).
+profile says name the job, and of `sub` no part that the profile says names a person ([Q-CI-37750](../spec/ci-federation.md#q-ci-37750--a-project-sees-the-claims-that-name-the-job-by-the-roles-of-the-ci-system)).
 
 ## What this does not cover
 
