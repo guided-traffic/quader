@@ -2130,7 +2130,7 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   In the lists by content of an image ([api-and-ui.md](api-and-ui.md) R-UI-052 and R-UI-110, the opened image in the content list and the
   package's page, one row per manifest, Q-UI-1130) the badge stands on the image's row, after its tags: the signatures of a manifest
   are the image's, whichever of its tags leads the row; the API carries them as the leading version's `signatures` (R-SIG-034).
-- The screens are rendered and looked at before they land (rule 11 of the plan): light and dark, wide and narrow, a version of each of the
+- The screens are rendered and looked at before they land (rule 11 of [the working rules](../projektplan/rules.md#2--hard-rules)): light and dark, wide and narrow, a version of each of the
   four states, one with seven signatures and long identities, a Debian package with its covering release, a generic file with three
   siblings, and a version with no signature.
 - **Built** ([Q-SIG-124](#q-sig-124--a-versions-details-are-a-tab-signatures-and-the-badge-opens-it) to
@@ -3465,7 +3465,7 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   "served as a referrer" or "served through the API" (with the reason of R-SIG-054 for an image), and **Download attestation**. Neither
   carries the badge (Q-SIG-1).
 - **The client setup dialog** shows the tab **Verify** while an identity is current.
-- The screens are rendered and looked at before they land (rule 11 of the plan): both schemes, wide and narrow; the section without an
+- The screens are rendered and looked at before they land (rule 11 of [the working rules](../projektplan/rules.md#2--hard-rules)): both schemes, wide and narrow; the section without an
   identity, from the Helm values, uploaded with two previous identities and one that expires in 12 days, with a key request shown and with
   a refused pair; a version with Quader's signature and attestation beside a publisher's provenance; an image whose attestation is served
   through the API.
@@ -4769,7 +4769,7 @@ in the main view of a repository; a plain user sees why a download is refused wh
 - **The client setup dialog** of a gated repository ([api-and-ui.md](api-and-ui.md) R-API-030) says above the snippets "This repository serves
   only artifacts with a verified signature." and, for a reader of the full document, names the accepted anchors' titles; a reader of the
   reduced view of R-REPO-010 reads the sentence from its `signatureGate`, without the anchors (Q-SIG-228).
-- The screens are rendered and looked at before they land (rule 11 of the plan): both schemes, wide and narrow; the section off, on with any
+- The screens are rendered and looked at before they land (rule 11 of [the working rules](../projektplan/rules.md#2--hard-rules)): both schemes, wide and narrow; the section off, on with any
   anchor, on with three chosen anchors and a removed one, read-only for an Owner, on a Debian repository; the confirmation with a preview of
   thousands; a refused version, an image whose index passes and a platform that passes through it; the dashboard's lists empty and with long
   paths; an anchor's removal with its impact.
