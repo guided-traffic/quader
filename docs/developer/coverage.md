@@ -218,7 +218,7 @@ reports. [fetch-e2e-reports.sh](../../tools/fetch-e2e-reports.sh) fills the rest
   mid-set uploaded partial reports), and of those the runs whose commit is this run's commit or an ancestor of it. For each leg without a
   whole report here it takes the report of the nearest such commit, of one commit the newest run, and passes over one that is not whole.
   Not the newest by creation time: with runs of `main` side by side an older commit's run can finish later, and a newer commit's report
-  (run 45159763759 carried the vulnerability report of the later commit of 45160021052) must not enter an older commit's record.
+  (seen on 2026-11-23 with the vulnerability report) must not enter an older commit's record.
 - **A carried report counts for a week** (`QUADER_E2E_REPORT_MAX_AGE_HOURS`, 168 hours since its run started). The nightly runs every leg
   daily; a week leaves room for nightlies lost in a row and for the legs that run on a dispatch alone. A leg whose reports are all older
   proves nothing until it runs again, and the output names it (`too old: …`). So a requirement whose test was deleted leaves the record
@@ -236,14 +236,8 @@ the reports of a run (`gh run download <run> -p 'test-*' -D <dir>`) and the carr
 
 ### The record on the branch `coverage`
 
-Until [Q-ARCH-457](../spec/architecture.md#q-arch-457--until-the-first-stable-release-a-minimal-set-of-jobs-gates-semantic-release)
-(2026-11-10) Semantic Release committed the record, `checklist.md`, the generated blocks of the coverage README and the badge to `main`
-with the release (`chore(release): <version> [skip ci]`); the last such commit is 0.34.1 (d3cf8d660). From then to 2026-11-23 no release
-committed them, the committed file moved only by hand (eleven commits of 2026-11-19 to 2026-11-22 added 38 IDs and removed one), and it held
-657 requirements against the 1,059 of the pipeline's record of Test and Release 45133371730.
-
-Since [Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)
-(2026-11-23) the pipeline is the only source of the record and the badge, and `main` holds neither:
+The pipeline is the only source of the record and the badge, and `main` holds neither
+([Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)):
 
 - **The job Semantic Release publishes them after the release**, on every push run of `main` that reaches it, and waits for neither:
   [publish-coverage-record.sh](../../tools/publish-coverage-record.sh) takes the artifact `coverage-evidence` and the artifact
@@ -327,8 +321,7 @@ stale: docs/decisions.md (run the generator and commit the result)
 ## The index of gaps
 
 The table between the marker pair of the block `gaps` in [security/README.md](../security/README.md#gaps) is generated in the
-same run ([gaps.go](../../internal/tools/coverage/gaps.go)). Until 2026-11-30 it was written by hand; that day ten of its rows
-missed 44 headings between them and `settings.md` had none.
+same run ([gaps.go](../../internal/tools/coverage/gaps.go)).
 
 | Column | Content |
 |---|---|
