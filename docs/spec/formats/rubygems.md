@@ -1,10 +1,10 @@
 # RubyGems repositories
 
-Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
-copy and signatures (GEMS-5), its view data, dependencies, advisories, runtime and exposure (GEMS-8), the remote engine's refresh of a
-document by its tail (GEMS-2), the class `remote` (GEMS-6), the class `virtual` with the built index (GEMS-9), the remote's connection
-test, search and mirror (GEMS-7), the setup and the screens (GEMS-10), the clients' cases and the e2e set `rubygems` (GEMS-11). Every requirement names the package of
-[rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
+Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built with its delete, restore,
+copy and signatures, its view data, dependencies, advisories, runtime and exposure, the remote engine's refresh of a
+document by its tail, the class `remote`, the class `virtual` with the built index, the remote's connection
+test, search and mirror, the setup and the screens, the clients' cases and the e2e set `rubygems`. Every requirement names the package of
+[rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
 
@@ -97,21 +97,21 @@ the requirement names.
 ### R-GEMS-001 · The RubyGems format and its descriptor
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** (GEMS-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+Status: **Built** (the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
 facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go),
 GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
 [delete.go](../../../internal/formats/rubygems/delete.go), [copy.go](../../../internal/formats/rubygems/copy.go),
 [signatures.go](../../../internal/formats/rubygems/signatures.go),
-[store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; GEMS-6: the class `remote` with its facts
+[store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; the class `remote` with its facts
 (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) and
-its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go); GEMS-9:
+its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go);
 the class `virtual` with its adapter, [virtual.go](../../../internal/formats/rubygems/virtual.go), and the kit's virtual exposure fixture;
-GEMS-8: the view's `Describe` and `Find`,
+the view's `Describe` and `Find`,
 `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`, [view.go](../../../internal/formats/rubygems/view.go),
 [cleanup.go](../../../internal/formats/rubygems/cleanup.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
 [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../../internal/formats/rubygems/exposure.go);
-GEMS-10: `clients` and the `SetupFacter`, [setup.go](../../../internal/formats/rubygems/setup.go), the guide,
+`clients` and the `SetupFacter`, [setup.go](../../../internal/formats/rubygems/setup.go), the guide,
 [guide.go](../../../internal/formats/rubygems/guide.go)).
 
 The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
@@ -147,7 +147,7 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
   It implements no `Deprecator`: RubyGems knows no deprecation.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rubygems`, `internal/formatdata/rubygems`
   and the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's two changes of the platform are
-  the bare token's method (R-GEMS-008, GEMS-1) and the append-only remote document (R-GEMS-016, GEMS-2).
+  the bare token's method (R-GEMS-008) and the append-only remote document (R-GEMS-016).
 - **No seeded gem.** A new local repository starts empty; the catalogue's system-wide switch that seeds `rubygems-update` is not offered
   (Q-GEMS-31).
 
@@ -159,13 +159,13 @@ Acceptance criteria:
 ### R-GEMS-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-GEMS-002
 
-Status: **Built** (GEMS-4, the class `local`): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
-matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`; GEMS-5:
+Status: **Built** (the class `local`): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
+matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`;
 the signed link's route fact, no `ClientDigest` on `rubygems.gem.get` (Q-GEMS-40), the format's row of
-`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`; GEMS-6: the remote's kinds; GEMS-9: the virtual's routes, the push and the
+`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`; the remote's kinds; the virtual's routes, the push and the
 yank on the class `virtual`, the build served by [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), integration
-`rubygemsvirtual`; SRL-GEMNAMES-1: one reading of a path, `ParseFull` of
-[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_002_*`; SRF-GEMPLATFORM-1: the last part of a `<full>`.
+`rubygemsvirtual`; one reading of a path, `ParseFull` of
+[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_002_*`; the last part of a `<full>`.
 
 The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -213,13 +213,13 @@ Acceptance criteria:
 ### R-GEMS-003 · Names, versions, platforms and requirements
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Built** (GEMS-3: the grammar, [version.go](../../../internal/formats/rubygems/gemver/version.go),
+Status: **Built** (the grammar, [version.go](../../../internal/formats/rubygems/gemver/version.go),
 [requirement.go](../../../internal/formats/rubygems/gemver/requirement.go), [platform.go](../../../internal/formats/rubygems/gemver/platform.go),
-[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; GEMS-4: the `409` of a second spelling and of an
+[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; the `409` of a second spelling and of an
 equal version, `admissible` of [pushed.go](../../../internal/formats/rubygems/pushed.go) and the gem's row locked by its folded name in
-[hooks.go](../../../internal/formats/rubygems/hooks.go), unit `TestR_GEMS_010_AFileOnce`, integration `rubygemslocal`; SRL-GEMNAMES-1:
-`names.ReadsBack`, unit `TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused`; SRF-GEMPLATFORM-1: `names.Address` and the last part of a
-file name, unit `TestR_GEMS_003_TheLastPartOfAFileName`; SRF-GEMLOCAL-1: the name a push gives a file, `pushedName` of
+[hooks.go](../../../internal/formats/rubygems/hooks.go), unit `TestR_GEMS_010_AFileOnce`, integration `rubygemslocal`;
+`names.ReadsBack`, unit `TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused`; `names.Address` and the last part of a
+file name, unit `TestR_GEMS_003_TheLastPartOfAFileName`; the name a push gives a file, `pushedName` of
 [pushed.go](../../../internal/formats/rubygems/pushed.go), unit `TestR_GEMS_003_APushedFilesName`).
 
 A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), and `internal/formats/rubygems/names` the name rules
@@ -281,14 +281,14 @@ Acceptance criteria:
 ### R-GEMS-004 · A `.gem` and what is read of it
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Built** (GEMS-3: the reader, its bounds and the specification,
+Status: **Built** (the reader, its bounds and the specification,
 [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go), [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go),
 [spec.go](../../../internal/formats/rubygems/gemfile/spec.go), the scan of [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), unit
-`TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
+`TestR_GEMS_004_*`; the push, the deploy and the screen's
 upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
-crafted gems; GEMS-6: the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go);
-SRF-GEMPLATFORM-1: what a remote's file is held to, unit `TestR_GEMS_004_ARemotesFileIsWhatItsNameSays`; SRF-GEMREFUSED-1: `!binary`
-keys, a nil address, the empty platform and one CR LF at the end, `real_forms_test.go` of `gemfile`; SRF-INSTALLSCRIPTS-6: `extensions`,
+crafted gems; the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go);
+what a remote's file is held to, unit `TestR_GEMS_004_ARemotesFileIsWhatItsNameSays`; `!binary`
+keys, a nil address, the empty platform and one CR LF at the end, `real_forms_test.go` of `gemfile`; `extensions`,
 unit `TestR_GEMS_004_TheExtensionsOfASpecificationAreKept`).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
@@ -353,10 +353,10 @@ Acceptance criteria:
 ### R-GEMS-005 · The compact index of a local repository
 Priority: **P2** · Covers: PKG-GEMS-015
 
-Status: **Built** (GEMS-3: the lines written and read, [index.go](../../../internal/formats/rubygems/index/index.go), unit
-`TestR_GEMS_005_*`; GEMS-4: the files rendered from the rows and served, [versions.go](../../../internal/formats/rubygems/versions.go),
+Status: **Built** (the lines written and read, [index.go](../../../internal/formats/rubygems/index/index.go), unit
+`TestR_GEMS_005_*`; the files rendered from the rows and served, [versions.go](../../../internal/formats/rubygems/versions.go),
 [info.go](../../../internal/formats/rubygems/info.go), each filtered by [filter.go](../../../internal/formats/rubygems/filter.go), the rows
-of [00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql); integration `rubygemslocal`; SRF-GEMPLATFORM-1:
+of [00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql); integration `rubygemslocal`;
 the key `platform`).
 
 A local repository renders its compact index per request from its rows (R-ARCH-012, Q-GEMS-16), format version 2 of the Compact Index
@@ -398,9 +398,9 @@ Acceptance criteria:
 ### R-GEMS-006 · The classic index: the specs files and the `.rz` of a version
 Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
 
-Status: **Built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
-`TestR_GEMS_006_*`; GEMS-4: a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
-[spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; GEMS-6: the remote's; GEMS-9: the specs files of
+Status: **Built** (the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
+`TestR_GEMS_006_*`; a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
+[spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; the remote's; the specs files of
 the build, [build.go](../../../internal/formats/rubygems/build.go), and a virtual's `.rz` from the member that serves the name; the e2e case
 of the acceptance criteria is GEMS-11's, not built).
 
@@ -442,7 +442,7 @@ Acceptance criteria:
 ### R-GEMS-007 · Errors in RubyGems' form
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008
 
-Status: **Built** (GEMS-4): `WriteError` of [errors.go](../../../internal/formats/rubygems/errors.go), the Bastion's shape in
+Status: **Built**: `WriteError` of [errors.go](../../../internal/formats/rubygems/errors.go), the Bastion's shape in
 [bastion.go](../../../internal/formats/rubygems/bastion.go); integration `rubygemslocal`.
 
 `gem push`, `gem yank` and `gem signin` print the body of every answer as it came, and Bundler prints its own words per status [V-doc,
@@ -462,11 +462,11 @@ Acceptance criteria:
 ### R-GEMS-008 · Credentials: `Basic` for reads, the bare token for push and yank
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
 
-Status: **Built** (GEMS-1: the method `bare_token` of [auth.go](../../../internal/auth/auth.go) and
+Status: **Built** (the method `bare_token` of [auth.go](../../../internal/auth/auth.go) and
 [principal.go](../../../internal/httpserver/caller/principal.go), read by `credentialHeader` of [stage.go](../../../internal/auth/stage.go)
 on every route that declares `AuthSchemeBare`, and the Bastion's reading on `/api/rubygems/…` in `parseCredential` of
 [credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads`
-over a stand-in of the dispatcher's match and `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`; GEMS-4: the routes
+over a stand-in of the dispatcher's match and `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt`; the routes
 and their declarations, [routes.go](../../../internal/formats/rubygems/routes.go), integration `rubygemslocal`).
 
 - **Reads** take what both clients send: `Basic` with any user name and a Quader token as the password (R-AUTH-001), which `gem` sends
@@ -493,11 +493,11 @@ Acceptance criteria:
 ### R-GEMS-009 · Pushing a gem
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
+Status: **Built** ([push.go](../../../internal/formats/rubygems/push.go),
 [hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
-`TestR_GEMS_009_TheAttestationsOfAPush`, `TestR_GEMS_009_AFormPastTheUploadLimitIs413`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
+`TestR_GEMS_009_TheAttestationsOfAPush`, `TestR_GEMS_009_AFormPastTheUploadLimitIs413`, integration `rubygemslocal`; the attestations kept beside the `.gem` at
 `gems/<full>.gem.attestations.json`, each bundle a `provenance` signature of the `.gem`
-([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); GEMS-9: the virtual's deploy target,
+([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); the virtual's deploy target,
 R-GEMS-021).
 
 `POST <repo>/api/v1/gems` publishes a gem to a local repository, or to a virtual repository's deploy target (R-GEMS-021):
@@ -524,14 +524,14 @@ Acceptance criteria:
 ### R-GEMS-010 · A version's file is published once
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Built** (GEMS-4: `admissible` of [pushed.go](../../../internal/formats/rubygems/pushed.go), checked before the spool's commit and
+Status: **Built** (`admissible` of [pushed.go](../../../internal/formats/rubygems/pushed.go), checked before the spool's commit and
 again in the commit's transaction under the gem's lock ([hooks.go](../../../internal/formats/rubygems/hooks.go)), the tombstone read from
 the file's row in the state `deleted` with its SHA-256
 ([00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql)); unit `TestR_GEMS_010_AFileOnce`, integration
-`rubygemslocal`; GEMS-5: the delete that writes the tombstone, [delete.go](../../../internal/formats/rubygems/delete.go), and the same
+`rubygemslocal`; the delete that writes the tombstone, [delete.go](../../../internal/formats/rubygems/delete.go), and the same
 check on a copy, [copy.go](../../../internal/formats/rubygems/copy.go); integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`;
-SRF-GEMLOCAL-1: a build once per platform and Ruby, unit `TestR_GEMS_010_ABuildOnce`, `TestR_GEMS_010_AVersionHoldsABuildPerRuby`;
-SRF-GEMCOPYBUILDS-1: a platform in another spelling, unit `TestR_GEMS_010_AHeldPlatformInAnotherSpelling`).
+a build once per platform and Ruby, unit `TestR_GEMS_010_ABuildOnce`, `TestR_GEMS_010_AVersionHoldsABuildPerRuby`;
+a platform in another spelling, unit `TestR_GEMS_010_AHeldPlatformInAnotherSpelling`).
 
 - A file is identified by its name: the gem, the version and the last part (R-GEMS-003). The same bytes again answer `200` with the same
   sentence, so a retried CI job passes; other bytes answer `409` for every caller (Q-GEMS-8). rubygems.org answers "Repushing of gem
@@ -558,9 +558,9 @@ Acceptance criteria:
 ### R-GEMS-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-GEMS-007
 
-Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); unit
+Status: **Built**: [deploy.go](../../../internal/formats/rubygems/deploy.go); unit
 `TestR_GEMS_011_ADeployIsDecidedBeforeItsBodyIsKept`, `TestR_GEMS_011_ADeployNamesTheFileAsAPushDoes`; integration `rubygemslocal`.
-GEMS-10: the screen's dialog, [rubygems-upload-dialog.ts](../../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts),
+The screen's dialog, [rubygems-upload-dialog.ts](../../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts),
 and its upload, [rubygems-api.ts](../../../web/src/app/api/rubygems-api.ts), which reads the name, the version and the platform from the
 `.gem`'s `metadata.gz` to address the deploy; web unit `rubygems-api.spec.ts`, `rubygems-upload-dialog.spec.ts`.
 
@@ -580,7 +580,7 @@ Acceptance criteria:
 ### R-GEMS-012 · Yank
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Built** (GEMS-4; one platform: GAP-61): [yank.go](../../../internal/formats/rubygems/yank.go); unit
+Status: **Built** (one platform: GAP-61): [yank.go](../../../internal/formats/rubygems/yank.go); unit
 `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`, integration `rubygemslocal`.
 
 `DELETE <repo>/api/v1/gems/yank` with `gem_name`, `version` and optional `platform` yanks through the platform's `Yanker`
@@ -614,10 +614,10 @@ Acceptance criteria:
 ### R-GEMS-013 · Deleting, restoring and copying a version
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Built** (GEMS-5): [delete.go](../../../internal/formats/rubygems/delete.go),
+Status: **Built**: [delete.go](../../../internal/formats/rubygems/delete.go),
 [copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`,
 `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`, `TestR_GEMS_013_ACopyKeepsAYankedPlatform`, the kit's change cases,
-`TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby` (SRF-GEMCOPYBUILDS-1), integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
+`TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby`, integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
 A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
 R-STOR-022): the format's `ItemsRestorer` and `RemovalLocker` keep the rows, the info MD5 and the tombstone of R-GEMS-010 with the files,
@@ -650,7 +650,7 @@ Acceptance criteria:
 ### R-GEMS-014 · Signin, owners and what RubyGems' other commands ask
 Priority: **P2** · Covers: PKG-GEMS-004
 
-Status: **Built** (GEMS-4): [signin.go](../../../internal/formats/rubygems/signin.go); integration `rubygemslocal`.
+Status: **Built**: [signin.go](../../../internal/formats/rubygems/signin.go); integration `rubygemslocal`.
 
 - **`gem signin`** (`POST api/v1/api_key`) answers `403` with "Create a token at <the token page's URL> and set it as GEM_HOST_API_KEY, or
   write it to ~/.gem/credentials for <repo>." (Q-GEMS-13): Quader has no password a client could exchange, and `gem` prints the body
@@ -669,10 +669,10 @@ Acceptance criteria:
 ### R-GEMS-015 · A remote reads rubygems.org's compact index and files
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Built** (GEMS-6: the remote adapter, [remote.go](../../../internal/formats/rubygems/remote.go),
+Status: **Built** (the remote adapter, [remote.go](../../../internal/formats/rubygems/remote.go),
 [refusal.go](../../../internal/formats/rubygems/refusal.go), [handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go);
 the counting stub [test/rubygemsstub](../../../test/rubygemsstub/stub.go); unit `TestR_GEMS_015_*` and the kit's remote fixtures
-(`rubygems`), integration `rubygemsremote` `TestR_GEMS_015_ARemoteOfRubygemsOrg`; SRF-GEMPLATFORM-1: the names the upstream lists).
+(`rubygems`), integration `rubygemsremote` `TestR_GEMS_015_ARemoteOfRubygemsOrg`; the names the upstream lists).
 
 A remote repository's upstream URL is a source URL, `https://rubygems.org/` by default (R-GEMS-018). It reads:
 
@@ -734,10 +734,10 @@ Acceptance criteria:
 ### R-GEMS-016 · Remote: the `versions` file grows by its tail; periods, absences and held versions
 Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-017
 
-Status: **Built** (GEMS-2: the engine's refresh of a document by its tail behind the remote adapter's `AppendOnlyDocuments`,
+Status: **Built** (the engine's refresh of a document by its tail behind the remote adapter's `AppendOnlyDocuments`,
 `appendTail` of [append.go](../../../internal/proxy/append.go) ([ADR-741](../../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail),
 R-REPO-027), unit `TestR_GEMS_016_*` (`proxy`, `formathost`) and integration `proxy` `TestR_REPO_027_AnAppendOnlyDocumentIsRefreshedByItsTail`;
-GEMS-6: `versions` named append-only, the periods, the stored `versions` served by a ranged read of the stored object
+`versions` named append-only, the periods, the stored `versions` served by a ranged read of the stored object
 ([ADR-763](../../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range), Q-GEMS-44), the held lines of
 [held.go](../../../internal/formats/rubygems/held.go), `VersionLister`, unit `TestR_GEMS_016_*` (`rubygems`, `proxy`) and integration
 `rubygemsremote`).
@@ -768,16 +768,16 @@ GEMS-6: `versions` named append-only, the periods, the stored `versions` served 
 
 Acceptance criteria:
 
-- Unit (`proxy`, GEMS-2): the four answers of an append refresh against a fake upstream, the digest check, the fallback.
+- Unit (`proxy`): the four answers of an append refresh against a fake upstream, the digest check, the fallback.
 - Integration (`rubygemsremote`): the stub appends a line; the next read after 60 s sends a `Range` request and serves the appended file,
   whose `Repr-Digest` matches; the stub rewrites the file; the next refresh fetches it whole; a version the stub removes stays in `info`.
 
 ### R-GEMS-017 · Remote: every `.gem` is checked against its info line
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
+Status: **Built** (`BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
 [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`;
-SRF-GEMUNREAD-1: the version of a `.gem` Quader does not read; unit
+the version of a `.gem` Quader does not read; unit
 `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
 `TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, integration
 `rubygemsremote`).
@@ -833,16 +833,16 @@ Acceptance criteria:
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Built** (GEMS-6: the preset, `probePath`, the probe's route, the catalogue's `Lookup` and `VersionProbe` over `info/<name>`, a
+Status: **Built** (the preset, `probePath`, the probe's route, the catalogue's `Lookup` and `VersionProbe` over `info/<name>`, a
 lookup's text read as a gem's name, `gem install`, `gem fetch`, `bundle add` or the gem's page on rubygems.org, the guide of a gem's
 name, [presets.go](../../../internal/formats/rubygems/presets.go), [catalogue_read.go](../../../internal/formats/rubygems/catalogue_read.go),
-unit `TestR_REPO_065_WhatAProbeOfRubyGemsIs`, `TestR_CUR_029_ARubyGemsLookupReadsACopiedCommandOrPage`; GEMS-7: the search, the hint
+unit `TestR_REPO_065_WhatAProbeOfRubyGemsIs`, `TestR_CUR_029_ARubyGemsLookupReadsACopiedCommandOrPage`; the search, the hint
 and the facts of the connection test, the shadowing check, the mirror: [catalogue.go](../../../internal/formats/rubygems/catalogue.go),
 [probe_hint.go](../../../internal/formats/rubygems/probe_hint.go), [mirror.go](../../../internal/formats/rubygems/mirror.go); unit
 `TestR_GEMS_018_*` of [catalogue_test.go](../../../internal/formats/rubygems/catalogue_test.go) and
 [probe_hint_test.go](../../../internal/formats/rubygems/probe_hint_test.go); the kit's probe and catalogue cases; integration
-[rubygemsremote](../../../test/integration/rubygemsremote/catalogue_test.go); SRF-GEMPLATFORM-1: the platforms and the files of a version,
-unit `TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName`; GAP-61: the test's stage `index`, unit
+[rubygemsremote](../../../test/integration/rubygemsremote/catalogue_test.go); the platforms and the files of a version,
+unit `TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName`; the test's stage `index`, unit
 `TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre` and, in
 [proxy/upstream](../../../internal/proxy/upstream/probe_rubygems_test.go), `TestR_GEMS_018_TheTestAsksTheIndexHost`).
 
@@ -922,8 +922,8 @@ Acceptance criteria:
 ### R-GEMS-019 · Virtual: each gem name whole from its first member
 Priority: **P2** · Covers: PKG-GEMS-016
 
-Status: **Built** (GEMS-9): the build's choice of a name's member, `resolve` of
-[build.go](../../../internal/formats/rubygems/build.go); `info/<name>`, the `.rz` and the `.gem` through that member (GAP-59),
+Status: **Built**: the build's choice of a name's member, `resolve` of
+[build.go](../../../internal/formats/rubygems/build.go); `info/<name>`, the `.rz` and the `.gem` through that member,
 `builtFrom` and `owner` of [virtual.go](../../../internal/formats/rubygems/virtual.go) over the table of
 [00379_rubygems_build_names.sql](../../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql) (Q-GEMS-19941); unit
 `TestR_GEMS_019_ANameIsTakenWholeFromItsFirstMember`, `TestR_GEMS_019_ABuildKeepsTheMemberOfEachName`,
@@ -952,22 +952,22 @@ Acceptance criteria:
 ### R-GEMS-020 · The built index of a virtual repository and of a remote with rules
 Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-016
 
-Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubygems/build.go) and
+Status: **Built**: the job, [build.go](../../../internal/formats/rubygems/build.go) and
 [formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go) over the tables of
 [00317_rubygems_builds.sql](../../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) and
 [00417_rubygems_build_took.sql](../../../internal/meta/postgres/migrations/00417_rubygems_build_took.sql), wired in
-[wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go); who asks for a build (GAP-59),
+[wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go); who asks for a build,
 [formatdata/rubygems/enqueue.go](../../../internal/formatdata/rubygems/enqueue.go) and the hooks of `wire_rubygems_index.go`; the build served,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go); the key `rubygems.virtual_index_interval`,
 [config/rubygems.go](../../../internal/config/rubygems.go); unit `TestR_GEMS_020_*` (`rubygems`, `config`), integration `rubygemsvirtual`
 `TestR_GEMS_020_TheVirtualIndex`. The reindex (GEMS-REINDEX): `KeepsIndex` and `Reindex` of
 [formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go), `RunIndex`'s `whole`; unit
 `TestR_GEMS_020_AReindexRewritesTheBuildWhole`, `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`. Very many versions and
-damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubygems/build_state.go),
+damaged input: [build_state.go](../../../internal/formats/rubygems/build_state.go),
 [upstream_lines.go](../../../internal/formats/rubygems/upstream_lines.go), `Fold` of
 [index.go](../../../internal/formats/rubygems/index/index.go); unit
 [build_bounds_test.go](../../../internal/formats/rubygems/build_bounds_test.go) and
-[fold_test.go](../../../internal/formats/rubygems/index/fold_test.go). The files gem by gem and what a run holds charged (SRF-GEMSMEM-1):
+[fold_test.go](../../../internal/formats/rubygems/index/fold_test.go). The files gem by gem and what a run holds charged:
 [build_files.go](../../../internal/formats/rubygems/build_files.go), `SpecsWriter` of
 [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go); unit
 [build_files_test.go](../../../internal/formats/rubygems/build_files_test.go) and
@@ -1084,7 +1084,7 @@ Acceptance criteria:
 ### R-GEMS-021 · Virtual: push and yank go to the deploy target
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008, PKG-GEMS-016
 
-Status: **Built** (GEMS-9): `writeTarget` of [virtual.go](../../../internal/formats/rubygems/virtual.go), the push and the yank on the
+Status: **Built**: `writeTarget` of [virtual.go](../../../internal/formats/rubygems/virtual.go), the push and the yank on the
 class `virtual` in [routes.go](../../../internal/formats/rubygems/routes.go), the sentence of the `405` in
 [errors.go](../../../internal/formats/rubygems/errors.go); integration `rubygemsvirtual`.
 
@@ -1101,7 +1101,7 @@ Acceptance criteria:
 ### R-GEMS-022 · `gem` and Bundler
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-005
 
-Status: **Built** (GEMS-11): the client image [test/e2e/rubygemsclients](../../../test/e2e/rubygemsclients), pinned as
+Status: **Built**: the client image [test/e2e/rubygemsclients](../../../test/e2e/rubygemsclients), pinned as
 `E2E_RUBYGEMSCLIENTS_IMAGE` in [tools/versions.env](../../../tools/versions.env), and the tests of
 [rubygems_test.go](../../../test/e2e/rubygems_test.go); Ruby 4.0.10, gem 4.0.20 and Bundler 4.0.20 asserted on `linux/arm64` [V-run].
 
@@ -1116,7 +1116,7 @@ Acceptance criteria:
 ### R-GEMS-023 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
 
-Status: **Built** (GEMS-10): [setup.go](../../../internal/formats/rubygems/setup.go), the host key and the URL forms of
+Status: **Built**: [setup.go](../../../internal/formats/rubygems/setup.go), the host key and the URL forms of
 [formats/setup.go](../../../internal/formats/setup.go) (`bundlehost`, `bundlevar`, `userinfo`, `gemhost`), the guide,
 [guide.go](../../../internal/formats/rubygems/guide.go) and [guide/](../../../internal/formats/rubygems/guide/), the clients of the web,
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_GEMS_023_*` of
@@ -1172,16 +1172,16 @@ Acceptance criteria:
 ### R-GEMS-024 · The screens of a RubyGems repository
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** (GEMS-8: a version's view data, [view.go](../../../internal/formats/rubygems/view.go), and its blocks on the
+Status: **Built** (a version's view data, [view.go](../../../internal/formats/rubygems/view.go), and its blocks on the
 version's page, [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts): the dependencies by type, **Requires Ruby**,
 **Requires RubyGems**, the platforms, the links and the yank; renders `package-version-rubygems*`; unit `TestR_GEMS_025_*` and
-`rubygems-facts.spec.ts`, integration `rubygemslocal`. GEMS-10: the description in the tab Details; the gem's page with each version's
+`rubygems-facts.spec.ts`, integration `rubygemslocal`. The description in the tab Details; the gem's page with each version's
 platforms, read by `include=platforms` of the version list (R-API-029, `fillFromMetadata` of
 [service.go](../../../internal/packages/view/service.go)), unit `TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata`, web unit
 `package-detail.spec.ts`; **Upload gem** and the `gem push` line of a local and a virtual repository,
 [repository-content.ts](../../../web/src/app/features/repositories/content/repository-content.ts), web unit
 `repository-content.spec.ts`; the creation flows; renders `new-rubygems-*`, `repository-rubygems-*`, `package-rubygems-versions`.
-SRF-GEMPLATFORM-1: the lead file and the platforms of a version with files at content addresses, unit
+The lead file and the platforms of a version with files at content addresses, unit
 `TestR_GEMS_024_AVersionsPlatformsAreNoContentAddress`, `TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata`; what names such a file, [file_names.go](../../../internal/formats/rubygems/file_names.go),
 unit `TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor`, integration `rubygemsremote`).
 
@@ -1269,8 +1269,8 @@ Acceptance criteria:
 ### R-GEMS-026 · Endpoint exposure
 Priority: **P2** · Covers: PKG-GEMS-016
 
-Status: **Built** (GEMS-8: `Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
-documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`; GEMS-9: a
+Status: **Built** (`Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
+documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`; a
 remote's stored `versions` filtered by version, `filteredDocument` of
 [handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), the build filtered,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), the kit's virtual exposure fixture, integration
@@ -1288,7 +1288,7 @@ Acceptance criteria:
 ### R-GEMS-027 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Built** (GEMS-5): [signatures.go](../../../internal/formats/rubygems/signatures.go),
+Status: **Built**: [signatures.go](../../../internal/formats/rubygems/signatures.go),
 [gemx509.go](../../../internal/signatures/scheme/gemx509/gemx509.go), the scheme in
 [00315_signature_scheme_gem_x509.sql](../../../internal/meta/postgres/migrations/00315_signature_scheme_gem_x509.sql); unit
 `TestR_GEMS_027_*` of `gemx509`, the kit's signature and gate cases, integration `TestR_GEMS_027_ASignedGemIsJudgedByAnAnchorOfItsKey`.
@@ -1326,7 +1326,7 @@ Acceptance criteria:
 ### R-GEMS-028 · Test suites and their cost
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** (GEMS-11): the set `rubygems` of [rubygems_test.go](../../../test/e2e/rubygems_test.go), the e2e test upstream
+Status: **Built**: the set `rubygems` of [rubygems_test.go](../../../test/e2e/rubygems_test.go), the e2e test upstream
 [test/rubygemsstub/e2e.go](../../../test/rubygemsstub/e2e.go) as its own process ([cmd/rubygemsstub](../../../test/rubygemsstub/cmd/rubygemsstub/main.go),
 [rubygemsstub.yaml](../../../deploy/dev/rubygemsstub.yaml)), the leg `e2e (rubygems)` and the nightly's `format-rubygems`; go test 7.7 s,
 the step 49 s on a running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#60-what-the-rubygems-formats-e2e-leg-adds-gems-11-2026-12-19)
@@ -1362,13 +1362,13 @@ Acceptance criteria:
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
 plan's checklist): R-AUTH-001's paragraph and client table, the method's name in R-OPS' metrics and log fields, the tokens page, R-BAS-019's
-credential (GEMS-1, with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-027's refresh of an append-only document (GEMS-2, with
-its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-016's formats (GEMS-4); R-MAL-016's row, R-SIG-005's
-scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (GEMS-5); R-REPO-079's row (GEMS-6); R-REPO-065's probe row,
-R-REPO-066's preset repository and R-OPS-049's row (GEMS-7); the ecosystems of R-VULN-003, the default of
-`vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md (GEMS-8); the job
-kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of R-API-029's version list in
-[api-and-ui.md](../api-and-ui.md) (GEMS-10); `CommitEvent.Verified` in R-ARCH-008's contract block and Q-ARCH-1381 in
+credential (with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-027's refresh of an append-only document (with
+its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-016's formats; R-MAL-016's row, R-SIG-005's
+scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-079's row; R-REPO-065's probe row,
+R-REPO-066's preset repository and R-OPS-049's row; the ecosystems of R-VULN-003, the default of
+`vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md; the job
+kind `rubygems-index` in architecture.md's jobs; `include=platforms` of R-API-029's version list in
+[api-and-ui.md](../api-and-ui.md); `CommitEvent.Verified` in R-ARCH-008's contract block and Q-ARCH-1381 in
 [architecture.md](../architecture.md) (GEMS-RACE).
 
 ## Deferred
@@ -1653,7 +1653,7 @@ or refetch ([remote.go](../../../internal/formats/remote.go) [V]).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A platform change: a remote adapter names documents its upstream only appends to; the engine refreshes them by `Range` from the last byte, checks `Repr-Digest`, falls back to a whole `GET` (chosen) | A refresh costs the new lines, as Bundler's own does; the period can be the upstream's 60 s | A change of the engine and the format contract (GEMS-2, an ADR) |
+| (a) A platform change: a remote adapter names documents its upstream only appends to; the engine refreshes them by `Range` from the last byte, checks `Repr-Digest`, falls back to a whole `GET` (chosen) | A refresh costs the new lines, as Bundler's own does; the period can be the upstream's 60 s | A change of the engine and the format contract (an ADR) |
 | (b) The engine's whole `GET` with a long period | No platform change | 25 MB per refresh: 3.6 GB a day per remote at 600 s; new gems an hour late at 3600 s |
 | (c) The remote builds `versions` from what it stored | No large file | A gem the remote never stored is invisible to Bundler [V-doc] |
 
@@ -2640,7 +2640,7 @@ already ends in one call of the data port (`SetInfoMD5`), so no write path has t
 **Choice:** (a). The job is coalesced: however many pushes come while a build runs, one more runs after it. The enqueue is taken in the
 transaction's last stage, so a push holds the waiting job's row for its commit only. A remote's upstream has no write in Quader, so a new
 version there stays a read's to find, and the interval keeps a busy upstream from a run per read; a read that comes while a build runs
-asks for the next one after a whole interval. Amended (SRF-GEMBUILDBURST-1): the pause of the length of the last build (Q-GEMS-38890).
+asks for the next one after a whole interval. Amended: the pause of the length of the last build (Q-GEMS-38890).
 The first run of a new repository reads the `versions` of a remote that stored none through
 the remote's own engine, as a background request; where the upstream does not answer, the build goes on without its gems, and the first
 read that has the file stored waits for a build with it. Which change of the settings counts: Q-REPO-45790. **Applied in the spec:** R-GEMS-020.

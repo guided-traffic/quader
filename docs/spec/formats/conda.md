@@ -127,15 +127,15 @@ in `v3.whl` from the other place.
 ### R-CONDA-001 · The Conda format and its descriptor
 Priority: **P2** · Covers: PKG-CONDA-001
 
-Status: **Built** (CONDA-6: the format registered with the class `local`, its descriptor's facts of that class,
+Status: **Built** (the format registered with the class `local`, its descriptor's facts of that class,
 [format.go](../../../internal/formats/conda/format.go), the data port [store.go](../../../internal/formats/conda/store.go) and its
 implementation [formatdata/conda](../../../internal/formatdata/conda/store.go), `RemovalLocker`, `ItemsRestorer`, `RawDeployer` and
-`ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. CONDA-7: the class `remote` with its periods, probe, document
+`ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. The class `remote` with its periods, probe, document
 bound, catalogue and version canon, [remote.go](../../../internal/formats/conda/remote.go) and
-[catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go). CONDA-10: the class `virtual`,
+[catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). The presets, [presets.go](../../../internal/formats/conda/presets.go). The class `virtual`,
 [virtual.go](../../../internal/formats/conda/virtual.go) and [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
-CONDA-11: the clients, `VersionLiner` and `DependencyRanges`, [setup.go](../../../internal/formats/conda/setup.go),
-[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go). GAP-60: a copy
+The clients, `VersionLiner` and `DependencyRanges`, [setup.go](../../../internal/formats/conda/setup.go),
+[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go). A copy
 and a move into a local repository, [copy.go](../../../internal/formats/conda/copy.go) (Q-CONDA-60770); unit
 `TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe`, `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs`, integration `condalocal` and
 `condaremote`).
@@ -150,7 +150,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `name`, display name | `conda`, `Conda` | the name the clients and the CEPs use |
 | `classes` | `["local","remote","virtual"]` | PKG-CONDA-001 |
 | `protocolBasePath` | `/api/conda/{project}/{key}/` | the channel URL (R-CONDA-002) |
-| `upstreamPresets` | `conda-forge`, the default; `bioconda`; Anaconda's `anaconda-main`, `anaconda-r`, `anaconda-msys2` with their terms (CONDA-8) | R-CONDA-016, Q-CONDA-13 |
+| `upstreamPresets` | `conda-forge`, the default; `bioconda`; Anaconda's `anaconda-main`, `anaconda-r`, `anaconda-msys2` with their terms | R-CONDA-016, Q-CONDA-13 |
 | `probePath` | `noarch/repodata.json` | CEP-26: a channel is a URL with `noarch/repodata.json` below it |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `1200`, `600` | Q-CONDA-12 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
@@ -165,7 +165,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `FileProperties` | `conda.subdir`, `conda.build`, `conda.buildNumber`, `conda.noarch` | the properties that differ between the files of one version (Q-CONDA-33) |
 | `DownloadUnit` | `DownloadUnitVersion` | one file is one download |
 | `Probes` | a `HEAD` of a package file (`conda.file.get`, *file*) | R-REPO-065 asks every remote format for one; a `HEAD` names one file of a version, and no client sends one [V-run] (Q-CONDA-45) |
-| `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (CONDA-2, R-REPO-002, Q-REPO-650) |
+| `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (R-REPO-002, Q-REPO-650) |
 | Bastion facts | error shape `problem`; no route read with a body but the upload | R-CONDA-024 |
 
 - The format implements, of R-ARCH-008's tables, `ItemsCopier`, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner` and
@@ -201,9 +201,9 @@ Acceptance criteria:
 ### R-CONDA-002 · The channel URL and its routes
 Priority: **P2** · Covers: PKG-CONDA-002, PKG-CONDA-015
 
-Status: **Built** (CONDA-6: the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
-answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. CONDA-7: the remote's kinds and
-`conda.terms.get`; integration `condaremote`. CONDA-10: the virtual's, [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go);
+Status: **Built** (the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
+answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. The remote's kinds and
+`conda.terms.get`; integration `condaremote`. The virtual's, [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go);
 integration `condavirtual`).
 
 A repository is one channel; its URL is `<repo>`. The routes below `/api/conda/{project}/{key}/`, mounted by the dispatcher as every
@@ -240,7 +240,7 @@ Acceptance criteria:
 ### R-CONDA-003 · Names, versions, builds, subdirs and file names
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Built** (CONDA-4): [names.go](../../../internal/formats/conda/condapkg/names.go),
+Status: **Built**: [names.go](../../../internal/formats/conda/condapkg/names.go),
 [filename.go](../../../internal/formats/conda/condapkg/filename.go), [version.go](../../../internal/formats/conda/version/version.go);
 unit `TestR_CONDA_003_*`.
 
@@ -272,13 +272,13 @@ Acceptance criteria:
 ### R-CONDA-004 · A package file and what is read of it
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-010
 
-Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
+Status: **Built** (the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
 [package.go](../../../internal/formats/conda/condapkg/package.go), [record.go](../../../internal/formats/conda/condapkg/record.go), unit
-`TestR_CONDA_004_*`; CONDA-6: the publish that calls them, [upload.go](../../../internal/formats/conda/upload.go), and `Inspect`'s
-`422 content_refused` of a file that reaches the repository otherwise; CONDA-7: a remote fill's `502`, `inspectFile` of
-[remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; SRF-CONDAZSTD-1: the files of
-conda-package-handling before 2.0.2 and the charge; SRF-CONDAINFO-1: a large `info/`; SRF-CONDAWINDOW-1: one that
-repeats content from far back; SRF-READERDEADLINE-1: the refusal that names the time; SRF-INSTALLSCRIPTS-5: the lists of files; SRF-CONDASIZE-1 and SRF-ZIPDESCRIPTOR-1: one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
+`TestR_CONDA_004_*`; the publish that calls them, [upload.go](../../../internal/formats/conda/upload.go), and `Inspect`'s
+`422 content_refused` of a file that reaches the repository otherwise; a remote fill's `502`, `inspectFile` of
+[remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; the files of
+conda-package-handling before 2.0.2 and the charge; a large `info/`; one that
+repeats content from far back; the refusal that names the time; the lists of files; one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
 `TestR_ARCH_028_AZipMembersHeadersAgree`).
 
 Quader reads a package file it stores (an upload, a remote's fill) with the bounded readers of R-ARCH-028 (`internal/formats/untrusted`
@@ -335,12 +335,12 @@ Acceptance criteria:
 ### R-CONDA-005 · The record of a file
 Priority: **P2** · Covers: PKG-CONDA-010
 
-Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
-`TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
-[hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
+Status: **Built** (the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
+`TestR_CONDA_005_*`; the row of `conda_records` written at the commit and the properties set on the file,
+[hooks.go](../../../internal/formats/conda/hooks.go); the facts of `about.json` kept as the version's attributes,
 [about.go](../../../internal/formats/conda/condapkg/about.go), GAP-60: and with the file's row (Q-CONDA-52490), and the dependencies read from
 the records (R-CONDA-023);
-SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go); GAP-95: the contents of
+no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go); the contents of
 its members, SRF-CONDADEPTH-1: `depends` among them, and the record's depth,
 [contents.go](../../../internal/formats/conda/condapkg/contents.go)).
 
@@ -407,11 +407,11 @@ Acceptance criteria:
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
 
-Status: **Built** (CONDA-5: the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
-[msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; CONDA-6: a local's index and shards with their headers,
-[index.go](../../../internal/formats/conda/index.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); CONDA-7: a
+Status: **Built** (the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
+[msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; a local's index and shards with their headers,
+[index.go](../../../internal/formats/conda/index.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); a
 remote's, passed through, `handleRemoteShardIndex` and `handleRemoteShard` of
-[handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), integration `condaremote`; CONDA-10: a virtual's,
+[handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), integration `condaremote`; a virtual's,
 `handleVirtualShardIndex` and `handleVirtualShard` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go), integration
 `condavirtual`).
 
@@ -452,9 +452,9 @@ Acceptance criteria:
 ### R-CONDA-007 · The classic index
 Priority: **P2** · Covers: PKG-CONDA-008, PKG-CONDA-015
 
-Status: **Built** (CONDA-5: the streaming writer and reader, [repodata.go](../../../internal/formats/conda/repodata/repodata.go),
-unit `TestR_CONDA_007_*`; CONDA-6: a local's classic index and its headers, [index.go](../../../internal/formats/conda/index.go); CONDA-7:
-a remote's, R-CONDA-013; CONDA-9: a virtual's and a filtered remote's, R-CONDA-018; SRF-CONDARENDER-1: a local's sent while it is
+Status: **Built** (the streaming writer and reader, [repodata.go](../../../internal/formats/conda/repodata/repodata.go),
+unit `TestR_CONDA_007_*`; a local's classic index and its headers, [index.go](../../../internal/formats/conda/index.go);
+a remote's, R-CONDA-013; a virtual's and a filtered remote's, R-CONDA-018; a local's sent while it is
 written, [index_classic.go](../../../internal/formats/conda/index_classic.go)).
 
 Beside the shards, every class serves `<subdir>/repodata.json` and `<subdir>/repodata.json.zst` (CEP-36) for clients that read no shards:
@@ -490,10 +490,10 @@ Acceptance criteria:
 ### R-CONDA-008 · Publishing a file
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go),
+Status: **Built**: [upload.go](../../../internal/formats/conda/upload.go),
 [hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
-`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. SRF-CONDARENDER-1: a full name, `nameFull` of
-[errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; SRF-CONDASHARDCHARGE-1: `chargeShard`, unit
+`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. A full name, `nameFull` of
+[errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; `chargeShard`, unit
 `TestR_CONDA_008_ACommitsShardIsCharged`. A copy's shards, `noteShards` and `fitsShard` of [pending.go](../../../internal/formats/conda/pending.go), unit
 `TestR_CONDA_008_ACopysShardIsCharged`, `TestR_CONDA_008_AFullNameRefusesItsVersionAlone`. The second check of the acceptance criteria, a
 `noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
@@ -526,7 +526,7 @@ Acceptance criteria:
 ### R-CONDA-009 · A file is published once
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go), the problem code `conda_file_exists`
+Status: **Built**: [upload.go](../../../internal/formats/conda/upload.go), the problem code `conda_file_exists`
 ([errors.go](../../../internal/formats/conda/errors.go)); integration `condalocal`, unit
 `TestR_CONDA_009_R_CONDA_010_AFileOnceAndTheOldShards`.
 
@@ -542,17 +542,17 @@ Acceptance criteria:
 ### R-CONDA-010 · What a local repository serves
 Priority: **P2** · Covers: PKG-CONDA-005, PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-008, PKG-CONDA-009
 
-Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go), [index.go](../../../internal/formats/conda/index.go),
+Status: **Built**: [hooks.go](../../../internal/formats/conda/hooks.go), [index.go](../../../internal/formats/conda/index.go),
 [filter.go](../../../internal/formats/conda/filter.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); integration
-`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_*` and `TestR_CONDA_009_R_CONDA_010_*`. CONDA-9: R-REPO-016's reindex, `reindexLocal` of
-[build.go](../../../internal/formats/conda/build.go), unit `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`. SRF-CONDARENDER-1:
+`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_*` and `TestR_CONDA_009_R_CONDA_010_*`. R-REPO-016's reindex, `reindexLocal` of
+[build.go](../../../internal/formats/conda/build.go), unit `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`.
 [index_classic.go](../../../internal/formats/conda/index_classic.go), unit `TestR_CONDA_010_*`, integration
-`TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`. SRF-CONDAMERGEPACE-1: the files a caller's filter decided, unit
-`TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`. SRF-VALIDATORRULE-1:
-unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDAREQUESTETAG-1: unit
-`TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. SRF-CONDANAMESBOUND-1: unit `TestR_CONDA_010_TheCallersFilterReadsPages`,
-`TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames`, integration `condalocal`. SRF-CONDACOPYSHARDS-1,
-SRF-CONDAFIRSTPUBLISH-1: the last step of an upload, a copy, a move, a deletion and a restore,
+`TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`. The files a caller's filter decided, unit
+`TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`.
+Unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. Unit
+`TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. Unit `TestR_CONDA_010_TheCallersFilterReadsPages`,
+`TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames`, integration `condalocal`.
+The last step of an upload, a copy, a move, a deletion and a restore,
 [pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_AnUploadRaisesTheRevisionLast`,
 `TestR_CONDA_010_ACopyWritesEachShardOnce`, `TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
 
@@ -605,7 +605,7 @@ Acceptance criteria:
 ### R-CONDA-011 · Deleting a file
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Built** (CONDA-6): [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`. SRF-CONDARENDER-1: a restore into
+Status: **Built**: [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`. A restore into
 a full name, unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; its shards, unit `TestR_CONDA_011_ARestoreWritesTheShardOnce`.
 
 - A file is deleted through the management API or the screens as every item (R-STOR-018, R-STOR-022); it goes to the trash can, its record leaves the
@@ -625,11 +625,11 @@ Acceptance criteria:
 ### R-CONDA-012 · A remote reads its upstream's channel
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Built** (CONDA-7): [remote.go](../../../internal/formats/conda/remote.go),
+Status: **Built**: [remote.go](../../../internal/formats/conda/remote.go),
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
 the rewrite of the bases CONDA-5's `RewriteIndexBases` ([shards.go](../../../internal/formats/conda/repodata/shards.go)); the counting stub
 [test/condastub](../../../test/condastub/stub.go) over the channel of [condatest](../../../internal/formats/conda/condatest/channel.go);
-integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks. A refused form (SRF-INDEXFORMREFUSED-1): `shardIndexDoc` and
+integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks. A refused form: `shardIndexDoc` and
 `classicDoc` of [remote.go](../../../internal/formats/conda/remote.go) over
 [refused_forms.go](../../../internal/formats/refused_forms.go). A lost shard: `shardBytes` of
 [remote.go](../../../internal/formats/conda/remote.go), unit `TestR_REPO_025_ALostShardIsFetchedAgain`.
@@ -678,14 +678,13 @@ Acceptance criteria:
 ### R-CONDA-013 · Remote: the classic index, periods and absence
 Priority: **P2** · Covers: PKG-CONDA-011, PKG-CONDA-015
 
-Status: **Built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a stored document as a stream
-([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)); the format's part
-(CONDA-7): [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
-[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`; the check for addresses (SRF-CONDA-2): `CheckAddresses`
+Status: **Built**: the platform's part: `RemoteDocument.Open` reads a stored document as a stream
+([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)); the format's part: [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
+[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`; the check for addresses: `CheckAddresses`
 of [address.go](../../../internal/formats/conda/repodata/address.go), unit `TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn`; the copy
-without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../internal/formats/conda/relations.go) over `FindRelations` and
+without channel relations: [relations.go](../../../internal/formats/conda/relations.go) over `FindRelations` and
 `CopyWithout` of [repodata/relations.go](../../../internal/formats/conda/repodata/relations.go), unit
-`TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`; whose failure a read is (SRF-CONDASTREAMSTATUS-1, Q-CONDA-111840): `unreadIndex`, unit
+`TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`; whose failure a read is (Q-CONDA-111840): `unreadIndex`, unit
 `TestR_CONDA_013_AStoredIndexThatIsNotReadIsNotTheUpstreams`.
 
 - **The classic index** is fetched as the upstream's `repodata.json.zst` (conda-forge's linux-64: 62 MB instead of 484 MB [V-live]) and
@@ -741,8 +740,8 @@ Acceptance criteria:
 ### R-CONDA-014 · Remote: what Quader checks of a file
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/remote_fill.go),
-[remote.go](../../../internal/formats/conda/remote.go); the kept reading of a classic index (SRL-CONDACACHE-1, SRF-FORMATCACHE-1):
+Status: **Built**: [remote_fill.go](../../../internal/formats/conda/remote_fill.go),
+[remote.go](../../../internal/formats/conda/remote.go); the kept reading of a classic index:
 [classic_files.go](../../../internal/formats/conda/classic_files.go), [readings.go](../../../internal/formats/conda/readings.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
 
 - **Against its record** (Q-CONDA-10): before a fill the remote finds the file's record: the name of the file name (R-CONDA-003), that
@@ -774,7 +773,7 @@ Acceptance criteria:
 ### R-CONDA-015 · Remote: delivery rules and the caller's read
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Built** (CONDA-7, Q-CONDA-39: the delivery rules, [delivery.go](../../../internal/formats/conda/delivery.go); kit check 23,
+Status: **Built** (Q-CONDA-39: the delivery rules, [delivery.go](../../../internal/formats/conda/delivery.go); kit check 23,
 integration `condaremote`. CONDA-8, Q-CONDA-47: the caller's filter, `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go),
 `filterIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `shardReadable` of
 [delivery.go](../../../internal/formats/conda/delivery.go); unit `TestR_CONDA_015_ACallersFilterOverARemotesIndex`, integration
@@ -786,7 +785,7 @@ GAP-53a, Q-CONDA-36150: the kept filtered indexes, `viewedIndex` of [handlers_re
 [kept.go](../../../internal/formats/conda/kept.go); unit `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`,
 `TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`;
 SRF-READSETVALIDATOR-1, Q-CONDA-44240: unit `TestR_CONDA_015_AFetchIsItsCallersOwn`, `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`;
-SRF-CONDAMERGEPACE-1, Q-CONDA-78090: unit `TestR_CONDA_015_AFilteredIndexTakesAPlace`; SRF-VALIDATORRULE-1: unit
+SRF-CONDAMERGEPACE-1, Q-CONDA-78090: unit `TestR_CONDA_015_AFilteredIndexTakesAPlace`; unit
 `TestR_CONDA_015_AFilteredIndexWithoutAReadSetStatesNoTime`; SRF-CONDASTREAMSTATUS-1, Q-CONDA-111840: unit
 `TestR_CONDA_015_AFilteredIndexSendsItsStatusWithItsFirstByte`).
 
@@ -834,8 +833,8 @@ Acceptance criteria:
 ### R-CONDA-016 · Remote: presets, the connection test, the probe, the catalogue and the shadowing check
 Priority: **P2** · Covers: PKG-CONDA-011
 
-Status: **Built** (CONDA-7, Q-CONDA-39: the probe and the catalogue, [catalogue.go](../../../internal/formats/conda/catalogue.go),
-`TestR_REPO_065_WhatAProbeOfCondaIs`, kit checks 22 and 28. CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go);
+Status: **Built** (Q-CONDA-39: the probe and the catalogue, [catalogue.go](../../../internal/formats/conda/catalogue.go),
+`TestR_REPO_065_WhatAProbeOfCondaIs`, kit checks 22 and 28. The presets, [presets.go](../../../internal/formats/conda/presets.go);
 the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `TestR_CONDA_016_TheConnectionTestsHint`; the stage `index`,
 [probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
 `TestR_CONDA_016_TheStageIndexFailsAsAFillWould`, and its count of a classic index,
@@ -843,7 +842,7 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 `TestR_CONDA_016_ACountItsTimeEndsSaysAtLeast`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` and
 `TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, `TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain`, integration `condaremote`; the refusal of a first publish through a virtual
-repository, integration `condavirtual` (CONDA-10)).
+repository, integration `condavirtual`).
 
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
   `bioconda` (**bioconda**, `https://conda.anaconda.org/bioconda/`); no `extraHosts`: the host serves the files itself [V-live]. Their
@@ -926,10 +925,10 @@ Acceptance criteria:
 ### R-CONDA-017 · Virtual: a name from the first member that has it
 Priority: **P2** · Covers: PKG-CONDA-012
 
-Status: **Built** (CONDA-10): [virtual.go](../../../internal/formats/conda/virtual.go), the choice;
+Status: **Built**: [virtual.go](../../../internal/formats/conda/virtual.go), the choice;
 [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go), the indexes, a shard and a file; unit
 `TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt`, `TestR_REPO_065_WhatAProbeOfCondaIsThroughAVirtualRepository` and the kit with the
-class; integration `condavirtual`. The classic index is R-CONDA-018's build of the same choice (CONDA-9). CONDA-VN, Q-CONDA-74: the
+class; integration `condavirtual`. The classic index is R-CONDA-018's build of the same choice. CONDA-VN, Q-CONDA-74: the
 members of a caller whose read depends on the name, `Classify`'s `NameFiltered` of an index or a shard and `memberCoordinate` of
 [virtual/engine.go](../../../internal/virtual/engine.go); unit `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName`,
 integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`; the resolution explanation of such a path, Q-CONDA-75,
@@ -940,10 +939,10 @@ classic index of a caller who reads by name is the request's merge; unit
 `TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`, `TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing`,
 `TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes`. SRF-INDEXFORMREFUSED-1, Q-CONDA-69390: a refused subdir of a remote member;
 unit `TestR_CONDA_017_AMemberKeepsItsPackagesWhenAnIndexIsRefused`, `TestR_CONDA_017_AMemberStaysWithoutARefusedSubdir`.
-SRF-CONDAMERGEPACE-1: a platform subdir by what the caller is shown, unit
+A platform subdir by what the caller is shown, unit
 `TestR_CONDA_017_APlatformSubdirIsEmptyWhereTheCallerIsShownNothing`, `TestR_CONDA_017_AShardIsSentWithoutTheCallersFilter`.
-SRF-VALIDATORRULE-1: unit `TestR_CONDA_017_AnIndexMadeForOneRequestStatesNoTime`. SRF-CONDAMERGETESTS-1:
-unit `TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal`, `TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing`, integration
+Unit `TestR_CONDA_017_AnIndexMadeForOneRequestStatesNoTime`.
+Unit `TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal`, `TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing`, integration
 `condavirtual`, the resolution explanation of a file.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
@@ -1006,15 +1005,15 @@ Acceptance criteria:
 ### R-CONDA-018 · The built classic index of a virtual and of a filtered remote
 Priority: **P2** · Covers: PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-012
 
-Status: **Built** (CONDA-5: the merge, [merge.go](../../../internal/formats/conda/repodata/merge.go), unit `TestR_CONDA_018_*` of
-`repodata`. CONDA-9: the job and its requests, [build.go](../../../internal/formats/conda/build.go),
+Status: **Built** (the merge, [merge.go](../../../internal/formats/conda/repodata/merge.go), unit `TestR_CONDA_018_*` of
+`repodata`. The job and its requests, [build.go](../../../internal/formats/conda/build.go),
 [handlers_built.go](../../../internal/formats/conda/handlers_built.go), the rows and the queue's side of
 [build.go](../../../internal/formatdata/conda/build.go), the handler and the members of
 [wire_conda_index.go](../../../internal/app/wire_conda_index.go); unit `TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository`,
 `TestR_CONDA_018_TheBuildLogsWhatItLeftOut`, `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`, kit check 23 over a remote's build; integration `condavirtual`
-`TestR_CONDA_018_TheBuiltClassicIndex`, `condaremote`. GAP-53b: the kept merge of a request, unit
+`TestR_CONDA_018_TheBuiltClassicIndex`, `condaremote`. The kept merge of a request, unit
 `TestR_CONDA_018_AMergeIsNamedByTheIndexesItReads`, `TestR_CONDA_018_AMergeACommitCameIntoIsNotKept`,
-`TestR_CONDA_018_AMergePastTheBoundIsStreamed`. SRF-CONDABUILTCHOICE-1: who gets the build, unit
+`TestR_CONDA_018_AMergePastTheBoundIsStreamed`. Who gets the build, unit
 `TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`. SRF-CONDAMERGEPACE-1, Q-CONDA-78090: unit
 `TestR_CONDA_018_AReplicaMakesABoundedNumberOfFilteredIndexesAtOnce`, `TestR_CONDA_018_ARenderingGivesItsPlaceBack`,
 `TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce`, `TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps`).
@@ -1109,7 +1108,7 @@ Acceptance criteria:
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-012
 
-Status: **Built** (CONDA-10): the platform's redirect of a write route to the deploy target (R-REPO-021), which needs no code of the
+Status: **Built**: the platform's redirect of a write route to the deploy target (R-REPO-021), which needs no code of the
 format; integration `condavirtual`.
 
 A `PUT` to a virtual repository is the publish of R-CONDA-008 into its deploy target (R-REPO-021); without one it answers `405`. The file
@@ -1124,7 +1123,7 @@ Acceptance criteria:
 ### R-CONDA-020 · The clients and their credentials
 Priority: **P2** · Covers: PKG-CONDA-003
 
-Status: **Built** (CONDA-6: Bearer, Basic and the anonymous `401` on a local repository, integration `condalocal`. CONDA-13: the three
+Status: **Built** (Bearer, Basic and the anonymous `401` on a local repository, integration `condalocal`. The three
 clients of the e2e set with `.netrc`, and the case without it, e2e `conda`, [conda_test.go](../../../test/e2e/conda_test.go)).
 
 - **Clients**: conda (26.5.0 and later read shards; earlier ones the classic index), mamba and micromamba 2 (libmamba), pixi (rattler); the
@@ -1145,7 +1144,7 @@ Acceptance criteria:
 ### R-CONDA-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CONDA-013, PKG-CONDA-014
 
-Status: **Built** (CONDA-11, CONDA-13): [setup.go](../../../internal/formats/conda/setup.go), [guide.go](../../../internal/formats/conda/guide.go)
+Status: **Built**: [setup.go](../../../internal/formats/conda/setup.go), [guide.go](../../../internal/formats/conda/guide.go)
 and [guide/](../../../internal/formats/conda/guide/), the template function `formatbase` of
 [setup.go](../../../internal/formats/setup.go) (Q-CONDA-63), the fact `UpstreamOn` the API reads in
 [setup_upstream.go](../../../internal/api/v1/setup_upstream.go) (Q-CONDA-73); unit `TestR_CONDA_021_*`, the kit's check 8. pixi's
@@ -1198,8 +1197,8 @@ Acceptance criteria:
 ### R-CONDA-022 · The screens of a Conda repository
 Priority: **P2** · Covers: PKG-CONDA-010, PKG-CONDA-014
 
-Status: **Built** (CONDA-11: the view data, [view.go](../../../internal/formats/conda/view.go), unit
-`TestR_CONDA_023_TheViewDataOfAVersion`; CONDA-12: the screens, [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts),
+Status: **Built** (the view data, [view.go](../../../internal/formats/conda/view.go), unit
+`TestR_CONDA_023_TheViewDataOfAVersion`; the screens, [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts),
 [conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the conda table of
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the refused key of
 [repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts); web unit `conda-facts.spec.ts`,
@@ -1316,11 +1315,11 @@ Acceptance criteria (unit unless another tier is named):
 ### R-CONDA-023 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Built**: the malware part's scanner (CONDA-3): a zip blob's stored zstd members are walked ([Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them)).
-CONDA-11: the match spec, [spec.go](../../../internal/formats/conda/version/spec.go) (Q-CONDA-59), `DependencyRanges` and `VersionLiner`
+Status: **Built**: the malware part's scanner: a zip blob's stored zstd members are walked ([Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them)).
+The match spec, [spec.go](../../../internal/formats/conda/version/spec.go) (Q-CONDA-59), `DependencyRanges` and `VersionLiner`
 (Q-CONDA-60), the extractors of the runtime and the dependencies, [facts.go](../../../internal/formatdata/conda/facts.go), written at a
 commit, a removal that leaves files and a restore, and read again by the task describe; unit `TestR_CONDA_023_*`, `TestR_VULN_038_*` and
-`TestR_API_086_*` of `formatdata/conda`, the kit's check 11. GAP-60: parentheses, the build after a version and a pattern's runtime
+`TestR_API_086_*` of `formatdata/conda`, the kit's check 11. Parentheses, the build after a version and a pattern's runtime
 (Q-CONDA-52480), a version's facts after a removal and a restore (Q-CONDA-52490), integration `condalocal`.
 
 - **Advisories**: none (Q-CONDA-19). OSV has no ecosystem of conda [V-live]; a conda package of a Python distribution is not that
@@ -1348,7 +1347,7 @@ commit, a removal that leaves files and a restore, and read again by the task de
   zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner hands a zip blob whole,
   then reads every member again as a part and opens each stored zstd member (Q-CONDA-22, Q-MAL-166, CONDA-3, made;
   [Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)). A `.tar.bz2` is read as a bzip2
-  stream and a tar today [V]. When the gate holds a file back the answer is `403` (R-MAL-016's row, CONDA-6).
+  stream and a tar today [V]. When the gate holds a file back the answer is `403` (R-MAL-016's row).
 
 Acceptance criteria:
 
@@ -1360,8 +1359,8 @@ Acceptance criteria:
 ### R-CONDA-024 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (CONDA-6: no signature declared, [signatures.go](../../../internal/formats/conda/signatures.go), and the
-Bastion facts, [bastion.go](../../../internal/formats/conda/bastion.go); the kit's checks. CONDA-11: R-SIG-044's row, `Attests` and
+Status: **Built** (no signature declared, [signatures.go](../../../internal/formats/conda/signatures.go), and the
+Bastion facts, [bastion.go](../../../internal/formats/conda/bastion.go); the kit's checks. R-SIG-044's row, `Attests` and
 `AttestationSubjects` of [signatures.go](../../../internal/formats/conda/signatures.go), the kit's gate case of a package file).
 
 - **Signatures** (R-SIG-022): the format declares none (Q-CONDA-20). CEP-27 and CEP-50 describe Sigstore attestations a channel serves
@@ -1383,8 +1382,8 @@ Acceptance criteria:
 ### R-CONDA-025 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (each package landed its own cases; CONDA-6: the kit and the unit cases of the local class, and
-`condalocal`, 4.6 s and 10.8 s in two local runs. CONDA-10: `condavirtual`, 4.0 s and 4.6 s in two local runs. CONDA-13: the e2e set
+Status: **Built** (each package landed its own cases; the kit and the unit cases of the local class, and
+`condalocal`, 4.6 s and 10.8 s in two local runs. `condavirtual`, 4.0 s and 4.6 s in two local runs. The e2e set
 `conda`, [conda_test.go](../../../test/e2e/conda_test.go), the go test 11.7 s and 28.8 s and the step 65 s and 103 s in two local runs in a
 row; the leg `e2e (conda)` and the nightly's `format-conda`).
 
@@ -1396,7 +1395,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `condalocal` | R-CONDA-002, R-CONDA-006 to R-CONDA-011, R-CONDA-020 | files of 300 to 900 bytes built in the test | about 6; 4.6 and 10.8 measured in two local runs |
 | Integration `condaremote` | R-CONDA-012 to R-CONDA-016 | the counting stub `test/condastub`: a channel of three names, a shard index, shards and classic indexes of a few hundred bytes | about 8 |
 | Integration `condavirtual` | R-CONDA-017 to R-CONDA-019 | the same; nine packages of 600 to 900 bytes | about 7; 4.0 and 4.6 measured in two local runs |
-| Web unit and renders (CONDA-12) | the version's blocks, the refused key; the screens `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`, `repository-conda-upstream` | five files of 2 KB published by the render seed | the unit cases under 0.2 s; the budget's 11 pairs of screen and user on a push |
+| Web unit and renders | the version's blocks, the refused key; the screens `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`, `repository-conda-upstream` | five files of 2 KB published by the render seed | the unit cases under 0.2 s; the budget's 11 pairs of screen and user on a push |
 | e2e `e2e (conda)` | five cases, one per thing a client does differently | the client image; three files of 1,110 to 1,138 bytes | the go test 11.7 and 28.8, the step 65 and 103 measured in two local runs [V]; the leg about 9 runner-minutes |
 
 - **The e2e cases** (Q-CONDA-21), each in its own `HOME` and package cache, the system `.condarc` of the image replaced by an empty one,
@@ -1420,12 +1419,12 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
 no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
-`RemoteDocument.Open` in R-ARCH-008's contract (CONDA-1, made); R-REPO-002's refusal of a format's reserved keys (CONDA-2, made); R-MAL-007's row of a
-zip with zstd members (CONDA-3, made); R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (CONDA-6, made; R-ARCH-005 lists the host's routes and none of a
-format's, so it has no row to add) and R-AUTHZ-034's row (CONDA-6, made); R-REPO-065's
-probe row (CONDA-7, made), R-CUR-007's hint `condaIndex` (CONDA-7, made) and R-REPO-066's preset repositories (CONDA-8); R-REPO-048's sentence that names Conda's `NameServer` and the registration's refusal of a format without one (CONDA-10, made,
-[architecture.md](../architecture.md) Q-ARCH-1342); R-REPO-016's exception for a virtual Conda repository (CONDA-9, made); R-VULN-056's
-list of what a version declares and R-SIG-044's row (CONDA-11, made).
+`RemoteDocument.Open` in R-ARCH-008's contract (made); R-REPO-002's refusal of a format's reserved keys (made); R-MAL-007's row of a
+zip with zstd members (made); R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (made; R-ARCH-005 lists the host's routes and none of a
+format's, so it has no row to add) and R-AUTHZ-034's row (made); R-REPO-065's
+probe row (made), R-CUR-007's hint `condaIndex` (made) and R-REPO-066's preset repositories; R-REPO-048's sentence that names Conda's `NameServer` and the registration's refusal of a format without one (made,
+[architecture.md](../architecture.md) Q-ARCH-1342); R-REPO-016's exception for a virtual Conda repository (made); R-VULN-056's
+list of what a version declares and R-SIG-044's row (made).
 
 ## Deferred
 
@@ -1705,10 +1704,10 @@ Context: conda strips a trailing known subdir from a channel URL [V-doc, V-run];
 
 | Option | For | Against |
 |---|---|---|
-| (a) The descriptor names keys the format refuses (`RefusedKeys`); a Conda repository's key is none of conda's 19 subdirs (chosen) | The failure is refused where the key is typed, not found by a client later | A platform change of one field and one check (CONDA-2) |
+| (a) The descriptor names keys the format refuses (`RefusedKeys`); a Conda repository's key is none of conda's 19 subdirs (chosen) | The failure is refused where the key is typed, not found by a client later | A platform change of one field and one check |
 | (b) A hint in the setup | No platform change | A repository nobody can reach through conda |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-022. The platform's part is built (CONDA-2): `catalog.Facts.RefusedKeys`
+**Choice:** (a). **Applied in the spec:** R-CONDA-001, R-CONDA-022. The platform's part is built: `catalog.Facts.RefusedKeys`
 and the create's `422 reserved_name` with the reason ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-002, Q-REPO-650).
 
 ### Q-CONDA-19 · No advisories; the runtime Python
@@ -1753,7 +1752,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before (chosen) | A `.conda`'s content is scanned; every other zip is handed to ClamAV as today | The scanner reads the zip's directory |
 | (b) The format unpacks before the scan | No change of the scanner | A format-specific scan path, which R-MAL-007 avoids |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (CONDA-3, made). Since
+**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (made). Since
 2026-12-26 every member of every zip blob is a part ([Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)).
 
 ### Q-CONDA-23 · The rule libraries are leaves below the format, not the data port
@@ -2447,7 +2446,7 @@ another `python` show three groups of twelve, the eleven three times.
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: [conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the member `unverified` of a
-file of the view data (CONDA-11). Tests: `conda-facts.spec.ts`, `conda-unverified-mark.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
+file of the view data. Tests: `conda-facts.spec.ts`, `conda-unverified-mark.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
 profile's local version in the browser, since the profile's remote fetches nothing.
 
 | Option | For | Against |
@@ -2965,7 +2964,7 @@ one package could take a whole channel from every remote of it. No record of the
 
 ### Q-CONDA-12060 · The content of a conda package beside `info/` stays unread
 
-Status: **Decided by the development agent** on 2026-12-27 (GAP-22b, not built) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-27 (not built) — selected from the options below; it stands until the owner
 objects. It confirms Q-CONDA-26.
 
 Context: H-4051. A `.tar.bz2` is one bzip2 stream, so a whole walk decodes the whole file, where the read to the end of `info/` takes a
@@ -3356,7 +3355,7 @@ the spec:** R-CONDA-016; H-5208.
 
 ### Q-CONDA-60830 · A remote does not tell Anaconda that its terms were accepted
 
-Status: **Decided by the owner on 2026-12-29**: "Option 1 · Nichts senden" (GAP-79), chosen from the options below. Nothing is
+Status: **Decided by the owner on 2026-12-29**: "Option 1 · Nichts senden", chosen from the options below. Nothing is
 built for it.
 
 Context: a person confirms Anaconda's terms in Quader before a remote uses Anaconda's channels (R-REPO-062, Q-CONDA-13). The header H-4048

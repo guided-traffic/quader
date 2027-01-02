@@ -850,7 +850,7 @@ The content-management category of the distribution specification is supported (
   refused with 409 `DENIED` unless the same removal takes the referencing manifest as well; a referrer that an index lists stays when
   its subject goes; each removed manifest writes `oci.manifest.deleted`. Deleting a tag removes its version; deleting a
   blob changes no row of the format and raises no revision.
-- **Untagged manifests are kept for a window, then removed** (W-82, the owner's O1 of 2026-12-05: "Das muss konfigurierbar sein, ne?
+- **Untagged manifests are kept for a window, then removed** (the owner's O1 of 2026-12-05: "Das muss konfigurierbar sein, ne?
   Mach den Default gerne auf 90Tage"; [Q-OCI-281](#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window)).
   A tag moved away leaves its old manifest pullable by digest. In a local repository the task `oci-sweep` (R-OCI-019) removes a manifest
   once it has been reachable from no tag for at least the window **and** was last pulled by digest (or, never pulled, created) at least
@@ -890,7 +890,7 @@ The content-management category of the distribution specification is supported (
     the reports go through ([served.go](../../../internal/formatdata/oci/served.go)). The blob phase is not held: no pull by digest
     reaches a layer no manifest references.
   - A remote repository's manifests are cache entries and are never removed by the window (D11); its cache cleanup is R-STOR-045
-    and the cleanup rules (W-82). H-580 closed on 2026-12-05.
+    and the cleanup rules. H-580 closed on 2026-12-05.
 
 Acceptance criteria:
 
@@ -1892,7 +1892,7 @@ R-ARCH-009 by `TestR_ARCH_008_TheWrittenContractEqualsTheCode`):
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | [Images](../vulnerability-scanning.md#images) (R-VULN-033 to R-VULN-037): each image manifest is scanned, an image's findings carry its digest, and a blocked pull answers `DENIED` | Q-OCI-2, Q-VULN-134 |
 | [storage.md](../storage.md) | R-STOR-119: the copy of a version, with a format's closure (made on 2026-12-12; built by OC-P2) | Q-STOR-740 |
 | [api-and-ui.md](../api-and-ui.md) | R-API-036: the reserved `images/promote` route is R-STOR-119's copy of a version (made on 2026-12-12) | Q-STOR-740 |
-| [architecture.md](../architecture.md) | Q-ARCH-1210: Helm's image and provenance readers move into the leaf `internal/formats/chartarchive` (OC-P1) | Q-OCI-320 |
+| [architecture.md](../architecture.md) | Q-ARCH-1210: Helm's image and provenance readers move into the leaf `internal/formats/chartarchive` | Q-OCI-320 |
 | [signatures.md](../signatures.md) | R-SIG-002: the OCI row names a chart's provenance layer (made on 2026-12-12; built by OC-4) | Q-SIG-470 |
 | [endpoints.md](../endpoints.md) | R-EP-018: OCI implements the exposure adapter (made and built by OC-6) | Q-OCI-319 |
 
@@ -2224,7 +2224,7 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1; the empty config by its digest, SRF-EXEMPTCONFIG-1, in an OCI manifest, SRF-OLDARTIFACTCONFIG-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+Status: **Built** (an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1; the empty config by its digest, SRF-EXEMPTCONFIG-1, in an OCI manifest): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
@@ -2280,7 +2280,7 @@ Acceptance criteria:
 ### R-OCI-048 · A model's facts
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OM-2): the reader of [manifest/model_config.go](../../../internal/formats/oci/manifest/model_config.go),
+Status: **Built**: the reader of [manifest/model_config.go](../../../internal/formats/oci/manifest/model_config.go),
 `modelFactsOf` of [model_facts.go](../../../internal/formats/oci/model_facts.go); unit `TestR_OCI_048_ReadsAModelsConfig`,
 `TestR_OCI_048_AModelsFactsStandForWhoMayReadItsConfig`, integration in `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
 
@@ -2317,7 +2317,7 @@ Acceptance criteria:
 ### R-OCI-049 · A model's files are named by their path or their role
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OM-2, OM-3): the path in `Descriptor.Path` of [manifest/manifest.go](../../../internal/formats/oci/manifest/manifest.go)
+Status: **Built**: the path in `Descriptor.Path` of [manifest/manifest.go](../../../internal/formats/oci/manifest/manifest.go)
 and `BlobDescriptor.Path` of [rows/facts.go](../../../internal/formats/oci/rows/facts.go), a KitOps layer's path in the config's `files`;
 the names of the tab Files by `layerNames` of [model-layers.ts](../../../web/src/app/views/packages/model-layers.ts).
 
@@ -2342,7 +2342,7 @@ of 600 bytes cut; integration (in `TestR_OCI_047_…`) the ModelPack's layer pat
 ### R-OCI-050 · The clients of models
 Priority: **P2** · Covers: PKG-OCI-017
 
-Status: **Built** (OM-4): `clients` and `modelTemplates` of [setup.go](../../../internal/formats/oci/setup.go), the part "Models" of
+Status: **Built**: `clients` and `modelTemplates` of [setup.go](../../../internal/formats/oci/setup.go), the part "Models" of
 [guide.go](../../../internal/formats/oci/guide.go) ([guide/models.md](../../../internal/formats/oci/guide/models.md) and its three
 sections), `clientsOfKind` of [clients.ts](../../../web/src/app/features/setup/clients.ts) over `modelPackaging` of the lists; unit
 `TestR_OCI_050_TheModelClientsSnippets` and `TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn`, kit check 8, web unit
@@ -2418,7 +2418,7 @@ token, set two seconds ahead, since `oci.token_lifetime` is at least 60 s; the w
 ### R-OCI-052 · The model clients' tests
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OM-5): `dmr` of the pinned release built from source by [ociclients/build.sh](../../../test/e2e/ociclients/build.sh)
+Status: **Built**: `dmr` of the pinned release built from source by [ociclients/build.sh](../../../test/e2e/ociclients/build.sh)
 into the image of [Dockerfile.dmr](../../../test/e2e/ociclients/Dockerfile.dmr) (`E2E_OCICLIENTS_DMR_VERSION` and its module sum in
 [tools/versions.env](../../../tools/versions.env), checked by [check-pins.mjs](../../../test/e2e/ociclients/check-pins.mjs)), copied to
 the node beside `cosign`; e2e `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` of
@@ -2442,19 +2442,19 @@ passes once on its dispatch.
 
 ## F4's rest and F5
 
-Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2), R-OCI-053 and R-OCI-054 (OC-3),
-R-OCI-057 to R-OCI-060 (OC-P1 and OC-4 to OC-9, each with its status line). What FULL.md's F4 and F5
+Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056, R-OCI-055, R-OCI-053 and R-OCI-054,
+R-OCI-057 to R-OCI-060 (each with its status line). What FULL.md's F4 and F5
 still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
 
 | Client or topic | What it does on the wire | What Quader does today | Requirement |
 |---|---|---|---|
-| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind `build-cache`, no image, never the latest (OC-3) | R-OCI-053 |
-| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind `build-cache` (OC-3) | R-OCI-053 |
+| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind `build-cache`, no image, never the latest | R-OCI-053 |
+| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind `build-cache` | R-OCI-053 |
 | ORAS v1.4.0 | The empty config, `artifactType`, `subject` | Answered, proven by fixtures (R-OCI-013, R-OCI-050) | none |
 | Cosign v3, referrers (its default) | Sigstore bundles as referrers | Read (signatures.md R-SIG-023 to R-SIG-027); e2e `cosign sign` and `verify-attestation` | none |
 | Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag (R-OCI-055) | A move that keeps every layer needs `deploy` only (built) | R-OCI-055 |
-| `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind `wasm` with its facts, `wkg` and `oras` (OC-3) | R-OCI-054 |
-| `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts (OC-3) | R-OCI-054 |
+| `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind `wasm` with its facts, `wkg` and `oras` | R-OCI-054 |
+| `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts | R-OCI-054 |
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip`, or without `.gzip`, with `urls` | Refused, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; the tag's version page lists it with its digest in the details, the guide names `oras tag` and `docker buildx imagetools create` | R-OCI-058 |
@@ -2465,13 +2465,13 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 ### R-OCI-053 · BuildKit's registry cache
 Priority: **P1** · Covers: PKG-OCI-014, PKG-OCI-015
 
-Status: **Built** for the index form (OC-1): `IsManifestType` and `References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go),
+Status: **Built** for the index form: `IsManifestType` and `References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go),
 `indexBlobs` and `selectChildren` of [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go), which the probe
 ([probe.go](../../../internal/formats/oci/probe.go)) shares; an index's own content size is its blob entries' (`ContentSize`), its children's
-added in the store. **Built** for the kind and its commands (OC-3): `BuildCache` and `RowArtifactType` of
+added in the store. **Built** for the kind and its commands: `BuildCache` and `RowArtifactType` of
 [manifest/config.go](../../../internal/formats/oci/manifest/config.go), which the row records as the index form's artifact type; `IsImage` of
 [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go) with `ReadCacheConfig` of
-[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go) (SRF-EXEMPTCONFIG-1); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
+[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
 [view_latest.go](../../../internal/formats/oci/view_latest.go) over the data port's `NamedLatest` (`OCINamedLatest` of
 [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql)); `cacheTemplates` of [setup.go](../../../internal/formats/oci/setup.go)
 and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/formats/oci/guide/build-caches.md)); `clientsOfKind` and
@@ -2520,7 +2520,7 @@ Acceptance criteria:
 ### R-OCI-054 · WebAssembly components and modules
 Priority: **P2** · Covers: PKG-OCI-016
 
-Status: **Built** (OC-3): [manifest/wasm.go](../../../internal/formats/oci/manifest/wasm.go) (`IsWasm`, the reader of the v0 config) and its
+Status: **Built**: [manifest/wasm.go](../../../internal/formats/oci/manifest/wasm.go) (`IsWasm`, the reader of the v0 config) and its
 `ReadConfig` branch, `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go), `wkgTemplates` of
 [setup.go](../../../internal/formats/oci/setup.go) and the guide's part "WebAssembly" ([guide/wasm.md](../../../internal/formats/oci/guide/wasm.md)
 and its three sections); the page's block of [wasm-facts.ts](../../../web/src/app/views/packages/wasm-facts.ts), `clientsOfKind` of
@@ -2589,7 +2589,7 @@ Renders `package-version-oci-wasm` (the head's commands), `package-version-oci-w
 ### R-OCI-055 · An attachment tag that only grows moves with deploy
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OC-2): `moveDecision` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go),
+Status: **Built**: `moveDecision` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go),
 `Extends` of [manifest/extends.go](../../../internal/formats/oci/manifest/extends.go), `MayReplace` of the commit
 ([host.go](../../../internal/formats/host.go), [items/commit.go](../../../internal/items/commit.go)).
 
@@ -2632,7 +2632,7 @@ Acceptance criteria:
 ### R-OCI-056 · An image with a foreign layer is not served
 Priority: **P2** · Covers: PKG-DOCKER-036
 
-Status: **Built** (OC-1; refusal since LO-120, 2026-12-15): `Descriptor.Foreign` and `ForeignLayerError` of
+Status: **Built** (refusal since LO-120, 2026-12-15): `Descriptor.Foreign` and `ForeignLayerError` of
 [manifest.go](../../../internal/formats/oci/manifest/manifest.go), read by `Parse`; the stored side in
 [foreign.go](../../../internal/formats/oci/foreign.go) (`ServeFacts` of the data port). No code path of the format requests a
 descriptor's `urls`.
@@ -2683,7 +2683,7 @@ asked.
 ### R-OCI-057 · The exposure rules of the format
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OC-6, 2026-12-13): [exposure.go](../../../internal/formats/oci/exposure.go), the graph read
+Status: **Built** (2026-12-13): [exposure.go](../../../internal/formats/oci/exposure.go), the graph read
 [exposed.go](../../../internal/formatdata/oci/exposed.go). Closes H-642 and supersedes Q-OCI-23's statement about exposure rules
 ([Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it)).
 
@@ -2745,7 +2745,7 @@ and its layer 404; the member's own address on the endpoint answers 404 for the 
 ### R-OCI-058 · The earlier images of a tag
 Priority: **P1** · Covers: PKG-DOCKER-029
 
-Status: **Built** (OC-7): `recordMoved` of [hooks.go](../../../internal/formats/oci/hooks.go) and `recordRemovedTag` of
+Status: **Built**: `recordMoved` of [hooks.go](../../../internal/formats/oci/hooks.go) and `recordRemovedTag` of
 [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go), on the item store's `CommitEvent.ReplacedSHA256` (the replaced content, read
 under the path's lock); the table of migration 00254 and [store_tag_history.go](../../../internal/formatdata/oci/store_tag_history.go);
 `earlierImages` of [view.go](../../../internal/formats/oci/view.go); the block of
@@ -2851,7 +2851,7 @@ newest tag.
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
 
-Status: **Built** (OC-P1, OC-5, OC-4, OC-9, 2026-12-13): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
+Status: **Built** (2026-12-13): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
 ([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210); Helm's case in the set `oci`
 ([oci_helm_test.go](../../../test/e2e/oci_helm_test.go)), which needed no change of Quader; the images (`chartImagesOf` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go)) and the provenance layer as a signature candidate
@@ -3681,7 +3681,7 @@ downloads of an artifact, not of a tag document.
 | (c) List an expired entry only while it is fresh | The period decides | Looks newer | A tag that is still served stale would vanish and reappear |
 | (d) The time is the first fetch of the tag | Stable | The pushed-time semantics of a local tag | The cache keeps one entry per tag, and the first fetch is not kept; a moved tag would show a time older than its document |
 
-**Choice:** (a). A tag is not a pre-release. **Revised on 2026-11-19 (W-24):** `downloadCount` was 0 because the counts belonged to a lead item, which a
+**Choice:** (a). A tag is not a pre-release. **Revised on 2026-11-19:** `downloadCount` was 0 because the counts belonged to a lead item, which a
 tag entry has none of; since Q-OCI-222 a tag's downloads are the pulls of its manifest, by the tag or by its digest, counted on the manifest item the
 fill entered beside the entry, and a tag is listed once one was counted or the repository is in mirror mode (Q-OCI-222, R-API-081).
 **Revised on 2026-12-02 by [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted):** a
@@ -3749,7 +3749,7 @@ lists no tag and starts no background download ([Q-AUTHZ-42960](../authorization
 
 ### Q-OCI-223 · The platforms of an index are one list per remote repository, linux/amd64 and linux/arm64 by default
 
-Status: **Decided by the owner on 2026-11-19** (W-25, "Option A", from three: a list of platforms per repository with
+Status: **Decided by the owner on 2026-11-19** ("Option A", from three: a list of platforms per repository with
 `linux/amd64, linux/arm64` as the value in the field / every platform / none ahead, as today). Where the list lives in the document,
 decided by the development agent — selected from the options below; it stands until the owner objects.
 
@@ -4978,7 +4978,7 @@ upstream pages is refused as the local class refuses it. Eight is what a page of
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the unit test of R-OCI-020's crafted inputs measured each refusal against 5 s. The manifest with 20,000 layers took 0.04 s
-locally (0.4 s under `-race` and coverage) and 5.15 s on a loaded CI runner (F-110): the bound measured the runner, not Quader.
+locally (0.4 s under `-race` and coverage) and 5.15 s on a loaded CI runner: the bound measured the runner, not Quader.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5531,7 +5531,7 @@ variant `1.0-alpine`), the SQL-against-Go table of `TestR_API_010_APageOfARemote
 
 ### Q-OCI-271 · An image's configuration is read where the registry holds it: at a push, and by a job queued when the config is stored
 
-Status: **Decided by the development agent** on 2026-11-25, revised on 2026-11-26 at the review of the package (W-30, G7) — selected
+Status: **Decided by the development agent** on 2026-11-25, revised on 2026-11-26 at the review of the package (G7) — selected
 from the options below; it stands until the owner objects. **Revised on 2026-12-10**
 ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
 until the first stable release the job reads no manifest an earlier release stored without its blobs; every manifest is written with
@@ -7123,7 +7123,7 @@ flowchart TD
 
 | Question | Choice | Why |
 |---|---|---|
-| Which manifest | An OCI image manifest alone (SRF-OLDARTIFACTCONFIG-1, 2027-01-01) | Under Docker's manifest type a config's type says nothing of what the manifest is; no model, cache or artifact is written under it |
+| Which manifest | An OCI image manifest alone (2027-01-01) | Under Docker's manifest type a config's type says nothing of what the manifest is; no model, cache or artifact is written under it |
 | The empty config | By the digest of `{}` in the manifest, under any type but an image's; no read, no wait | It was exempt because it is nothing, and that is one blob. The writers read (oras-go v2.6.3, BuildKit v0.32.2, Docker's test tools) write exactly it |
 | What names no root filesystem | One JSON object without a top-level `rootfs`, read as strictly as a manifest | It says what a runtime needs, whatever the member's value. Recognising BuildKit's own members instead would break on its next field |
 | The bound | 4 MiB, a manifest's | A recorded cache of 100 steps has 37 KB, so about 11,000 steps. Above it the config is not opened and the manifest is an image |
@@ -7144,7 +7144,7 @@ Code: `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures
 
 ### Q-OCI-47280 · A page of tags links to a next page only if the caller finds a tag there
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-OCITAGSLINK-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-OCI-015, R-OCI-024. Completes Q-OCI-76 and Q-OCI-150.
 
 Context: a page that was full had a `Link`, and a validator over it, whenever the image had a further tag, also one the caller may not read.
@@ -7275,7 +7275,7 @@ below about 74 MiB a name at the bound is walked again on every request.
 ### H-3342 · wkg's requests are a recording, not a client run in CI
 
 The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
-a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (OC-3, the recording of
+a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (the recording of
 v0.16.3); real at the first `wkg` release that changes its upload or its sign-in.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
@@ -7678,7 +7678,7 @@ R-STOR-019, Q-STOR-764 and Q-STOR-801. Code: `closureWalk.edges` of [copy.go](..
 
 ### Q-OCI-70660 · A digest is called "not scanned yet" only when the repository or its upstream has it
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-VIRTUALDIGESTHELD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-OCI-022, R-OCI-027. Completes
 [Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image); Q-OCI-240 and Q-OCI-245 stand.
 

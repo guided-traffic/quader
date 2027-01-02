@@ -1,13 +1,12 @@
 # Dart and Flutter pub repositories
 
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
-formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2), the readers of
-an archive (R-PUB-004, PUB-3), the class `local` with its listing, archives, errors and credentials and the three requests of a publish
-(PUB-4), its deploy, retraction, discontinuation and deletion (PUB-5), the class `remote` with its preset, connection test, catalogue
-and mirror (PUB-6, PUB-7), the advisories, the view data and the exposure (PUB-8), the class `virtual` (PUB-9), the setup and the screens
-(PUB-10) and the e2e set `pub` with the real client (PUB-11) are built. Every requirement names the package of
+formats); of it, the Bastion's error shape (R-PUB-023), the leaves of names and versions (R-PUB-003), the readers of
+an archive (R-PUB-004), the class `local` with its listing, archives, errors and credentials and the three requests of a publish, its deploy, retraction, discontinuation and deletion, the class `remote` with its preset, connection test, catalogue
+and mirror, the advisories, the view data and the exposure, the class `virtual`, the setup and the screens
+and the e2e set `pub` with the real client are built. Every requirement names the package of
 [pub-plan.md](../../projektplan/plans/pub-plan.md) that
-builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
+builds it (`PUB-<n>`); one package changes the platform (a sixth error shape of the Bastion's own answers), and the plan's table
 says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves Dart and Flutter packages: the format `pub` with the classes `local`, `remote` and `virtual`; the
@@ -87,17 +86,17 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 ### R-PUB-001 · The pub format and its descriptor
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Built** (PUB-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+Status: **Built** (the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
-facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
-of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; PUB-5: `ItemsRestorer`, `RemovalLocker`,
+facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
+of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; `ItemsRestorer`, `RemovalLocker`,
 `Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
-gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
-[probe_hint.go](../../../internal/formats/pub/probe_hint.go); PUB-8: `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
-and `Exposure`, the kit's view, wiki and exposure checks; PUB-9: the class `virtual` with its adapter, `virtualFacts` of
+gone; the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
+[probe_hint.go](../../../internal/formats/pub/probe_hint.go); `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
+and `Exposure`, the kit's view, wiki and exposure checks; the class `virtual` with its adapter, `virtualFacts` of
 [virtual.go](../../../internal/formats/pub/virtual.go), `pub` among `VirtualFormatName` of the API, the kit's check 5 over a local and a
-remote member and over two remotes; PUB-10: the clients `dart` and `flutter` with their snippets and the guide, the kit's
-setup check; PUB-11: the major version 3 of the client `dart`, which the e2e set runs).
+remote member and over two remotes; the clients `dart` and `flutter` with their snippets and the guide, the kit's
+setup check; the major version 3 of the client `dart`, which the e2e set runs).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -131,7 +130,7 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
   `VersionProber`, `MirrorLister`, `ProbeHinter` and `ProbeNamer`.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pub`, `internal/formatdata/pub` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's changes of the platform are the
-  Bastion's sixth error shape (R-PUB-023, PUB-1) and its two codes in the API's list of a copy's refusals, `pub_name_taken` and
+  Bastion's sixth error shape (R-PUB-023) and its two codes in the API's list of a copy's refusals, `pub_name_taken` and
   `pub_version_exists` (`CopyCode`, R-PUB-013); the format contract's version does not change.
 
 Acceptance criteria:
@@ -142,9 +141,9 @@ Acceptance criteria:
 ### R-PUB-002 · The hosted URL and the routes below it
 Priority: **P2** · Covers: PKG-PUB-002
 
-Status: **Built** (PUB-4: every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
+Status: **Built** (every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
 the read routes on every class the descriptor lists and the three of a publish on the class `local`; `pub.archive.get` declares
-`ClientDigest.Checks` (R-STOR-071); integration `publocal`; PUB-8: the advisories; PUB-9: the class `virtual` on the three of a publish,
+`ClientDigest.Checks` (R-STOR-071); integration `publocal`; the advisories; the class `virtual` on the three of a publish,
 integration `pubvirtual`). *Changed on 2026-12-19 by PUB-4: the listing is one route of the kind `Metadata` for every class (Q-PUB-39).
 Changed on 2026-12-20 by PUB-9: the two `GET`s of a publish are of the kind `Upload` (Q-PUB-52).*
 
@@ -183,13 +182,13 @@ Acceptance criteria:
 ### R-PUB-003 · Names and versions
 Priority: **P2** · Covers: PKG-PUB-015
 
-Status: **Built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/names/names.go),
+Status: **Built** (the grammar, [names.go](../../../internal/formats/pub/names/names.go),
 [version.go](../../../internal/formats/pub/pubver/version.go), [constraint.go](../../../internal/formats/pub/pubver/constraint.go), unit
-`TestR_PUB_003_*`; PUB-4: the `409` of a second spelling and of an equal version, `admissible` of
+`TestR_PUB_003_*`; the `409` of a second spelling and of an equal version, `admissible` of
 [publish.go](../../../internal/formats/pub/publish.go) and the package's row locked by its folded name in
 [hooks.go](../../../internal/formats/pub/hooks.go), `latest` by [listing.go](../../../internal/formats/pub/listing.go), unit
 `TestR_PUB_003_ASecondSpellingOfANameIs409`, `TestR_PUB_010_AVersionIsPublishedOnce`, `TestR_PUB_007_LatestIsThePrimaryVersionNotRetracted`;
-PUB-5: the same checks at the deploy by path, R-PUB-011; the canonical form a local records and pub_semver 2.2.1's numbers, Q-PUB-61, unit
+the same checks at the deploy by path, R-PUB-011; the canonical form a local records and pub_semver 2.2.1's numbers, Q-PUB-61, unit
 `TestR_PUB_003_*` of `pubver`, `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`; the canon of
 [remote.go](../../../internal/formats/pub/remote.go), Q-PUB-2380, unit `TestR_CUR_006_PubsCanonIsItsCanonicalForm`,
 `TestR_CUR_006_ARuleOfPubMeetsTheVersionInEverySpelling`).
@@ -229,12 +228,12 @@ Acceptance criteria:
 ### R-PUB-004 · An archive and what is read of it
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Built** (PUB-3: the readers, their bounds and the pubspec's JSON, [archive.go](../../../internal/formats/pub/archive/archive.go),
+Status: **Built** (the readers, their bounds and the pubspec's JSON, [archive.go](../../../internal/formats/pub/archive/archive.go),
 [pubspec.go](../../../internal/formats/pub/pubspec/pubspec.go), [yaml.go](../../../internal/formats/pub/pubspec/yaml.go),
 [tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), the scan of
 [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), `422
 pub_invalid_archive`, unit `TestR_PUB_004_*`; the publish, the deploy, the upload and the remote's fill call `archive.Read` and check the
-identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6; PUB-4: the upload, `read` of
+identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6; the upload, `read` of
 [publish.go](../../../internal/formats/pub/publish.go), `Inspect` of [format.go](../../../internal/formats/pub/format.go), the README, the
 CHANGELOG and the license file kept in the version's row).
 
@@ -316,7 +315,7 @@ Acceptance criteria:
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003
 
-Status: **Built** (PUB-4: `WriteError` of [errors.go](../../../internal/formats/pub/errors.go), the `406` of `negotiated`, the Bastion's
+Status: **Built** (`WriteError` of [errors.go](../../../internal/formats/pub/errors.go), the `406` of `negotiated`, the Bastion's
 facts in [bastion.go](../../../internal/formats/pub/bastion.go), the upload's XML read by `errs.ReadShape` beside the JSON
 ([shape.go](../../../internal/errs/shape.go)), so that kit check 27 reads a refused upload; unit
 `TestR_PUB_005_ErrorsAreThePubJSONWithTheChallenge`, `TestR_PUB_005_AnotherVersionOfTheAPIIs406`; integration `publocal`). PUB-1 built
@@ -358,7 +357,7 @@ Acceptance criteria:
 ### R-PUB-006 · Credentials: the Bearer token and anonymous reads
 Priority: **P2** · Covers: PKG-PUB-011
 
-Status: **Built** (PUB-4: no route declares a scheme of its own, so the authentication stage reads `Bearer` on every one; the three
+Status: **Built** (no route declares a scheme of its own, so the authentication stage reads `Bearer` on every one; the three
 requests of a publish decide `deploy`, [publish.go](../../../internal/formats/pub/publish.go); integration `publocal`).
 
 - The client sends a Quader token as `Authorization: Bearer <token>`, which every route reads (R-AUTH-001) [V]; a Quader token
@@ -379,12 +378,12 @@ Acceptance criteria:
 ### R-PUB-007 · The listing of a local repository
 Priority: **P2** · Covers: PKG-PUB-004, PKG-PUB-013, PKG-PUB-016
 
-Status: **Built** (PUB-4: [listing.go](../../../internal/formats/pub/listing.go), [handlers_local.go](../../../internal/formats/pub/handlers_local.go),
+Status: **Built** ([listing.go](../../../internal/formats/pub/listing.go), [handlers_local.go](../../../internal/formats/pub/handlers_local.go),
 every list through [filter.go](../../../internal/formats/pub/filter.go), the rows of
 [00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) through the data port
 [store.go](../../../internal/formatdata/pub/store.go); unit `TestR_PUB_007_*`; integration `publocal`, with the retraction and the
 discontinuation written to the rows until PUB-5 writes them; a version the caller may not read is left out in the unit test over the
-test host, as no rule hides one version of a local pub repository before the format's exposure (PUB-8)). *Changed on 2026-12-19 by
+test host, as no rule hides one version of a local pub repository before the format's exposure). *Changed on 2026-12-19 by
 PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
 
 `api/packages/<name>` of a local repository is rendered per request from the format's rows (Q-PUB-14), read-your-writes (R-ARCH-012):
@@ -428,7 +427,7 @@ Acceptance criteria:
 ### R-PUB-008 · The archive and the deprecated per-version endpoints
 Priority: **P2** · Covers: PKG-PUB-005, PKG-PUB-009
 
-Status: **Built** (PUB-4: [archive_route.go](../../../internal/formats/pub/archive_route.go) through `Items().Serve`, immutable;
+Status: **Built** ([archive_route.go](../../../internal/formats/pub/archive_route.go) through `Items().Serve`, immutable;
 [version.go](../../../internal/formats/pub/version.go), the version's object cut from the listing the caller reads, with its `ETag`; unit
 `TestR_PUB_008_AVersionsDocumentIsItsObjectOfTheListing`; integration `publocal`).
 
@@ -446,9 +445,9 @@ Acceptance criteria:
 ### R-PUB-009 · Publishing: new, upload, finalize
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Built** (PUB-4: the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
+Status: **Built** (the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
 [hooks.go](../../../internal/formats/pub/hooks.go), as the acceptance of R-PUB-005 to R-PUB-008 publishes through them; integration
-`publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the repeat and every refusal as
+`publocal`: a publish, its finalize and the `403` of each request without `deploy`; the repeat and every refusal as
 `dart pub publish` sends them, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue` of integration `publocal`; the version's
 recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`; a form past the limit, unit
 `TestR_PUB_009_AFormPastTheUploadLimitIs413`).
@@ -483,9 +482,9 @@ Acceptance criteria:
 ### R-PUB-010 · A version is published once
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Built** (PUB-4: the rule at the upload, `admissible` of [publish.go](../../../internal/formats/pub/publish.go), checked
+Status: **Built** (the rule at the upload, `admissible` of [publish.go](../../../internal/formats/pub/publish.go), checked
 again in `OnCommit` of [hooks.go](../../../internal/formats/pub/hooks.go): a repeat, other bytes, an equal version, a version in the trash,
-a tombstone younger and older than 90 days, unit `TestR_PUB_010_AVersionIsPublishedOnce` over the test host; PUB-5: the delete that writes
+a tombstone younger and older than 90 days, unit `TestR_PUB_010_AVersionIsPublishedOnce` over the test host; the delete that writes
 the tombstone, [delete.go](../../../internal/formats/pub/delete.go), and the same rule for a copy,
 [copy.go](../../../internal/formats/pub/copy.go); integration `publocal`: the repeat and the `409` in
 `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`, a delete with the same bytes again and other bytes refused in
@@ -506,9 +505,9 @@ Acceptance criteria:
 ### R-PUB-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-PUB-014
 
-Status: **Built** (PUB-5: [deploy.go](../../../internal/formats/pub/deploy.go); unit `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`
+Status: **Built** ([deploy.go](../../../internal/formats/pub/deploy.go); unit `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`
 and `TestR_PUB_011_ADeployIsDecidedBeforeItsBodyIsKept` over the test host; integration `publocal`,
-`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; PUB-10: the screen's upload,
+`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screen's upload,
 [pub-api.ts](../../../web/src/app/api/pub-api.ts) and
 [pub-upload-dialog.ts](../../../web/src/app/features/repositories/content/pub-upload-dialog.ts), web unit of both).
 
@@ -529,7 +528,7 @@ Acceptance criteria:
 ### R-PUB-012 · Retracted versions and discontinued packages
 Priority: **P2** · Covers: PKG-PUB-010
 
-Status: **Built** (PUB-5: [yank.go](../../../internal/formats/pub/yank.go),
+Status: **Built** ([yank.go](../../../internal/formats/pub/yank.go),
 [discontinue.go](../../../internal/formats/pub/discontinue.go); units `TestR_PUB_012_ADiscontinuationIsThePackagesDeprecation`,
 `TestR_PUB_012_ADiscontinuationCarriesWhatPubCarries` and the kit's yank sequence (check 9); integration `publocal`,
 `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screens read both through the view's data of PUB-8).
@@ -556,7 +555,7 @@ Acceptance criteria:
 ### R-PUB-013 · Deleting, restoring and copying a version
 Priority: **P2** · Covers: PKG-PUB-013
 
-Status: **Built** (PUB-5: [delete.go](../../../internal/formats/pub/delete.go), [copy.go](../../../internal/formats/pub/copy.go), the
+Status: **Built** ([delete.go](../../../internal/formats/pub/delete.go), [copy.go](../../../internal/formats/pub/copy.go), the
 expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/discontinue.go); the kit's storage hooks (check 9) and copy
 (check 31); unit `TestR_PUB_013_ADiscontinuationOutlivesTheLastVersionFor90Days`; integration `publocal`,
 `TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove`).
@@ -583,7 +582,7 @@ Acceptance criteria:
 ### R-PUB-014 · A remote reads its upstream's listings and archives
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Built** (PUB-6: the adapter of [remote.go](../../../internal/formats/pub/remote.go), the answers of
+Status: **Built** (the adapter of [remote.go](../../../internal/formats/pub/remote.go), the answers of
 [held.go](../../../internal/formats/pub/held.go), the reading of a listing in [rewrite.go](../../../internal/formats/pub/rewrite.go);
 unit `TestR_PUB_014_*`, the kit with the class `remote`, integration `pubremote` against [test/pubstub](../../../test/pubstub/stub.go)).
 
@@ -625,10 +624,10 @@ Acceptance criteria:
 ### R-PUB-015 · Remote: the served listing, periods, absences and held versions
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Built** (PUB-6: `rewriteListing` of [rewrite.go](../../../internal/formats/pub/rewrite.go), the held versions of
+Status: **Built** (`rewriteListing` of [rewrite.go](../../../internal/formats/pub/rewrite.go), the held versions of
 [held.go](../../../internal/formats/pub/held.go), the mirrored rows of [fill.go](../../../internal/formats/pub/fill.go) and
 [formatdata/pub/remote.go](../../../internal/formatdata/pub/remote.go), the periods of [remote.go](../../../internal/formats/pub/remote.go);
-unit `TestR_PUB_015_*`, integration `pubremote`; PUB-8: Quader's own `advisoriesUpdated` set after the rewrite by `renderServed` of
+unit `TestR_PUB_015_*`, integration `pubremote`; Quader's own `advisoriesUpdated` set after the rewrite by `renderServed` of
 [advisories.go](../../../internal/formats/pub/advisories.go), integration `pubremote` `TestR_PUB_020_*`).
 
 The stored listing is served rewritten (Q-PUB-20). It is read as R-PUB-014 reads a fetched one, a version is found by an index, and what is
@@ -662,8 +661,8 @@ Acceptance criteria:
 ### R-PUB-016 · Remote: every archive is checked against its `archive_sha256`
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
-[fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`; PUB-7: the row of an archive whose
+Status: **Built** (`BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
+[fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`; the row of an archive whose
 pubspec Quader does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`; the refusal
 of an archive not read to its end (Q-PUB-62, Q-PUB-63), unit `TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd`; the version by
 pub's equality, recorded as its listing spells it (Q-PUB-60), unit `TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality`,
@@ -727,13 +726,13 @@ Acceptance criteria:
 ### R-PUB-017 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR_REPO_065_WhatAProbeOfPubIs`; the lookup and
-`VersionProbe`; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go), the hint and the facts of
+Status: **Built** (the probe, a `HEAD` of a remote's archive, unit `TestR_REPO_065_WhatAProbeOfPubIs`; the lookup and
+`VersionProbe`; the preset of [presets.go](../../../internal/formats/pub/presets.go), the hint and the facts of
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go), the search of [catalogue.go](../../../internal/formats/pub/catalogue.go),
 the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_PUB_017_*`, the kit's catalogue cases of
 `TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go)),
 the render `new-pub-remote`; the render `repository-pub-upstream`, the tab Upstream with a search, a version's lookup and a name the
-upstream does not hold; PUB-10: a pasted command or page,
+upstream does not hold; a pasted command or page,
 [catalogue_read.go](../../../internal/formats/pub/catalogue_read.go), unit `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage`; the versions
 in canonical form, Q-PUB-2380).
 
@@ -768,7 +767,7 @@ in canonical form, Q-PUB-2380).
   ([Q-UI-2429](../api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches)): a common word matches
   far more packages, and the lookup by exact name finds any of them. No levels: pub names have none.
 - **The shadowing check** (R-REPO-048) asks the remote members' listings of the name: the format's `PackageDocumentPath`, no code of
-  its own. It is dormant until pub's virtual class (PUB-9): the integration test writes the virtual repository as data.
+  its own. It is dormant until pub's virtual class: the integration test writes the virtual repository as data.
 - **The mirror** (`MirrorLister`) offers `names` alone: the include patterns without a wildcard are the names (Q-PUB-24); each pass fills
   the listing and plans every version's archive, newest first, which the engine bounds by the mirror's versions per package and
   prereleases (R-REPO-051, R-REPO-052; Q-PUB-46). A retracted version is planned like any other.
@@ -786,7 +785,7 @@ Acceptance criteria:
 ### R-PUB-018 · Virtual: the union of versions, the first member wins a version
 Priority: **P2** · Covers: PKG-PUB-018
 
-Status: **Built** (PUB-9: the adapter, the merge and `virtualListingOf` of [virtual.go](../../../internal/formats/pub/virtual.go); unit
+Status: **Built** (the adapter, the merge and `virtualListingOf` of [virtual.go](../../../internal/formats/pub/virtual.go); unit
 `TestR_PUB_018_*`, the kit's check 5 and its exposure check over the listing, a version's document and the advisories; integration
 `pubvirtual`).
 
@@ -830,7 +829,7 @@ Acceptance criteria:
 ### R-PUB-019 · Virtual: a publish goes to the deploy target
 Priority: **P2** · Covers: PKG-PUB-018, PKG-PUB-006
 
-Status: **Built** (PUB-9: `writeTarget` of [virtual.go](../../../internal/formats/pub/virtual.go) in the three requests of
+Status: **Built** (`writeTarget` of [virtual.go](../../../internal/formats/pub/virtual.go) in the three requests of
 [publish.go](../../../internal/formats/pub/publish.go); unit `TestR_PUB_019_*`, integration `pubvirtual`). *Changed on 2026-12-20 by
 PUB-9: a virtual without a deploy target answers `405`, not `403` (Q-PUB-51); a version is retracted and a package discontinued in the
 local that holds it, not through the virtual (Q-PUB-53).*
@@ -851,9 +850,9 @@ Acceptance criteria:
 ### R-PUB-020 · The advisories of a package, from Quader's data
 Priority: **P2** · Covers: PKG-PUB-008
 
-Status: **Built** (PUB-8: `renderServed`, `advisoriesOf` and `handleAdvisories` of
+Status: **Built** (`renderServed`, `advisoriesOf` and `handleAdvisories` of
 [advisories.go](../../../internal/formats/pub/advisories.go) for the listing and the route of a local and a remote; unit
-`TestR_PUB_020_*` and the kit's advisories cases, integration `publocal` and `pubremote` `TestR_PUB_020_*`; PUB-9: a virtual's answer over
+`TestR_PUB_020_*` and the kit's advisories cases, integration `publocal` and `pubremote` `TestR_PUB_020_*`; a virtual's answer over
 its merged listing, integration `pubvirtual`).
 
 Every class answers the advisories the client asks from Quader's own advisory data and sends nothing out (Q-PUB-26), as Composer's
@@ -900,7 +899,7 @@ Acceptance criteria:
 ### R-PUB-021 · Advisories matched, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Built** (PUB-8: the adapter of [vulnerability.go](../../../internal/formats/pub/vulnerability.go), `Pub` and `pub` in
+Status: **Built** (the adapter of [vulnerability.go](../../../internal/formats/pub/vulnerability.go), `Pub` and `pub` in
 [vulnerabilities.go](../../../internal/config/vulnerabilities.go), `RangeHolds` of [dependencies.go](../../../internal/formats/pub/dependencies.go),
 the extractor `Dependencies` of [formatdata/pub/facts.go](../../../internal/formatdata/pub/facts.go) over the facts of
 [pubspec/facts.go](../../../internal/formats/pub/pubspec/facts.go), `VersionLine` of [cleanup.go](../../../internal/formats/pub/cleanup.go),
@@ -939,9 +938,9 @@ Acceptance criteria:
 ### R-PUB-022 · Endpoint exposure
 Priority: **P2** · Covers: PKG-PUB-018
 
-Status: **Built** (PUB-8: `Exposure()` of [exposure.go](../../../internal/formats/pub/exposure.go); every listing, archive and document of
+Status: **Built** (`Exposure()` of [exposure.go](../../../internal/formats/pub/exposure.go); every listing, archive and document of
 every class already passes `readable` of [filter.go](../../../internal/formats/pub/filter.go), which applies the endpoint's view, so the
-filter needs no change; the kit's exposure checks, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; PUB-9: the kit's check over
+filter needs no change; the kit's exposure checks, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; the kit's check over
 a merged listing, integration `pubvirtual`).
 
 `Exposure()` names packages by name, versions by version and a range in pub's constraint grammar (`^1.2.0`, `>=1.0.0 <2.0.0`; Q-PUB-29).
@@ -959,10 +958,10 @@ Acceptance criteria:
 ### R-PUB-023 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Built** (PUB-1: the Bastion's shape `pub` in [shape.go](../../../internal/bastion/engine/shape.go) (`writeShaped`),
+Status: **Built** (the Bastion's shape `pub` in [shape.go](../../../internal/bastion/engine/shape.go) (`writeShaped`),
 its reader and challenge in [shape.go](../../../internal/errs/shape.go) (`errs.ReadShape`, `errs.PubChallenge`), `iface.ErrorShapePub`,
-`catalog.ShapePub` and the interface version 31 ([ADR-792](../../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub)); PUB-4:
-the format's declaration of the shape and kit check 19; PUB-5: the signatures' adapter of
+`catalog.ShapePub` and the interface version 31 ([ADR-792](../../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub));
+the format's declaration of the shape and kit check 19; the signatures' adapter of
 [signatures.go](../../../internal/formats/pub/signatures.go), kit check 18 with an archive attested and judged by no gate).
 
 - **No signature** (R-SIG-002's row; Q-PUB-31): neither pub.dev nor the client knows a signature of a package; the client checks the
@@ -982,21 +981,21 @@ the format's declaration of the shape and kit check 19; PUB-5: the signatures' a
 
 Acceptance criteria:
 
-- Unit (`bastion/engine`, PUB-1): the shape's body and challenge for `401`, `403 read_only`, `429` and `503`. *As built:*
+- Unit (`bastion/engine`): the shape's body and challenge for `401`, `403 read_only`, `429` and `503`. *As built:*
   `TestR_PUB_023_TheBastionAnswersInThePubShape` (the four answers, `GET` and `HEAD`, the body byte for byte, read back with
   `errs.ReadShape` and as none of the other five shapes), `TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString` (a quote, a
   backslash, control characters, characters outside ASCII, an invalid byte), `TestR_PUB_023_EveryShapeOfTheCatalogIsOneOfTheInterface`;
   `TestR_PUB_023_TheFormatTableTakesTheShapePub` (`bastion/iface`) and `TestR_PUB_023_RegisterTakesTheShapePub` (`formats/catalog`);
   together under 0.01 s of test time, no data.
-- Kit (check 19, PUB-4): the format declares the shape `pub`.
-- Kit (check 18, PUB-5): an archive is attested and judged by no gate; nothing is detected as a signature.
+- Kit (check 19): the format declares the shape `pub`.
+- Kit (check 18): an archive is attested and judged by no gate; nothing is detected as a signature.
 
 ## Clients and screens
 
 ### R-PUB-024 · `dart pub` and `flutter pub`
 Priority: **P2** · Covers: PKG-PUB-012, PKG-PUB-019
 
-Status: **Built** (PUB-11: the client image [test/e2e/pubclients](../../../test/e2e/pubclients), pinned as `E2E_PUBCLIENTS_IMAGE` in
+Status: **Built** (the client image [test/e2e/pubclients](../../../test/e2e/pubclients), pinned as `E2E_PUBCLIENTS_IMAGE` in
 [tools/versions.env](../../../tools/versions.env), and the tests of [pub_test.go](../../../test/e2e/pub_test.go); Dart 3.14.4 asserted on
 `linux/arm64` [V-run]). `flutter pub` was not run; what is said of it stands on the source of `flutter_tools` [V-doc].
 
@@ -1012,10 +1011,10 @@ Acceptance criteria:
 ### R-PUB-025 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-PUB-011, PKG-PUB-012
 
-Status: **Built** (PUB-10: the snippets of [setup.go](../../../internal/formats/pub/setup.go), the guide of
+Status: **Built** (the snippets of [setup.go](../../../internal/formats/pub/setup.go), the guide of
 [guide.go](../../../internal/formats/pub/guide.go) and [guide/](../../../internal/formats/pub/guide); unit `TestR_PUB_025_*`, the kit's
 setup and guide checks of `TestR_PUB_001_Conformance`; the words of [clients.ts](../../../web/src/app/features/setup/clients.ts) and
-[guide-titles.ts](../../../web/src/app/features/guides/guide-titles.ts); renders `setup-pub-*`, `guides-class-pub`; PUB-11: the snippets of
+[guide-titles.ts](../../../web/src/app/features/guides/guide-titles.ts); renders `setup-pub-*`, `guides-class-pub`; the snippets of
 `dart` run by the client as printed, in the e2e set and once by hand, and the guide's line on a private certificate authority).
 
 The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `flutter`, the same snippets under each client's command
@@ -1044,7 +1043,7 @@ The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `f
   client's messages mean, the one of a certificate authority the machine does not know among them.
 - **The Flutter SDK's own downloads** (`FLUTTER_STORAGE_BASE_URL`) are files, not packages: a generic remote with the preset **Flutter SDK**
   serves them, and its client setup has the line ([generic.md](generic.md) R-GENERIC-031, Q-GENERIC-11750). The guide of `flutter` says so
-  (GAP-73b, `TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK`).
+  (`TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK`).
 
 Acceptance criteria:
 
@@ -1055,7 +1054,7 @@ Acceptance criteria:
 ### R-PUB-026 · The screens of a pub repository
 Priority: **P2** · Covers: PKG-PUB-001, PKG-PUB-014
 
-Status: **Built** (PUB-10: the facts of [pub-facts.ts](../../../web/src/app/views/packages/pub-facts.ts), the kept texts of
+Status: **Built** (the facts of [pub-facts.ts](../../../web/src/app/views/packages/pub-facts.ts), the kept texts of
 [kept-text.ts](../../../web/src/app/views/packages/kept-text.ts), the marks and acts of
 [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts) and
 [act-words.ts](../../../web/src/app/features/packages/act-words.ts), the upload of R-PUB-011; web unit `pub-facts.spec.ts`, `describe('pub')`
@@ -1091,7 +1090,7 @@ Acceptance criteria:
 ### R-PUB-027 · Test suites and their cost
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Built** (PUB-11: the set `pub` of [pub_test.go](../../../test/e2e/pub_test.go), the e2e test upstream
+Status: **Built** (the set `pub` of [pub_test.go](../../../test/e2e/pub_test.go), the e2e test upstream
 [test/pubstub/e2e.go](../../../test/pubstub/e2e.go) as its own process ([cmd/pubstub](../../../test/pubstub/cmd/pubstub/main.go),
 [pubstub.yaml](../../../deploy/dev/pubstub.yaml)), the leg `e2e (pub)` and the nightly's `format-pub`; go test 6.3 s, the step 40 s on a
 running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#85-what-the-pub-formats-e2e-leg-adds-pub-11-2026-12-20) has the
@@ -1129,14 +1128,14 @@ Acceptance criteria:
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the ecosystem `Pub` named in R-VULN-003 as specified, not built
 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that
-build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (PUB-1, with
-its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row (PUB-4); R-MAL-016's row,
-R-SIG-044's row (PUB-5); R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's row, the guide `pub` and the lookup's row of R-CUR-029
-([remote-curation.md](../remote-curation.md)) (PUB-6, made); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
-table, Q-ARCH-1384 of [architecture.md](../architecture.md) (PUB-7, made);
+build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (with
+its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row; R-MAL-016's row,
+R-SIG-044's row; R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's row, the guide `pub` and the lookup's row of R-CUR-029
+([remote-curation.md](../remote-curation.md)) (made); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
+table, Q-ARCH-1384 of [architecture.md](../architecture.md) (made);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats, R-AUTHZ-034's row ([authorization.md](../authorization.md)), R-API-086's row and the runtimes table of
-api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and the pasted commands of R-CUR-029 (PUB-10, made).
+api-and-ui.md (made); R-API-030's token variable, R-API-085's words and the pasted commands of R-CUR-029 (made).
 
 ## Deferred
 
@@ -1736,7 +1735,7 @@ Context: R-PUB-002 named the listing `Computed` on a local and a virtual reposit
 
 | Option | For | Against |
 |---|---|---|
-| (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows (chosen) | One route name in the limits, the Bastion and the logs; the remote's adapter needs no handler of its own (PUB-6) | A local's listing counts as metadata in the limits of R-LIM-036 |
+| (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows (chosen) | One route name in the limits, the Bastion and the logs; the remote's adapter needs no handler of its own | A local's listing counts as metadata in the limits of R-LIM-036 |
 | (b) Two routes of one path, `Computed` and `Metadata`, told apart by the class | The kinds of R-PUB-002's table | Two names for what the client asks with one request; a match by class the dispatcher does not make |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-002.
@@ -1769,7 +1768,7 @@ pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem`
 | (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark |
 | (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row; and by
+**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44: such an archive gets its listing's row; and by
 Q-PUB-62: only one read to its end whose pubspec alone Quader does not take. What another version is, Q-PUB-60 says.
 
 ### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`

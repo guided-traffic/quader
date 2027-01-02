@@ -76,10 +76,10 @@ verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1, OL-3, OL-2, OL-4): [internal/formats/ollama](../../../internal/formats/ollama) registered by
+Status: **Built**: [internal/formats/ollama](../../../internal/formats/ollama) registered by
 `internal/formats/all` with the classes `local`, `remote` and `virtual` (Q-OLL-18), `ollama` among `FormatName`, `LocalFormatName`,
 `RemoteFormatName` and `VirtualFormatName` of the API, the two presets, the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version
-line; `BoundRegistry` (OL-2) on the bound `/v2/` of OL-P1, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`
+line; `BoundRegistry` on the bound `/v2/` of OL-P1, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`
 ([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)).
 
 Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
@@ -112,17 +112,17 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 Acceptance criteria:
 
 - `GET /api/v1/formats` lists `ollama` with its three classes, its two presets and `defaultMaxArtifactBytes` 161,061,273,600
-  (integration area `ollamalocal`, OL-2).
+  (integration area `ollamalocal`).
 - With `host_roots: {ollama.quader.test: team/ollama-local}`, `GET /v2/library/x/manifests/1` on `ollama.quader.test` reaches the format's
   manifest route with `team/ollama-local` fixed; on an unbound host the same path keeps its OCI meaning (`NAME_UNKNOWN`) (unit,
-  `internal/api/dispatch`, OL-P1; integration `ollamalocal`, OL-2).
+  `internal/api/dispatch`, OL-P1; integration `ollamalocal`).
 
 ### R-OLL-002 · Names, tags and digests
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1): [names.go](../../../internal/formats/ollama/names.go); unit
+Status: **Built**: [names.go](../../../internal/formats/ollama/names.go); unit
 `TestR_OLL_002_NamesTagsAndDigestsFollowOllamasGrammar`, `TestR_OLL_002_TwoSpellingsOfANameAreOneModel` and the kit's path cases. The
-first spelling's property `ollama.name` joins with the screens that show it (OL-5).
+first spelling's property `ollama.name` joins with the screens that show it.
 
 - **Grammar.** A name is `<namespace>/<model>`; a namespace 1 to 80 characters of `[A-Za-z0-9_-]`, model and tag 1 to 80 of
   `[A-Za-z0-9_.-]`, each starting with a letter, a digit or `_`, as Ollama's `isValidPart` reads them. A digest is `sha256:<64 hex>`. A
@@ -143,7 +143,7 @@ Acceptance criteria:
 ### R-OLL-003 · The routes a repository answers, and its error shape
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1) by path: [format.go](../../../internal/formats/ollama/format.go),
+Status: **Built** by path: [format.go](../../../internal/formats/ollama/format.go),
 [errors.go](../../../internal/formats/ollama/errors.go); kit `TestR_OLL_003_Conformance`, fuzz `FuzzR_ARCH_028_Match`; the blob's
 `Location` of R-OLL-007 by OL-2.
 
@@ -186,7 +186,7 @@ Acceptance criteria:
 ### R-OLL-004 · Manifests and model lists
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifest.go) and
+Status: **Built**: [manifest.go](../../../internal/formats/ollama/manifest.go) and
 [inspect.go](../../../internal/formats/ollama/inspect.go) (kit check 6); unit `TestR_OLL_004_TheReaderReadsTheRegistriesManifests`,
 `TestR_OLL_004_AListNamesItsChildrenWithoutSizes`, `TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest`, fuzz `FuzzR_OLL_004_Parse`.
 A model of a layer per tensor (2026-12-20): unit `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (a tenth of a
@@ -219,7 +219,7 @@ Acceptance criteria:
 ### R-OLL-005 · Storage layout, packages and the format's tables
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1): [paths.go](../../../internal/formats/ollama/paths.go), [hooks.go](../../../internal/formats/ollama/hooks.go),
+Status: **Built**: [paths.go](../../../internal/formats/ollama/paths.go), [hooks.go](../../../internal/formats/ollama/hooks.go),
 [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go), [internal/formatdata/ollama](../../../internal/formatdata/ollama),
 migration [00240_ollama.sql](../../../internal/meta/postgres/migrations/00240_ollama.sql); unit
 `TestR_OLL_005_RemovingTheLastTagRemovesTheModelAndKeepsASharedBlob`, `TestR_OLL_005_RemovingAListTakesItsChildrenAndTheirBlobs`, and the
@@ -300,10 +300,10 @@ Acceptance criteria:
 - A list's tag copied under another name into another local repository is pulled there with its child and blobs; a moved tag leaves the
   template another tag shares (integration area `ollamalocal`).
 
-- **Built** (M8-12, the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/ollama/copy.go) over the
+- **Built** (the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/ollama/copy.go) over the
   port's `TagTargets` and `CopyManifests` ([formatdata/ollama/copy.go](../../../internal/formatdata/ollama/copy.go), the statements
   `OllamaTagTargets`, `OllamaCopyManifests` and `OllamaCopyReferences` of [ollama.sql](../../../internal/meta/postgres/queries/ollama.sql));
-  `Descriptor.CopyRenames`; what a move keeps, `KeptByMove` of [move.go](../../../internal/formats/ollama/move.go) (M8-L1). Unit: kit check
+  `Descriptor.CopyRenames`; what a move keeps, `KeptByMove` of [move.go](../../../internal/formats/ollama/move.go). Unit: kit check
   31 (a list with its child), `TestR_STOR_119_TheClosureOfAnOllamaTag`, `TestR_STOR_119_AMoveOfAnOllamaTagKeepsWhatAnotherTagNames`; integration:
   `TestR_STOR_119_AnOllamaListIsCopiedUnderAnotherNameWithItsChild` of `ollamalocal`.
 
@@ -342,7 +342,7 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Integration (`ollamalocal`, OL-2): a request of a private repository answers the challenge; the signed request (built with a test key
+- Integration (`ollamalocal`): a request of a private repository answers the challenge; the signed request (built with a test key
   as `auth.Sign` builds it) gets a token; the manifest answers with it; a key not registered gets 401 with the message; a public
   repository's manifest answers without a challenge.
 
@@ -377,7 +377,7 @@ grant's expiry is R-EP-021's test.
 
 Acceptance criteria:
 
-- Integration (`ollamalocal`, OL-2): on a private repository, the recorded GGUF sequence (`HEAD`, the discovery `GET` with `Bearer`,
+- Integration (`ollamalocal`): on a private repository, the recorded GGUF sequence (`HEAD`, the discovery `GET` with `Bearer`,
   three ranged `GET`s without `Authorization` to its `Location`) reads a blob of 3 KiB whole; the `Location`'s grant expires no earlier
   than 23 hours on; the same grant on another blob's path, or after the key's revocation, answers 401; the recorded `transfer` sequence
   (a drained `GET`, then a `GET` with `Bearer` and `Range: bytes=1024-`) reads it; a public model's `Location` carries no grant.
@@ -387,7 +387,7 @@ Acceptance criteria:
 ### R-OLL-008 · Pushing blobs: the GGUF path, the tensor path and mounts
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1) by path: [push.go](../../../internal/formats/ollama/push.go); unit
+Status: **Built** by path: [push.go](../../../internal/formats/ollama/push.go); unit
 `TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody`, `TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest`,
 `TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`,
 `TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository`; the bound host's case by OL-2
@@ -428,7 +428,7 @@ Acceptance criteria:
 ### R-OLL-009 · Pushing manifests, tags and model lists
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-1): [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go),
+Status: **Built**: [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go),
 [hooks.go](../../../internal/formats/ollama/hooks.go); unit `TestR_OLL_009_AModelWhoseLayerIsMissingIsRefused`,
 `TestR_OLL_009_AListNeedsEachChildAndItsLayers`, `TestR_OLL_009_APushedTagRecordsItsPublishAndAMovedTagNeedsOverwrite`. What a push
 costs (2026-12-23): [references.go](../../../internal/formats/ollama/references.go); unit
@@ -464,8 +464,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built**: a push's bound, the session bound of
 [storage.md](../storage.md#r-stor-117--an-upload-session-is-bounded-by-a-size-of-its-own), tested for Ollama in
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes and the key that raises
-it, and a tensor push declaring more is refused at its `POST` (LF-1, R-STOR-117). A fill's bound is R-STOR-118's, built with the remote
-(OL-3), tested in `TestR_OLL_013_Blobs` (subtest "a blob above the remote's limit is refused before its first byte, naming the remote").
+it, and a tensor push declaring more is refused at its `POST` (R-STOR-117). A fill's bound is R-STOR-118's, built with the remote, tested in `TestR_OLL_013_Blobs` (subtest "a blob above the remote's limit is refused before its first byte, naming the remote").
 
 | Ingest | Bounded by | With the defaults |
 |---|---|---|
@@ -491,11 +490,11 @@ Acceptance criteria:
 ### R-OLL-011 · Remote repository: upstreams, presets and the remote's own key
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-3): [remotekey.go](../../../internal/formats/ollama/remotekey.go),
+Status: **Built**: [remotekey.go](../../../internal/formats/ollama/remotekey.go),
 [formatdata/ollama/remote.go](../../../internal/formatdata/ollama/remote.go) (migration `00242_ollama_remote_keys.sql`),
 [ollama_remote_key.go](../../../internal/api/v1/ollama_remote_key.go) (`GET …/repositories/{repoKey}/ollama/remote-key`), the engine's
 `TokenSigner` (ADR-401); unit `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey`; integration
-`TestR_OLL_011_TheRemotesOwnKey`. The block on the remote's tab Details (OL-5):
+`TestR_OLL_011_TheRemotesOwnKey`. The block on the remote's tab Details:
 [ollama-remote-key.ts](../../../web/src/app/features/repositories/ollama-remote-key.ts); web unit `ollama-remote-key.spec.ts`.
 
 ```mermaid
@@ -532,14 +531,14 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Integration (`ollamaremote`, OL-3): a remote created from the preset holds a key whose public half the API answers and whose private
+- Integration (`ollamaremote`): a remote created from the preset holds a key whose public half the API answers and whose private
   half is sealed; a stub that challenges every request gets the signed token request, verifies it with that public key, and the manifest
   is fetched; a challenge whose realm is on another host is not followed (502 `upstream_auth_failed`).
 
 ### R-OLL-012 · Remote repository: manifests and lists by tag
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go),
+Status: **Built**: [remote.go](../../../internal/formats/ollama/remote.go),
 [remote_handlers.go](../../../internal/formats/ollama/remote_handlers.go); unit `TestR_OLL_012_TheTypeOfAFetchedManifest`, kit checks 4,
 23 and 24; integration `TestR_OLL_012_ManifestsAndListsByTag`.
 
@@ -568,7 +567,7 @@ to renew ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-for
 ### R-OLL-013 · Remote repository: blobs
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-3): [remote.go](../../../internal/formats/ollama/remote.go) (`DigestAddressed`, `VerifyAnnouncedDigests`);
+Status: **Built**: [remote.go](../../../internal/formats/ollama/remote.go) (`DigestAddressed`, `VerifyAnnouncedDigests`);
 integration `TestR_OLL_013_Blobs` and the blob case of `TestR_OLL_011_TheRemotesOwnKey`. The discovery's `Location` on the bound host
 by OL-2 (`remoteBlobGet` in [remote_handlers.go](../../../internal/formats/ollama/remote_handlers.go)); unit subtest `R-OLL-013` of
 `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead`.
@@ -590,7 +589,7 @@ Acceptance criteria:
 ### R-OLL-014 · The Ollama view of Hugging Face
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-3): the preset in [format.go](../../../internal/formats/ollama/format.go); integration
+Status: **Built**: the preset in [format.go](../../../internal/formats/ollama/format.go); integration
 `TestR_OLL_014_APullThroughTheHuggingFaceView`. The pull by hand through the real preset is not done yet.
 
 Hugging Face serves an Ollama registry of its GGUF repositories, built on the fly (`hf.co/<org>/<repo>:<quant>`). Quader reaches it as an
@@ -660,27 +659,27 @@ flowchart LR
 
 Acceptance criteria:
 
-- Integration (`ollamavirtual`, OL-4): a model in the local member and another through the remote member are pulled through the virtual
+- Integration (`ollamavirtual`): a model in the local member and another through the remote member are pulled through the virtual
   repository's bound host, the GGUF's `Location` on that host; a push through it lands in the deploy target; a writer's push of a name
   the remote serves is refused and a manager's is taken with the remote's blobs linked; without a deploy target a push answers 405.
 
 ### R-OLL-016 · The upstream catalogue, probes and what one download is
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
+Status: **Built**: [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
 [probe.go](../../../internal/formats/ollama/probe.go), `OllamaDownloadVersions` of the data port; unit `TestR_OLL_016_TheLookupOfAName`,
-`TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28; the probe through a virtual repository (OL-4)
+`TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28; the probe through a virtual repository
 `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`. The tags of ollama.com's page and the cloud model (2026-12-18): [library.go](../../../internal/formats/ollama/library.go), [cloud.go](../../../internal/formats/ollama/cloud.go); unit
 `TestR_OLL_016_ATagsPageListsTheModelsOwnTags`, `TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists`,
 `TestR_OLL_016_ACloudModelIsReadFromItsConfig` (milliseconds, the recorded answers of
 [testdata](../../../internal/formats/ollama/testdata): two tags pages trimmed to 2 and 6 KB, a manifest of 264 bytes and its config of
 302 bytes); web unit "R-OLL-016 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup`. A
-refused manifest (OLL-FACTS): unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`, web unit "R-OLL-016 a tag Quader does not accept …". The
-facts of each tag (OLL-FACTS): [facts.go](../../../internal/formats/ollama/facts.go); unit
+refused manifest: unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`, web unit "R-OLL-016 a tag Quader does not accept …". The
+facts of each tag: [facts.go](../../../internal/formats/ollama/facts.go); unit
 `TestR_OLL_016_ATagsPagesRowTellsItsFacts` (three pages recorded on 2026-12-20, cut to 2 to 4 KB),
 `TestR_OLL_016_ALookupSaysTheSizeAndTheFormatsOfEachTag`, `TestR_OLL_016_TheFormatOfAModel`; integration
 `TestR_OLL_012_ManifestsAndListsByTag` ("a held list tells its formats and the size of both"). The page at a person's lookup alone and
-the tags kept for a run (OLL-FACTS, Q-OLL-75, Q-OLL-76): `listedTags` of [library.go](../../../internal/formats/ollama/library.go),
+the tags kept for a run (Q-OLL-75, Q-OLL-76): `listedTags` of [library.go](../../../internal/formats/ollama/library.go),
 `ollama_listed_tags` (migration 00326); unit `TestR_OLL_016_ARunAndAPushSendNoRequestToOllamaCom`, the queue's subtest "a package
 planned without the upstream's list is not called complete"; integration subtest "R-OLL-016 the tags a lookup listed are kept per model,
 bounded and forgotten" of `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage`; web unit "R-OLL-016 the sync of a model whose
@@ -756,7 +755,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built**: the platform's gate on every `Download` route and its model check, no code of the format's
 own; integration `TestR_MAL_045_R_OLL_017_AnOllamaModelIsGatedByItsBlobs` ([malware_test.go](../../../test/integration/ollamalocal/malware_test.go)),
 whose GGUF of 2 KiB is above the worker's ClamAV limit of 1 KiB and decided by `malware-model-check` alone. The version's `not_covered`
-shows with the screens (OL-5).
+shows with the screens.
 
 - **Malware** ([malware-scanning.md](../malware-scanning.md) R-MAL-045): every blob, a config, a layer, a list's child, has its verdict;
   `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. Ollama asks for a blob with `HEAD` first,
@@ -777,7 +776,7 @@ Acceptance criteria:
 ### R-OLL-018 · A model on the package screens
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-5): [view_model.go](../../../internal/formats/ollama/view_model.go) (the version's metadata, read through the
+Status: **Built**: [view_model.go](../../../internal/formats/ollama/view_model.go) (the version's metadata, read through the
 port's `StoredFile`; the version's size, the model's and not the tag file's, by `ViewSizes` of [view.go](../../../internal/formats/ollama/view.go)),
 [ollama-model.ts](../../../web/src/app/views/packages/ollama-model.ts) and the tab **Model** of
 [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts), the words of
@@ -785,12 +784,12 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 `TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; integration, the subtest R-OLL-018 of
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([view_test.go](../../../test/integration/ollamalocal/view_test.go)), and for a withheld tag
 `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`; web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
-`package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags (LF-3): the view `ollama_remote_tags` of
+`package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags: the view `ollama_remote_tags` of
 [00245](../../../internal/meta/postgres/migrations/00245_ollama_remote_tags.sql) and the statements that restate it
 ([Q-OLL-59](#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank)); unit
 `TestR_OLL_018_ARemotesFetchedTagHasTheModelPage`, integration `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage`
 ([versions_test.go](../../../test/integration/ollamaremote/versions_test.go)); renders `package-ollama-remote-versions`, `package-version-ollama-remote*`
-(the tag a rule marked, its manifest's properties: storage.md Q-STOR-799, Q-OLL-64). A cloud model (OLL-LOOKUP, Q-OLL-66): the member
+(the tag a rule marked, its manifest's properties: storage.md Q-STOR-799, Q-OLL-64). A cloud model (Q-OLL-66): the member
 `cloud` of [view_model.go](../../../internal/formats/ollama/view_model.go), `storedCloud` of [view.go](../../../internal/formats/ollama/view.go),
 `cloudNote` of [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts); unit
 `TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize` (milliseconds, the recorded manifest and config), web unit "R-OLL-018 a cloud
@@ -832,7 +831,7 @@ Acceptance criteria:
 ### R-OLL-019 · Client setup: the snippets and the guide
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-5): [setup.go](../../../internal/formats/ollama/setup.go) and [guide/](../../../internal/formats/ollama/guide/),
+Status: **Built**: [setup.go](../../../internal/formats/ollama/setup.go) and [guide/](../../../internal/formats/ollama/guide/),
 the server's answer whether a bound host is private in [bound_host.go](../../../internal/api/v1/bound_host.go)
 ([Q-OLL-45](#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks)); unit `TestR_OLL_019_TheSetupOfABoundHost`,
 `TestR_OLL_019_WhetherABoundHostIsPrivate`; renders `setup-ollama-local` (unbound, bound, the guide), `setup-ollama-remote`; the manual's
@@ -885,7 +884,7 @@ Acceptance criteria:
 ### R-OLL-020 · Deletion, and Ollama data in backups and restores
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-7; on the platform's journal since 2026-12-22):
+Status: **Built** (on the platform's journal since 2026-12-22):
 [linker.go](../../../internal/formats/ollama/linker.go), [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go),
 [hooks_replay.go](../../../internal/formats/ollama/hooks_replay.go), [restore.go](../../../internal/formats/ollama/restore.go),
 [00345_ollama_replay_trash.sql](../../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql); the sweep:
@@ -970,8 +969,7 @@ Acceptance criteria:
 ### R-OLL-021 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built**: the unit, kit and integration tiers of OL-1 to OL-4; the e2e set `ollama` with the real `ollama serve`
-(OL-6): [ollama_test.go](../../../test/e2e/ollama_test.go), the image of [test/e2e/ollamaclients](../../../test/e2e/ollamaclients), the
+Status: **Built**: the unit, kit and integration tiers of OL-1 to OL-4; the e2e set `ollama` with the real `ollama serve`: [ollama_test.go](../../../test/e2e/ollama_test.go), the image of [test/e2e/ollamaclients](../../../test/e2e/ollamaclients), the
 stub and its proxy in the cluster from [deploy/dev/ollamastub.yaml](../../../deploy/dev/ollamastub.yaml), the leg `e2e (ollama)` and the
 nightly's `format-ollama` ([e2e.md](../../developer/e2e.md#the-ollama-tests)). The renders are OL-5's.
 
@@ -1093,7 +1091,7 @@ Context: each repository an Ollama client uses needs a host an administrator bin
 
 | Option | For | Against |
 |---|---|---|
-| (a) Local, remote and virtual (chosen) | One bound host per team serves its own models and every upstream it reads; the virtual class's resolution and deploy target are the platform's | About 1.5 builder-days (OL-4) |
+| (a) Local, remote and virtual (chosen) | One bound host per team serves its own models and every upstream it reads; the virtual class's resolution and deploy target are the platform's | About 1.5 builder-days |
 | (b) Local and remote; virtual later | Smaller | A team needs a host per remote and one for its own models, each an administrator's change |
 
 **Choice:** (a). **Applied in the spec:** R-OLL-001, R-OLL-015.
@@ -1229,7 +1227,7 @@ Context: the cluster's Quader resolves to a private address, so Ollama reads a G
 | (b) As (a), with `--insecure` instead of a proxy | As (a) | No proxy | `--insecure` makes the registry `http://`, a path no installation uses |
 | (c) As (a), and `ollama run` of a real small model | Proves loading | 271 MB for `smollm2:135m`, CPU minutes; the digest check already proves the bytes |
 
-**Choice:** (a). **Applied in the spec:** R-OLL-021. Built (OL-6): the proxy is the test upstream's, which opens every tunnel at the
+**Choice:** (a). **Applied in the spec:** R-OLL-021. Built: the proxy is the test upstream's, which opens every tunnel at the
 cluster's edge; the set took 5.3 to 5.7 s, not the 30 s estimated.
 
 ### Q-OLL-16 · The client image carries the release's `ollama` binary alone

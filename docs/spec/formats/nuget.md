@@ -3,12 +3,12 @@
 Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195,
-H-4199, H-4201, H-4202) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1), R-NUGET-048's
-kinds and what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is built (NV2-2: R-NUGET-040, R-NUGET-042 to
-R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built (NV2-4), and the v2
-feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the presets,
-advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (NV2-6: R-NUGET-046, R-NUGET-051, R-NUGET-045's mirror),
-so are their clients' setup and screens (NV2-7: R-NUGET-048), the v2 cases of the end-to-end set (NV2-8: R-NUGET-052) and the screens, the
+H-4199, H-4201, H-4202) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built, R-NUGET-048's
+kinds and what R-NUGET-049 stores are built, the v2 feed of a local repository is built (R-NUGET-040, R-NUGET-042 to
+R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built, and the v2
+feed of every remote and every virtual repository is built (R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the presets,
+advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (R-NUGET-046, R-NUGET-051, R-NUGET-045's mirror),
+so are their clients' setup and screens (R-NUGET-048), the v2 cases of the end-to-end set (R-NUGET-052) and the screens, the
 `.nuspec` and the fills of a v2 remote as a v3 remote's (NV2-FOLLOW: R-NUGET-045); not built is `LastEdited` of R-NUGET-041: every
 requirement names the package of [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were
 read in the code at `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
@@ -70,7 +70,7 @@ named outside its project is written `<projectKey>/<repoKey>` (`web/nuget-local`
 Priority: **MVP** · Covers: PKG-NUGET-001, PKG-NUGET-002, PKG-NUGET-003, REPO-005
 
 Quader MUST offer the format `nuget` for all three repository classes of INV-5. Every NuGet
-repository speaks the NuGet v3 protocol at `<feed>` and the NuGet v2 protocol at `<v2feed>` (R-NUGET-040, P2; built for a local repository, NV2-2), both
+repository speaks the NuGet v3 protocol at `<feed>` and the NuGet v2 protocol at `<v2feed>` (R-NUGET-040, P2; built for a local repository), both
 for the same packages; there is no per-repository protocol switch
 ([Q-NUGET-216](#q-nuget-216--nuget-v2-is-a-second-protocol-of-the-format-nuget-not-a-format-of-its-own)).
 
@@ -3311,12 +3311,12 @@ Acceptance criteria:
 ### R-NUGET-040 · The NuGet v2 feed of a repository
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
+Status: **Built** (the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
 [metadata.go](../../../internal/formats/nuget/odata/metadata.go), and the addresses of a document,
-[write.go](../../../internal/formats/nuget/odata/write.go); NV2-2: every route of the table in
+[write.go](../../../internal/formats/nuget/odata/write.go); every route of the table in
 [routes.go](../../../internal/formats/nuget/routes.go) and [match.go](../../../internal/formats/nuget/match.go), the handlers of
 [handlers_v2.go](../../../internal/formats/nuget/handlers_v2.go); the service document, `$metadata` and the download serve every
-class; NV2-5: the queries of a remote, [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go) and
+class; the queries of a remote, [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go) and
 [search_v2.go](../../../internal/formats/nuget/search_v2.go), and of a virtual repository,
 [handlers_v2_virtual.go](../../../internal/formats/nuget/handlers_v2_virtual.go), R-NUGET-045 and R-NUGET-047).
 
@@ -3378,12 +3378,11 @@ Acceptance criteria:
 ### R-NUGET-041 · An entry of a v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built** but `LastEdited` (NV2-1: the entry and the feed, `Entry`, `EntryOf`, `Dependencies`, `LatestOf` and `Feed` of
+Status: **Built** but `LastEdited` (the entry and the feed, `Entry`, `EntryOf`, `Dependencies`, `LatestOf` and `Feed` of
 [write.go](../../../internal/formats/nuget/odata/write.go), the properties' one table in
-[metadata.go](../../../internal/formats/nuget/odata/metadata.go); NV2-2: an entry filled from a local repository's rows, `page` of
+[metadata.go](../../../internal/formats/nuget/odata/metadata.go); an entry filled from a local repository's rows, `page` of
 [v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2Entries` of
-[nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql), with `Owners` and the Chocolatey elements of the metadata object
-(NV2-3); NV2-5: a remote's and a virtual's entries, `answerCandidates` and `withStored` of
+[nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql), with `Owners` and the Chocolatey elements of the metadata object; a remote's and a virtual's entries, `answerCandidates` and `withStored` of
 [handlers_v2.go](../../../internal/formats/nuget/handlers_v2.go) and `v2Keeper` of
 [search_v2.go](../../../internal/formats/nuget/search_v2.go). Not built: `LastEdited`, which no column holds, so it is written `m:null`
 and `LastUpdated` is the publish time).
@@ -3440,10 +3439,10 @@ Acceptance criteria:
 ### R-NUGET-042 · The queries a v2 feed answers
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
-[query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); NV2-2: the
+Status: **Built** (the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
+[query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); the
 answers from a local repository's rows, [v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2VersionsOf` and
-`NuGetV2VersionsAfter` of [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql); NV2-5: a remote's and a virtual's
+`NuGetV2VersionsAfter` of [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql); a remote's and a virtual's
 answers, R-NUGET-045 and R-NUGET-047).
 
 A v2 query is read by a parser of exactly the forms the clients send
@@ -3530,7 +3529,7 @@ Acceptance criteria:
 ### R-NUGET-043 · Push and delete through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-2: the routes `nuget.v2.push` and `nuget.v2.delete` of
+Status: **Built** (the routes `nuget.v2.push` and `nuget.v2.delete` of
 [routes.go](../../../internal/formats/nuget/routes.go) on the handlers of v3's push and delete; a remote's and a virtual's by the same
 handlers and the engine's routing of an upload and a delete, tested through v2 by NV2-5).
 
@@ -3559,8 +3558,8 @@ Acceptance criteria:
 ### R-NUGET-044 · Download through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built** (NV2-2: the route `nuget.v2.download` on the flat container's handler, which serves a remote
-and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4; NV2-5: the probe `HEAD nuget.v2.download` of
+Status: **Built** (the route `nuget.v2.download` on the flat container's handler, which serves a remote
+and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4; the probe `HEAD nuget.v2.download` of
 R-REPO-065 in [format.go](../../../internal/formats/nuget/format.go), and the remote's and the virtual's cases tested).
 
 `GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
@@ -3581,15 +3580,15 @@ Acceptance criteria:
 ### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-4): the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
+Status: **Built**: the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
 a package, its digest), the entry of one version
 ([remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go)) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
 [probe_hint.go](../../../internal/formats/nuget/probe_hint.go), [remote_v2.go](../../../internal/formats/nuget/remote_v2.go),
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), the reader [odata/read.go](../../../internal/formats/nuget/odata/read.go)
-and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built (NV2-5): v2 through every remote,
+and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built: v2 through every remote,
 [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go), the search passed through,
 [search_v2.go](../../../internal/formats/nuget/search_v2.go) with `v2SearchRequest` of
-[remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there. Built (NV2-6): the mirror discovery, `MirrorMethods` of
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there. Built: the mirror discovery, `MirrorMethods` of
 [mirror.go](../../../internal/formats/nuget/mirror.go) and `v2MirrorPlan` of [mirror_plan.go](../../../internal/formats/nuget/mirror_plan.go).
 Built (NV2-FOLLOW): what a v2 remote holds seen as a v3 remote's, `refreshV2Feed` of
 [view_refresh.go](../../../internal/formats/nuget/view_refresh.go), `v2Nuspec` of
@@ -3618,7 +3617,7 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
 the remote has now: while that address cannot be read, what is stored from another one is served by that one's protocol, and a package that
 is not stored is answered as the upstream's failure.
 
-**What the remote reads of a v2 upstream** (NV2-4):
+**What the remote reads of a v2 upstream**:
 
 - An ID: `FindPackagesById()?id='<id>'&semVerLevel=2.0.0`, then every `next` link the answer names, which may page by `$skip` (the
   PowerShell Gallery, 100 entries a page [V-live]) or by `$skiptoken` without the parentheses (Chocolatey, 40 a page:
@@ -3794,7 +3793,7 @@ Acceptance criteria:
 ### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-6): [presets.go](../../../internal/formats/nuget/presets.go), `TermsNoteChocolatey` of
+Status: **Built**: [presets.go](../../../internal/formats/nuget/presets.go), `TermsNoteChocolatey` of
 [catalog.go](../../../internal/formats/catalog/catalog.go), the three texts of
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts). Each preset's service document answered
 200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`). The pace: SRF-UPSTREAMPACE-1.
@@ -3852,7 +3851,7 @@ Acceptance criteria:
 ### R-NUGET-047 · A virtual repository's v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Built** (NV2-5): the ID's reads in [handlers_v2_virtual.go](../../../internal/formats/nuget/handlers_v2_virtual.go) over the
+Status: **Built**: the ID's reads in [handlers_v2_virtual.go](../../../internal/formats/nuget/handlers_v2_virtual.go) over the
 merged registration of R-NUGET-017, a remote member of a v2 upstream merged from its whole feed by `remoteV2MemberEntries` of
 [virtual_remote.go](../../../internal/formats/nuget/virtual_remote.go) (its version list and registration asked as the first page of
 `FindPackagesById`, `v2MergedPage` of [remote.go](../../../internal/formats/nuget/remote.go)); the search, `v2VirtualSearch` and
@@ -3898,8 +3897,8 @@ Acceptance criteria:
 ### R-NUGET-048 · PowerShell and Chocolatey packages: kinds, install forms and the client setup
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/formats/nuget/view.go) in the details and in a list's
-row, `rows.IsChocolatey`; NV2-7: the clients and their templates, `v2Templates` of
+Status: **Built** (the kinds, `kindOf` of [view.go](../../../internal/formats/nuget/view.go) in the details and in a list's
+row, `rows.IsChocolatey`; the clients and their templates, `v2Templates` of
 [setup.go](../../../internal/formats/nuget/setup.go), the guide's v2 texts `configure-v2.md` and `install-v2.md` beside the client
 branches of [guide/](../../../internal/formats/nuget/guide/), the clients and their forms in
 [clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8; the Bastion's page Set up client
@@ -3978,9 +3977,9 @@ Acceptance criteria:
 ### R-NUGET-049 · What a v2 client reads of a package is stored, and Chocolatey's scripts are said
 Priority: **P2** · Covers: PKG-NUGET-038
 
-Status: **Built** (NV2-3: the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
+Status: **Built** (the reader of [nuspec.go](../../../internal/formats/nuget/nuspec/nuspec.go), the members of
 `rows.Metadata`, the scripts in the file list of [contents.go](../../../internal/formats/nuget/nupkg/contents.go), the view's members
-`packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; NV2-7: the version page's
+`packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl`, `mailingListUrl` and `chocolateyScripts`; the version page's
 links, `chocolateyLinks` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts), and the note; NUGET-FOLLOW: the
 description as the README, `chocolateyView` of [view.go](../../../internal/formats/nuget/view.go)).
 
@@ -4013,7 +4012,7 @@ Acceptance criteria:
 ### R-NUGET-050 · Credentials of the v2 clients
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-2: the challenge of `WriteError` in [errors.go](../../../internal/formats/nuget/errors.go) and the API-key routes
+Status: **Built** (the challenge of `WriteError` in [errors.go](../../../internal/formats/nuget/errors.go) and the API-key routes
 of R-NUGET-043; the client cases by NV2-8).
 
 - A read accepts what R-NUGET-012 accepts. Every v2 client sends a read first without a credential and repeats it with Basic only
@@ -4040,7 +4039,7 @@ Acceptance criteria:
 ### R-NUGET-051 · Advisories for the packages of the PowerShell Gallery and Chocolatey
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (NV2-6): [ecosystems.go](../../../internal/formats/nuget/ecosystems.go), `vulnModeOf` of
+Status: **Built**: [ecosystems.go](../../../internal/formats/nuget/ecosystems.go), `vulnModeOf` of
 [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go).
 
 OSV has no ecosystem of the PowerShell Gallery or of Chocolatey (its list of ecosystems, read on 2026-12-18 [V-live]); its `NuGet`
@@ -4065,7 +4064,7 @@ Acceptance criteria:
 ### R-NUGET-052 · The v2 cases of the end-to-end set
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Built** (NV2-8): [nuget_v2_test.go](../../../test/e2e/nuget_v2_test.go), the pod of
+Status: **Built**: [nuget_v2_test.go](../../../test/e2e/nuget_v2_test.go), the pod of
 [chocolatey-client.yaml](../../../deploy/dev/chocolatey-client.yaml) started by `chocolatey_client_up` of
 [e2e.sh](../../../deploy/dev/e2e.sh), the stub's modules (`PublishModule`, `"module": true` of its control API) and its search by tag
 (`v2HasTags` of [v2.go](../../../test/nugetstub/v2.go)); the Bastion forwards the v2 feed as it is sent
@@ -4091,7 +4090,7 @@ The client pod of Chocolatey runs `chocolatey/choco:v2.8.0-linux` by digest (`sh
 [versions.env](../../../tools/versions.env), and Renovate moves only its digest. The set pulls it and loads it into the control-plane node; it is
 not part of the clients images that other legs load. On arm64 the image runs emulated and its Mono needs `MONO_ENV_OPTIONS=--interpreter`
 [V-run]. Copying the CLI into the NuGet clients image was tried: on that image's Mono 6.8 the CLI 2.8.0 hangs after an authenticated
-service document [V-run]. The NuGet stub's v2 face (`test/nugetstub`, NV2-4) serves the remote; it publishes a module (the manifest, the
+service document [V-run]. The NuGet stub's v2 face (`test/nugetstub`) serves the remote; it publishes a module (the manifest, the
 script and the tag `PSModule`) and reads the tag conditions of a `Search()` `$filter`. Cost: [test-cost.md](../../developer/test-cost.md)
 § 55.
 
@@ -6039,7 +6038,7 @@ Context: R-NUGET-010 matches a package by the row of its latest visible version 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the merged search of R-NUGET-018 asked `Resolver.ReadScope` for the rows of its local members, and the decision point built each row's coordinate without the addressed repository. The exposure ceiling therefore looked up the members' rules, while Q-EP-11 decides exposure on the repository the client addressed, and the scope lift of Q-AUTHZ-163 never applied. With the rule on the virtual `nuget-customers` of the worked example ([endpoints.md](../endpoints.md)), the search listed nothing while the documents listed the exposed versions; a token scoped to the virtual key found nothing; and an operator who also exposed the members would have had the search follow the members' rules while the documents follow the virtual repository's (F-21). The results of a remote member (R-NUGET-016) are decided by no read scope at all.
+Context: the merged search of R-NUGET-018 asked `Resolver.ReadScope` for the rows of its local members, and the decision point built each row's coordinate without the addressed repository. The exposure ceiling therefore looked up the members' rules, while Q-EP-11 decides exposure on the repository the client addressed, and the scope lift of Q-AUTHZ-163 never applied. With the rule on the virtual `nuget-customers` of the worked example ([endpoints.md](../endpoints.md)), the search listed nothing while the documents listed the exposed versions; a token scoped to the virtual key found nothing; and an operator who also exposed the members would have had the search follow the members' rules while the documents follow the virtual repository's. The results of a remote member (R-NUGET-016) are decided by no read scope at all.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6793,7 +6792,7 @@ and a replayed claim that would take names from another repository disables its 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The first entry wins (as built) | The earliest addition reserves the number; later ones are `already in effect` | No change | An entry with an earlier time takes the number for its bytes (F-75) |
+| (a) The first entry wins (as built) | The earliest addition reserves the number; later ones are `already in effect` | No change | An entry with an earlier time takes the number for its bytes |
 | (b) Keep every journaled SHA-512 reserved: the number admits any of them | The reservation holds a set of digests | The genuine package can still come back byte-identically | The forger's package is admitted too, which is the substitution F-75 is about; a set of digests per number is a schema change |
 | (c) Keep every journaled SHA-512 refused: two digests leave the number refusing every package (chosen) | An addition that meets a `reserved` tombstone for other bytes turns it into `removed`; the replay warns with both digests | The end state is a function of the set of entries, not of their order, the rule of Q-VULN-131; no package one entry names can take a number another entry gives to other bytes; a forged entry gains nothing that a forged `package.deleted` does not already do (it turns a reservation into a removal); no schema change, the statement that turns a reservation into a removal exists | A genuine package whose number a forged entry also names cannot come back under it, not even byte-identically; the push answers `nuget_version_deleted` for a number that was disputed, not deleted |
 | (d) As (c), with a tombstone kind of its own (`disputed`) and its own push code | A third kind beside `removed` and `reserved` | The push answer names the dispute | A CHECK, an error code, and a case in every reader of tombstones (push, delete, replay, serve check) for a state that refuses exactly what `removed` refuses; the administrator who restored reads the warning already |
@@ -6861,8 +6860,7 @@ index of [docs/security/README.md](../../security/README.md). Code: `numberStep`
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-NUGET-013 named `lower_id` and the canonical path as the coordinate of every document and file, and the
-handlers passed the ID alone, so a grant's path patterns did not apply to the protocol (F-82,
-[authorization.md](../authorization.md) Q-AUTHZ-250). The three registration documents of an ID (index, page, leaf, in
+handlers passed the ID alone, so a grant's path patterns did not apply to the protocol ([authorization.md](../authorization.md) Q-AUTHZ-250). The three registration documents of an ID (index, page, leaf, in
 every hive) share one canonical path, the cache entry `{lower_id}/.registration/index.json` (`CanonicalPath`,
 R-NUGET-015); a push, a delete, a relist and a symbol push have no canonical path in their request.
 
@@ -7657,7 +7655,7 @@ version without the symbol package the source holds, and a restore's replay may 
 
 ### Q-NUGET-193 · A version copied without its `.nuspec` gets it from its package in the copy's request or by a job
 
-Status: **Decided by the development agent** on 2026-12-14 (H-3541 closed), revised on 2026-12-15 (package LO-132: the
+Status: **Decided by the development agent** on 2026-12-14 (H-3541 closed), revised on 2026-12-15 (the
 request extracts first) — selected from the options below; it stands until the owner objects. **Built.**
 
 Context: a remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
@@ -7988,7 +7986,7 @@ nothing of it to renew. **Applied in the spec:** R-NUGET-036. A v2 upstream's fe
 ### Q-NUGET-216 · NuGet v2 is a second protocol of the format nuget, not a format of its own
 
 Status: **Decided by the development agent** on 2026-12-18 for the owner's list of the next formats (NuGet v2 first); it stands until
-the owner objects. **Built** (NV2-1, NV2-2).
+the owner objects. **Built**.
 
 Context: PowerShell's clients and the Chocolatey CLI read and publish `.nupkg` files with NuGet's v2 protocol; the packages are the
 format's packages (a `.nuspec`, the same IDs and versions, the same signatures), and NuGet.Client, which all of them use for a push
@@ -8006,7 +8004,7 @@ has. **Applied in the spec:** R-NUGET-001, R-NUGET-040.
 
 ### Q-NUGET-217 · The v2 feed is the repository's address followed by v2
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2: `V2FeedSegment` of [paths.go](../../../internal/formats/nuget/paths.go)).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (`V2FeedSegment` of [paths.go](../../../internal/formats/nuget/paths.go)).
 
 Context: PSResourceGet 1.2.0 and 1.3.1 decide a repository's protocol by the end of its URL: `/v2` is v2, `/index.json` v3, `/nuget` a
 NuGet server, anything else "unknown", for which it finds nothing (`GetRepoAPIVersion` [V-doc]); a parameter `-ApiVersion` exists.
@@ -8022,8 +8020,8 @@ PowerShellGet, the Chocolatey CLI and NuGet.Client take any URL whose answer is 
 
 ### Q-NUGET-218 · Every remote answers both protocols, whatever its upstream speaks
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4 the v3 routes over a v2
-upstream, NV2-5 the v2 feed over either: [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go)).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (the v3 routes over a v2
+upstream, the v2 feed over either: [handlers_v2_remote.go](../../../internal/formats/nuget/handlers_v2_remote.go)).
 
 Context: a remote's upstream speaks one protocol (nuget.org v3; the PowerShell Gallery and Chocolatey v2, nuget.org v2 as well). A
 virtual repository merges remotes of both kinds, and Set up client offers every client for every NuGet repository (R-NUGET-048).
@@ -8040,7 +8038,7 @@ entry is the same facts in another syntax; converting once at the fill keeps eve
 
 ### Q-NUGET-219 · The upstream's protocol is what its address answers, not a setting
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `ParseDiscovery`,
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**: `ParseDiscovery`,
 `upstreamSpeaksV2` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), which keeps the protocol the stored discovery document
 shows per configuration of the repository in the rendition cache. What a stored document of another address shows
 ([Q-REPO-206370](../repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)) is not kept: it reads
@@ -8056,7 +8054,7 @@ discovery request names no `Accept`, so that neither kind of upstream refuses it
 
 ### Q-NUGET-220 · A v2 query is read by a parser of the forms the clients send; any other form answers 400
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-1).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built**.
 
 Context: OData's `$filter` is a language; the clients send a handful of fixed forms (R-NUGET-042's table, logged on 2026-12-18).
 
@@ -8071,7 +8069,7 @@ relies on. **Applied in the spec:** R-NUGET-042, the security notes.
 
 ### Q-NUGET-221 · A v2 answer holds up to 6,000 entries when the client names the number and 100 when it does not
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-1, NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**.
 
 Context: PSResourceGet asks for `$top=6000` or `$top=100` with `$inlinecount=allpages` and pages by `$skip` itself, reading `m:count`
 [V-doc]; PowerShellGet asks for 40 a page by `$skip` [V-run]; NuGet.Client asks for none on `FindPackagesById` and follows `next`
@@ -8087,7 +8085,7 @@ links [V-doc]. The PowerShell Gallery answers 100 a page with a `$skip` link, Ch
 
 ### Q-NUGET-222 · An unknown ID is an empty feed, an unknown version 404
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**.
 
 Context: NuGet.Client reads `FindPackagesById` with `ignoreNotFounds: false`, so a 404 there fails a restore; it treats a 404 of
 `Packages(Id,Version)` as no package [V-doc]. PSResourceGet reads an empty feed with `m:count` 0 as "could not be found" [V-run]. The
@@ -8102,7 +8100,7 @@ PowerShell Gallery and nuget.org answer an unknown ID with an empty feed [V-live
 
 ### Q-NUGET-223 · What no client sends is not served
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2); a relist is a `POST` to the address of the delete and answers 405 `Allow: DELETE`, the answer of every method a resource does not take, not 404.
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**; a relist is a `POST` to the address of the delete and answers 405 `Allow: DELETE`, the answer of every method a resource does not take, not 404.
 
 Context: v2 servers also answered `GetUpdates()`, the `/$count` paths, v1 paths, `$expand`, a relist on the v2 path and the feed at
 `api/v2/` below a base. None of the clients of R-NUGET-052 sends one in a run: the Chocolatey CLI 2.8.0's `outdated` reads `Packages()` per ID [V-run],
@@ -8118,7 +8116,7 @@ NuGet.Client 7.9.1 builds no `GetUpdates` [V-doc], PowerShellGet's one request t
 
 ### Q-NUGET-224 · A v2 upstream's package hash binds the fill under verify-if-available
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `BeforeArtifact` of
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**: `BeforeArtifact` of
 [remote_v2.go](../../../internal/formats/nuget/remote_v2.go); a package the remote holds is served as cached and reads no entry.
 
 Context: a v2 entry names `PackageHash` and `PackageHashAlgorithm` (`SHA512` at the PowerShell Gallery, Chocolatey and nuget.org
@@ -8137,7 +8135,7 @@ PSReadLine 1.0.0.10, published in 2014, does not (its size matches, its hash doe
 ### Q-NUGET-225 · The Chocolatey preset carries Chocolatey's terms, the PowerShell Gallery's none
 
 Status: **Decided by the development agent** on 2026-12-18, following the owner's rule that a preset carries a provider's terms that
-restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322); it stands until the owner objects. **Built** (NV2-6).
+restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322); it stands until the owner objects. **Built**.
 
 Context: Chocolatey's terms of 3 June 2026 ask organisations, from 1 January 2027, not to use the community repository directly, and
 name a repository that caches its packages with the community repository as upstream as the exception; its documentation states rate
@@ -8156,7 +8154,7 @@ repository". **Applied in the spec:** R-NUGET-046; [repositories-and-proxy.md](.
 
 Status: **Decided by the development agent** on 2026-12-18 under the owner's rule of 2026-12-15 that an address an author wrote into a
 package's own content stays the author's ([decisions.md](../../projektplan/decisions.md)); it stands until the owner objects.
-**Built** (NV2-3: the scripts' names are read and stored, the package is not changed; NV2-7: the page's sentence).
+**Built** (the scripts' names are read and stored, the package is not changed; the page's sentence).
 
 Context: many community packages download their installer from the vendor when they install, because the community repository may not
 redistribute it; 7zip.install 15.14's `chocolateyInstall.ps1` downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Chocolatey's own
@@ -8172,7 +8170,7 @@ page says caching the package does not make such a download more reliable [V-liv
 
 ### Q-NUGET-227 · A mirror of a v2 upstream discovers by names only
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-6).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**.
 
 | Option | For | Against |
 |---|---|---|
@@ -8183,7 +8181,7 @@ Status: **Decided by the development agent** on 2026-12-18; it stands until the 
 
 ### Q-NUGET-228 · PowerShell's client is PSResourceGet; PowerShellGet only where no credential is asked
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-7): the templates
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**: the templates
 `powershell.psresource.*` and `powershell.powershellget.*` of [setup.go](../../../internal/formats/nuget/setup.go), PowerShellGet's
 rendered only where `RequiresAuth` is false. Test: `TestR_NUGET_048_ThePowerShellAndChocolateyForms`.
 
@@ -8202,8 +8200,7 @@ service [V-doc].
 
 ### Q-NUGET-229 · The kind of a package is read from its tags and files; the galleries' own properties are not carried
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** for the kinds (NV2-3,
-R-NUGET-048); the v2 entry that carries none of the galleries' properties is NV2-1's.
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** for the kinds (R-NUGET-048); the v2 entry that carries none of the galleries' properties is NV2-1's.
 
 Context: both PowerShell clients tag a module `PSModule` and a script `PSScript` when they pack it [V-run]; Chocolatey packages carry
 Chocolatey's `.nuspec` elements or its scripts below `tools/` [V-run, V-live]. The PowerShell Gallery adds properties it reads from a
@@ -8219,7 +8216,7 @@ module's manifest (`ItemType`, `FileList`, `CompanyName`, …), Chocolatey's com
 
 ### Q-NUGET-230 · A remote of the PowerShell Gallery or of Chocolatey is matched in no ecosystem
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-6).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**.
 
 Context: OSV has no ecosystem for either [V-live]; its `NuGet` ecosystem names nuget.org's packages, a namespace of its own: a module
 `Az.Accounts` of the PowerShell Gallery is not nuget.org's `Az.Accounts`.
@@ -8235,7 +8232,7 @@ Context: OSV has no ecosystem for either [V-live]; its `NuGet` ecosystem names n
 ### Q-NUGET-231 · The v2 cases join the set nuget, and Chocolatey runs from its own image
 
 Status: **Decided by the development agent** on 2026-12-18 under "Tests stay runnable" (the owner, 2026-11-20); it stands until the
-owner objects. **Built** (NV2-8): the set `nuget` of [e2e.sh](../../../deploy/dev/e2e.sh) starts the pod `quader-e2e-chocolatey`; the
+owner objects. **Built**: the set `nuget` of [e2e.sh](../../../deploy/dev/e2e.sh) starts the pod `quader-e2e-chocolatey`; the
 image is pulled in the leg, not added to the clients images of `client-images.sh`, whose tar of NuGet the legs `e2e (ci)`, bastion and
 vuln load too.
 
@@ -8254,7 +8251,7 @@ hangs after an authenticated service document [V-run].
 
 ### Q-NUGET-232 · A remote's search in the protocol its upstream does not speak answers from what the remote holds
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-5): `mayForwardV2` of
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built**: `mayForwardV2` of
 [search_v2.go](../../../internal/formats/nuget/search_v2.go) and `mayForward` of
 [search_remote.go](../../../internal/formats/nuget/search_remote.go). Tests:
 `TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds` (unit), `TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`
@@ -8335,7 +8332,7 @@ Every client parses `Version` to a NuGet version [V-doc].
 
 ### Q-NUGET-237 · A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `V2Bounds`
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:** `V2Bounds`
 and `V2Feed` of [v2bounds.go](../../../internal/formats/nuget/remote/v2bounds.go), `v2Reader.feed` of
 [remote_v2.go](../../../internal/formats/nuget/remote_v2.go). Tests: `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`,
 `TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf` (unit, microseconds).
@@ -8357,7 +8354,7 @@ R-NUGET-045.
 
 ### Q-NUGET-238 · A v2 entry's package address is judged by the hosts of the remote, as every URL-map row
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `ReadV2Page` of
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:** `ReadV2Page` of
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), `v2PageMappings` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go).
 Test: `TestR_NUGET_045_AFetchedPageOfAV2FeedRecordsItsNextPageAndItsPackages` (unit, microseconds).
 
@@ -8374,7 +8371,7 @@ origin or an extra host (R-REPO-043, [nuget-remote.md](../../security/nuget-remo
 
 ### Q-NUGET-239 · The shadowing probe of a v2 upstream reads the first page of the ID's feed
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `ShadowProbe` and
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:** `ShadowProbe` and
 `ReadShadowProbe` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go) over the contract's `ShadowProber`
 ([ADR-731](../../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads)). Tests:
 `TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed`,
@@ -8394,12 +8391,12 @@ Q-NUGET-222), so no status says whether it serves the ID.
 **Choice:** (a). The bound only has to hold one entry of the first page.
 **Applied in the spec:** R-NUGET-006, R-NUGET-045, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
 
-*Amended on 2027-01-02 (SRF-V2SHADOWPAGE-1):* a page longer than the probe reads decides by the entries read whole: one of the ID says
+*Amended on 2027-01-02:* a page longer than the probe reads decides by the entries read whole: one of the ID says
 served; it never says not served. A page that came compressed and is cut stays undetermined.
 
 ### Q-NUGET-240 · A v2 search page asks the upstream at most 8 times
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-5); it stands until the owner objects. **Built:** `maxV2SearchAsks` and
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:** `maxV2SearchAsks` and
 `askV2Upstream` of [search_v2.go](../../../internal/formats/nuget/search_v2.go). Tests:
 `TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden` (unit, milliseconds), `TestR_NUGET_045_ARemoteOfAV2Upstream`
 (integration).
@@ -8420,7 +8417,7 @@ bound follows the upstream's limits, not what a client asks for. **Applied in th
 
 ### Q-NUGET-245 · A remote matched in no ecosystem serves none of Quader's NuGet advisories
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-6), following Q-NUGET-230; it stands until the owner objects. **Built:**
+Status: **Decided by the development agent** on 2026-12-18, following Q-NUGET-230; it stands until the owner objects. **Built:**
 `vulnModeOf` of [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). Test: `TestR_NUGET_051_TheEcosystemOfARepository`
 (unit, milliseconds).
 
@@ -8438,7 +8435,7 @@ keyed by the ID: through such a remote a v3 client would see nuget.org's advisor
 
 ### Q-NUGET-249 · Set up client shows the v2 clients' forms of no kind; a library's page offers neither client
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-7); it stands until the owner objects. **Built:** the install
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:** the install
 templates of no kind `powershell.psresource.install`, `powershell.powershellget.install` and `chocolatey.install` of
 [setup.go](../../../internal/formats/nuget/setup.go), `clientsOfKind` of [clients.ts](../../../web/src/app/features/setup/clients.ts).
 Tests: `TestR_NUGET_048_ThePowerShellAndChocolateyForms`, `TestR_NUGET_037_TheFormsOfAKind` (unit), the clients of each kind in
@@ -8458,7 +8455,7 @@ kind as well.
 
 ### Q-NUGET-250 · A version page's PowerShell command fits whether the repository asks for a credential
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-7); it stands until the owner objects. **Built:**
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built:**
 `formats.SetupData.AsksCredential`
 ([ADR-749](../../decisions.md#adr-749--the-setup-data-says-whether-the-repository-asks-for-a-credential-in-every-credential-mode)), read by
 the PowerShell templates of [setup.go](../../../internal/formats/nuget/setup.go). Test: `TestR_NUGET_037_TheFormsOfAKind` (unit).
@@ -8705,7 +8702,7 @@ and what a push of the number answers), alike with a replay margin of 1 s and of
 |---|---|---|
 | (a) The platform's journal moves the files of a version the database holds; NuGet's entries decide a number it does not hold, as a set (chosen) | Each act of the source is repeated in its order; the hooks set and clear the tombstone as they always do; the set rule stays as it is, on exactly the numbers where nothing but the entries speaks | Two entries per deletion |
 | (b) The platform's journal alone | No handler of NuGet's | A lost number is free for other bytes, what Q-NUGET-6 rules out |
-| (c) NuGet's entries by order as well, with an event for a restore | One rule | A forged entry with an earlier time takes a lost number for its bytes (F-75) |
+| (c) NuGet's entries by order as well, with an event for a restore | One rule | A forged entry with an earlier time takes a lost number for its bytes |
 | (d) NuGet's own journal moves the files | The item store unchanged | A second removal path beside the platform's, order-free or not |
 
 **Choice:** (a). The two rules never meet. No entry of the journal stores a file or deletes one for good, so whether the database holds a
@@ -8755,7 +8752,7 @@ the source served it at the end (measured: 1 of 69 sequences).
 | Option | For | Against |
 |---|---|---|
 | (a) The number stays refused (chosen) | The set rule stays: a removal among the entries refuses the number, in any order | The identical package cannot be pushed again; it takes a new version number |
-| (b) An event for the restore; the number is reserved again when the last entry is one | The number comes back for its bytes | The last entry is the one with the latest time, which its writer chooses: a deletion of a leaked or malicious package can be undone by whoever forges one, and for the number of two digests the order decides again (F-75) |
+| (b) An event for the restore; the number is reserved again when the last entry is one | The number comes back for its bytes | The last entry is the one with the latest time, which its writer chooses: a deletion of a leaked or malicious package can be undone by whoever forges one, and for the number of two digests the order decides again |
 | (c) As (b), counting: reserved while as many restores as deletions name one digest and no entry another | Free of the order | A counter per number in the database (a migration), and an entry per restored version, for a number that costs a version bump |
 
 **Choice:** (a). It is H-4725's second row.
@@ -9131,7 +9128,7 @@ otherwise. `@updated` stays the upstream's: a client that compares it alone sees
 
 ### Q-NUGET-42900 · A guarded lookup of a v2 ID held in part answers the held pages and says that they are a part
 
-Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `v2CataloguePages` of
+Status: **Decided by the development agent** on 2026-12-28; it stands until the owner objects. **Built:** `v2CataloguePages` of
 [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go), `discover.ErrWithheld` and `PackageInfo.HeldPart` of
 [catalogue.go](../../../internal/mirror/discover/catalogue.go), the note `guardedPart` of
 [upstream_catalogue_api.go](../../../internal/api/v1/upstream_catalogue_api.go), `upstreamPackageNoteText` of
@@ -9251,12 +9248,12 @@ the feed's requests would only meet again; a page past its period answers then, 
 caller's read, the exposure and the delivery rules are decided before the first request, so a version hidden from the caller is asked of
 nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
 
-*Amended on 2027-01-02 (SRF-V2LATESTFLAGS-1):* where an exposure or the delivery rules narrow the ID's versions, a latest flag the
+*Amended on 2027-01-02:* where an exposure or the delivery rules narrow the ID's versions, a latest flag the
 upstream states as false is decided over the feed, of the versions the request may see (R-NUGET-041). Such a question costs the feed
 beside the entry, and fails where the feed cannot be read; one about a version the upstream states as the latest by both flags costs the
 entry alone. Test: `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt` (unit).
 
-*Amended on 2027-01-02 (SRF-V2FRESHPIN-1):* a version that no page of a feed held whole and within its period names is asked of the upstream
+*Amended on 2027-01-02:* a version that no page of a feed held whole and within its period names is asked of the upstream
 by its entry, since it may be published after the feed was read. The entry is kept for `cache.metadataTtlSeconds` and its `404` for
 `cache.notFoundTtlSeconds` (R-REPO-028), so a version nobody has costs one request a period, and the feed is not read again for it. Where the
 entry cannot be had (a rate limit, a failure, a caller who may not fill), the answer is the held feed's: no such version, or the one the

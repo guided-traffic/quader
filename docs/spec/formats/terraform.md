@@ -2,12 +2,12 @@
 
 Status: specification, **built**: the local class's modules and providers with discovery on a bound host, the download grant of their
 files, the repository's signing key and the client surface of both: the snippets, the CI snippet, the screens and the e2e set with the
-three clients (phase A, TF-1 to TF-5); the remote class's providers and modules, virtual repositories and the key rotation (phase B,
-TF-6 to TF-9, [developer/terraform.md](../../developer/terraform.md)); a module's README and its submodules' and examples' on its pages (R-TF-022, TF-DOC, FC-28). The owner's decision
+three clients (phase A); the remote class's providers and modules, virtual repositories and the key rotation (phase B,
+TF-6 to TF-9, [developer/terraform.md](../../developer/terraform.md)); a module's README and its submodules' and examples' on its pages (R-TF-022). The owner's decision
 of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
-Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
-grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
+Quader repository. Phase A (local modules and providers, discovery on a bound host, the signing key, the download
+grant, the client surface) is what that pipeline needs; phase B (remotes, virtual repositories, key rotation) completes
 the format, and both go before Hugging Face (the owner, 2026-12-10: "Phase A und B vor HF"). The pipeline's state lives outside Quader
 (Q-TF-19). Built in nine packages, TF-1 to TF-9, on 2026-12-10 and 2026-12-11; the virtual repository over a remote member that
 serves modules was a tenth, TF-8b. A provider's documentation, published with it and shown as pages, came with TF-PDOC
@@ -147,7 +147,7 @@ sequenceDiagram
 ### R-TF-001 · The format `terraform`, its classes and its clients
 Priority: **P2** · Covers: PKG-TF-001, PKG-TF-002
 
-Status: **Built**: the format with the class `local` and both clients (TF-3), the class `remote` (TF-6) and `virtual` (TF-8).
+Status: **Built**: the format with the class `local` and both clients, the class `remote` and `virtual`.
 
 - Format ID `terraform`, display name "Terraform", base path `/api/terraform/<projectKey>/<repoKey>/` (INV-6), classes `local`, `remote`
   and `virtual`.
@@ -166,18 +166,18 @@ Acceptance criteria:
   (`TestR_API_053_EveryFormatNamesItsClients`, unit).
 - A local repository `infra/tf-local` of the format is created without settings (integration area `terraformlocal`).
 
-- **Built** (TF-3): [internal/formats/terraform](../../../internal/formats/terraform) registered by `internal/formats/all`, with
+- **Built**: [internal/formats/terraform](../../../internal/formats/terraform) registered by `internal/formats/all`, with
   `terraform` among `FormatName` and `LocalFormatName` of the API; its data port
   [internal/formatdata/terraform](../../../internal/formatdata/terraform) over migration `00228` (`tf_versions`, `tf_files`,
   `tf_tombstones`).
-- **Built** (TF-8): the classes `local`, `remote` and `virtual` in the descriptor of [format.go](../../../internal/formats/terraform/format.go),
+- **Built**: the classes `local`, `remote` and `virtual` in the descriptor of [format.go](../../../internal/formats/terraform/format.go),
   with `terraform` among `VirtualFormatName` of the API and the virtual class of the kit (check 5 with `mergeFixture`).
 
 ### R-TF-002 · Service discovery on a bound host
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
-Status: **Built**: the dispatch of a bound path (TF-1), the format's declaration and the document (TF-3); a bound virtual repository's
-document (TF-8); the service `login.v1` and the document an anonymous caller gets (FC-30).
+Status: **Built**: the dispatch of a bound path, the format's declaration and the document; a bound virtual repository's
+document; the service `login.v1` and the document an anonymous caller gets.
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:
@@ -220,7 +220,7 @@ Acceptance criteria:
 - The document of `infra/tf-local` equals the JSON above byte for byte (unit, `internal/formats/terraform`).
 - Bound to `infra/tf-local`, `GET /.well-known/terraform.json` reaches the format with the repository fixed; bound to an OCI repository
   it answers `404`; `GET /v2/` on a host bound to a Terraform repository keeps path mode; an anonymous request where `infra/tf-local` is
-  private gets `401` (unit, `internal/api/dispatch`, TF-1).
+  private gets `401` (unit, `internal/api/dispatch`).
 - Where the endpoint offers the login, a reader's document ends with `login.v1` byte for byte as above, an anonymous caller of the private
   repository gets `{` and `login.v1` and `}`, and without the login the same caller gets `401`
   (`TestR_TF_002_TheDiscoveryDocumentAnnouncesTheLogin`, unit); the dispatcher lets a refusal for want of a credential reach a route that
@@ -233,14 +233,14 @@ Acceptance criteria:
   succeed with the host the set's values bind, a second name of the default endpoint
   ([Q-TF-34](#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)) (e2e `terraform`).
 
-- **Built** (TF-1, TF-3): `catalog.Facts.BoundPaths` of [format.go](../../../internal/formats/terraform/format.go) declares
+- **Built**: `catalog.Facts.BoundPaths` of [format.go](../../../internal/formats/terraform/format.go) declares
   `/.well-known/terraform.json`, and the route of that template answers at the root of a bound host and by path; the module service (and,
   from TF-4, the provider service) is the repository's full path on either host, because a format without the registry root answers on a bound host only below
   `/api/terraform/<project>/<key>/` ([links.go](../../../internal/formathost/links.go)). `TestR_TF_002_TheDiscoveryDocument` (unit);
   `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` reads the document on a bound endpoint, `401` anonymously, `404` on
-  the unbound host. **Built** (TF-5, modules): `TestTerraformModules` of the e2e set installs modules with the three clients through
+  the unbound host. **Built** (modules): `TestTerraformModules` of the e2e set installs modules with the three clients through
   `tf-registry.quader.localhost`; the provider's half comes with TF-4.
-- **Built** (FC-30): `discovery` of [handlers.go](../../../internal/formats/terraform/handlers.go) adds `login.v1` from
+- **Built**: `discovery` of [handlers.go](../../../internal/formats/terraform/handlers.go) adds `login.v1` from
   `CommandLineLogins.CodeLogin` of the host and answers a refusal for want of a credential with `login.v1` alone; the route is declared
   `AnswersAnonymous` ([ADR-550](../../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).
   `TestTerraformLogin` of the e2e set logs both clients in through the bound host of a private repository.
@@ -248,7 +248,7 @@ Acceptance criteria:
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
 
-Status: **Built** (TF-3 the module rows, TF-4 the provider rows).
+Status: **Built** (the module rows, the provider rows).
 
 | Part | Accepted | Compared |
 |---|---|---|
@@ -272,11 +272,11 @@ Acceptance criteria:
 - A re-publish of identical bytes answers `200`, of different bytes `409` `terraform_version_exists`; after a delete, `409`
   `terraform_version_deleted` (integration area `terraformlocal`, one test).
 
-- **Built** (TF-3, modules): the grammars in `names.go` and the leaf
+- **Built** (modules): the grammars in `names.go` and the leaf
   [internal/formats/terraform/version](../../../internal/formats/terraform/version), held against the expressions of
   terraform-registry-address v0.5.0 (`TestR_TF_003_TheModuleAddressGrammar`); the immutability and the tombstones in `upload.go` and
   `hooks.go` (`TestR_TF_004_APublish`, `TestR_TF_003_ADeletedVersionLeavesATombstone` of `terraformlocal`).
-- **Built** (TF-4, providers): `ValidProviderNamespace` and `ValidProviderType` of
+- **Built** (providers): `ValidProviderNamespace` and `ValidProviderType` of
   [provider_names.go](../../../internal/formats/terraform/provider_names.go), held against terraform-registry-address v0.5.0
   (`TestR_TF_003_TheProviderAddressGrammar`); a stored provider path names its package in lower case, and the request's spelling is
   compared case-folded. A provider version's set of files is its platforms: the same zips again answer `200`, another zip under a
@@ -287,7 +287,7 @@ Acceptance criteria:
 ### R-TF-004 · Publish a module
 Priority: **P2** · Covers: PKG-TF-004
 
-Status: **Built** (TF-3; the upload through a virtual repository TF-8).
+Status: **Built** (the upload through a virtual repository TF-8).
 
 `PUT <repo URL>upload/modules/<ns>/<name>/<system>/<version>` with the archive as the body. The type comes from the first bytes: a zip
 archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-Type` is not read.
@@ -318,14 +318,14 @@ Acceptance criteria:
 - An upload with `curl -T` answers `201`; the refusals answer `422` naming the rule (integration area `terraformlocal`).
 - The e2e set publishes its module with `curl`, then both clients install it (e2e `terraform`).
 
-- **Built** (TF-3): [upload.go](../../../internal/formats/terraform/upload.go) and [archive.go](../../../internal/formats/terraform/archive.go);
+- **Built**: [upload.go](../../../internal/formats/terraform/upload.go) and [archive.go](../../../internal/formats/terraform/archive.go);
   the fixtures are made with bsdtar and Info-ZIP from a module `terraform validate` accepts (`internal/formats/terraform/testdata`, 2.3
   KB together); `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal`.
 
 ### R-TF-005 · Module registry protocol
 Priority: **P2** · Covers: PKG-TF-005
 
-Status: **Built** (TF-3, with the grant of R-EP-021).
+Status: **Built** (with the grant of R-EP-021).
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -345,7 +345,7 @@ Acceptance criteria:
 - A token's `X-Terraform-Get` URL answers `HEAD` and `GET` without a header and `401` after the token is revoked; an anonymous caller of a
   public repository gets a URL without a grant that works (integration area `terraformlocal`).
 
-- **Built** (TF-3): [handlers.go](../../../internal/formats/terraform/handlers.go): the version list from the generic versions, newest by
+- **Built**: [handlers.go](../../../internal/formats/terraform/handlers.go): the version list from the generic versions, newest by
   precedence, with an ETag of its bytes; the download answer with the archive's absolute address through
   `rq.Host.DownloadGrants().URL`; the archive as a stored download on the route that declares `DownloadGrant`. The archive's type is the
   version's `attributes.archive`, so the download answer reads no row of the format. `TestR_TF_005_TheDownloadAnswerCarriesTheGrant`
@@ -356,7 +356,7 @@ Acceptance criteria:
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
 
-Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a virtual repository TF-8).
+Status: **Built** (the e2e set's provider cases TF-5, the upload through a virtual repository TF-8).
 
 `PUT <repo URL>upload/providers/<ns>/<type>/<version>`, `multipart/form-data`, one part per file, the part's file name naming the file
 ([Q-TF-7](#q-tf-7--a-provider-version-is-published-in-one-request)):
@@ -399,7 +399,7 @@ Acceptance criteria:
 - Publish, idempotent re-publish, `409`, `422` (integration area `terraformlocal`).
 - The e2e set publishes a tiny provider of two platforms and both clients install it (e2e `terraform`).
 
-- **Built** (TF-4): [provider_upload.go](../../../internal/formats/terraform/provider_upload.go) reads the parts
+- **Built**: [provider_upload.go](../../../internal/formats/terraform/provider_upload.go) reads the parts
   ([provider_files.go](../../../internal/formats/terraform/provider_files.go)), inspects each zip as it spools
   ([provider_zip.go](../../../internal/formats/terraform/provider_zip.go)), compares an uploaded `SHA256SUMS`
   ([sums.go](../../../internal/formats/terraform/sums.go)), signs through the data port and commits the lead zip with the other files as
@@ -410,14 +410,14 @@ Acceptance criteria:
   `sums_test.go` and `provider_routes_test.go`, and the kit's provider cases; integration:
   `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (publish `201`, the same again `200`, other
   bytes `409` `terraform_version_exists`, a body that is no zip `422` `terraform_invalid_archive`, a `SHA256SUMS` that does not match `422`
-  `terraform_checksums_mismatch`); e2e: `TestTerraformProviders` (TF-5, see R-TF-007), whose release directory the publish snippet
+  `terraform_checksums_mismatch`); e2e: `TestTerraformProviders` (see R-TF-007), whose release directory the publish snippet
   uploads unchanged.
-- **Built** (TF-PDOC, the documentation's part): see R-TF-023.
+- **Built** (the documentation's part): see R-TF-023.
 
 ### R-TF-007 · Provider registry protocol
 Priority: **P2** · Covers: PKG-TF-007
 
-Status: **Built** (TF-4, the e2e set TF-5).
+Status: **Built** (the e2e set TF-5).
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -465,7 +465,7 @@ Acceptance criteria:
 - Only a zip reaches the declaring route (unit). With the switch on, each of the three clients installs a zip through a link, and refuses
   it once its object was altered in the bucket (e2e `terraform`).
 
-- **Built** (TF-4): [provider_handlers.go](../../../internal/formats/terraform/provider_handlers.go) and
+- **Built**: [provider_handlers.go](../../../internal/formats/terraform/provider_handlers.go) and
   [provider_docs.go](../../../internal/formats/terraform/provider_docs.go). Both documents read the generic version's attributes
   (`kind`, `protocols`, `platforms` with each zip's file, SHA-256 and `h1:`, `signedBy`), so they read no row of the format but the
   public key; the three files are stored downloads, the zip on the route `terraform.provider.zip` and `SHA256SUMS` with its signatures on
@@ -473,12 +473,12 @@ Acceptance criteria:
   `providers.v1` beside `modules.v1`. Unit: `TestR_TF_007_TheVersionsOfAProvider`, `TestR_TF_007_TheDownloadAnswerOfAPlatform`,
   `TestR_TF_007_SHA256SUMSIsRenderedFromQuadersDigests`, `TestR_TF_007_TheProviderDocumentsAndTheSignature`; integration: `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants`
   of `terraformlocal` fetches the three URLs of the answer without a credential, for a PAT and for a CI token of the exchange, `401`
-  without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. e2e (TF-5):
+  without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. e2e:
   `TestTerraformProviders` of [terraform_providers_test.go](../../../test/e2e/terraform_providers_test.go): the publish snippet uploads
   `acme/inventory` 0.3.0 with a zip for `linux_amd64` and one for `linux_arm64` (a shell script of about 60 bytes each, which `init`
   unpacks and never runs) and the manifest; each client installs it with the snippets of its setup, names the key ID of the publish's
   answer and of `listTerraformSigningKeys`, unpacks the zip of its own platform, and its lock file holds both `zh:` and that zip's `h1:`.
-- **Built** (FC-26, the client digest): the declaration on `terraform.provider.zip` in [format.go](../../../internal/formats/terraform/format.go)
+- **Built** (the client digest): the declaration on `terraform.provider.zip` in [format.go](../../../internal/formats/terraform/format.go)
   (`matchProviderFile`), held by kit check 20 over the content case of a zip; unit `TestR_STOR_071_OnlyAProviderZipReachesTheDeclaringRoute`;
   e2e `TestTerraform_R_STOR_071_ClientsCheckALink` of [terraform_links_test.go](../../../test/e2e/terraform_links_test.go): with the
   switch on, a fresh version's zips are installed through links by the three clients, then overwritten in the bucket (`driver overwrite`
@@ -488,7 +488,7 @@ Acceptance criteria:
 ### R-TF-008 · The signing key of a repository
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Built** (TF-4, the signing-key panel TF-5, the import and the rotation TF-9, R-TF-021).
+Status: **Built** (the signing-key panel TF-5, the import and the rotation TF-9, R-TF-021).
 
 - Every local Terraform repository has a signing key, generated in the transaction that creates the repository (the data port's
   creation hook, R-REPO-009): OpenPGP version 4, ECDSA on P-256, a signing-capable primary key without expiry, user ID
@@ -520,7 +520,7 @@ Acceptance criteria:
   1.5.7 in the e2e set is its standing check.
 - Creating a repository writes one sealed key; the publisher's signature is kept and not served (integration area `terraformlocal`).
 
-- **Built** (TF-4): the table `tf_signing_keys` (migration `00230_terraform_providers.sql`); the creation hook bound in
+- **Built**: the table `tf_signing_keys` (migration `00230_terraform_providers.sql`); the creation hook bound in
   [wire_formats.go](../../../internal/app/wire_formats.go) calls `CreateFirstKey` of
   [internal/formatdata/terraform/keys.go](../../../internal/formatdata/terraform/keys.go) for a local repository only, which generates
   the key with `openpgp.GenerateECDSA`, dated an hour before the database's clock so that a replica whose clock lags may sign at once,
@@ -536,7 +536,7 @@ Acceptance criteria:
   `TestR_TF_008_TheServedSignatureVerifiesWithTheKeyOfTheDownloadAnswer`; integration:
   `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (the sealed row, its event, the management read
   on a replica of role `api`, the publisher's signature stored and `404` through the protocol, `signing-key.asc`).
-- **Built** (TF-5, the panel): [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts) in the
+- **Built** (the panel): [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts) in the
   Details tab of a local Terraform repository's page reads `listTerraformSigningKeys` through
   [terraform-api.ts](../../../web/src/app/api/terraform-api.ts) and names each key by its creation time and shows its state and the
   algorithm with its bits; its fingerprint and key ID stand behind the button of its row, each to copy
@@ -547,8 +547,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-TF-017
 
 Status: **Built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005) and on the three URLs of a provider's
-download answer, which a CI token of the exchange reads through as a PAT does (TF-4, see R-TF-007); the snippets with `TF_TOKEN_<host>`,
-the CI snippet and the CI token's case (TF-5).
+download answer, which a CI token of the exchange reads through as a PAT does (see R-TF-007); the snippets with `TF_TOKEN_<host>`,
+the CI snippet and the CI token's case.
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -587,7 +587,7 @@ Acceptance criteria:
 - A CI token from the exchange reads the version list and downloads through the grant of its answer (integration area `terraformlocal`).
 - Both Terraform versions install with `TF_TOKEN_<host>`, OpenTofu with the `credentials` block (e2e `terraform`).
 
-- **Built** (TF-5): `formats.HostVariable` and the template function `hostvar`
+- **Built**: `formats.HostVariable` and the template function `hostvar`
   ([setup.go](../../../internal/formats/setup.go), ADR-346), `TestR_TF_009_TheTokenVariableOfAHost` (unit, `registry.bücher.example`
   among the hosts); the CI snippet's job of `format=terraform` ([mappings_snippet_providers.go](../../../internal/ci/mappings_snippet_providers.go)
   `terraformScript`), `TestR_TF_009_TheCISnippetOfATerraformRepository` (unit); `TestR_TF_009_ACITokenReadsThroughTheGrant` (integration
@@ -598,13 +598,13 @@ Acceptance criteria:
 ### R-TF-010 · Actions, errors and headers
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (TF-3 the module rows, TF-4 the provider rows); the mirror's row TF-6.
+Status: **Built** (the module rows, the provider rows); the mirror's row TF-6.
 
 | Routes | Action |
 |---|---|
 | discovery, version lists, download answers, archives, zips, `SHA256SUMS`, its signature, `signing-key.asc` | `read` |
 | `upload/modules/…`, `upload/providers/…` | `deploy` |
-| `mirror/v1/…` (TF-6) | `read`; a fill follows the remote's rules (R-REPO-024) |
+| `mirror/v1/…` | `read`; a fill follows the remote's rules (R-REPO-024) |
 
 - A version is deleted through the management API's delete of its folder or archive (`delete`, R-STOR-018), never through a protocol
   route.
@@ -627,14 +627,14 @@ Acceptance criteria:
 
 - The kit's check 13 holds every protocol route to the action of this table and to its refusal (unit, the kit).
 
-- **Built** (TF-3, TF-4): the codes in [errors.go](../../../internal/formats/terraform/errors.go) over the catalog of
+- **Built**: the codes in [errors.go](../../../internal/formats/terraform/errors.go) over the catalog of
   [internal/errs/codes.go](../../../internal/errs/codes.go); the kit's `Rejects` and `GateCases` hold the module and the provider routes.
 
 ### R-TF-011 · Delete, restore and reindex
 Priority: **P2** · Covers: PKG-TF-015
 
-Status: **Built**: delete, restore and reindex of a module (TF-3); delete and restore of a provider version (TF-4); the reindex of a
-provider version (TF-9); copy and move to another local repository (M8-11).
+Status: **Built**: delete, restore and reindex of a module; delete and restore of a provider version; the reindex of a
+provider version; copy and move to another local repository.
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
@@ -674,7 +674,7 @@ Acceptance criteria:
 - A provider version copied into another local repository is served there under the target's key, and its signature verifies with it
   (integration area `terraformlocal`).
 
-- **Built** (TF-3, modules): the storage hooks of [hooks.go](../../../internal/formats/terraform/hooks.go) write the tombstone at the
+- **Built** (modules): the storage hooks of [hooks.go](../../../internal/formats/terraform/hooks.go) write the tombstone at the
   trash or the delete, delete the rows at the delete and clear the tombstone at a restore; the job `terraform-reindex`
   ([reindex.go](../../../internal/formatdata/terraform/reindex.go), queue `index`, key `index:<repository id>`) writes the rows of every
   stored archive from its path and its item, leaves a tombstoned number alone and raises the revision only of a module whose rows it
@@ -683,11 +683,11 @@ Acceptance criteria:
   can's restore has no operation of the API yet. `tf_versions`, `tf_files` and `tf_tombstones` are `data` of a backup
   ([backup-and-restore.md](../backup-and-restore.md) R-BAK-004): a restore brings the tombstones back, which no reindex could, and the
   purge of a retired repository of `upstream` deletes them with its content (R-REPO-067).
-- **Built** (TF-4, providers): the same hooks group a provider version's files (the zips, Quader's two files and the publisher's files)
+- **Built** (providers): the same hooks group a provider version's files (the zips, Quader's two files and the publisher's files)
   by package and version, so a delete of the version's folder or of one zip trashes the whole version and tombstones its number with the
   kind `provider`; a restore brings the version back with its stored signature and signs it with the keys that sign now (R-TF-021). Tested at the
   unit tier (the kit's change cases and `TestR_TF_006_AProviderVersionIsPublishedInOneRequest`), not in `terraformlocal`.
-- **Built** (TF-9, the provider reindex): after the modules, `terraform-reindex` walks the live items below `providers/` in path order,
+- **Built** (the provider reindex): after the modules, `terraform-reindex` walks the live items below `providers/` in path order,
   500 to a step, one version folder at a time ([reindex_providers.go](../../../internal/formatdata/terraform/reindex_providers.go)); the
   last folder of a full batch waits for the next step, so a step always sees a whole version. A folder is written when it proves the
   version: the zips with their digests and `h1:` hashes, Quader's `SHA256SUMS` equal to what the digests render, its `.sig` verified
@@ -698,11 +698,11 @@ Acceptance criteria:
   `providersWritten` and `providersSkipped`. Unit: `TestR_TF_011_TheReindexGroupsAProviderVersionsFiles`; integration:
   `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (the rows of a version deleted in the
   database and rebuilt, the download answer and its signature read again).
-- **Built** (TF-PDOC, the documentation): a provider version's documentation set goes with its row (R-TF-023): the trash keeps it for the
+- **Built** (the documentation): a provider version's documentation set goes with its row (R-TF-023): the trash keeps it for the
   restore, the delete removes it (`ON DELETE CASCADE` from `tf_versions`), and the reindex writes a set that is missing from the stored
   archive `publisher/…_docs.tar.gz` (`providersWritten` counts it). Unit: `TestR_TF_023_TheTrashKeepsTheDocumentation`; integration:
   `TestR_TF_023_AProviderVersionShowsItsDocumentation` of `terraformlocal` (the reindex and the delete).
-- **Built** (M8-11, the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/terraform/copy.go) (the
+- **Built** (the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/terraform/copy.go) (the
   closure from the version's file rows without the publish's signature; the decisions of the table; the rendered and checked
   `SHA256SUMS` signed through `Store.Sign`); `CopyVersion` of [formatdata/terraform/copy.go](../../../internal/formatdata/terraform/copy.go)
   copies `tf_versions`, `tf_files`, `tf_doc_sets` and `tf_doc_pages` by SQL onto the linked items. The reindex proves a copied version,
@@ -714,7 +714,7 @@ Acceptance criteria:
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Built**: steps 1 to 4 and the CI snippet (TF-5); step 5 (TF-6).
+Status: **Built**: steps 1 to 4 and the CI snippet; step 5.
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
@@ -746,7 +746,7 @@ Acceptance criteria:
   languages (`TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`).
 - The e2e set runs the rendered snippets (e2e `terraform`).
 
-- **Built** (TF-5): `SetupData.BoundHost` is the host the endpoint of the page binds to the repository (`Endpoint.BoundHost` of
+- **Built**: `SetupData.BoundHost` is the host the endpoint of the page binds to the repository (`Endpoint.BoundHost` of
   [endpoint.go](../../../internal/httpserver/endpoint.go), the first of its hosts with the port of its base URL), empty on the Bastion's
   pages; the templates of [setup.go](../../../internal/formats/terraform/setup.go) write the snippets `<client>.configure.token-env`
   (and `-powershell`, `-cmd`), `terraform.configure.terraformrc` and `tofu.configure.tofurc`, `<client>.install.module`,
@@ -757,13 +757,13 @@ Acceptance criteria:
   host and a host with a port (`boundHosts` of [checks.go](../../../internal/formats/formattest/checks.go));
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering); the CI snippet's job runs `terraform init -input=false`
   after the export of R-TF-009 in all three kinds (`stages: [provision]`, the image `hashicorp/terraform` with its entrypoint cleared).
-- **Built** (FC-30): `<client>.configure.login` renders `terraform login <host>` or `tofu login <host>` for a bound host whose
+- **Built**: `<client>.configure.login` renders `terraform login <host>` or `tofu login <host>` for a bound host whose
   repository needs a credential and whose endpoint offers the login (`SetupData.CodeLogin`), shown behind the fold "With terraform login"
   ("With tofu login") after the variable's forms; the guide names the login by the same condition (`loginTemplate` of
   [setup.go](../../../internal/formats/terraform/setup.go); `TestR_TF_012_TheSetupOfATerraformRepository`,
   `TestR_TF_012_TheGuideNamesTheLoginWhereTheHostOffersIt`; the endpoint asked:
   `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`).
-- **Built** (TF-5, step 3 and the provider's publish): `<client>.install.provider` writes the provider's requirement into
+- **Built** (step 3 and the provider's publish): `<client>.install.provider` writes the provider's requirement into
   `versions.tf`, its local name the last segment of its address through the core's placeholder `<package-leaf>`
   ([Q-TF-36](#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)), and
   `<client>.publish.provider` uploads every file of a release directory (`dist`, as goreleaser builds one) in one multipart request, the
@@ -772,7 +772,7 @@ Acceptance criteria:
   `provider`, and a module version the module call. The guide's section of the token is one per client, so that its heading names the
   client the reader chose ("Give OpenTofu a token"). `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering with the
   version pages of both kinds), `TestR_TF_012_TheTokensHeadingNamesTheChosenClient` (unit).
-- **Built** (TF-6, step 5): the templates name their classes (`SetupTemplate.Classes`, ADR-351), so a remote's setup shows
+- **Built** (step 5): the templates name their classes (`SetupTemplate.Classes`, ADR-351), so a remote's setup shows
   `<client>.configure.mirror` (the `provider_installation` block and the credentials block of the mirror's host and port, written by the
   template function `hostport`), `<client>.install.mirror-provider` (the requirement under the origin address; of the kind `provider`
   on a version's page, `<client>.install.mirror-required-providers`) and `<client>.install.mirror-init`, and none of the local class's
@@ -780,13 +780,13 @@ Acceptance criteria:
   install through it and the answers of the mirror), and the local class's sections name the class local.
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, a remote's case), the kit's guide check for both classes and
   `TestTerraformMirror` (e2e `terraform`, which runs them unchanged).
-- **Built** (TF-PDOC): `<client>.publish.provider` takes `dist/*_docs.tar.gz` too where the directory has it; the guide's publish section
+- **Built**: `<client>.publish.provider` takes `dist/*_docs.tar.gz` too where the directory has it; the guide's publish section
   says in one line how the archive is made (`tar -czf … docs` after `tfplugindocs generate`) and what refuses it.
 
 ### R-TF-013 · Screens
 Priority: **P2** · Covers: PKG-TF-001
 
-Status: **Built** for the local class (TF-5); a remote's upstream step with TF-6.
+Status: **Built** for the local class; a remote's upstream step with TF-6.
 
 - Creation: "New Terraform repository", the plain path of every format (key, description, visibility, members); a local repository asks
   nothing else. A remote asks for its upstream with the presets of R-TF-018 and the connection test, from TF-6.
@@ -804,13 +804,13 @@ Acceptance criteria:
 
 - The screens render in both schemes, wide and narrow, with a module and a two-platform provider (the render set of the format).
 
-- **Built** (TF-5, modules): the render set of [screens.ts](../../../web/e2e/renders/screens.ts) holds the creation
+- **Built** (modules): the render set of [screens.ts](../../../web/e2e/renders/screens.ts) holds the creation
   (`new-terraform-local`), the client setup of a repository bound to no host and of one bound to a host with both clients
   (`setup-terraform-local`, `setup-terraform-bound`), the module's versions (`package-terraform-versions`), its version page with the
   archive, its size and its SHA-256 (`package-version-terraform-details`, `package-version-terraform-files`) and the CI snippet
   (`admin-ci-mapping-terraform`); the budget of [selection.ts](../../../web/e2e/renders/selection.ts) names 7 pairs. The module and its
   two versions are the seed's (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)).
-- **Built** (TF-5, the providers and the host): the repository's read names `boundHost`, the host the endpoint of the read binds to it
+- **Built** (the providers and the host): the repository's read names `boundHost`, the host the endpoint of the read binds to it
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-010,
   [Q-REPO-533](../repositories-and-proxy.md#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request)),
   which the header of a Terraform repository's page shows beside its format and class, or "No host bound"
@@ -829,7 +829,7 @@ Acceptance criteria:
   `repository-terraform-details` (no host bound, the key panel; then a bound host), `package-version-terraform-provider` (a provider of
   two platforms, `publishProvider` of the seed) and `setup-terraform-bound` with the provider's snippets and OpenTofu's guide opened; the
   budget names 9 pairs.
-- **Built** (TF-9, the rotation): the panel takes `canManage` from the page (the repository's `manage`) and shows the section **Key
+- **Built** (the rotation): the panel takes `canManage` from the page (the repository's `manage`) and shows the section **Key
   rotation** folded ([terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts)): without a next
   key it explains the rotation and offers to generate one or to import an armored secret key with its passphrase; with one it says since
   when both keys sign, how many versions the next key has not signed, and offers the job, the promotion (held while versions are left,
@@ -837,14 +837,14 @@ Acceptance criteria:
   change that runs shows the spinner. Render `repository-terraform-keys` (the administrator: folded, opened, the import form, a next key
   with three versions left, one with none, the promotion's confirmation; the next key put into the real answer in the browser); it is not
   in the budget, so it renders when the format's code changed and every night.
-- **Built** (TF-PDOC, the documentation): a provider version with documentation has the tab **Documentation**, first (R-TF-023); one
+- **Built** (the documentation): a provider version with documentation has the tab **Documentation**, first (R-TF-023); one
   without shows nothing of it. Renders `package-version-terraform-provider-docs` (the index) and
   `package-version-terraform-provider-doc-page` (a resource's page), English and German; not in the budget.
 
 ### R-TF-014 · The test suites
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the leg, the three client images, the module and provider cases and the case of the download limits (TF-5);
+Status: **Partly built**: the leg, the three client images, the module and provider cases and the case of the download limits;
 the remote's test upstream TF-6.
 
 The tiers are in [Test plan](#test-plan). The e2e set `terraform` runs in its own leg, on a push only when the format's own code
@@ -856,12 +856,12 @@ Acceptance criteria:
 - `TestEveryRegisteredFormatHasAnE2ELeg` lists `terraform`; the leg's median stays below 15 minutes (the format's row in
   [test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)).
 
-- **Built** (TF-5): [test/e2e/terraformclients](../../../test/e2e/terraformclients) (one image per client, the archive checked against
+- **Built**: [test/e2e/terraformclients](../../../test/e2e/terraformclients) (one image per client, the archive checked against
   its SHA-256 pin), the pods of [terraform-clients.yaml](../../../deploy/dev/terraform-clients.yaml), the set `terraform` of
   [e2e.sh](../../../deploy/dev/e2e.sh), the job `e2e-terraform` of Test and Release and `format-terraform` in lane 2 of the nightly
   ([developer/e2e.md](../../developer/e2e.md#the-terraform-tests)). Measured locally on 2026-12-10: the set's tests 6.7 s, the step
   with its pods 52 s, under 2 KB of data; no runner median yet.
-- **Built** (TF-5, providers and the limits): `TestTerraformProviders` (R-TF-006, R-TF-007, R-TF-008) and
+- **Built** (providers and the limits): `TestTerraformProviders` (R-TF-006, R-TF-007, R-TF-008) and
   `TestTerraformLimits_R_LIM_021_R_LIM_039_WhatEachClientPrintsAtARefusedDownload` on the second bound host `tf-limits.quader.localhost`
   ([Q-TF-37](#q-tf-37--the-sets-case-of-the-download-limits-has-a-repository-and-a-bound-host-of-its-own)); each test makes the repository
   it uses. Measured locally on 2026-12-11 (`linux/arm64`, beside other sessions' runs) in two runs: the set's tests 15.4 and 16.4 s (the
@@ -871,7 +871,7 @@ Acceptance criteria:
 ### R-TF-015 · Remote providers through the network mirror
 Priority: **P2** · Covers: PKG-TF-008, PKG-TF-011
 
-Status: **Built** (TF-6); the e2e case of OpenTofu through `infra/tf-opentofu` is the same mirror and runs with the newest OpenTofu.
+Status: **Built**; the e2e case of OpenTofu through `infra/tf-opentofu` is the same mirror and runs with the newest OpenTofu.
 
 A remote repository serves the providers of its upstream through the network mirror protocol below `<repo URL>mirror/v1/`, with their
 origin addresses unchanged ([Q-TF-11](#q-tf-11--remote-providers-are-served-through-the-network-mirror-under-their-origin-address)):
@@ -896,7 +896,7 @@ Acceptance criteria:
 - `terraform init` with the mirror block installs `hashicorp/null` through `infra/tf-hashicorp` from the test upstream, and `tofu init`
   through `infra/tf-opentofu` (e2e `terraform`, nightly and on a push that changes the format).
 
-- **Built** (TF-6): the routes `terraform.mirror.index`, `terraform.mirror.version` and `terraform.mirror.archive` of
+- **Built**: the routes `terraform.mirror.index`, `terraform.mirror.version` and `terraform.mirror.archive` of
   [mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go), on the class remote only; the documents of
   [mirror_docs.go](../../../internal/formats/terraform/mirror_docs.go). `index.json` lists the upstream's versions and the versions the
   remote holds, without those a delivery rule refuses; `<version>.json` verifies the version (R-TF-016) and names every platform of its
@@ -911,7 +911,7 @@ Acceptance criteria:
 ### R-TF-016 · What a remote fetches and verifies for a provider
 Priority: **P2** · Covers: PKG-TF-011
 
-Status: **Built** (TF-6; the signature of the role `registry` FC-25).
+Status: **Built** (the signature of the role `registry` FC-25).
 
 - Version list: the upstream's `GET v1/providers/<ns>/<type>/versions`, stored and refreshed like every stored document of a remote
   (R-REPO-024); versions the remote holds stay listed after the upstream dropped them (held versions). A list of more than 20,000
@@ -953,7 +953,7 @@ Acceptance criteria:
   unreturned key each store nothing and answer `502` (integration area `terraformremote`, one test with four cases).
 - The kit's remote checks with the format's fixtures (unit).
 
-- **Built** (TF-6): the adapter of [remote.go](../../../internal/formats/terraform/remote.go) maps every stored path below
+- **Built**: the adapter of [remote.go](../../../internal/formats/terraform/remote.go) maps every stored path below
   `mirror/<hostname>/<ns>/<type>/` to the upstream's provider protocol (the base its service discovery names, stored at
   `upstream/terraform.json`) and the zip, `SHA256SUMS` and signature to the URLs of the download answer; `BeforeArtifact` reads the
   download answer, `SHA256SUMS` and the signature through the engine (each stored as it came) and verifies them in
@@ -973,7 +973,7 @@ Acceptance criteria:
   `TestR_TF_016_AReleaseThatDoesNotVerifyIsRefused` and its neighbours (unit), and
   `TestR_TF_016_AVersionThatDoesNotVerifyStoresNothing` (integration area `terraformremote`: an altered zip, an altered `SHA256SUMS`, a
   signature by an unreturned key, and an upstream without keys).
-- **Built** (FC-25, the upstream's signature): `Detect` of [signatures.go](../../../internal/formats/terraform/signatures.go) names each
+- **Built** (the upstream's signature): `Detect` of [signatures.go](../../../internal/formats/terraform/signatures.go) names each
   packet of a remote's stored `SHA256SUMS.sig` (and, from the `SHA256SUMS`' side, its first) as an `openpgp` signature of the role
   `registry`; `Covering` and `Gate` read the stored `SHA256SUMS`'s digest and the verifying key from `tf_versions` and
   `remote_cache_entries` (`RemoteSums`), and `Covering` reads the document's lines too (Q-TF-15420); the integrity check takes the keys of the version's stored download answer
@@ -986,7 +986,7 @@ Acceptance criteria:
 ### R-TF-017 · Remote modules
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
-Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
+Status: **Built** (a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
 LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112; the well-known source hosts
 LO-127; the mark of an unencrypted source LO-128; repositories with symbolic links SRF-TFSYMLINK-1; the allow-lists of the source keys
 GAP-17).
@@ -1217,7 +1217,7 @@ hostname holds a `.` or a `:`, which no module namespace holds, so no name is bo
 ### R-TF-018 · Upstreams: presets, terms and tokens
 Priority: **P2** · Covers: PKG-TF-011, PKG-TF-012
 
-Status: **Built** (TF-6), without the mirror mode of the OpenTofu preset
+Status: **Built**, without the mirror mode of the OpenTofu preset
 ([Q-TF-46](#q-tf-46--no-preset-offers-the-mirror-mode-yet)).
 
 | Preset | Upstream URL | Extra hosts the fill may reach | Modes |
@@ -1247,7 +1247,7 @@ Acceptance criteria:
 
 - The presets and the connection test against the test upstream (unit and integration area `terraformremote`).
 
-- **Built** (TF-6): both presets in the descriptor of [format.go](../../../internal/formats/terraform/format.go) with the extra hosts of
+- **Built**: both presets in the descriptor of [format.go](../../../internal/formats/terraform/format.go) with the extra hosts of
   the table, none receiving the credential, and the well-known repositories `upstream/terraform-registry` and
   `upstream/opentofu-registry` (R-REPO-066); the connection test reads `/.well-known/terraform.json` (`ProbePath`). The creation form
   shows the terms' sentence under the presets while the Terraform Registry is chosen (`presetTermsText` of
@@ -1276,7 +1276,7 @@ Acceptance criteria:
 - A rule that refuses a module's version leaves it out of the version list and refuses its download answer without asking the upstream;
   one that refuses the module refuses every document (unit, `TestR_TF_019_TheDeliveryRulesOfARemotesModules`).
 
-- **Built** (TF-6, providers): a mirrored provider's package name is `<hostname>/<ns>/<type>` in lower case, the hostname as the clients
+- **Built** (providers): a mirrored provider's package name is `<hostname>/<ns>/<type>` in lower case, the hostname as the clients
   write it, with a `.` or a port ([mirror_names.go](../../../internal/formats/terraform/mirror_names.go)); the name rule normalizes
   it, so a pattern matches it as any name, and a path pattern inside `mirror/<hostname>/<ns>/<type>/<version>/` is refused as inside a
   package. Tested by `TestR_TF_019_AMirroredProviderIsNamedByItsOriginAddress` and the provider rows of
@@ -1285,7 +1285,7 @@ Acceptance criteria:
 ### R-TF-020 · Virtual repositories
 Priority: **P2** · Covers: PKG-TF-014
 
-Status: **Built** (TF-8).
+Status: **Built**.
 
 - Module and provider lists are merged over the members in the resolution order of R-REPO-019, local members first, then remote ones,
   each in member order ([Q-TF-67](#q-tf-67--the-first-member-is-the-first-in-the-resolution-order-local-members-first)); for one version
@@ -1304,26 +1304,26 @@ Acceptance criteria:
 - Merge order, the winning key, the mirror's dispatch by host, the upload through the virtual (integration area `terraformvirtual`, one
   test per rule).
 
-- **Built** (TF-8, the merge): [virtual.go](../../../internal/formats/terraform/virtual.go): `Strategy` merges the two version lists,
+- **Built** (the merge): [virtual.go](../../../internal/formats/terraform/virtual.go): `Strategy` merges the two version lists,
   `LocalDocument` renders a local member's list as the member answers it, `Merge` reads every member's answer in the protocol's shape
   and keeps each version's entry as its winner wrote it, newest first; a remote member whose list cannot be read is left out with what
   it holds (`Held`, Q-REPO-500). A remote member that serves modules joins with its document at `modules/<ns>/<name>/<system>/versions`
   ([Q-TF-69](#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
-- **Built** (TF-8b, a remote member that serves modules): its list joins the merge as the remote answers it when addressed: with the
+- **Built** (a remote member that serves modules): its list joins the merge as the remote answers it when addressed: with the
   versions it holds and without those its delivery rules refuse (R-TF-019) or the protocol does not accept (`remoteEntries`,
   `parseList`). Its download answer names the virtual repository's archive, with a fresh grant, when it names the member's own archive
   address of the version (`ownArchive`), keeping the `//<dir>` of a module of a subdirectory; a member's answer that names anything
   else is refused with `502 terraform_module_source_refused` and never handed on (R-TF-017, Q-TF-100). A remote member refuses a
   location it does not fetch itself, with `502`, so the walk goes on to the next member. The archive comes from the member that
-  answered the download (FC-24, below), so codeload is asked once by that member. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
+  answered the download (below), so codeload is asked once by that member. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
   name it serves needs `manage` (R-REPO-048). Tested by `remoteModules` of
   [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration) and
   `TestR_TF_020_ARemoteMembersListIsMergedAsItAnswers`, `TestR_TF_020_TheDownloadLocationOfAMember` (unit).
-- **Built** (TF-8, the answers): [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go): the lists through the
+- **Built** (the answers): [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go): the lists through the
   merged-metadata cache, a module's download answer from the first member that answers it with the archive's URL rewritten to the
   virtual repository, a provider's download answer and files from the first local member that holds the version, with that member's
   key and the virtual repository's URLs.
-- **Built** (FC-24, the archive): the rewritten archive URL carries the tag of the member that answered the download (`qdr_member=<member tag>`,
+- **Built** (the archive): the rewritten archive URL carries the tag of the member that answered the download (`qdr_member=<member tag>`,
   `formats.MemberTag`, never the member's key, R-EP-018), and the archive
   is that member's own handler's answer, never another member's cache
   ([Q-TF-87](#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it)); an address without an
@@ -1331,22 +1331,22 @@ Acceptance criteria:
   `answeringMember` of [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration: two remote members of
   the stub, the later one holding the archive; the first one fetches and serves it) and `TestTerraformVirtualModules` of the e2e set
   `terraform` (Terraform and OpenTofu install through a virtual repository, so they keep the query).
-- **Built** (TF-8, the mirror): [virtual_mirror.go](../../../internal/formats/terraform/virtual_mirror.go) over
+- **Built** (the mirror): [virtual_mirror.go](../../../internal/formats/terraform/virtual_mirror.go) over
   `formats.EndpointFacts.HostRoot` (ADR-355); a remote member answers by its own handlers, which answer only for its upstream's host.
-- **Built** (TF-8, the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first
+- **Built** (the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first
   version, the commit claims the namespace and records the outcome in `package.published` and
   `repository.remote_package_shadowed` ([hooks.go](../../../internal/formats/terraform/hooks.go),
   [keys.go](../../../internal/formatdata/terraform/keys.go)). A remote that names no upstream address for the name (a local provider's
   name, a module when the upstream names no modules.v1) is "not served" (repositories-and-proxy.md Q-REPO-538).
-- **Built** (TF-8, tests): `TestR_TF_020_AVirtualRepository` of [test/integration/terraformvirtual](../../../test/integration/terraformvirtual),
+- **Built** (tests): `TestR_TF_020_AVirtualRepository` of [test/integration/terraformvirtual](../../../test/integration/terraformvirtual),
   one subtest per rule; the unit tests `TestR_TF_020_*` and the kit's check 5.
-- **Built** (TF-PDOC): a provider version's documentation read through a virtual repository is the set of the member its route takes
+- **Built**: a provider version's documentation read through a virtual repository is the set of the member its route takes
   for the version (R-TF-023); the subtest `memberDocs` (a version of `tf-b` alone, read on the replica of role `api`).
 
 ### R-TF-021 · Key rotation
 Priority: **P2** · Covers: PKG-TF-010
 
-Status: **Built** (TF-9).
+Status: **Built**.
 
 A rotation replaces a local repository's signing key without a client noticing. Each step is an operation of the management API
 (`manage` on the repository) and a change in the key panel of the repository's Details tab, behind the folded section **Key rotation**
@@ -1389,7 +1389,7 @@ Acceptance criteria:
 - After promotion, every version's download answer names the new key and its signature verifies (integration area `terraformlocal`); a
   version published during the overlap is signed by the primary and the next key of its commit (unit, `internal/formats/terraform`).
 
-- **Built** (TF-9): migration `00232_terraform_key_rotation.sql` (the columns `origin`, `promoted_at`, `retired_at`, `retired_by`, one
+- **Built**: migration `00232_terraform_key_rotation.sql` (the columns `origin`, `promoted_at`, `retired_at`, `retired_by`, one
   next key per repository, the table `tf_signatures`); the changes in
   [rotation.go](../../../internal/formatdata/terraform/rotation.go), the job in
   [resign.go](../../../internal/formatdata/terraform/resign.go) (`terraform-resign`, queue `index`, key `terraform-resign:<repository
@@ -1405,7 +1405,7 @@ Acceptance criteria:
   key, the job, the promotion, the answers and signatures before and after, the refusals `terraform_key_unsupported`,
   `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
   (`TestR_TF_021_TheDocumentsDuringARotation`), where both signatures of one publish are read back.
-- **Built** (LO-133, the restore signs): `OnItemsRestored` of [hooks.go](../../../internal/formats/terraform/hooks.go) signs a restored
+- **Built** (the restore signs): `OnItemsRestored` of [hooks.go](../../../internal/formats/terraform/hooks.go) signs a restored
   provider version with `signRestored`: the `SHA256SUMS` rendered from the digests its attributes name, checked against the live files'
   digests read in the transaction (`provenSums` of [copy.go](../../../internal/formats/terraform/copy.go), shared with the copy, and
   `LiveDigests`), signed by `Sign` and stored by `PutSignatures` but the signer's; a version that is not proven, or whose keys changed
@@ -1420,7 +1420,7 @@ Acceptance criteria:
 ### R-TF-022 · What a module documents: its README, its inputs and outputs, its submodules and examples
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (TF-DOC, FC-28, FC-29).
+Status: **Built**.
 
 A module carries its documentation as a `README.md` at its root, as the public registries show it. Quader shows it where the version
 page and the package page show the README of every other format (the owner, 2026-12-11: "Okay, dann gilt das auch für terraform? Wurde
@@ -1505,13 +1505,13 @@ Acceptance criteria:
 - The version page of a module with its README and with a submodule's renders in both schemes, wide and narrow (renders
   `package-version-terraform-readme`, `package-version-terraform-inputs`, `package-version-terraform-submodules`,
   `package-version-terraform-submodule`).
-- *Added on 2026-12-16 (LO-17):* a type over lines and a list default in their lines, each line's indent less the block's, each word a
+- *Added on 2026-12-16:* a type over lines and a list default in their lines, each line's indent less the block's, each word a
   box of its own, the cell's text the source's, and a column's width from its longest line: 10 rem for a short value, growing, the cap
   for a long one (web unit, `terraform-interface.spec.ts`); the inputs on the main installation and on a
   Bastion, English and German, both schemes, at 1440, 1024 and 390 px (renders `package-version-terraform-inputs`,
   `bastion-terraform-module-example`).
 
-- **Built** (TF-DOC): the leaf [moduledoc](../../../internal/formats/terraform/moduledoc/moduledoc.go) (the ranking, the bound, the
+- **Built**: the leaf [moduledoc](../../../internal/formats/terraform/moduledoc/moduledoc.go) (the ranking, the bound, the
   readers of a tar.gz and a zip archive), used by [archive.go](../../../internal/formats/terraform/archive.go) in the publish's and the
   fill's pass and by the reindex ([reindex.go](../../../internal/formatdata/terraform/reindex.go), through ranged reads of the stored
   archive); migration `00235_terraform_module_readme.sql` (`tf_versions.readme`, `readme_file`); `ViewRows` reads the text only for the
@@ -1521,7 +1521,7 @@ Acceptance criteria:
   `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal` (the web and the api replica, `404` without one, the reindex) and
   `TestR_TF_017_ARemotesModules` of `terraformremote` (the stub's archives carry a README below their top directory). The seed's
   module (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)) has a README with a usage block and two tables.
-- **Built** (FC-28): moduledoc's `Collector` reads the root's README and the views in the same pass; migration
+- **Built**: moduledoc's `Collector` reads the root's README and the views in the same pass; migration
   `00271_terraform_module_views.sql` (`tf_module_views`); the fill reads the module's root from the stored download answer
   (`remoteModuleRoot` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `StoredDocument` of the data port);
   the operation `getTerraformModuleView` ([terraform_docs.go](../../../internal/api/v1/terraform_docs.go)); the tabs
@@ -1529,7 +1529,7 @@ Acceptance criteria:
   `TestR_TF_022_TheViewsOfAModule` (`moduledoc`), `TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule`
   (`internal/formats/terraform`); web: `R-TF-022` cases of `package-version.spec.ts`; integration: the same two tests, extended. The
   seed's module 1.2.0 has two submodules and an example.
-- **Built** (FC-29): the leaf [hclread](../../../internal/formats/terraform/hclread/hclread.go) on `github.com/hashicorp/hcl/v2` (the
+- **Built**: the leaf [hclread](../../../internal/formats/terraform/hclread/hclread.go) on `github.com/hashicorp/hcl/v2` (the
   guards and the bounds of Q-TF-90), read by moduledoc's `Collector`; `tf_versions.interface` and `tf_module_views.interface` (migration
   `00271`); the runtimes ([interface.go](../../../internal/formatdata/terraform/interface.go), the products `terraform` and `opentofu`
   of [runtimeeol](../../../internal/vuln/runtimeeol/runtimeeol.go)); the tables
@@ -1538,7 +1538,7 @@ Acceptance criteria:
   `TestR_TF_022_TheReadersBounds`, `FuzzReadHCL` (`hclread`), `TestR_TF_022_TheInterfaceOfAModuleAndItsViews` (`moduledoc`),
   `TestR_TF_022_TheExtractorReadsRequiredVersion` (`formatdata/terraform`); web: `R-TF-022` cases of `package-version.spec.ts`;
   integration: `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal`, extended.
-- **Built** (LO-17): a type and a default line by line (`sourceLines` of
+- **Built**: a type and a default line by line (`sourceLines` of
   [terraform-interface.ts](../../../web/src/app/views/packages/terraform-interface.ts), the hanging indent and the word boxes of its
   stylesheet) in columns as wide as their longest line (`codeWidth`), on the main installation and the Bastion alike, which shows the
   same component; web:
@@ -1547,7 +1547,7 @@ Acceptance criteria:
 ### R-TF-023 · A provider's documentation, published with it and shown as pages
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (TF-PDOC).
+Status: **Built**.
 
 A provider's zip holds only its executable; the public registries build their documentation pages from the folder `docs/` of the
 provider's source, which neither protocol carries. A local repository takes that folder with the publish and shows it with the version.
@@ -1618,7 +1618,7 @@ Acceptance criteria:
   member's set (`terraformvirtual`).
 - The tab, the index, the filter and a page (web unit); both schemes, wide and narrow, English and German (renders).
 
-- **Built** (TF-PDOC): [providerdocs](../../../internal/formats/terraform/providerdocs) (the reader, the front matter, the callouts, the
+- **Built**: [providerdocs](../../../internal/formats/terraform/providerdocs) (the reader, the front matter, the callouts, the
   index), the part in [provider_files.go](../../../internal/formats/terraform/provider_files.go) and
   [provider_upload.go](../../../internal/formats/terraform/provider_upload.go), the set's write in
   [hooks.go](../../../internal/formats/terraform/hooks.go) and [docs.go](../../../internal/formatdata/terraform/docs.go), migration
@@ -1629,7 +1629,7 @@ Acceptance criteria:
   kit's wiki check (check 15) over a publish with documentation; web: `terraform-docs-model.spec.ts` and the cases `R-TF-023` of
   `package-version.spec.ts`; integration: `TestR_TF_023_AProviderVersionShowsItsDocumentation` (`terraformlocal`) and `memberDocs`
   (`terraformvirtual`).
-- **Built** (RS-30): the search by a resource's name, `FindWiki` of [view_wiki.go](../../../internal/formats/terraform/view_wiki.go) over
+- **Built**: the search by a resource's name, `FindWiki` of [view_wiki.go](../../../internal/formats/terraform/view_wiki.go) over
   [docfind.go](../../../internal/formatdata/terraform/docfind.go) and migration `00272_terraform_doc_names.sql`. Unit:
   `TestR_API_029_ASearchTextIsReadAsAResourcesName` and the kit's case `WikiSearch` (check 15); integration: the case `R-API-029` of
   `TestR_TF_023_AProviderVersionShowsItsDocumentation` (`terraformlocal`).
@@ -1637,7 +1637,7 @@ Acceptance criteria:
 ### R-TF-024 · A remote fetches its provider's documentation
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (FC-31) for the OpenTofu Registry; registry.terraform.io's terms forbid the fetch
+Status: **Built** for the OpenTofu Registry; registry.terraform.io's terms forbid the fetch
 ([Q-TF-94](#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it)).
 
 A remote that filled a provider version (R-TF-016) fetches the documentation its upstream serves and keeps it in R-TF-023's shape, with
@@ -1701,14 +1701,14 @@ Acceptance criteria:
   says so and is not read again (web unit); both schemes, wide and narrow, English and German (renders
   `package-version-terraform-provider-docs-fetched`, its steps `partial` and `stopped`).
 
-- **Built** (FC-31): the reader in [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), the job in
+- **Built**: the reader in [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), the job in
   [docs_fetch.go](../../../internal/formatdata/terraform/docs_fetch.go) and [docs.go](../../../internal/formatdata/terraform/docs.go)
   (`QueueProviderDocs`), the enqueue in `commitMirrorZip` of [mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go),
   the preset's extra host in [format.go](../../../internal/formats/terraform/format.go), migration `00273_terraform_registry_docs.sql`
   (`listed`, `license`, `license_url`), the stub's documentation host in [docs.go](../../../test/terraformstub/docs.go). Unit:
   `TestR_TF_024_*` of `providerdocs`; web: the cases `R-TF-024` of `package-version.spec.ts`; integration:
   `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`).
-- **Built** (LO-53): migration `00285_terraform_doc_resume.sql` (`not_served`, `resumes`), `ResumePort` in
+- **Built**: migration `00285_terraform_doc_resume.sql` (`not_served`, `resumes`), `ResumePort` in
   [docs.go](../../../internal/formatdata/terraform/docs.go) as an entry of the task `describe`
   ([wire_remote_describe.go](../../../internal/app/wire_remote_describe.go)), `TerraformDocSetsToResume` and `TerraformDocNotServed` in
   [terraform.sql](../../../internal/meta/postgres/queries/terraform.sql); the search by a resource's name takes the type from the last
@@ -1718,7 +1718,7 @@ Acceptance criteria:
   ([terraform_docfind.sql](../../../internal/meta/postgres/queries/terraform_docfind.sql)). Integration:
   `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`),
   `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (`postgres`).
-- **Built** (LO-53, Q-TF-118): `fetchStopped` of `TerraformProviderDocIndex` ([openapi.yaml](../../../api/openapi.yaml)), read by
+- **Built** (Q-TF-118): `fetchStopped` of `TerraformProviderDocIndex` ([openapi.yaml](../../../api/openapi.yaml)), read by
   `TerraformDocSet` ([terraform.sql](../../../internal/meta/postgres/queries/terraform.sql)); the notice and the end of the live reads in
   [terraform-docs.ts](../../../web/src/app/views/packages/terraform-docs.ts). Web: the case `R-TF-024 a set whose fetch stopped …` of
   `package-version.spec.ts`; integration: `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` reads `fetchStopped`.
@@ -1735,7 +1735,7 @@ packages measure them; payloads are bytes to kilobytes.
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets; a module at an HTTPS archive and one at a Git tag (`test/gitstub`) | the stub's two providers and four modules | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
-| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
+| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, its inputs and outputs and a submodule's, provider version | one module, one provider | at most 12 pairs |
 | Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
 | Unit, `providerdocs`; integration `terraformremote` | the registry's index and pages, bounds, withheld versions (R-TF-024); a remote's fetch, a set in part, its completion by the queue and by the task `describe` (Q-TF-116, Q-TF-117) | index and pages under 2 KiB; the stub's two providers, 6 pages | 0.2 to 0.3 package; 5.3 to 7.7 measured before LO-53 |
@@ -1765,7 +1765,7 @@ decided against it.
 | PKG-TF-007 Provider registry protocol | Phase A | R-TF-007 |
 | PKG-TF-008 Provider network mirror | Phase B for remotes | R-TF-015 |
 | PKG-TF-009 Provider package layout and deploy | Phase A as one multipart request per version | R-TF-006, Q-TF-7 |
-| PKG-TF-010 Provider signing key | Phase A: generated by Quader per repository; rotation and import phase B (TF-9) | R-TF-008, R-TF-021, Q-TF-8, Q-TF-58 |
+| PKG-TF-010 Provider signing key | Phase A: generated by Quader per repository; rotation and import phase B | R-TF-008, R-TF-021, Q-TF-8, Q-TF-58 |
 | PKG-TF-011 Remote repositories | Phase B with one URL and presets; the catalog's three URLs are not needed (the extra hosts of a preset) | R-TF-015 to R-TF-018 |
 | PKG-TF-012 Token-authenticated upstreams | Phase B as the remote's bearer credential | R-TF-018 |
 | PKG-TF-013 Include and exclude patterns | Phase B | R-TF-019 |
@@ -1992,7 +1992,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the CI token lives 15 minutes by default (R-CI-016) and a GitLab job can exchange the same ID token again until its
 timeout, so a variable set at the exchange covers every `init` of the job without a program of Quader's on the runner.
 
-**Applied in the spec:** R-TF-009, R-TF-012; ci-federation.md R-CI-027 (TF-5). For a host with a port the snippet appends the block to
+**Applied in the spec:** R-TF-009, R-TF-012; ci-federation.md R-CI-027. For a host with a port the snippet appends the block to
 `~/.terraformrc` in the job's home, which no artifact upload of the workspace carries.
 
 ### Q-TF-11 · Remote providers are served through the network mirror under their origin address
@@ -2010,7 +2010,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-TF-12 · A GitHub location becomes a cached archive
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects. What it left
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What it left
 to the client, every other location, the owner's rule of 2026-12-15 forbids: those are fetched by Quader or refused since LO-110
 ([Q-TF-100](#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)).
 
@@ -2071,7 +2071,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-TF-16 · A module's required_version declares its runtime, read with hashicorp/hcl
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised on
-2026-12-14** (FC-29, [ADR-548](../../decisions.md#adr-548--a-terraform-modules-tf-files-are-read-with-hashicorphcl-bounded-and-without-evaluation)):
+2026-12-14** ([ADR-548](../../decisions.md#adr-548--a-terraform-modules-tf-files-are-read-with-hashicorphcl-bounded-and-without-evaluation)):
 the inputs and outputs table needed the parser anyway, so option (b) costs the cap nothing more.
 
 | Option | What it means | Cost [I] | For | Against |
@@ -2086,7 +2086,7 @@ of life without a day, so `~> 1.5.0`, which no OpenTofu release meets, is capped
 ([Q-VULN-378](../vulnerability-scanning.md#q-vuln-378--a-range-below-its-runtimes-oldest-line-is-at-its-end-of-life)). The
 format is not scanned (Q-TF-17): the end of life stands beside N/A.
 
-**Applied in the spec:** R-TF-004, R-TF-022; vulnerability-scanning.md R-VULN-038 (FC-29).
+**Applied in the spec:** R-TF-004, R-TF-022; vulnerability-scanning.md R-VULN-038.
 
 ### Q-TF-17 · No vulnerability ecosystem for the format
 
@@ -2099,7 +2099,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Applied in the spec:** vulnerability-scanning.md R-VULN-003 (TF-3).
+**Applied in the spec:** vulnerability-scanning.md R-VULN-003.
 
 ### Q-TF-18 · What of the catalog is not offered
 
@@ -2147,7 +2147,7 @@ covering the version when it covers each of its zips.
 
 ### Q-TF-34 · The dev profile binds a second name of the default endpoint, not the main host
 
-Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The e2e set needs a host bound to its repository that the clients reach on 443 (a module address has no port) and whose name holds a dot
 (terraform-registry-address refuses a module hostname without one). The dev profile's main host is `localhost` on the edge's port of
@@ -2170,7 +2170,7 @@ main host's binding stays covered by the unit test of TF-1.
 
 ### Q-TF-35 · The token of the bound host goes into TF_TOKEN_host per shell or a credentials block the shell writes
 
-Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2188,7 +2188,7 @@ way for a port, and the shell expands the token because the file cannot.
 
 ### Q-TF-36 · A provider's local name is the last segment of its address, written by a placeholder of the core
 
-Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A provider's requirement names it twice: by its address (`<host>/acme/inventory`) and by the local name the configuration's
 `required_providers` keys it by, which is by convention its type, the address's last segment (`inventory`). The setup data does not
@@ -2213,7 +2213,7 @@ snippet pasted unchanged is right for the provider it was asked about.
 
 ### Q-TF-37 · The set's case of the download limits has a repository and a bound host of its own
 
-Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The case of R-LIM-039 puts a rule on a repository that refuses its clients' downloads. A module address names the host of its registry,
 so a client reads a repository only on a host bound to it.
@@ -2238,7 +2238,7 @@ repository of this format needs a host to be read.
 
 ### Q-TF-38 · The e2e set proves the clients' verification by the key they name, not by an altered signature
 
-Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-007 asked that a `SHA256SUMS.sig` altered in the bucket make each client fail. Quader serves the signature it made and stored; no
 route of the API writes it, and the publisher's signature is kept below `publisher/` and never served. An object altered in the bucket is
@@ -2253,7 +2253,7 @@ signature.
 | (c) Turn the download check off for the set | `storage.download.verify: false` in the set's values | A profile of its own | The clients would read the altered bytes | Tests a configuration the dev profile does not run, in a leg of its own |
 
 **Choice:** (b). The altered object belongs to the declaration of a client digest on the zip route: that declaration turns Quader's
-check off for the route, and its case is the one that needs a client's refusal. *Applied on 2026-12-14 (FC-26): `terraform.provider.zip`
+check off for the route, and its case is the one that needs a client's refusal. *Applied on 2026-12-14: `terraform.provider.zip`
 declares, and `TestTerraform_R_STOR_071_ClientsCheckALink` alters a zip behind a link, which each client must refuse
 ([Q-TF-86](#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest)).*
 
@@ -2265,7 +2265,7 @@ its signer), not from a run with a bad signature.
 
 ### Q-TF-55 · A signature of a later key is a row of its own, served under a name with the key ID
 
-Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A rotation needs a second signature of a stored `SHA256SUMS`, by the next key, while the first stays valid for the clients that read the
 answer before the promotion. The publish stores its signature as the item `…_SHA256SUMS.sig`, and a version is immutable.
@@ -2281,7 +2281,7 @@ transaction. **Applied in the spec:** R-TF-021, R-TF-007 (the keyed signature ro
 
 ### Q-TF-56 · A publish during the overlap signs with both keys and is refused if the keys changed meanwhile
 
-Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 A version published while the job `terraform-resign` runs is not in its walk, or is past its cursor. It must carry the next key's
 signature, or the promotion would wait for a job that never signs it.
@@ -2296,7 +2296,7 @@ commit. **Applied in the spec:** R-TF-021, R-TF-010.
 
 ### Q-TF-57 · The reindex rebuilds a provider version only from files that prove it
 
-Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-011 asked that a provider version whose rendered `SHA256SUMS` differs from its signed bytes be signed again with the primary key.
 That signs whatever the bucket holds: a zip changed in the bucket would get a fresh signature from Quader.
@@ -2311,7 +2311,7 @@ gives it. **Applied in the spec:** R-TF-011.
 
 ### Q-TF-58 · An imported key is an ECDSA key, or an RSA key of 3072 bits or more, that Quader has never held
 
-Status: **Decided by the development agent** (TF-9; the algorithms on 2026-12-25) — selected from the
+Status: **Decided by the development agent** (the algorithms on 2026-12-25) — selected from the
 options below; it stands until the owner objects.
 
 An operator who signs providers with a key of their own (a key the clients' documentation names, a key of a former registry) imports it.
@@ -2326,7 +2326,7 @@ An operator who signs providers with a key of their own (a key the clients' docu
 
 ### Q-TF-59 · The promotion waits until the next key has signed every live version
 
-Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2336,7 +2336,7 @@ Status: **Decided by the development agent** (TF-9) — selected from the option
 **Choice:** (a). A version in the trash is not counted; its restore signs it with the keys that sign now.
 **Applied in the spec:** R-TF-021.
 
-**Revised on 2026-12-15** (LO-133): the restore had queued the reindex, so a version restored after the promotion was served under its
+**Revised on 2026-12-15**: the restore had queued the reindex, so a version restored after the promotion was served under its
 publish's retired key until the job ran, and one restored during the overlap held the promotion at `409` `terraform_resign_incomplete`.
 
 | Option | What it means | Cost [I] | For | Against |
@@ -2349,7 +2349,7 @@ publish's retired key until the job ran, and one restored during the overlap hel
 
 ### Q-TF-42 · A remote's documents live 600 s and a missing version 300 s
 
-Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2361,7 +2361,7 @@ Status: **Decided by the development agent** (TF-6) — selected from the option
 
 ### Q-TF-43 · The probe of the mirror is a HEAD of a zip
 
-Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-016 named the download answer as the probe. The network mirror has no download answer: a client reads `index.json`, then
 `<version>.json`, then the zip of its platform.
@@ -2375,7 +2375,7 @@ R-TF-016 named the download answer as the probe. The network mirror has no downl
 
 ### Q-TF-44 · A remote answers service discovery with an empty document until it serves modules
 
-Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2387,7 +2387,7 @@ Status: **Decided by the development agent** (TF-6) — selected from the option
 
 ### Q-TF-45 · A remote's setup writes the mirror block, and the templates name their classes
 
-Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2399,7 +2399,7 @@ Status: **Decided by the development agent** (TF-6) — selected from the option
 
 ### Q-TF-46 · No preset offers the mirror mode yet
 
-Status: **Decided by the development agent** (TF-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-018 gave the OpenTofu Registry the modes `pullThrough` and `mirror`. A mirror mode lists every provider of the upstream; the
 provider registry protocol has no list of providers (the registry's own search API is not part of it), and the format declares no
@@ -2414,7 +2414,7 @@ lister.
 
 ### Q-TF-60 · A GitHub repository at one ref is translated, also with a subdirectory
 
-Status: **Decided by the development agent** (TF-7, revised to (b) on 2026-12-14 by FC-27) — selected from the options below; it stands
+Status: **Decided by the development agent** (revised to (b) on 2026-12-14 by FC-27) — selected from the options below; it stands
 until the owner objects.
 
 An upstream's location is a go-getter address. Quader serves a version itself only when what it serves is the tree the client would have
@@ -2448,7 +2448,7 @@ clients would clean or expand (`a/`, `a/../b`, a glob) is refused.
 
 ### Q-TF-61 · The archive is stored without GitHub's top directory
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-017 left open whether the download answer can name the archive's top directory by the glob `//*`, with (b) as the fallback. The
 e2e case answered it: with `archive.tar.gz//*?<grant>` both the newest Terraform and the newest OpenTofu fetched the archive with the
@@ -2473,7 +2473,7 @@ upstream's compressed bytes are kept while they pass, for a second pass when the
 
 ### Q-TF-62 · The download answer is stored as a document of its own, and a held archive needs no upstream
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The registry.terraform.io answer is a `204` whose location is a header; the remote engine stores bodies.
 
@@ -2489,7 +2489,7 @@ The registry.terraform.io answer is a `204` whose location is a header; the remo
 
 ### Q-TF-63 · checksumPolicy require refuses a module archive
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 No registry announces a digest of a module, so the remote engine has none to hold the archive to.
 
@@ -2505,7 +2505,7 @@ No registry announces a digest of a module, so the remote engine has none to hol
 
 ### Q-TF-64 · A remote's patterns refuse a module as its delivery rules do
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-TF-019 said a refused name answers `404`; a remote has no include and exclude lists, its delivery rules take their place (R-CUR-002).
 
@@ -2520,7 +2520,7 @@ R-TF-019 said a refused name answers `404`; a remote has no include and exclude 
 
 ### Q-TF-65 · The PAX global header of git archive is passed over
 
-Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `git archive`, and with it every archive codeload.github.com serves, writes a PAX global header (type `g`, the commit in its comment)
 before the first entry. Quader's bounded tar reader refused every entry type but a file, a directory and a contained link.
@@ -2542,7 +2542,7 @@ the option passes over the archive's first header with the comment alone, and re
 
 ### Q-TF-67 · The first member is the first in the resolution order, local members first
 
-Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2553,7 +2553,7 @@ Status: **Decided by the development agent** (TF-8) — selected from the option
 
 ### Q-TF-68 · The mirror serves a local provider for a host the request's endpoint binds
 
-Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2564,11 +2564,11 @@ Status: **Decided by the development agent** (TF-8) — selected from the option
 
 ### Q-TF-69 · A virtual repository answers through its members' own handlers
 
-Status: **Decided by the development agent** (TF-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses (chosen) | The pattern of OCI's virtual reads (R-OCI-027) | Rewriting the URLs of an answer | A remote member that serves modules (TF-7) joins with its answer at the same path, no change of the merge; every decision names the virtual repository as the addressed one | An answer is read twice in memory |
+| (a) Merge the members' protocol answers; a version's answer is its member's handler's on a request derived for it, with the virtual repository's addresses (chosen) | The pattern of OCI's virtual reads (R-OCI-027) | Rewriting the URLs of an answer | A remote member that serves modules joins with its answer at the same path, no change of the merge; every decision names the virtual repository as the addressed one | An answer is read twice in memory |
 | (b) Render the virtual repository's answers from the members' rows | The format reads the rows itself | A reader per class | One pass | A remote's rows are not its answer; TF-7 would need the merge changed |
 
 **Choice:** (a). **Applied in the spec:** R-TF-020. Corrected by TF-8b: a remote member's stored document is its upstream's list, not
@@ -2577,7 +2577,7 @@ only where it names the member's own archive.
 
 ### Q-TF-70 · A module's README is read once, when the version is stored
 
-Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2590,7 +2590,7 @@ Status: **Decided by the development agent** (TF-DOC) — selected from the opti
 
 ### Q-TF-71 · A README is cut at 64 KiB and never refuses a version
 
-Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2603,7 +2603,7 @@ refused by R-TF-004's rules. **Applied in the spec:** R-TF-022.
 
 ### Q-TF-72 · A version stored before gets its README from the reindex
 
-Status: **Decided by the development agent** (TF-DOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2615,7 +2615,7 @@ Status: **Decided by the development agent** (TF-DOC) — selected from the opti
 
 ### Q-TF-76 · The documentation is one tar.gz part of the publish
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2627,7 +2627,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-77 · The legacy layout is read when docs holds no page
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2638,7 +2638,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-78 · The set is a head row and a row per page, whatever its source
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2650,7 +2650,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-79 · The bounds are those of the largest provider and the registry's cut
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2661,7 +2661,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-80 · A re-publish is the same version only with the same documentation
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2672,7 +2672,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-81 · The documentation is wiki content
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2684,8 +2684,8 @@ its wiki was set lower. **Applied in the spec:** R-TF-023.
 
 ### Q-TF-82 · The search finds a provider by a resource's name for a reader of its documentation
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects. Revised on
-2026-12-14 (RS-30): (a) waited for the core's search to intersect with the wiki permission, which `formats.ViewWikiFinder` now does
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised on
+2026-12-14: (a) waited for the core's search to intersect with the wiki permission, which `formats.ViewWikiFinder` now does
 ([api-and-ui.md](../api-and-ui.md) Q-API-568), so (c) is chosen. **Built.**
 
 | Option | What it means | Cost [I] | For | Against |
@@ -2699,7 +2699,7 @@ the search's bound. Functions, guides and the overview are not matched. **Applie
 
 ### Q-TF-83 · One column: the index or a page, each with its address
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2747,7 +2747,7 @@ number (R-TF-003). The copy leaves the publish's `.sig` out (Q-TF-84), so the mo
 
 ### Q-TF-86 · A provider's zip is a route of its own, the one that declares a client digest
 
-Status: **Decided by the development agent** (FC-26) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-STOR-071 declares per route, and `terraform.provider.file` served the zip, `SHA256SUMS` and its signatures. The clients compare a zip
 with `shasum` and its line of `SHA256SUMS`; nothing they know before the request covers `SHA256SUMS` or a signature by a digest, and a
@@ -2764,7 +2764,7 @@ zip is the one file of a version with that check, and the bulk of its bytes. **A
 
 ### Q-TF-87 · A virtual repository's archive address names the member whose download answer named it
 
-Status: **Decided by the development agent** (FC-24) — selected from the options below; it stands until the owner objects. **Built.**
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Built.**
 
 A module has no digest a client checks (no lock-file entry, no announced hash), so the archive must come from the member whose download
 answer the client followed. The download answer and the archive are two requests; between them the engine's tiers served any member's
@@ -2870,7 +2870,7 @@ the address a setup shows may lie on another endpoint than the page's (Q-EP-6402
 
 ### Q-TF-88 · A submodule and an example are views of the version, addressed by their directory
 
-Status: **Decided by the development agent** (FC-28) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2883,7 +2883,7 @@ Status: **Decided by the development agent** (FC-28) — selected from the optio
 
 ### Q-TF-89 · A remote's module of a subdirectory is documented from its own directory
 
-Status: **Decided by the development agent** (FC-28) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2896,7 +2896,7 @@ Status: **Decided by the development agent** (FC-28) — selected from the optio
 
 ### Q-TF-90 · The HCL read is bounded, reads the roots' .tf files and evaluates nothing
 
-Status: **Decided by the development agent** (FC-29) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3235,7 +3235,7 @@ carries it in the query, as the download grant of another Quader; on every other
 user information is refused over HTTP everywhere. With `checksum=sha256:` the fetched bytes are checked before anything is stored. The
 version's page shows the mark as a warning pill with its sentence under the facts, not only the property, and names the repositories whose
 copy came that way: the mark is a copy's, read for every repository that holds the version, never only for the row the details describe
-(LO-128, Q-UI-2184). The mark shows also when `checksum=sha256:` verified the bytes, decided by the development agent: the sentence stays
+(Q-UI-2184). The mark shows also when `checksum=sha256:` verified the bytes, decided by the development agent: the sentence stays
 true, since it says how the bytes came and what a checksum in the address would have bound, not that they were changed.
 
 **Applied in the spec:** R-TF-017. Code: `AllowedSource` of [source.go](../../../internal/proxy/upstream/source.go), `sentInCleartext` of
@@ -3267,7 +3267,7 @@ archive keeps its links ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-h
 
 ### Q-TF-111 · A backup's replay brings a restored provider version back with the signatures the backup holds
 
-Status: **Decided by the development agent** on 2026-12-15 (LO-133) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Superseded in part by [Q-HA-587](../ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores):
 the replay queues `terraform-reindex` for every provider version it restores, since the kind is declared and the replay's queue writes it.
 
@@ -3389,7 +3389,7 @@ Entries are compared by their text, so a narrower pattern beside a wider stored 
 
 ### Q-TF-121 · A link of a module's repository is stored as a copy of what it names
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-TFSYMLINK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote refused every module whose repository holds a symbolic link. Of the 600 most downloaded modules of the public Terraform
@@ -3442,7 +3442,7 @@ lacks its submodule's files and the three links into it. A Mercurial server's ar
 
 ### Q-TF-122 · An archive stored as served may hold contained links; an upload holds none
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-TFSYMLINK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: the archive of an HTTPS address, of an S3 or a GCS object, and a `tar.xz` or `tar.bz2` that Quader only compresses again, is
@@ -3712,7 +3712,7 @@ Q-TF-120). An allow-list is one more thing that decides it.
 
 ### Q-TF-36010 · A download without a client holds a location's credential in memory until it ends
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-TFSTOREDGRANT-1, SRF-TFBACKGROUNDREASK-1) — selected from the options
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options
 below; it stands until the owner objects. **Built.** R-TF-017, Q-TF-108, Q-TF-15410.
 
 Context: a location's credential is read again for the fetch that needs it and held on the client's archive request (Q-TF-108). The

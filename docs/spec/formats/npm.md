@@ -4876,7 +4876,7 @@ Context: R-NPM-007 step 2 capped the body at the base64 form of the tarball limi
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (2 GiB by default) and the ratio of `package.json` only. A publish of about 2 MiB of compressed zeros made the server inflate and hash 2 GiB, and it could be repeated without limit (S-4).
+Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (2 GiB by default) and the ratio of `package.json` only. A publish of about 2 MiB of compressed zeros made the server inflate and hash 2 GiB, and it could be repeated without limit.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4894,7 +4894,7 @@ Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the link check cleaned a symbolic link target lexically against the entry's folder. `package/sub/l2 -> ..` stays inside the package, and `package/l1 -> sub/l2/../..` cleans to the package folder, but a file system follows `l2` first and ends two levels above it (S-6). A hard link whose name passes through a symbolic link is the same case.
+Context: the link check cleaned a symbolic link target lexically against the entry's folder. `package/sub/l2 -> ..` stays inside the package, and `package/l1 -> sub/l2/../..` cleans to the package folder, but a file system follows `l2` first and ends two levels above it. A hard link whose name passes through a symbolic link is the same case.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4912,7 +4912,7 @@ Context: the link check cleaned a symbolic link target lexically against the ent
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: a publish was authorized on the name before the body, but the ownership rule of R-AUTHZ-018 ran only in the commit transaction, after the body was spooled, scanned and validated. A caller who holds `deploy` and does not own the name could make the server do that work without end (S-4).
+Context: a publish was authorized on the name before the body, but the ownership rule of R-AUTHZ-018 ran only in the commit transaction, after the body was spooled, scanned and validated. A caller who holds `deploy` and does not own the name could make the server do that work without end.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5184,7 +5184,7 @@ Context: the format registered its clients as "npm", "pnpm", "Yarn" and "Yarn Cl
 ### Q-NPM-68 · pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository
 
 Status: **Decided by the owner on 2026-12-14** — option (d): "(d) Sofort klare Ablehnung". He had chosen (a) on 2026-10-31, to be
-examined more thoroughly in M6, and kept it earlier the same day when the formats plan (FC-6) examined it again ("Wie heute ist denke
+examined more thoroughly in M6, and kept it earlier the same day when the formats plan examined it again ("Wie heute ist denke
 ich erstmal okay."). FC-6 built (d).
 
 Context: Q-NPM-49 point 5: pnpm 11 and 12 read the package with a plain `GET` and send its `_rev` back in
@@ -5450,7 +5450,7 @@ Context: the exchange client of Q-NPM-77 has no overall timeout and no stall bou
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-REPO-041 says npm verifies the announced digest whatever `remote.integrity.checksumPolicy` says, and the code followed the repository's policy (no format set `VerifyAnnouncedDigests`), so a remote with `ignore` or `pass-through` stored tarballs unchecked; this page said such remotes SHOULD NOT be used (F-76). The digest taken from `dist.integrity` was the `sha512` entry or, without one, the `shasum`, so a document that announced `sha256` only was checked against the legacy SHA-1.
+Context: R-REPO-041 says npm verifies the announced digest whatever `remote.integrity.checksumPolicy` says, and the code followed the repository's policy (no format set `VerifyAnnouncedDigests`), so a remote with `ignore` or `pass-through` stored tarballs unchecked; this page said such remotes SHOULD NOT be used. The digest taken from `dist.integrity` was the `sha512` entry or, without one, the `shasum`, so a document that announced `sha256` only was checked against the legacy SHA-1.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5469,8 +5469,7 @@ Context: R-REPO-041 says npm verifies the announced digest whatever `remote.inte
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every npm handler authorized the package without a path, so a grant's path patterns did not apply to the
-protocol: an exclude admitted the excluded package, an include refused every package (F-82,
-[authorization.md](../authorization.md) Q-AUTHZ-250, which requires every target that names a package to name a path). The
+protocol: an exclude admitted the excluded package, an include refused every package ([authorization.md](../authorization.md) Q-AUTHZ-250, which requires every target that names a package to name a path). The
 version document (`GET {name}/{version-or-tag}`) and the dist-tags (`GET -/package/{name}/dist-tags`) are rendered from the
 rows of the package document, and R-NPM-003 gives the version document the canonical path `<name>/<version-or-tag>` and
 the dist-tags `<name>`.
@@ -6784,7 +6783,7 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 owner objects.
 
 **Built:** `DefaultRatioAllowance` of [limits.go](../../../internal/formats/untrusted/limits.go), read by
-[tarball.go](../../../internal/formats/npm/tarball/tarball.go); test `TestResourceLimits` (S-4).
+[tarball.go](../../../internal/formats/npm/tarball/tarball.go); test `TestResourceLimits`.
 
 Context: Q-NPM-54 allows a tarball 100 times its compressed bytes and 8 MiB. 28 of 26,197 real tarballs were refused by it
 ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)), so they could be neither published nor copied out of a

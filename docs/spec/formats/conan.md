@@ -111,10 +111,10 @@ one request to ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan creat
 ### R-CONAN-001 · The Conan format and its descriptor
 Priority: **P2** · Covers: PKG-CONAN-001
 
-Status: **Partly built** (CONAN-3: the format with the class local, [format.go](../../../internal/formats/conan/format.go), [bastion.go](../../../internal/formats/conan/bastion.go),
-[signatures.go](../../../internal/formats/conan/signatures.go), [view.go](../../../internal/formats/conan/view.go), kit `TestR_CONAN_001_Conformance`; CONAN-6: the
+Status: **Partly built** (the format with the class local, [format.go](../../../internal/formats/conan/format.go), [bastion.go](../../../internal/formats/conan/bastion.go),
+[signatures.go](../../../internal/formats/conan/signatures.go), [view.go](../../../internal/formats/conan/view.go), kit `TestR_CONAN_001_Conformance`; the
 class remote, `remoteFacts` of [remote.go](../../../internal/formats/conan/remote.go), with the preset, the probe path, the periods of 300 s,
-documents of at most 16 MiB and `ChecksumRequireUnsupported`; CONAN-8: the class virtual, `virtualFacts` of
+documents of at most 16 MiB and `ChecksumRequireUnsupported`; the class virtual, `virtualFacts` of
 [virtual.go](../../../internal/formats/conan/virtual.go)).
 
 - **The format** `conan` (Q-CONAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/conan/<p>/<r>/`, for
@@ -136,10 +136,10 @@ Acceptance criteria:
 ### R-CONAN-002 · The remote URL and the routes below it
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Partly built** (CONAN-3: every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
-[paths.go](../../../internal/formats/conan/paths.go); CONAN-4: the JSON answers and the downloads; CONAN-5: the deletes, so every route
-answers in a local repository; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6: every read on a
-remote, whose uploads and deletes the platform refuses; CONAN-8: every route on a virtual, a write at its deploy target; integration
+Status: **Partly built** (every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
+[paths.go](../../../internal/formats/conan/paths.go); the JSON answers and the downloads; the deletes, so every route
+answers in a local repository; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; every read on a
+remote, whose uploads and deletes the platform refuses; every route on a virtual, a write at its deploy target; integration
 `conanvirtual`).
 
 | Route below `<remote>/` | Method | Kind | Answer |
@@ -181,10 +181,10 @@ Acceptance criteria:
 ### R-CONAN-003 · References, versions, user and channel
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Built** (CONAN-1: the rule, its two forms, the version text and the search's pattern,
+Status: **Built** (the rule, its two forms, the version text and the search's pattern,
 [refs.go](../../../internal/formats/conan/refs/refs.go), [pattern.go](../../../internal/formats/conan/refs/pattern.go),
-`400 conan_invalid_reference`, unit `TestR_CONAN_003_*`; CONAN-3: the refusal on every route, unit
-`TestR_CONAN_010_ErrorsAreOneLineOfText`; CONAN-4: the search's answer, unit `TestR_CONAN_006_TheRecipeSearch`).
+`400 conan_invalid_reference`, unit `TestR_CONAN_003_*`; the refusal on every route, unit
+`TestR_CONAN_010_ErrorsAreOneLineOfText`; the search's answer, unit `TestR_CONAN_006_TheRecipeSearch`).
 
 - **A reference** is valid when name, version and, where given, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$` and the whole
   is at most 200 characters, Conan's rule [V-doc]. A user may stand without a channel (`pkg/0.1@user`), a channel not without a user, as
@@ -217,7 +217,7 @@ Acceptance criteria:
 ### R-CONAN-004 · Versions, version ranges and their order
 Priority: **P2** · Covers: PKG-CONAN-007
 
-Status: **Built** (CONAN-1: [version.go](../../../internal/formats/conan/version/version.go),
+Status: **Built** ([version.go](../../../internal/formats/conan/version/version.go),
 [range.go](../../../internal/formats/conan/version/range.go), `400 conan_invalid_version_range`, unit `TestR_CONAN_004_*`; the users
 below read it in their own packages).
 
@@ -244,10 +244,10 @@ Acceptance criteria:
 ### R-CONAN-005 · Recipe revisions, binaries and package revisions
 Priority: **P2** · Covers: PKG-CONAN-008
 
-Status: **Partly built** (CONAN-3: the paths, [paths.go](../../../internal/formats/conan/paths.go), and the rows,
+Status: **Partly built** (the paths, [paths.go](../../../internal/formats/conan/paths.go), and the rows,
 [00323_conan.sql](../../../internal/meta/postgres/migrations/00323_conan.sql), [store.go](../../../internal/formatdata/conan/store.go); unit
-`TestR_CONAN_005_Paths`, integration `conanlocal`; CONAN-4: their lists and the download of a file,
-[download.go](../../../internal/formats/conan/download.go), unit `TestR_CONAN_005_AFileOfARevisionIsKept`; CONAN-6: a remote's, whose
+`TestR_CONAN_005_Paths`, integration `conanlocal`; their lists and the download of a file,
+[download.go](../../../internal/formats/conan/download.go), unit `TestR_CONAN_005_AFileOfARevisionIsKept`; a remote's, whose
 time is the upstream's, `commitFill` of [fill.go](../../../internal/formats/conan/fill.go)).
 
 - **A recipe revision** of a version holds `conanfile.py`, `conanmanifest.txt`, the optional `conan_export.t<c>` and `conan_sources.t<c>`
@@ -292,10 +292,9 @@ Acceptance criteria:
 ### R-CONAN-006 · The JSON answers
 Priority: **P2** · Covers: PKG-CONAN-002, PKG-CONAN-007
 
-Status: **Built** for the class local (CONAN-4: [answers.go](../../../internal/formats/conan/answers.go),
+Status: **Built** for the class local ([answers.go](../../../internal/formats/conan/answers.go),
 [search.go](../../../internal/formats/conan/search.go), the filter of what a caller may read and an endpoint exposes
-[filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`) and the class remote (CONAN-6:
-R-CONAN-017, R-CONAN-019) and the class virtual (CONAN-8: R-CONAN-021).
+[filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`) and the class remote (R-CONAN-017, R-CONAN-019) and the class virtual (R-CONAN-021).
 
 Every JSON answer carries `Content-Type: application/json` exactly [V-doc] and is rendered from rows (R-ARCH-012) in a local, from the
 stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-021):
@@ -329,8 +328,8 @@ Acceptance criteria:
 ### R-CONAN-007 · `v1/ping` and the capabilities
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Built** for the class local (CONAN-3: `handlePing` of [login.go](../../../internal/formats/conan/login.go); kit, integration
-`conanlocal`) and the classes remote and virtual (CONAN-6, CONAN-8: Quader answers it, no member and no upstream is asked).
+Status: **Built** for the class local (`handlePing` of [login.go](../../../internal/formats/conan/login.go); kit, integration
+`conanlocal`) and the classes remote and virtual (Quader answers it, no member and no upstream is asked).
 
 - `GET <remote>/v1/ping` answers `200` with an empty body and `X-Conan-Server-Capabilities: revisions`, in every class (Q-CONAN-4).
   `checksum_deploy`, `complex_search` and `matrix_params` are not announced. Its `ETag` is the capabilities', so a Bastion revalidates its
@@ -345,7 +344,7 @@ Acceptance criteria:
 ### R-CONAN-008 · Login: `authenticate` and `check_credentials`
 Priority: **P2** · Covers: PKG-CONAN-003, PKG-CONAN-005
 
-Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go); unit `TestR_CONAN_008_Login`, integration
+Status: **Built** ([login.go](../../../internal/formats/conan/login.go); unit `TestR_CONAN_008_Login`, integration
 `conanlocal`).
 
 - **Every route** reads the credentials of R-AUTH-001: `Authorization: Bearer <token>` and Basic with any user and the token as password.
@@ -378,7 +377,7 @@ Acceptance criteria:
 ### R-CONAN-009 · Anonymous callers and the challenge
 Priority: **P2** · Covers: PKG-CONAN-005
 
-Status: **Built** for every class (CONAN-3: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go); integration
+Status: **Built** for every class (`WriteError` of [errors.go](../../../internal/formats/conan/errors.go); integration
 `conanlocal`, `conanremote`, `conanvirtual`).
 
 - **Visibility decides** (Q-CONAN-6): a public repository answers reads to an anonymous caller; anything an anonymous caller may not read
@@ -395,7 +394,7 @@ Acceptance criteria:
 ### R-CONAN-010 · Errors in Conan's form
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Built** (CONAN-3: [errors.go](../../../internal/formats/conan/errors.go); unit `TestR_CONAN_010_ErrorsAreOneLineOfText`,
+Status: **Built** ([errors.go](../../../internal/formats/conan/errors.go); unit `TestR_CONAN_010_ErrorsAreOneLineOfText`,
 `TestR_CONAN_010_AWaitIsToldUpToThirtySeconds`,
 `TestR_CONAN_011_TheRefusalOfAFile`, `TestR_CONAN_012_ARevisionIsCheckedWhenItsManifestArrives`, integration `conanlocal`).
 
@@ -420,8 +419,8 @@ Acceptance criteria:
 ### R-CONAN-011 · Uploading a revision
 Priority: **P2** · Covers: PKG-CONAN-006
 
-Status: **Built** (CONAN-3: [upload.go](../../../internal/formats/conan/upload.go), [hooks.go](../../../internal/formats/conan/hooks.go); unit
-`TestR_CONAN_011_*`, integration `conanlocal`); through a virtual (CONAN-8: R-CONAN-022, integration `conanvirtual`).
+Status: **Built** ([upload.go](../../../internal/formats/conan/upload.go), [hooks.go](../../../internal/formats/conan/hooks.go); unit
+`TestR_CONAN_011_*`, integration `conanlocal`); through a virtual (R-CONAN-022, integration `conanvirtual`).
 
 `conan upload "<pattern>" -r <name> -c` sends each file of a revision with `PUT` [V-run]:
 
@@ -470,10 +469,10 @@ Acceptance criteria:
 ### R-CONAN-012 · What is checked when a revision completes
 Priority: **P2** · Covers: PKG-CONAN-006, PKG-CONAN-008
 
-Status: **Built** (CONAN-2: the reads and the checks, [manifest.go](../../../internal/formats/conan/manifest/manifest.go),
+Status: **Built** (the reads and the checks, [manifest.go](../../../internal/formats/conan/manifest/manifest.go),
 [conaninfo.go](../../../internal/formats/conan/conaninfo/conaninfo.go), [archive.go](../../../internal/formats/conan/archive/archive.go),
 `XzCompressed` and `PassBounds` of the untrusted tar reader, `400 conan_invalid_manifest`, `conan_invalid_conaninfo`,
-`conan_invalid_archive` and `conan_revision_mismatch`, unit `TestR_CONAN_012_*`; CONAN-3: the completion of
+`conan_invalid_archive` and `conan_revision_mismatch`, unit `TestR_CONAN_012_*`; the completion of
 an upload, [complete.go](../../../internal/formats/conan/complete.go), [hooks.go](../../../internal/formats/conan/hooks.go), unit and integration
 `TestR_CONAN_012_*`, `conanlocal`).
 
@@ -523,9 +522,9 @@ Acceptance criteria:
 ### R-CONAN-013 · A revision once; its metadata files may change
 Priority: **P2** · Covers: PKG-CONAN-008
 
-Status: **Built** (CONAN-3, whose upload decides it: the same bytes, other bytes, the `metadata/` files, `again` of
+Status: **Built** (whose upload decides it: the same bytes, other bytes, the `metadata/` files, `again` of
 [upload.go](../../../internal/formats/conan/upload.go), unit `TestR_CONAN_013_ACompleteRevisionNeverChanges`, integration `conanlocal`;
-CONAN-4: the listing in `files`; CONAN-5: a deleted revision uploaded again, unit `TestR_CONAN_013_AnUploadAfterTheRemoval`, integration
+the listing in `files`; a deleted revision uploaded again, unit `TestR_CONAN_013_AnUploadAfterTheRemoval`, integration
 `conanlocal`).
 
 - **A complete revision never changes** (Q-CONAN-13): a `PUT` of one of its files with the same bytes answers `201` and stores nothing; with
@@ -547,10 +546,10 @@ Acceptance criteria:
 ### R-CONAN-014 · Unfinished revisions
 Priority: **P2** · Covers: PKG-CONAN-006
 
-Status: **Built** (CONAN-3: the pending state, its completion by a repeated upload, and `ServeCheck` of
+Status: **Built** (the pending state, its completion by a repeated upload, and `ServeCheck` of
 [hooks.go](../../../internal/formats/conan/hooks.go), which serves no pending file on any path; unit
-`TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; CONAN-4: no JSON answer names one, unit
-`TestR_CONAN_006_WhatIsNotHeldIs404`; CONAN-10: the version page, the member `pending` of [view.go](../../../internal/formats/conan/view.go),
+`TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; no JSON answer names one, unit
+`TestR_CONAN_006_WhatIsNotHeldIs404`; the version page, the member `pending` of [view.go](../../../internal/formats/conan/view.go),
 unit `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, integration `conanlocal`; the task `conan-sweep`,
 [sweep.go](../../../internal/formatdata/conan/sweep.go), unit `TestR_CONAN_014_ARepeatedFileIsAnArrival`, integration `conanlocal`).
 
@@ -585,9 +584,9 @@ Acceptance criteria:
 ### R-CONAN-015 · Removing, restoring, copying and moving
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Built** (CONAN-5: [delete.go](../../../internal/formats/conan/delete.go), [restore.go](../../../internal/formats/conan/restore.go),
+Status: **Built** ([delete.go](../../../internal/formats/conan/delete.go), [restore.go](../../../internal/formats/conan/restore.go),
 [copy.go](../../../internal/formats/conan/copy.go); kit, unit `TestR_CONAN_015_*`, integration `conanlocal` and, for a copy out of a
-remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary on the tab **Revisions**,
+remote, `conanremote`; **Delete** of a recipe revision and of a binary on the tab **Revisions**,
 [conan-delete-act.ts](../../../web/src/app/features/packages/conan-delete-act.ts) at the place `CONAN_DELETE_ACT` of
 [acts.ts](../../../web/src/app/views/acts.ts), web unit `conan-delete-act.spec.ts`, render `package-version-conan-delete`).
 
@@ -652,7 +651,7 @@ Acceptance criteria:
 ### R-CONAN-016 · The repository's storage and its quota
 Priority: **P2** · Covers: PKG-CONAN-008, PKG-CONAN-010
 
-Status: **Built** (CONAN-3: integration `conanlocal`).
+Status: **Built** (integration `conanlocal`).
 
 - Every file is an item of the repository at its path of R-CONAN-005, stored once by its content (R-STOR-003); quotas count every file,
   pending ones too.
@@ -669,7 +668,7 @@ Acceptance criteria:
 ### R-CONAN-017 · Remote: what is read from the upstream
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/conan/remote.go), the documents and their rendering
+Status: **Built** (the adapter [remote.go](../../../internal/formats/conan/remote.go), the documents and their rendering
 [documents.go](../../../internal/formats/conan/documents.go); unit `TestR_CONAN_017_*`, the kit with the class remote, integration
 `conanremote` against [test/conanstub](../../../test/conanstub/stub.go); Conan 2.35.0 over ConanCenter on 2026-12-20 [V-run], [conan.md](../../developer/conan.md#the-client-against-conancenter)).
 
@@ -715,8 +714,8 @@ Acceptance criteria:
 ### R-CONAN-018 · Remote: files stored once and checked
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/conan/fill.go),
-`AcceptResponse` of [remote.go](../../../internal/formats/conan/remote.go); SRF-PASSTHROUGH-2: the manifest of a file that is passed
+Status: **Built** (`BeforeArtifact`, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/conan/fill.go),
+`AcceptResponse` of [remote.go](../../../internal/formats/conan/remote.go); the manifest of a file that is passed
 through, [passed_manifest.go](../../../internal/formats/conan/passed_manifest.go); unit `TestR_CONAN_018_*`, integration `conanremote`).
 
 - **A recipe or binary file** below a revision is an artifact (Q-CONAN-21): fetched on the first request, stored at its path, served from
@@ -750,7 +749,7 @@ Acceptance criteria:
 ### R-CONAN-019 · Remote: the recipe search passed through
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Built** (CONAN-6: [query.go](../../../internal/formats/conan/query.go); unit `TestR_CONAN_019_TheSearchOfARemote`, integration
+Status: **Built** ([query.go](../../../internal/formats/conan/query.go); unit `TestR_CONAN_019_TheSearchOfARemote`, integration
 `conanremote`).
 
 - `v2/conans/search?q=…` of a remote is passed through to the upstream (Volatile, `UpstreamQuery`,
@@ -777,8 +776,8 @@ Acceptance criteria:
 ### R-CONAN-020 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Built** (CONAN-6: the preset, [presets.go](../../../internal/formats/conan/presets.go), and with it the repository
-`upstream/conancenter`; the probe, unit `TestR_REPO_065_WhatAProbeOfConanIs`; the lookup by exact name and `VersionProbe`. CONAN-7: the
+Status: **Built** (the preset, [presets.go](../../../internal/formats/conan/presets.go), and with it the repository
+`upstream/conancenter`; the probe, unit `TestR_REPO_065_WhatAProbeOfConanIs`; the lookup by exact name and `VersionProbe`. The
 hint and the stage's fact, [probe_hint.go](../../../internal/formats/conan/probe_hint.go); the search and the lookup's reader,
 [catalogue.go](../../../internal/formats/conan/catalogue.go) and [catalogue_read.go](../../../internal/formats/conan/catalogue_read.go); the
 shadowing check, [shadow.go](../../../internal/formats/conan/shadow.go); the mirror and the probe's content,
@@ -841,7 +840,7 @@ Acceptance criteria:
 ### R-CONAN-021 · Virtual: `latest` from the first member, revisions merged, files from the member that holds them
 Priority: **P2** · Covers: PKG-CONAN-012
 
-Status: **Built** (CONAN-8: [virtual.go](../../../internal/formats/conan/virtual.go),
+Status: **Built** ([virtual.go](../../../internal/formats/conan/virtual.go),
 [virtual_read.go](../../../internal/formats/conan/virtual_read.go); unit `TestR_CONAN_021_TheMergesOfAVirtualRepository`,
 `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, the kit's merge, integration
 `TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan`; Conan 2.35.0 installed, listed, searched and removed through a virtual
@@ -889,7 +888,7 @@ Acceptance criteria:
 ### R-CONAN-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CONAN-012
 
-Status: **Built** (CONAN-8: `writeTarget` of [virtual.go](../../../internal/formats/conan/virtual.go), the route's classes in
+Status: **Built** (`writeTarget` of [virtual.go](../../../internal/formats/conan/virtual.go), the route's classes in
 [routes.go](../../../internal/formats/conan/routes.go); unit `TestR_CONAN_022_AWriteWithoutADeployTargetIs405`, integration
 `TestR_CONAN_021_To_R_CONAN_024_AVirtualRepositoryServesConan`; `conan upload` and `conan remove` through a virtual on 2026-12-20 [V-run]).
 
@@ -909,7 +908,7 @@ Acceptance criteria:
 ### R-CONAN-023 · The `conan` client
 Priority: **P2** · Covers: PKG-CONAN-007
 
-Status: **Built** (CONAN-11: each difference proven on the kind cluster by the e2e set `conan`,
+Status: **Built** (each difference proven on the kind cluster by the e2e set `conan`,
 [conan_test.go](../../../test/e2e/conan_test.go) `TestR_CONAN_023_ConanClients` and `TestR_CONAN_023_ConanCases`, with Conan 2.35.0).
 
 | Client | Reads | Writes | Its own difference |
@@ -927,11 +926,11 @@ Acceptance criteria: R-CONAN-030's e2e set.
 ### R-CONAN-024 · Lockfiles and revisions through Quader
 Priority: **P2** · Covers: PKG-CONAN-007, PKG-CONAN-008
 
-Status: **Built** for the class local (CONAN-4: the pinned revision is in `revisions` with its time and its files are served; unit
-`TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`) and the class remote (CONAN-6: unit
+Status: **Built** for the class local (the pinned revision is in `revisions` with its time and its files are served; unit
+`TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`) and the class remote (unit
 `TestR_CONAN_017_AHeldRevisionStaysListed`, integration `conanremote`); Conan 2.35.0 installed from a lockfile through both on 2026-12-20
-[V-run]; and the class virtual (CONAN-8: the union of R-CONAN-021, unit `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, integration
-`conanvirtual`); and the e2e case (CONAN-11: R-CONAN-030's case 1, `TestR_CONAN_023_ConanCases`).
+[V-run]; and the class virtual (the union of R-CONAN-021, unit `TestR_CONAN_021_TheAnswersOfAVirtualRepository`, integration
+`conanvirtual`); and the e2e case (R-CONAN-030's case 1, `TestR_CONAN_023_ConanCases`).
 
 - **A lockfile made through Quader** pins `<rrev>%<time>` with the time of R-CONAN-005; the time of a revision never changes, in no class
   (Q-CONAN-19), so a lockfile made today reads the same pin tomorrow.
@@ -947,7 +946,7 @@ Acceptance criteria:
 ### R-CONAN-025 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CONAN-003, PKG-CONAN-014
 
-Status: **Built** (CONAN-10: [setup.go](../../../internal/formats/conan/setup.go) and its guide [guide.go](../../../internal/formats/conan/guide.go)
+Status: **Built** ([setup.go](../../../internal/formats/conan/setup.go) and its guide [guide.go](../../../internal/formats/conan/guide.go)
 with the sections under [guide/](../../../internal/formats/conan/guide/), the client in
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_CONAN_025_TheSnippetsOfEveryClassAndAPublicRepository`,
 `TestR_CONAN_025_TheGuideGivesACIJobItsLines`, kit check 8; renders `setup-conan-virtual`, `setup-conan-local`).
@@ -981,12 +980,12 @@ Acceptance criteria:
 ### R-CONAN-026 · The screens of a Conan repository
 Priority: **P2** · Covers: PKG-CONAN-001
 
-Status: **Built** (CONAN-9: the view data and, on the version's tab **Details**, **Package details** with the recipe's facts, the links,
-**Dependencies** by kind, **Used by** and the mark of an unchecked archive; CONAN-10: the tab **Revisions** (Q-CONAN-72) with the members
+Status: **Built** (the view data and, on the version's tab **Details**, **Package details** with the recipe's facts, the links,
+**Dependencies** by kind, **Used by** and the mark of an unchecked archive; the tab **Revisions** (Q-CONAN-72) with the members
 `revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
 [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts) and the version page's template; unit
 `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, web unit `conan-facts.spec.ts`, integration `conanlocal`; renders `conan-*`;
-CONAN-12: **Delete** of a revision and a binary (R-CONAN-015) and the column **Signature** (R-CONAN-029) on the tab **Revisions**; CONAN-13:
+**Delete** of a revision and a binary (R-CONAN-015) and the column **Signature** (R-CONAN-029) on the tab **Revisions**;
 R-REPO-079's mark on a remote's revision and binary there, `upstreamGone` of [view.go](../../../internal/formats/conan/view.go), web unit
 `conan-delete-act.spec.ts`, render `package-version-conan-gone`).
 
@@ -1035,9 +1034,9 @@ Acceptance criteria:
 ### R-CONAN-027 · Recipe facts, dependencies, cleanup, quotas, malware; no advisories and no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
+Status: **Built** (the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
 [tokens.go](../../../internal/formats/conan/recipe/tokens.go), [literal.go](../../../internal/formats/conan/recipe/literal.go), unit
-`TestR_CONAN_027_*`, fuzz target `FuzzR_CONAN_027_Read` (Q-CONAN-82); CONAN-9: the facts kept per recipe revision, the view data, the search, the deprecation, the dependencies,
+`TestR_CONAN_027_*`, fuzz target `FuzzR_CONAN_027_Read` (Q-CONAN-82); the facts kept per recipe revision, the view data, the search, the deprecation, the dependencies,
 [view.go](../../../internal/formats/conan/view.go), [dependencies.go](../../../internal/formats/conan/dependencies.go),
 [cleanup.go](../../../internal/formats/conan/cleanup.go), [facts.go](../../../internal/formatdata/conan/facts.go), unit
 `TestR_CONAN_027_*` of the format and of `formatdata/conan`, the kit's ranges and lines, integration
@@ -1102,7 +1101,7 @@ Acceptance criteria:
 ### R-CONAN-028 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (CONAN-9: [exposure.go](../../../internal/formats/conan/exposure.go), the kit's checks 29 and 35, integration
+Status: **Built** ([exposure.go](../../../internal/formats/conan/exposure.go), the kit's checks 29 and 35, integration
 `TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint`).
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CONAN-36):
@@ -1129,10 +1128,10 @@ Acceptance criteria:
 ### R-CONAN-029 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** for a local repository (CONAN-3: the Bastion's facts, [bastion.go](../../../internal/formats/conan/bastion.go); CONAN-5: the
+Status: **Built** for a local repository (the Bastion's facts, [bastion.go](../../../internal/formats/conan/bastion.go); the
 receipt attestation and the plugin's mark, [signatures.go](../../../internal/formats/conan/signatures.go),
 [pkgsign](../../../internal/formats/conan/pkgsign/pkgsign.go), [conanplugin](../../../internal/signatures/scheme/conanplugin/conanplugin.go); kit,
-unit `TestR_CONAN_029_*`, integration `conanlocal`; CONAN-12: the mark on the tab **Revisions**,
+unit `TestR_CONAN_029_*`, integration `conanlocal`; the mark on the tab **Revisions**,
 [conan-signature-mark.ts](../../../web/src/app/views/packages/conan-signature-mark.ts), web unit `conan-delete-act.spec.ts`, render
 `package-version-conan-delete`).
 
@@ -1158,11 +1157,11 @@ Acceptance criteria:
 ### R-CONAN-030 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-5: the leaves, the kit, the renderers and the cases of
-[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; CONAN-6: the kit with
-the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases; CONAN-7: the catalogue's units and the cases of
-R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go); CONAN-8: the kit's merge and
-[conanvirtual](../../../test/integration/conanvirtual/virtual_test.go); CONAN-11: the e2e set `conan`,
+Status: **Partly built** (each package lands its own cases; the leaves, the kit, the renderers and the cases of
+[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; the kit with
+the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases; the catalogue's units and the cases of
+R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go); the kit's merge and
+[conanvirtual](../../../test/integration/conanvirtual/virtual_test.go); the e2e set `conan`,
 [conan_test.go](../../../test/e2e/conan_test.go), its client image `test/e2e/conanclients` and the stub in the cluster
 `deploy/dev/conanstub.yaml`).
 
@@ -1415,7 +1414,7 @@ Zstandard and bzip2 and none for xz, while an xz reader exists in the same packa
 
 | Option | For | Against |
 |---|---|---|
-| (a) All three, an xz option added to the untrusted tar reader (chosen) | Every archive a client can upload is checked | One option in a shared package (CONAN-2) |
+| (a) All three, an xz option added to the untrusted tar reader (chosen) | Every archive a client can upload is checked | One option in a shared package |
 | (b) gzip only | Nothing added | A client set to `zst` cannot upload |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-011, R-CONAN-012.
@@ -1852,7 +1851,7 @@ holds several recipe revisions and binaries.
 | (a) `conanfile.py` of the newest recipe revision; a completed one moves it (chosen) | Every install reads it first, and it is what "latest" answers | An install pinned to an older revision is not counted |
 | (b) `conanfile.py` of the first recipe revision | Never moves | Once a second revision is there, nobody reads it |
 | (c) Any file of the version | Every fetch counts | One install of a binary counts six files |
-| (d) The lead as (a); the downloads are those of `conanfile.py` of every recipe revision, a fetch rule of the contract (CONAN-9, chosen) | A new revision keeps the version's number, an install a lockfile pins counts, one install counts once | A rule of the contract for one format ([architecture.md](../architecture.md) Q-ARCH-1407) |
+| (d) The lead as (a); the downloads are those of `conanfile.py` of every recipe revision, a fetch rule of the contract (chosen) | A new revision keeps the version's number, an install a lockfile pins counts, one install counts once | A rule of the contract for one format ([architecture.md](../architecture.md) Q-ARCH-1407) |
 
 **Choice:** (a) for the lead file, (d) for the downloads; (d) closed the gap H-4386 of (a), whose number said "Never" after each upload of a
 new revision. **Applied in the spec:** R-CONAN-001; [api-and-ui.md](../api-and-ui.md) R-API-079.

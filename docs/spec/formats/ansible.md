@@ -2055,7 +2055,7 @@ because several blocks are held equal to the code by tests.
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | The format's repositories are `not_covered` (no OSV ecosystem) | Q-ANS-15 |
 | [api-and-ui.md](../api-and-ui.md) | R-API-029: a pointer to the three documentation operations of R-ANS-036 and the `metadata.docs` member; R-UI-007: the tabs of an Ansible version; R-UI-060 to R-UI-064; Q-UI-240 to Q-UI-247; Q-API-260 to Q-API-262 | R-ANS-036, Q-ANS-63 |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the documentation's tables are derived and not exported | R-ANS-029, R-ANS-044, Q-ANS-59 |
-| [authorization.md](../authorization.md) | R-AUTHZ-034 (T-18): the list of Ansible surfaces that are wiki content (R-ANS-037) is the format's input to the wiki check | R-ANS-037 |
+| [authorization.md](../authorization.md) | R-AUTHZ-034: the list of Ansible surfaces that are wiki content (R-ANS-037) is the format's input to the wiki check | R-ANS-037 |
 | [architecture.md](../architecture.md) | R-ARCH-008: the Host method `Markup` (R-ANS-039) is added to the contract's list of Host capabilities | Q-ANS-66 |
 | [operations-and-observability.md](../operations-and-observability.md) | The job kind `ansible-docs-fill` and the three series of R-ANS-045 | R-ANS-042, R-ANS-045 |
 | [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-043: a remote document that fills derived rows (`docs/<version>.json`) | R-ANS-035 |

@@ -2,18 +2,17 @@
 
 Status: L1 built on 2026-12-11, L3 on 2026-12-14 (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features),
 rows L1 and L3). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area,
-HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
+`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, the test upstream and the integration area,
+the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
 formats completion plan, built on 2026-12-14 by FC-11 to FC-20) adds the classes local and virtual: uploads by `hf upload` through the
 LFS batch or Xet, branches and tags, removal, and Xet downloads of files above 50 GB. Datasets (R-HF-040 to R-HF-051, Q-HF-137 to
 Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19: the Hub's second repository type, served by the same repositories in every
 class, each requirement naming its package of [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)
-(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042), HFDS-2 the remote's datasets
-without Xet and their probe (R-HF-043 in part, R-HF-044), HFDS-3 the local's datasets with their writes, LFS and Xet (R-HF-045, the rest of
-R-HF-043), HFDS-4 the virtual's datasets and the catalogue's (R-HF-046, R-HF-048), HFDS-5 the dataset card's facts (R-HF-047), HFDS-6
-the screens and the setup of datasets with the client `datasets` (R-HF-049, R-HF-050).
+(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042), the remote's datasets
+without Xet and their probe (R-HF-043 in part, R-HF-044), the local's datasets with their writes, LFS and Xet (R-HF-045, the rest of
+R-HF-043), the virtual's datasets and the catalogue's (R-HF-046, R-HF-048), the dataset card's facts (R-HF-047), the screens and the setup of datasets with the client `datasets` (R-HF-049, R-HF-050).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -193,10 +192,10 @@ Hub's page size of a dataset's tree; a convert other than `parquet`.
 ### R-HF-001 · The format `huggingface`, its class and the repository address
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-002, PKG-HF-012
 
-Status: **Built** (HF-12): [internal/formats/huggingface](../../../internal/formats/huggingface) registered by `internal/formats/all`,
+Status: **Built**: [internal/formats/huggingface](../../../internal/formats/huggingface) registered by `internal/formats/all`,
 with `huggingface` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of the API; integration `TestR_HF_001_TheFormatsListNamesHuggingface`
-([huggingfaceremote](../../../test/integration/huggingfaceremote), HF-3); e2e
-`TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` (set `huggingface`, HF-5).
+([huggingfaceremote](../../../test/integration/huggingfaceremote)); e2e
+`TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` (set `huggingface`).
 
 Quader MUST offer the format `huggingface` with the classes `remote` and, from L3, `local` and `virtual` (Q-HF-1, Q-HF-2, R-HF-020, R-HF-035). Its clients are `huggingface_hub` with everything
 built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) and llama.cpp's `-hf`.
@@ -204,7 +203,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Fact | Value |
 |---|---|
 | ID, display name, layout | `huggingface`, `Hugging Face`, `huggingface` |
-| Classes | `remote`, `local` (R-HF-020, FC-11), `virtual` (R-HF-035, FC-18) |
+| Classes | `remote`, `local` (R-HF-020), `virtual` (R-HF-035) |
 | Protocol base path | `/api/huggingface/{project}/{key}/` |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
 | Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
@@ -244,7 +243,7 @@ Acceptance criteria:
 ### R-HF-002 · Names, revisions and canonical paths
 Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
 
-Status: **Built** (HF-12): [names.go](../../../internal/formats/huggingface/names.go); unit `TestR_HF_002_NamesAndRevisions` and the kit's
+Status: **Built**: [names.go](../../../internal/formats/huggingface/names.go); unit `TestR_HF_002_NamesAndRevisions` and the kit's
 path cases. 96 characters a segment and the trailing `.git` since SW-8
 ([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)), the model columns of a local repository widened
 to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_huggingface_model_width.sql).
@@ -307,7 +306,7 @@ request carries, a name moved while its documents are stored redirects after the
 ### R-HF-003 · The routes
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
 
-Status: **Built** (HF-12): [format.go](../../../internal/formats/huggingface/format.go), [handlers.go](../../../internal/formats/huggingface/handlers.go);
+Status: **Built**: [format.go](../../../internal/formats/huggingface/format.go), [handlers.go](../../../internal/formats/huggingface/handlers.go);
 the kit's route checks and `FuzzR_ARCH_028_Match`.
 
 | Request | Answer | Requirement |
@@ -333,11 +332,10 @@ Acceptance criteria (unit, `formattest` example per route; kit check of route ma
 ### R-HF-004 · A revision resolves to a commit
 Priority: **P2** · Covers: PKG-HF-009, PKG-HF-012
 
-Status: **Built** (HF-12) at the unit and kit tier: the resolution, the refs filtered by the delivery rules (kit check 23); the `Held` case
+Status: **Built** at the unit and kit tier: the resolution, the refs filtered by the delivery rules (kit check 23); the `Held` case
 is no kit case (`NoHeld`: a commit the upstream no longer names has no name to list it under); integration
-`TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). A request without a
-revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3). The cleanup protection (FC-21,
-`CleanupProtected` of [cleanup.go](../../../internal/formats/huggingface/cleanup.go)): unit
+`TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit`. A request without a
+revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). The cleanup protection (`CleanupProtected` of [cleanup.go](../../../internal/formats/huggingface/cleanup.go)): unit
 `TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames`, integration `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames`.
 
 - A request that names a branch, a tag or no revision reads the stored model info of that revision (`…/revision/{rev}`; without a
@@ -397,8 +395,8 @@ Acceptance criteria (integration, `huggingfaceremote`, stub of R-HF-017):
 ### R-HF-005 · The listing of a commit: tree and paths-info
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-018
 
-Status: **Built** (HF-12): [listing.go](../../../internal/formats/huggingface/listing.go); unit `TestR_HF_005_*` over a tree page
-recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage` (HF-3). The pass of paths-info: unit
+Status: **Built**: [listing.go](../../../internal/formats/huggingface/listing.go); unit `TestR_HF_005_*` over a tree page
+recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage`. The pass of paths-info: unit
 `TestR_HF_005_OnePassOverTheListingAnswersEveryPath`. The pages of a long tree:
 [tree_pages.go](../../../internal/formats/huggingface/tree_pages.go); unit
 `TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads`, `TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries`,
@@ -434,10 +432,10 @@ Acceptance criteria:
 ### R-HF-006 · `resolve`: the file and its headers
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-018
 
-Status: **Built** (HF-12): unit `TestR_HF_006_AHeadOfAFileIsAnsweredFromTheListing` and the kit's content cases; integration
-`TestR_HF_006_AFileIsFetchedByItsCommitThroughTheUpstreamsRedirects` (HF-3); e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`
+Status: **Built**: unit `TestR_HF_006_AHeadOfAFileIsAnsweredFromTheListing` and the kit's content cases; integration
+`TestR_HF_006_AFileIsFetchedByItsCommitThroughTheUpstreamsRedirects`; e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`
 and the cache case of `TestHuggingFace_R_HF_001_…`: `hf` takes a file again from its cache with one `HEAD`, which Quader answers without a
-request to the upstream (HF-5).
+request to the upstream.
 
 - **`HEAD` is answered from the listing** ([Q-HF-7](#q-hf-7--quader-answers-head-of-resolve-from-the-listing-and-never-forwards-it)): Quader
   resolves the revision (R-HF-004), finds the path in the commit's listing (R-HF-005) and answers `200` without asking the upstream for
@@ -486,13 +484,13 @@ Acceptance criteria:
 ### R-HF-007 · Every file is verified
 Priority: **P2** · Covers: PKG-HF-007
 
-Status: **Built** (HF-12): [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`
+Status: **Built**: [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`
 (the gate's SHA-256 and the git blob check, of a model's files and a dataset's, R-HF-042), the kit's check 28 (a planned LFS file held to
 its SHA-256).
 The fill inspection reads the listing from the replica's cache (Q-HF-18), and from the remote's stored pages when the cache dropped it
 while the file arrived ([Q-HF-2440](#q-hf-2440--a-listing-the-cache-dropped-during-a-transfer-is-read-again-from-the-stored-pages)); unit
 `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`, integration `TestR_HF_007_ADownloadOutlivesTheReplicasCaches`. Integration
-`TestR_HF_007_AFileWithOneWrongByteIsNeverStored` (HF-3); `require` is not applicable (HF-3, unit
+`TestR_HF_007_AFileWithOneWrongByteIsNeverStored`; `require` is not applicable (unit
 `TestR_HF_007_NoChecksumPolicyButTheDefaultApplies`).
 
 - An LFS file is verified against the SHA-256 of its listing entry, as a strong announced digest (R-REPO-041): a mismatch stores nothing,
@@ -515,10 +513,10 @@ the client's connection is cut, nothing is stored, a second request fetches agai
 ### R-HF-008 · No Xet
 Priority: **P2** · Covers: PKG-HF-018
 
-Status: **Built** (HF-12): unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
+Status: **Built**: unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
 the info's text unit `TestR_HF_008_AnInfoKeepsItsTextWithoutXetHash`, `TestR_HF_008_AnInfoOfAMillionBytesOfNothingCostsOneCopy`;
-integration `TestR_HF_008_NoXetSignalReachesAClient` (HF-3); e2e: `hf` with `hf_xet` 1.8.2 installed downloads every file of a model by a
-`GET` of `resolve` (`TestHuggingFace_R_HF_001_…`, HF-5).
+integration `TestR_HF_008_NoXetSignalReachesAClient`; e2e: `hf` with `hf_xet` 1.8.2 installed downloads every file of a model by a
+`GET` of `resolve` (`TestHuggingFace_R_HF_001_…`).
 
 Quader MUST NOT send any Xet signal: no `X-Xet-*` header, no `Link` with `rel="xet-auth"` or `rel="xet-reconstruction-info"`, no
 `xetHash` member in a document, no answer but 404 to `xet-read-token` ([Q-HF-4](#q-hf-4--no-xet-every-xet-signal-is-removed-and-files-over-50-gb-stay-out-of-reach)).
@@ -537,9 +535,9 @@ carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by 
 ### R-HF-009 · Credentials: the client's and the upstream's
 Priority: **P2** · Covers: PKG-HF-003, PKG-HF-013
 
-Status: **Built** (HF-12): `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`, `Volatile` since 2026-12-26 so that a Bastion answers
+Status: **Built**: `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`, `Volatile` since 2026-12-26 so that a Bastion answers
 each caller its own name ([Q-BAS-10460](../bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers)); the upstream's token is the engine's `authMode: bearer`.
-Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3). The Hub spelling (HF-TOK): every route declares
+Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead`. The Hub spelling (HF-TOK): every route declares
 `Route.HubTokenSpelling` ([format.go](../../../internal/formats/huggingface/format.go)); unit
 `TestR_HF_009_EveryRouteOfTheFormatReadsTheHubSpelling` (the dispatcher), `TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt`
 (the stage), integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`, e2e
@@ -565,15 +563,15 @@ stub's CDN host receives no `Authorization`; an anonymous `whoami-v2` answers 40
 ### R-HF-010 · Errors in the Hub's shape
 Priority: **P2** · Covers: PKG-HF-018
 
-Status: **Built** (HF-12): the shape, `RepoNotFound`, `RevisionNotFound`, `EntryNotFound` with `X-Repo-Commit` and the rate limit's
+Status: **Built**: the shape, `RepoNotFound`, `RevisionNotFound`, `EntryNotFound` with `X-Repo-Commit` and the rate limit's
 headers, Quader's and the upstream's ([errors.go](../../../internal/formats/huggingface/errors.go), unit
 `TestR_HF_010_ErrorsTakeTheHubsShape`); the two rows of an upstream refusal through the engine's reader of R-REPO-078 rule 3
 ([refusal.go](../../../internal/formats/huggingface/refusal.go), unit `TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer`). The
 upstream's message serves only to tell the Hub's 401 without a code from its 401 of a refused credential; no upstream text reaches a
 client. A 403 with `RepoNotFound`, a 401 of a refused credential and every other 401 or 403 stay the engine's 502 `upstream_auth_failed`.
 A model the upstream does not have answers `RepoNotFound` also when it is asked by a revision (unit
-`TestR_HF_010_AnUnknownModelIsNoUnknownRevision`). Integration `TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers` (HF-3). Every row
-holds for a dataset's twins, and `GatedRepo`'s message names a dataset as a dataset (HFDS-1, unit
+`TestR_HF_010_AnUnknownModelIsNoUnknownRevision`). Integration `TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers`. Every row
+holds for a dataset's twins, and `GatedRepo`'s message names a dataset as a dataset (unit
 `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`).
 
 Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
@@ -607,12 +605,12 @@ gated model, recorded in the test, ends with 403 `GatedRepo`).
 ### R-HF-011 · Large files
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012
 
-Status: **Built** (HF-12) for the format's part: the 50 GB value of a new remote (ADR-358) and the refusal of a file the listing declares
+Status: **Built** for the format's part: the 50 GB value of a new remote (ADR-358) and the refusal of a file the listing declares
 larger at the `HEAD` and before the fetch of the `GET`; a stored file's path names its commit, so the format declares it addressed by its
 digest (`AddressedByDigest` of [refusal.go](../../../internal/formats/huggingface/refusal.go), unit
 `TestR_HF_011_AFileOfACommitIsAddressedByItsDigest`) and an LFS file's tail leaves at verification (R-REPO-078 rule 2); a file in git
 announces no SHA-256 and keeps its tail until the commit. The spool, streaming and commit rows are the engine's (R-REPO-078,
-R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
+R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB`.
 
 - **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 161061273600` (150 GiB) as the value in the field
   ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib); 50,000,000,000, the client's own limit,
@@ -643,7 +641,7 @@ Acceptance criteria — "large" is tested by a declared size and a few streamed 
 ### R-HF-012 · Probes and what they download
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
 
-Status: **Built** (HF-12): the probes of [handlers.go](../../../internal/formats/huggingface/handlers.go) and the setting of
+Status: **Built**: the probes of [handlers.go](../../../internal/formats/huggingface/handlers.go) and the setting of
 [settings.go](../../../internal/formats/huggingface/settings.go); unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs`,
 `TestR_HF_012_DownloadFilesMatchesAsFromPretrainedReads`.
 
@@ -666,9 +664,9 @@ Acceptance criteria: unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with `forma
 ### R-HF-013 · Client setup and the guide
 Priority: **P2** · Covers: PKG-HF-008
 
-Status: **Built** (HF-12): [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's five sections; llama.cpp's snippet
+Status: **Built**: [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's five sections; llama.cpp's snippet
 sets `MODEL_ENDPOINT` and `HF_TOKEN` with `export` as `hf`'s does, and its version is a comment, because `-hf` loads what `main` names;
-the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them (HF-5). Both snippets write
+the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them. Both snippets write
 `HF_TOKEN` in the Hub's spelling (HF-TOK), and the guide says why; unit `TestR_HF_013_TheSnippetsHFTokenIsTheTokenInTheHubsSpelling`
 runs the line in sh, bash and zsh.
 
@@ -695,24 +693,24 @@ clients run the snippets as rendered (R-HF-017).
 ### R-HF-014 · Screens
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-012
 
-Status: **Built** (HF-4): the creation form's token and largest file ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts),
+Status: **Built**: the creation form's token and largest file ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts),
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts)); the data of the screens from the stored documents
 ([screens.go](../../../internal/formats/huggingface/screens.go), the store's `Documents`); the commits' refs and declared size behind
 `include=refs` and `include=declaredSize` of the version list; the model page ([model-commit.ts](../../../web/src/app/views/packages/model-commit.ts))
 and the commit's files ([model-files.ts](../../../web/src/app/views/packages/model-files.ts)); the read of a model's background downloads
 ([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)), which asks only the remotes among the repositories that
-hold the model, found once by the list of repositories (FC-46; web unit `model-downloads.spec.ts`). The naming of a commit (UI-HASH): the ref and the date
+hold the model, found once by the list of repositories (web unit `model-downloads.spec.ts`). The naming of a commit (UI-HASH): the ref and the date
 recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hooks.go) `OnCommit`, `origin` of screens.go, Q-HF-42), the
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
 [hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
 [view.go](../../../internal/formats/huggingface/view.go) over the port's `LatestFacts`, one statement for a page's models, and the
 replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. A local model's
-latest is the commit its `main` names, read by the repository's id and class the host passes with each version (FC-46: `repoOfVersion` of
+latest is the commit its `main` names, read by the repository's id and class the host passes with each version (`repoOfVersion` of
 [formathost/view.go](../../../internal/formathost/view.go), `Topology.Version` of the read model); unit
 `TestR_HF_014_TheLatestVersionIsAskedWithItsRepositorysClass`. The order of
 the commits (HF-SORT, Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
 `newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. The Bastion's list
-(FC-23, Q-HF-91): the builder's `versions` of [builder.go](../../../internal/bastionmain/catalogue/builder.go) and the model's documents
+(Q-HF-91): the builder's `versions` of [builder.go](../../../internal/bastionmain/catalogue/builder.go) and the model's documents
 in its fingerprint ([bastion.md](../bastion.md) Q-BAS-566); integration
 `TestR_HF_014_R_BAS_105_TheBastionsListOfAModelNamesAndDatesEachCommit`, the render `bastion-model-versions`. Unit `TestR_HF_014_*`; the web unit tests of
 `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts`, `model-files.spec.ts`
@@ -720,7 +718,7 @@ and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingf
 `package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
 `package-version-huggingface-card` and `package-version-huggingface-former` against the seed's stub of the Hub
 ([models.ts](../../../web/e2e/renders/models.ts): a branch that moved and a commit fetched by its hash beside the three named ones). The
-model card on both pages is R-HF-018's (HF-7). The rows of the download queue and of the running downloads name a commit by the same refs
+model card on both pages is R-HF-018's. The rows of the download queue and of the running downloads name a commit by the same refs
 and date (`VersionNames` of [version_names.go](../../../internal/formats/huggingface/version_names.go), bounded,
 [api-and-ui.md](../api-and-ui.md) Q-UI-128010), and so does a commit's folder in a repository's files, of a remote and of a local repository
 ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail), Q-UI-158560; integration
@@ -806,7 +804,7 @@ model of three commits and 20 files (renders, within the budget of 12 pairs, R-H
 ### R-HF-015 · Replicas, backups, audit and metrics
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HF-12): the purger `huggingface-remote` ([internal/backup/fixup/huggingface.go](../../../internal/backup/fixup/huggingface.go)),
+Status: **Built**: the purger `huggingface-remote` ([internal/backup/fixup/huggingface.go](../../../internal/backup/fixup/huggingface.go)),
 which empties a remote's items and cache entries; the replica's cache of listings is a registered cache (R-ARCH-018, R-ARCH-032). The
 upstream catalogue's search answers with the hint `huggingFace` (ADR-360).
 
@@ -822,7 +820,7 @@ of a remote, each registered as data) and `TestR_BAK_008_TheFormatsRegisterTheir
 ### R-HF-016 · Limits for untrusted content
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HF-12, SRF-HFDOC-1): the bounds of [listing.go](../../../internal/formats/huggingface/listing.go) and
+Status: **Built**: the bounds of [listing.go](../../../internal/formats/huggingface/listing.go) and
 [upstream_doc.go](../../../internal/formats/huggingface/upstream_doc.go), and the form of `paths-info`; unit `TestR_HF_005_*`,
 `TestR_HF_016_*`, `TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged`, the kit's crafted inputs.
 
@@ -856,8 +854,7 @@ refused by a remote in front of it.
 Priority: **P2** · Covers: quader-only
 
 Status: **Built**: the test upstream [test/hfstub](../../../test/hfstub) and the integration area
-[huggingfaceremote](../../../test/integration/huggingfaceremote) (HF-3); the e2e set `huggingface` with the clients `hf` and llama.cpp
-(HF-5): [huggingface_clients_test.go](../../../test/e2e/huggingface_clients_test.go),
+[huggingfaceremote](../../../test/integration/huggingfaceremote); the e2e set `huggingface` with the clients `hf` and llama.cpp: [huggingface_clients_test.go](../../../test/e2e/huggingface_clients_test.go),
 [huggingface_downloads_test.go](../../../test/e2e/huggingface_downloads_test.go), the images of
 [test/e2e/huggingfaceclients](../../../test/e2e/huggingfaceclients), the stub in the cluster from
 [deploy/dev/hfstub.yaml](../../../deploy/dev/hfstub.yaml), the leg `e2e (huggingface)` and the nightly's `format-huggingface`
@@ -876,7 +873,7 @@ e2e set asserts that end, the file and its digest.
 ### R-HF-018 · The model card is the README of its commit
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.go), the card in the probes of
+Status: **Built**: [card.go](../../../internal/formats/huggingface/card.go), the card in the probes of
 [handlers.go](../../../internal/formats/huggingface/handlers.go), the README of [screens.go](../../../internal/formats/huggingface/screens.go)
 read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
 unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`, kit check 15 of `TestR_ARCH_010_R_HF_003_Conformance`
@@ -953,7 +950,7 @@ Acceptance criteria:
 ### R-HF-019 · The facts of the card on the plain path
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HF-7): `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) and `addCard` of
+Status: **Built**: `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) and `addCard` of
 [screens.go](../../../internal/formats/huggingface/screens.go); unit `TestR_HF_019_TheFactsOfAFrontMatter`; integration
 `TestR_HF_018_AModelCardIsHeldWithItsCommit`; the facts line of [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html).
 
@@ -976,12 +973,12 @@ the integration case of R-HF-018 reads the three facts of the stub's card; the w
 ### R-HF-020 · The class local: models, commits, branches and tags
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005
 
-Status: **Built** (FC-11): [local.go](../../../internal/formats/huggingface/local.go), the port's rows
+Status: **Built**: [local.go](../../../internal/formats/huggingface/local.go), the port's rows
 [internal/formatdata/huggingface/local.go](../../../internal/formatdata/huggingface/local.go) over the tables `huggingface_commits`,
 `huggingface_commit_files` and `huggingface_refs` (migration 00268, each on the commit's version row, so a trashed version hides its
 commit, listing and names); unit `TestR_HF_020_LocalReadsAnswerFromTheCommitRows`, the kit with the class local, integration
 `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). The commit route
-(R-HF-025, FC-12) hands the files of a commit to one ingest commit, the first file carrying the commit (`huggingface.LocalCommit`), whose
+(R-HF-025) hands the files of a commit to one ingest commit, the first file carrying the commit (`huggingface.LocalCommit`), whose
 `OnCommit` raises the version, records the commit and its listing, moves the branch and decides the claim (R-AUTHZ-018); a file without a
 commit is refused 409 ([Q-HF-87](#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit)). A commit that holds no file, the
 first commit of `create_repo` among them, is a version without an item
@@ -1044,13 +1041,13 @@ Acceptance criteria:
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
-Status: **Built** (FC-11, FC-12, FC-13, FC-15): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row;
+Status: **Built**: [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row;
 each write declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the
-rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and R-HF-028, FC-15 the Xet write rows of R-HF-029 and R-HF-030; the Xet
+rows of R-HF-022 to R-HF-026, the LFS rows of R-HF-027 and R-HF-028, the Xet write rows of R-HF-029 and R-HF-030; the Xet
 token and the Xet reads answer since FC-17 (R-HF-029, R-HF-034); the pages redirect since FC-19
 ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)); unit
 `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` and the kit's route checks, whose check 9 drives every built write. The class
-virtual's half of each row is R-HF-035's (FC-18).
+virtual's half of each row is R-HF-035's.
 
 | Request (below `<repo URL>`) | Classes | Action | Requirement, package |
 |---|---|---|---|
@@ -1085,16 +1082,15 @@ Acceptance criteria: the kit's route checks with examples per row; unit: a write
 ### R-HF-022 · `create_repo` and `delete_repo`
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12): [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
+Status: **Built**: [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
 integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). Two
 creates of one ID meet at the package row's lock, where the second finds the first's version and answers the 409. A create is audited by
-its write decision, its claim and `package.published`; a delete by the removal of each file. The shadowing check of the first create
-(FC-18): `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
+its write decision, its claim and `package.published`; a delete by the removal of each file. The shadowing check of the first create: `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
 [audit.go](../../../internal/formatdata/huggingface/audit.go); unit `TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing`,
 integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
 ([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). Every commit writes `package.published` with its files
 ([Q-HF-117](#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version)), the create's with its claim and, on an undetermined check
-a `manage` holder passed, `shadowCheck: undetermined` (FC-19, FC-46: `RecordPublished` in
+a `manage` holder passed, `shadowCheck: undetermined` (`RecordPublished` in
 [audit.go](../../../internal/formatdata/huggingface/audit.go), called by `recordLocalCommit` of
 [local.go](../../../internal/formats/huggingface/local.go)); unit `TestR_HF_022_R_REPO_048_EachCommitIsRecordedAsAPublishTheCreateWithItsGuards`,
 `TestR_HF_025_CommitWritesOnTheBranchHead`. H-3641 is closed.
@@ -1134,7 +1130,7 @@ Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `p
 ### R-HF-023 · How a file is named in a commit: regular or LFS
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12): `uploadMode` in [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
+Status: **Built**: `uploadMode` in [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
 `TestR_HF_023_UploadModeOfAFile`. A regular file above 10,000,000 bytes in a commit answers 400 (R-HF-038).
 
 A file travels one of two ways, and the listing names it so (R-HF-005): **regular**, its content inline in the commit and its ETag the git
@@ -1159,7 +1155,7 @@ Acceptance criteria: unit: the table, a sample with its only NUL at byte 511, a 
 ### R-HF-024 · Preupload
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12): [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
+Status: **Built**: [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
 `TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`, the integration case of R-HF-025.
 
 `POST api/models/{org}/{name}/preupload/{rev}` with `{"files": [{"path", "sample", "size"}], "gitIgnore", "gitAttributes"}` answers
@@ -1180,7 +1176,7 @@ integration case of R-HF-025 runs through it.
 ### R-HF-025 · The commit
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12, FC-13 the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
+Status: **Built** (the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
 unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
 `TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_025_ACommitSpoolsEachFileOnce`,
 `TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`, `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
@@ -1240,13 +1236,13 @@ Acceptance criteria:
 ### R-HF-026 · Branches and tags
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12, FC-20 the e2e case): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
+Status: **Built** (the e2e case): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
 `TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`,
 `TestR_HF_026_AModelTakesNoNamePastItsBound`, integration `TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive` and the case of
 R-HF-025, e2e
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`. A name's write is audited by its write decision. A name with
 `/` travels as one encoded segment (`feature%2Fx`, as `hf` quotes it [V-code] `hf_api.py` `create_branch`, `create_commit`) and is read
-back by it (FC-46): integration `TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName`.
+back by it: integration `TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName`.
 
 | Request | Answer |
 |---|---|
@@ -1272,11 +1268,11 @@ Acceptance criteria: unit: the names; integration (within R-HF-025's 3 s): a bra
 ### R-HF-027 · The LFS batch
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-13): `lfsBatch` of [lfs.go](../../../internal/formats/huggingface/lfs.go), the 413 of an object asked ahead of any
+Status: **Built**: `lfsBatch` of [lfs.go](../../../internal/formats/huggingface/lfs.go), the 413 of an object asked ahead of any
 session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through `Host.UploadGrants`; unit
 `TestR_HF_027_TheBatchAnswersEachObject`; integration `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. One lookup of each kind per
-batch (FC-44): `UploadSessions.FindMany` (`UploadFindDeclaredMany`) and `HuggingFaceLocalFilesBySHA256`, which joins each file's live item;
-integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`. The bound of a batch's parts and the answer written object by object (SRF-LFS-1):
+batch: `UploadSessions.FindMany` (`UploadFindDeclaredMany`) and `HuggingFaceLocalFilesBySHA256`, which joins each file's live item;
+integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`. The bound of a batch's parts and the answer written object by object:
 `batch.plan` and `batch.write`; unit `TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject`.
 
 `POST {org}/{name}.git/info/lfs/objects/batch` (`application/vnd.git-lfs+json`) with `{"operation", "transfers", "objects": [{"oid",
@@ -1331,7 +1327,7 @@ file rows, never a table's; an index on `sha256` stays out, measured with the pl
 ### R-HF-028 · LFS transfers into an upload session
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-13): `lfsObject`, `lfsComplete` and `lfsVerify` of [lfs.go](../../../internal/formats/huggingface/lfs.go) over the
+Status: **Built**: `lfsObject`, `lfsComplete` and `lfsVerify` of [lfs.go](../../../internal/formats/huggingface/lfs.go) over the
 session held for a later commit ([held.go](../../../internal/uploads/held.go),
 [ADR-537](../../decisions.md#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request)),
 the upload grant's signer (`NewUploadSigner` of [downloadgrant](../../../internal/auth/downloadgrant/grant.go)), its verifier in the
@@ -1403,7 +1399,7 @@ Acceptance criteria:
 ### R-HF-029 · The Xet tokens
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Built** (FC-17 the read token, FC-15 the write token): [xet_read.go](../../../internal/formats/huggingface/xet_read.go)
+Status: **Built** (the read token, the write token): [xet_read.go](../../../internal/formats/huggingface/xet_read.go)
 `xetReadToken`, [xet_token.go](../../../internal/formats/huggingface/xet_token.go) `xetWriteToken` and the answer both share, the kind Xet
 of [registrytoken/xet.go](../../../internal/auth/registrytoken/xet.go), the issuer of [app/wire_xet.go](../../../internal/app/wire_xet.go),
 the dispatcher's `xetCeiling` ([ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item));
@@ -1441,7 +1437,7 @@ revocation. The integration cases are R-HF-030's and R-HF-034's.
 ### R-HF-030 · The Xet upload and its CAS routes
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-015
 
-Status: **Built** (FC-15): [xet_write.go](../../../internal/formats/huggingface/xet_write.go), the grouped held sessions of
+Status: **Built**: [xet_write.go](../../../internal/formats/huggingface/xet_write.go), the grouped held sessions of
 [held.go](../../../internal/uploads/held.go) (ADR-541); unit `TestR_HF_030_EachCASRouteAnswers`, integration
 `TestR_HF_030_AXetUploadIsPostedAndCommitted` (`huggingfacelocal`).
 
@@ -1507,7 +1503,7 @@ chunk lookup's 404 for a chunk the repository holds; another principal's request
 ### R-HF-031 · A shard's files are reassembled and held by SHA-256
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Built** (FC-15): `shard` and `reassemble` of [xet_write.go](../../../internal/formats/huggingface/xet_write.go); unit
+Status: **Built**: `shard` and `reassemble` of [xet_write.go](../../../internal/formats/huggingface/xet_write.go); unit
 `TestR_HF_031_*` over the recorded fixtures and a synthetic shard of five xorbs; the integration case is R-HF-030's.
 
 - **Reassembly.** For each file entry of a shard, in order: each segment names a xorb of this session and a range of its chunks; the chunks
@@ -1536,9 +1532,9 @@ mismatch, a reassembly cut and continued; the integration case is R-HF-030's.
 ### R-HF-032 · The codecs of Xet's objects
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Built** (FC-14): [internal/formats/huggingface/xet](../../../internal/formats/huggingface/xet); unit `TestR_HF_032_*` over the
+Status: **Built**: [internal/formats/huggingface/xet](../../../internal/formats/huggingface/xet); unit `TestR_HF_032_*` over the
 recorded fixtures ([testdata/README.md](../../../internal/formats/huggingface/xet/testdata/README.md)) and the fuzz targets
-`FuzzR_HF_032_ReadXorb`, `FuzzR_HF_032_ReadShard`. The CAS write routes read them (FC-15).
+`FuzzR_HF_032_ReadXorb`, `FuzzR_HF_032_ReadShard`. The CAS write routes read them.
 
 The leaf `internal/formats/huggingface/xet/` reads and writes, by xet-core 1.8.2's definitions [V-code]:
 
@@ -1569,11 +1565,10 @@ segment past its xorb refused; R-ARCH-028's fuzz targets over the xorb and shard
 ### R-HF-033 · Xet reads above the threshold: the signals and the limit
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-015
 
-Status: **Built** (FC-16): `writeXetSignals` of [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the setting of
+Status: **Built**: `writeXetSignals` of [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the setting of
 [config/huggingface.go](../../../internal/config/huggingface.go), the limit of [format.go](../../../internal/formats/huggingface/format.go);
 unit `TestR_HF_033_AFileAboveTheThresholdSignalsXet`; integration `TestR_HF_034_ARemotesFileIsReadByXet`,
-`TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB. *Built on 2026-12-15 (LO-50,
-[Q-HF-132](#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)):* the `GET`'s `200` carries them too, with `X-Linked-Etag` and `X-Linked-Size` (`commitWriter`, `writeEntryHeaders`,
+`TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB. *Built on 2026-12-15 ([Q-HF-132](#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)):* the `GET`'s `200` carries them too, with `X-Linked-Etag` and `X-Linked-Size` (`commitWriter`, `writeEntryHeaders`,
 `remoteEntryHeaders`); unit `TestR_HF_006_AGetsAnswerCarriesTheLinkedHeadersOfItsHead`; integration (area `bastion`)
 `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
 
@@ -1599,21 +1594,20 @@ threshold at 1 MiB a stored 2 MiB file's `HEAD` carries both signals and a 512 K
 ### R-HF-034 · A stored file's reconstruction
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `reconstruct` of
+Status: **Built**: `xetReconstruction`, `xetNoV2`, `xetXorb` and `reconstruct` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the 403 of an expired grant in
 [auth/grant.go](../../../internal/auth/grant.go); unit `TestR_HF_034_TheReconstructionIsArithmetic`,
 `TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`,
 `TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`; integration
-`TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`; e2e (FC-20)
+`TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`; e2e
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`: `hf download` of a 2 MiB file of a local repository by Xet.
-At a Bastion **built** (FC-45, [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): the synthesis is the leaf [xet/synth.go](../../../internal/formats/huggingface/xet/synth.go),
+At a Bastion **built** ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): the synthesis is the leaf [xet/synth.go](../../../internal/formats/huggingface/xet/synth.go),
 which both sides call; unit `TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile`,
 `TestR_HF_034_ABastionSynthesizesAXorbFromTheFileItKeeps`; integration
-`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`. With `downloadOnProbe` off **built** (SW-8,
-[Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)): `formats.Probe.Download`, read by
+`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`. With `downloadOnProbe` off **built** ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)): `formats.Probe.Download`, read by
 `switchedOff` of [formathost/probe.go](../../../internal/formathost/probe.go); unit
 `TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff` and `TestR_HF_034_AStoredFileIsReadByXet`. On a remote that
-passes files through **built** (LO-10, [Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)): a
+passes files through **built** ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)): a
 reconstruction and a link of a file it does not store answer `422` and start no download (`passesThrough`, `errXetPassThrough`); unit
 `TestR_HF_034_ARemoteThatPassesFilesThroughServesThemOverHTTPOnly`.
 
@@ -1680,7 +1674,7 @@ Xet. This closes H-2921 for both classes.
 ### R-HF-035 · The class virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-014
 
-Status: **Built** (FC-18): [virtual.go](../../../internal/formats/huggingface/virtual.go); `Routes` gives every write row of R-HF-021
+Status: **Built**: [virtual.go](../../../internal/formats/huggingface/virtual.go); `Routes` gives every write row of R-HF-021
 the class virtual and runs it on the deployment target (`onTarget`), every read route with a model resolves it to one member first
 (`throughMember`); the answer names the member in `Quader-Resolved-From` unless the endpoint's rules hide it. Unit
 `TestR_HF_035_AModelResolvesToOneMember`, `TestR_HF_035_AClaimThatPinsAModelToTheRemote`,
@@ -1726,17 +1720,16 @@ through the virtual lands in the target and its `commitUrl` names the virtual.
 ### R-HF-036 · Removal and the trash
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-11, FC-12): a commit's removal, its trash and its restore, the 409 for a commit a name names and for part of a
+Status: **Built**: a commit's removal, its trash and its restore, the 409 for a commit a name names and for part of a
 commit's files ([Q-HF-86](#q-hf-86--a-commits-files-are-removed-together)), and the cleanup protection of every named commit
 ([cleanup.go](../../../internal/formats/huggingface/cleanup.go)); unit `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` and the
-kit's removal replay (FC-11). `delete_repo` and `OnItemsRestored` in [repos.go](../../../internal/formats/huggingface/repos.go), which
+kit's removal replay. `delete_repo` and `OnItemsRestored` in [repos.go](../../../internal/formats/huggingface/repos.go), which
 tells a model created again by the first commit of its history
 ([Q-HF-93](#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history)); unit
-`TestR_HF_036_RestoreOverARecreatedModelAnswersPackageExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
-commit that holds no file follows the trashed files of its history, with its names (LO-3,
-[Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)); integration
+`TestR_HF_036_RestoreOverARecreatedModelAnswersPackageExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`. A
+commit that holds no file follows the trashed files of its history, with its names ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)); integration
 `TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames`. The removal of a model's last file takes those commits in the storage hook,
-so the screen's delete and a backup's replay take the model whole as `delete_repo` does (LO-126, [Q-HF-128](#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file)): `emptyCommitsFollow` of
+so the screen's delete and a backup's replay take the model whole as `delete_repo` does ([Q-HF-128](#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file)): `emptyCommitsFollow` of
 [local.go](../../../internal/formats/huggingface/local.go); unit `TestR_HF_036_TheRemovalOfAModelsLastFileTakesItsEmptyCommits`,
 integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 
@@ -1776,22 +1769,22 @@ and a restore refused once the ID exists again.
 ### R-HF-037 · Screens and setup of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-014
 
-Status: **Built** (FC-19). The creation form offers the three classes from the descriptor. A local commit's metadata (`describeLocal` in
+Status: **Built**. The creation form offers the three classes from the descriptor. A local commit's metadata (`describeLocal` in
 [screens.go](../../../internal/formats/huggingface/screens.go)) carries its refs, its summary and its date; the list's `include=refs`
 carries `commitSummary`; `commitName` in [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) names it. **Upload files**:
 [huggingface-upload-dialog.ts](../../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts) over
 [huggingface-api.ts](../../../web/src/app/api/huggingface-api.ts)
 ([Q-HF-113](#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token)), a file by LFS hashed in slices
-by [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts) (LO-16, [Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own), web unit
+by [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts) ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own), web unit
 `sha256-stream.spec.ts`; dialog states `huggingface-upload-chosen` and `huggingface-upload-hashing`). The snippet `hf.publish` and
 the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
 `TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`,
 `TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles`; web
 unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`. The model's page
-names a commit no branch or tag names by its summary as the branch's list does (FC-46: `commitSummary` of
+names a commit no branch or tag names by its summary as the branch's list does (`commitSummary` of
 [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts), web unit `package-versions-model.spec.ts`). The
-renders (FC-46) `package-huggingface-local` (the model, the commit by its refs, the commit by its summary), `setup-huggingface-local` and
+renders `package-huggingface-local` (the model, the commit by its refs, the commit by its summary), `setup-huggingface-local` and
 `setup-huggingface-virtual`, against the seed's local model of three commits on `main` with the tag `v1.0` and the branch `experiment`,
 written through the format's own routes (`seedLocalModel` of [models.ts](../../../web/e2e/renders/models.ts)).
 
@@ -1828,12 +1821,12 @@ class, a local model with two branches and a tag, the upload dialog, the setup.
 ### R-HF-038 · Limits for untrusted uploads
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (FC-12, FC-13, FC-15): the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
+Status: **Built**: the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
 and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go), [preupload.go](../../../internal/formats/huggingface/preupload.go)
 and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
-`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows (FC-13) in
+`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows in
 [lfs.go](../../../internal/formats/huggingface/lfs.go), unit `TestR_HF_027_TheBatchAnswersEachObject`,
-`TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject` and `TestR_HF_028_ObjectsTravelIntoUploadSessions`; the Xet rows (FC-15) in
+`TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject` and `TestR_HF_028_ObjectsTravelIntoUploadSessions`; the Xet rows in
 [xet_write.go](../../../internal/formats/huggingface/xet_write.go), unit `TestR_HF_030_EachCASRouteAnswers`, `TestR_HF_031_AShardThatDoesNotReadBackIsRefused`.
 
 Every upload is untrusted input (R-ARCH-028):
@@ -1869,9 +1862,9 @@ Acceptance criteria: unit per row; R-ARCH-028's fuzz targets over the NDJSON rea
 ### R-HF-039 · The test suites of L3
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (FC-11 to FC-20, the renders FC-46): the tiers below; the e2e case
+Status: **Built** (the renders FC-46): the tiers below; the e2e case
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`
-([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go), FC-20), with the threshold at 1 MiB in the dev profile
+([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go)), with the threshold at 1 MiB in the dev profile
 ([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine
 ([test-cost.md](../../developer/test-cost.md#49-what-l3s-client-cases-add-fc-20-2026-12-14), sections 44 to 47).
 
@@ -1884,19 +1877,19 @@ Status: **Built** (FC-11 to FC-20, the renders FC-46): the tiers below; the e2e 
 | Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | 4.1 more, 2.5 of it a token's expiry |
 | e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` (LFS) and with `hf_xet` (Xet) into a local repository, each read back; `hf upload --revision dev` creating the branch and `hf repos tag create` a tag on it, read back by the tag; `hf download` of the 2 MiB file by Xet; `hf download` through a virtual of its local member's model and its remote member's | files of 0.1 to 4 KiB, one of 2 MiB | 10.9 to 11.5 more |
 | Renders | R-HF-037: `package-huggingface-local` and its two walks, `setup-huggingface-local`, `setup-huggingface-virtual` | one model of three commits, two branches and a tag; files of bytes, one LFS file of 4 KiB | 3 screens, 7 states |
-| Web unit (FC-19) | R-HF-037: the upload's calls, the dialog, the commit's name, the toolbar | bytes | about 1 |
+| Web unit | R-HF-037: the upload's calls, the dialog, the commit's name, the toolbar | bytes | about 1 |
 
 With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push starts.
 
 ### R-HF-040 · Datasets: the format's second repository type
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-012
 
-Status: **Built** (HFDS-1 to HFDS-4, HFDS-6): the package `datasets/{id}` beside the model in every class, the twins of the probes and of
+Status: **Built**: the package `datasets/{id}` beside the model in every class, the twins of the probes and of
 the Bastion's reads with a body in the descriptor ([format.go](../../../internal/formats/huggingface/format.go)); unit
 `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs`, `TestR_REPO_065_EveryFormatDeclaresItsProbes`, kit check 19; the remote's half
 (R-HF-043), a model and a dataset of one ID two packages through one remote (integration
-`TestR_HF_043_ARemoteServesTheHubsDatasets`); the local's half (R-HF-045, HFDS-3), a model and a dataset of one ID two packages of one
-local repository (integration `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`); the virtual's half (R-HF-046, HFDS-4); the
+`TestR_HF_043_ARemoteServesTheHubsDatasets`); the local's half (R-HF-045), a model and a dataset of one ID two packages of one
+local repository (integration `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`); the virtual's half (R-HF-046); the
 client `datasets` in the descriptor (R-HF-050, HFDS-6; `TestR_API_053_EveryFormatNamesItsClients`). Specified on 2026-12-19 with
 [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md); R-HF-040 to R-HF-051 say what is a dataset's own,
 and every requirement above holds for a dataset, with "dataset" for "model", where these do not say otherwise.
@@ -1933,7 +1926,7 @@ Acceptance criteria: unit: the descriptor names the client `datasets` and the tw
 ### R-HF-041 · A dataset's names and canonical paths
 Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
 
-Status: **Built** (HFDS-1): [names.go](../../../internal/formats/huggingface/names.go) reads a package name with its repository type
+Status: **Built**: [names.go](../../../internal/formats/huggingface/names.go) reads a package name with its repository type
 (`nameOf`, `ValidPackage`), and every path helper, `parseStored`, `Classify` and the upstream's URLs of
 [remote.go](../../../internal/formats/huggingface/remote.go) take it; unit `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` and the
 kit's path, name and canonical cases of a dataset. A screen's renewal of a dataset's documents and the cleanup protection of its named
@@ -1968,7 +1961,7 @@ refused; a dataset and a model of one ID two packages.
 ### R-HF-042 · The routes of a dataset
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
 
-Status: **Built** (HFDS-1): `datasetRoutes` of [format.go](../../../internal/formats/huggingface/format.go) makes every twin from its
+Status: **Built**: `datasetRoutes` of [format.go](../../../internal/formats/huggingface/format.go) makes every twin from its
 model route, its grammar the model route's on the path with the type's prefix taken out, its handler the model route's; the names of
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) and format.go. Since HFDS-3 every twin acts as its model route,
 the writes, the LFS routes, the Xet token and the Xet reads included (R-HF-045). Unit `TestR_HF_042_EveryModelRouteHasADatasetTwin`,
@@ -2012,7 +2005,7 @@ write twin on a remote answers 405, `create_pr=1` 400, `api/datasets` and `info`
 ### R-HF-043 · A remote of the Hub's datasets
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012, PKG-HF-013
 
-Status: **Built** (HFDS-2, HFDS-3): the remote reads a dataset with the model's handlers and their kind (HFDS-1), and the test upstream's
+Status: **Built**: the remote reads a dataset with the model's handlers and their kind, and the test upstream's
 datasets of R-HF-051 show it; integration `TestR_HF_043_RecordedDatasetSequencesReplay` replays the recorded sequences of `hf download`,
 `load_dataset` and `HfFileSystem` (by `main`, again from the cache, streaming by ranges, by `refs/convert/parquet`) with each answer's
 status, `X-Repo-Commit`, error code and range, and `TestR_HF_043_ARemoteServesTheHubsDatasets` the refs' `converts` filtered by a delivery
@@ -2061,7 +2054,7 @@ refused with 403 `GatedRepo` without; the refs' `converts` without a convert who
 ### R-HF-044 · What a probe of a dataset downloads
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
 
-Status: **Built** (HFDS-2): `commitProbe` of [handlers.go](../../../internal/formats/huggingface/handlers.go) hands over a dataset
+Status: **Built**: `commitProbe` of [handlers.go](../../../internal/formats/huggingface/handlers.go) hands over a dataset
 commit's card alone, and nothing for a commit without one; unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with the twins, integration
 `TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest R-HF-044, which also reads the version page's card and licence while an older copy
 of the commit lacks the card, [api-and-ui.md Q-UI-2411](../api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)).
@@ -2084,7 +2077,7 @@ licence while another remote holds the commit first without it.
 ### R-HF-045 · A local dataset is created, committed and removed as a model
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-015
 
-Status: **Built** (HFDS-3): `repoTypeOf` and `repoID` of [repos.go](../../../internal/formats/huggingface/repos.go) read the body's
+Status: **Built**: `repoTypeOf` and `repoID` of [repos.go](../../../internal/formats/huggingface/repos.go) read the body's
 `type` into the package name, which every handler, LFS session, Xet token and Xet session already took; the twins act as their model
 routes ([format.go](../../../internal/formats/huggingface/format.go)); migration
 [00318](../../../internal/meta/postgres/migrations/00318_huggingface_datasets.sql) renames the column `model` to `package` of 1 to 202
@@ -2124,7 +2117,7 @@ the dataset leaves the model.
 ### R-HF-046 · A dataset through a virtual repository
 Priority: **P2** · Covers: PKG-HF-014
 
-Status: **Built** (HFDS-4): `resolvePackage` of [virtual.go](../../../internal/formats/huggingface/virtual.go) resolves the package name
+Status: **Built**: `resolvePackage` of [virtual.go](../../../internal/formats/huggingface/virtual.go) resolves the package name
 a route names, so a dataset's claims, pins and tiers are its own and a model and the dataset of its ID resolve apart; the writes run on
 the target through `onTarget`, and a 404 of the target names the dataset; the shadowing check asks for the package's document
 (`PackageDocumentPath`, `api/datasets/{id}`). Unit `TestR_HF_046_ADatasetResolvesToOneMemberByItsPackageName`,
@@ -2146,11 +2139,11 @@ the target with the virtual's `commitUrl`.
 ### R-HF-047 · The dataset card and its facts
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HFDS-5): `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) reads a dataset's facts by its
+Status: **Built**: `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) reads a dataset's facts by its
 type, `addCard` of [screens.go](../../../internal/formats/huggingface/screens.go) writes `metadata.tasks` and `metadata.sizeCategory`;
 unit `TestR_HF_047_TheFactsOfADatasetCard`, `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`; integration `TestR_HF_043_ARemoteServesTheHubsDatasets`' case "R-HF-044 a probe of the
 dataset's info stores its card alone" reads the three facts from the probe's copy. The words **Tasks** and **Rows** of the version page
-are R-HF-049's (HFDS-6).
+are R-HF-049's.
 
 A dataset's card is the `README.md` of its commit, held and shown as a model card (R-HF-018): every probe holds it (R-HF-044), at most
 1 MiB, its body the version's README and wiki content, its relative images the commit's stored files, and the tab **Upstream** shows the
@@ -2172,7 +2165,7 @@ refusals of R-HF-019; integration (`huggingfaceremote`): the card held with the 
 ### R-HF-048 · The upstream catalogue's datasets
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HFDS-4): `Search` of [catalogue.go](../../../internal/formats/huggingface/catalogue.go) with its cursor of both kinds,
+Status: **Built**: `Search` of [catalogue.go](../../../internal/formats/huggingface/catalogue.go) with its cursor of both kinds,
 `ReadLookup` of [catalogue_read.go](../../../internal/formats/huggingface/catalogue_read.go), which also reads `repo_type="dataset"`
 beside a `repo_id` and a model's `hf://` path; `Package`, `VersionProbe` and `Readme`
 ([catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go)) take the package name. Unit
@@ -2205,7 +2198,7 @@ and dataset answer, its cursor to the next page of each; the card of a dataset n
 ### R-HF-049 · Screens of a dataset
 Priority: **P2** · Covers: PKG-HF-001
 
-Status: **Built** (HFDS-6): `isDataset`, `hubId`, `hubKind` and `rowsText` of
+Status: **Built**: `isDataset`, `hubId`, `hubKind` and `rowsText` of
 [model-commit.ts](../../../web/src/app/views/packages/model-commit.ts), `refName` of
 [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts), the words of the package's, the version's and the tab
 **Upstream**'s pages, the choice of [huggingface-upload-dialog.ts](../../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts)
@@ -2237,7 +2230,7 @@ of two commits on `main` and its convert ref.
 ### R-HF-050 · Client setup and the guide for datasets
 Priority: **P2** · Covers: PKG-HF-008
 
-Status: **Built** (HFDS-6): the client `ClientDatasets` of [format.go](../../../internal/formats/huggingface/format.go), the snippets of
+Status: **Built**: the client `ClientDatasets` of [format.go](../../../internal/formats/huggingface/format.go), the snippets of
 [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's sections ([guide/](../../../internal/formats/huggingface/guide/));
 the web's client and captions in [clients.ts](../../../web/src/app/features/setup/clients.ts), a version's commands by its Hub ID and
 kind ([Q-HF-152](#q-hf-152--a-datasets-commands-name-it-by-its-hub-id-and-the-kind-dataset)) in
@@ -2267,7 +2260,7 @@ Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryForm
 ### R-HF-051 · The tests of datasets
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HFDS-2 to HFDS-7): the test upstream's datasets (unit `TestR_HF_051_TheStubsDatasets` of
+Status: **Built**: the test upstream's datasets (unit `TestR_HF_051_TheStubsDatasets` of
 [test/hfstub](../../../test/hfstub/stub_test.go)), the cases of `huggingfaceremote` (R-HF-043, R-HF-044), the local's unit, kit and
 `huggingfacelocal` cases (R-HF-045), the virtual's unit and `huggingfacevirtual` cases (R-HF-046), the card's and the catalogue's unit
 cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`
@@ -2276,7 +2269,7 @@ cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsAD
 `hf download` lines are the setup's for the kind dataset (`hf.install.dataset`, `hf.install.dataset.local`), as R-HF-001's are the
 model's, so a change of the snippet is what the client runs (HFDS-FOLLOW; 10.4 s with the two reads,
 [test-cost.md](../../developer/test-cost.md#72-what-a-commands-buttons-name-pythons-colours-the-panels-height-and-the-dataset-cases-commands-add-hfds-follow-2026-12-19)). The web unit tests and the renders of R-HF-049 and
-R-HF-050 (HFDS-6).
+R-HF-050.
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in
 [test-cost.md](../../developer/test-cost.md):
@@ -2286,12 +2279,12 @@ Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seco
 | Unit (`internal/formats/huggingface`, `internal/formatdata/huggingface`) | names and paths, the twins, the upstream's URLs, the probes, the card's facts, the catalogue's texts and search, `create_repo` by type, the bindings | fixtures of bytes | under 0.5 more for the packages |
 | Kit | the twins' examples, the class local over a dataset | fixtures | under 0.1 |
 | Test upstream `test/hfstub` | the dataset `t/tickets` (a card with the three facts; two Parquet files of 825 and 777 bytes on `main`; the convert ref `refs/convert/parquet` with `default/train/0000.parquet` and `default/test/0000.parquet`, as the recorded run's), the gated dataset `t/gated-tickets`, the model `t/tickets` of the dataset's ID | generated in code; the Parquet bytes a constant of under 2 KB, made once with pyarrow 26.0.1 | 0.04 |
-| Integration `huggingfaceremote` | R-HF-040, R-HF-043, R-HF-044, R-HF-047; the recorded sequences of `hf download`, `load_dataset` and `HfFileSystem` replayed as transformers' are ([sequences_test.go](../../../test/integration/huggingfaceremote/sequences_test.go)) | the test upstream's datasets | 5.4 to 7.5 more (HFDS-2, measured) |
-| Integration `huggingfacelocal` | R-HF-045 | a text file and a binary file of 1 KiB by LFS; the recorded Xet xorb of 51 KiB and shard of 1 KiB | 3.1 to 3.8 more (HFDS-3, measured) |
+| Integration `huggingfaceremote` | R-HF-040, R-HF-043, R-HF-044, R-HF-047; the recorded sequences of `hf download`, `load_dataset` and `HfFileSystem` replayed as transformers' are ([sequences_test.go](../../../test/integration/huggingfaceremote/sequences_test.go)) | the test upstream's datasets | 5.4 to 7.5 more (measured) |
+| Integration `huggingfacelocal` | R-HF-045 | a text file and a binary file of 1 KiB by LFS; the recorded Xet xorb of 51 KiB and shard of 1 KiB | 3.1 to 3.8 more (measured) |
 | Integration `huggingfacevirtual` | R-HF-046 | the same | about 1.5 more |
-| e2e set `huggingface` | one case: `hf download --repo-type dataset t/tickets` through the private remote, again from the client's cache, and with `--revision refs/convert/parquet`; `HfFileSystem` reads a Parquet file's first four bytes (`PAR1`) by a range; `hf upload --repo-type dataset` of one file into the local repository and its `hf download` through the virtual | the test upstream's dataset; one file of 1 KiB | 9.0 more for the set, up to 18 under load (HFDS-7, measured) |
-| Renders | R-HF-049, R-HF-050: `package-huggingface-dataset`, `package-version-huggingface-dataset-card` with the tab `datasets` of its panel, `package-version-huggingface-dataset-convert`, the state `dataset` of `repository-huggingface-upload`, `setup-huggingface-datasets` of each class; the manual's shot `huggingface-dataset` | the seed's dataset `acme/support-tickets` of the renders' stub Hub: two commits on `main`, the convert ref, files of bytes | 6 screens, 12 states, 72 pictures; 22 s of render tests locally (HFDS-6, measured) |
-| Web unit | the kind, the words, the upload's choice: 12 tests | the fake's dataset of three commits | 0.25 (HFDS-6, measured) |
+| e2e set `huggingface` | one case: `hf download --repo-type dataset t/tickets` through the private remote, again from the client's cache, and with `--revision refs/convert/parquet`; `HfFileSystem` reads a Parquet file's first four bytes (`PAR1`) by a range; `hf upload --repo-type dataset` of one file into the local repository and its `hf download` through the virtual | the test upstream's dataset; one file of 1 KiB | 9.0 more for the set, up to 18 under load (measured) |
+| Renders | R-HF-049, R-HF-050: `package-huggingface-dataset`, `package-version-huggingface-dataset-card` with the tab `datasets` of its panel, `package-version-huggingface-dataset-convert`, the state `dataset` of `repository-huggingface-upload`, `setup-huggingface-datasets` of each class; the manual's shot `huggingface-dataset` | the seed's dataset `acme/support-tickets` of the renders' stub Hub: two commits on `main`, the convert ref, files of bytes | 6 screens, 12 states, 72 pictures; 22 s of render tests locally (measured) |
+| Web unit | the kind, the words, the upload's choice: 12 tests | the fake's dataset of three commits | 0.25 (measured) |
 
 - No client image gains the library `datasets`
   ([Q-HF-149](#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier)): its
@@ -2308,11 +2301,11 @@ Acceptance criteria: the rows above; the format's section of test-cost.md with t
 |---|---|---|---|
 | Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts, the cleanup protection | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
-| Unit and kit, the class local (FC-11) | R-HF-020's reads and digests, R-HF-021's write routes and their 501, R-HF-036's removal of a commit; the kit with the class local beside remote | the kit's twin; files of 2 to 127 bytes | under 0.1 [V] |
+| Unit and kit, the class local | R-HF-020's reads and digests, R-HF-021's write routes and their 501, R-HF-036's removal of a commit; the kit with the class local beside remote | the kit's twin; files of 2 to 127 bytes | under 0.1 [V] |
 | Integration (`test/integration/huggingfacelocal`) | R-HF-020: the read routes over two commits seeded through the item store and the data port, by branch, tag and commit | four files of a few dozen bytes | 3.4 to 6.8 for the package [V], weight 7 |
-| Unit and integration, the class virtual (FC-18; `test/integration/huggingfacevirtual`) | R-HF-035: the resolution over a local and a remote member, a pin to the remote, the writes on the target and their addresses, the probe; R-HF-022's shadowing check; over HTTP a commit through the virtual, a remote's model read through it, a create a remote serves refused to `deploy` and audited for `manage` | the kit's twin; files of a few bytes | unit under 10 ms; the package 3.7 [V], weight 5 |
+| Unit and integration, the class virtual (`test/integration/huggingfacevirtual`) | R-HF-035: the resolution over a local and a remote member, a pin to the remote, the writes on the target and their addresses, the probe; R-HF-022's shadowing check; over HTTP a commit through the virtual, a remote's model read through it, a create a remote serves refused to `deploy` and audited for `manage` | the kit's twin; files of a few bytes | unit under 10 ms; the package 3.7 [V], weight 5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
-| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN`; L3's case of R-HF-039 (FC-20, 10.9 to 11.5 s more); the dataset case of R-HF-051 (HFDS-7, 9.0 s more, up to 18 s under load) | four files of 1.5 KB, one GGUF of 112 bytes; L3's files of a few KiB and one of 2 MiB; the stub's dataset and one file of 1 KiB | the set 9 to 10 s (20.6 to 21.4 s with L3's case, 28.3 s with the dataset's), the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN`; L3's case of R-HF-039 (10.9 to 11.5 s more); the dataset case of R-HF-051 (9.0 s more, up to 18 s under load) | four files of 1.5 KB, one GGUF of 112 bytes; L3's files of a few KiB and one of 2 MiB; the stub's dataset and one file of 1 KiB | the set 9 to 10 s (20.6 to 21.4 s with L3's case, 28.3 s with the dataset's), the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
 L3 adds R-HF-039's rows, measured: under 1 unit package second, about 20 integration seconds in two new areas and one existing, 11
@@ -2752,7 +2745,7 @@ too, which have no remote repository's queue (R-UI-223).
 
 ### Q-HF-33 · The test upstream generates its models and answers as the Hub answered on 2026-12-11
 
-Status: **Decided by the development agent** (HF-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2771,7 +2764,7 @@ request that carries `Authorization` (400), and an account that has not accepted
 
 ### Q-HF-34 · `checksumPolicy: require` is not applicable to the format
 
-Status: **Decided by the development agent** (HF-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 R-REPO-041's `require` refuses an artifact without an announced SHA-256 or stronger digest. The Hub announces a SHA-256 for an LFS file
 alone; a file in git carries its git blob SHA-1, which the format checks (R-HF-007). A remote with `require` would refuse `config.json`
@@ -3603,7 +3596,7 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 | (b) A management API route that takes the files and commits on the server | One request | Any size, streamed | A second write path whose checks, audit and claims must stay the commit's |
 | (c) The Xet upload from the browser | — | The client's default way | Needs FC-15's routes and a Xet client in the browser |
 
-**Choice:** (a). **Applied in the spec:** R-HF-037. *The bound of 1 GB ended on 2026-12-16 (LO-16): the browser hashes a file in slices
+**Choice:** (a). **Applied in the spec:** R-HF-037. *The bound of 1 GB ended on 2026-12-16: the browser hashes a file in slices
 ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)).*
 
 ### Q-HF-114 · A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet
@@ -4391,7 +4384,7 @@ reads no dataset.
 
 ### Q-HF-15490 · A name the remote learned its upstream deleted protects no commit
 
-Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `dropDeleted` of
+Status: **Decided by the development agent** on 2026-12-28; it stands until the owner objects. **Built:** `dropDeleted` of
 [cleanup.go](../../../internal/formats/huggingface/cleanup.go), `gone_at` of the statement `HuggingFaceRefDocuments`
 ([huggingface.sql](../../../internal/meta/postgres/queries/huggingface.sql)). Tests:
 `TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit` (unit), the case "a deleted tag" of
@@ -4558,7 +4551,7 @@ bound, 1 MiB, stays. **Applied in the spec:** R-HF-019, R-HF-047.
 
 ### Q-HF-2440 · A listing the cache dropped during a transfer is read again from the stored pages
 
-Status: **Decided by the development agent on 2026-12-25** (row SRF-HFLISTING-1) — selected from the options below;
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below;
 it stands until the owner objects. Code: `fillListing` of [inspect.go](../../../internal/formats/huggingface/inspect.go), `mergeStored` of
 [screens.go](../../../internal/formats/huggingface/screens.go). Tests: `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`,
 `TestR_HF_007_ADownloadOutlivesTheReplicasCaches`.
@@ -4606,7 +4599,7 @@ ID that would change with it. **Applied in the spec:** R-HF-002, R-HF-009, R-HF-
 
 ### Q-HF-25990 · A file whose Git hash shows a collision attack is refused
 
-Status: **Decided by the development agent on 2026-12-31** (row SRF-HFGITHASH-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-31** — selected from the options
 below; it stands until the owner objects. Code: `gitBlobOID` of [inspect.go](../../../internal/formats/huggingface/inspect.go), which both
 classes hash with. Test: `TestR_HF_007_AFileMadeForACollisionIsNotStored`.
 
@@ -4625,7 +4618,7 @@ R-HF-025.
 
 ### Q-HF-26000 · A former name's page says the stored current name, and a gated former name is redirected
 
-Status: **Decided by the development agent on 2026-12-31** (rows SRF-HFMOVEDREFS-1 and SRF-HFREFBIDI-1) —
+Status: **Decided by the development agent on 2026-12-31** —
 selected from the options below; it stands until the owner objects. Code: `storedMove` of
 [screens.go](../../../internal/formats/huggingface/screens.go), `redirectMoved` of [moved.go](../../../internal/formats/huggingface/moved.go),
 [package-moved.ts](../../../web/src/app/views/packages/package-moved.ts). Tests: `TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage`,

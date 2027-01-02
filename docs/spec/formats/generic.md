@@ -1,14 +1,14 @@
 # Generic format
 
 Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019); the
-remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; GN-P4b: its
+remote class is built (R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; its
 delivery rules by path, R-GENERIC-024; the format registers the classes `local`, `remote` and `virtual`,
-[generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2: R-GENERIC-010, R-GENERIC-027 to
+[generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (R-GENERIC-010, R-GENERIC-027 to
 R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); block B's F1 is built whole, with the screens, the setup and
-the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
+the guide of each class (R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
 (R-GENERIC-032). R-GENERIC-011 is built: its first rule is R-GENERIC-004's, the copy and move of items of any format into a generic
-repository is M8-P3's. R-GENERIC-012 is built (FC-41): a local repository reads modules by the Maven 2 layout its setting names.
-R-GENERIC-013 is built (FC-42, SW-21): a remote's `HEAD` of a file it does not store answers the SHA-256 the upstream states, also past a
+repository is M8-P3's. R-GENERIC-012 is built: a local repository reads modules by the Maven 2 layout its setting names.
+R-GENERIC-013 is built: a remote's `HEAD` of a file it does not store answers the SHA-256 the upstream states, also past a
 redirect to another host. Not built: the
 search by pattern and property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
 and has no test of its own.
@@ -527,9 +527,9 @@ code at `fe41e9ebc` (2026-12-12).
 ### R-GENERIC-009 · A generic remote repository proxies the files of any HTTP source
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1): [remote.go](../../../internal/formats/generic/remote.go), [routes.go](../../../internal/formats/generic/routes.go),
+Status: **Built**: [remote.go](../../../internal/formats/generic/remote.go), [routes.go](../../../internal/formats/generic/routes.go),
 the refusals of the table's last row in `syncs`, `delivery` and `mirrorInclude` of
-[validate_mirror.go](../../../internal/repository/validate_mirror.go) (GN-1, GN-P4b); integration
+[validate_mirror.go](../../../internal/repository/validate_mirror.go); integration
 `TestR_GENERIC_009_AFileIsFetchedOnceAndServedFromTheStore` (area `genericremote`), unit
 `TestR_GENERIC_009_AMirrorAndASyncOfARemoteWithoutPackageNamesAreNotApplicable` and
 `TestR_GENERIC_009_AnExaminationAndAMirrorScopeOfARemoteWithoutPackageNamesAreNotApplicable`. A setting of that row is refused where it
@@ -582,7 +582,7 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Integration (area `genericremote`, GN-1): with the counting stub serving `releases/v1.2/tool.tar.gz` (64 bytes), a first
+- Integration (area `genericremote`): with the counting stub serving `releases/v1.2/tool.tar.gz` (64 bytes), a first
   `GET …/files/web/generic-remote/v1.2/tool.tar.gz` answers the bytes after one upstream request, a second answers them after none; the stub
   saw the path `/releases/v1.2/tool.tar.gz` without the client's `?x=1`; a path with an escaped segment (`a%20b/c.bin`) reaches the stub
   as `/releases/a%20b/c.bin`; `PUT` answers `405`.
@@ -593,11 +593,11 @@ Acceptance criteria:
 ### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
 
-Status: **Built**: the platform's hand-over (GN-P1): `Dispatcher.ServeFiles` of
+Status: **Built**: the platform's hand-over: `Dispatcher.ServeFiles` of
 [files_read.go](../../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
 [handler.go](../../../internal/api/rawfiles/handler.go), no prefix for a format whose protocol is `/files/`, and the fixture format
 `testformat.Files` ([files.go](../../../internal/formats/formattest/testformat/files.go)); the format's route `generic.get` of the class
-remote (GN-1, [routes.go](../../../internal/formats/generic/routes.go)) and of the class virtual (GN-2, `serveVirtual` of
+remote ([routes.go](../../../internal/formats/generic/routes.go)) and of the class virtual (`serveVirtual` of
 [virtual.go](../../../internal/formats/generic/virtual.go)); unit `TestR_GENERIC_020_OneRouteOfTheClassesRemoteAndVirtual`.
 
 The generic format's protocol is `/files/` (R-GENERIC-001). A local generic repository stays the files service's
@@ -642,7 +642,7 @@ Acceptance criteria:
 ### R-GENERIC-021 · Remote: a stored file follows its upstream, and a missing one is remembered
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1; the following of a stored file by GAP-14): [names.go](../../../internal/formats/generic/names.go), the engine's
+Status: **Built** (the following of a stored file by GAP-14): [names.go](../../../internal/formats/generic/names.go), the engine's
 question of a name
 ([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), and
 [revisit.go](../../../internal/formats/generic/revisit.go); unit `TestR_GENERIC_021_*` of
@@ -745,7 +745,7 @@ Acceptance criteria:
 ### R-GENERIC-022 · Remote: large files, `Range` and many clients
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1; the format adds no code of its own here, only the declarations below): integration
+Status: **Built** (the format adds no code of its own here, only the declarations below): integration
 `TestR_GENERIC_022_ManyClientsOfOneMissingFileCostOneFetch`.
 
 Everything here is the platform's, and the generic remote inherits it unchanged:
@@ -768,10 +768,10 @@ Acceptance criteria:
 ### R-GENERIC-023 · Remote: the probe, one download, and what the contract asks of a remote
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1): [generic.go](../../../internal/formats/generic/generic.go), [routes.go](../../../internal/formats/generic/routes.go),
+Status: **Built**: [generic.go](../../../internal/formats/generic/generic.go), [routes.go](../../../internal/formats/generic/routes.go),
 the purger of [generic.go](../../../internal/backup/fixup/generic.go); unit `TestR_REPO_065_WhatAProbeOfGenericIs`, the rows of
 `internal/formats/all`, the kit (`TestR_ARCH_010_R_GENERIC_032_Conformance`); integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground`
-and `TestR_BAK_008_TheGenericPurgerEmptiesARemoteCacheAndForgetsItsNames`; the signatures under a gate (GAP-14)
+and `TestR_BAK_008_TheGenericPurgerEmptiesARemoteCacheAndForgetsItsNames`; the signatures under a gate
 `TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt`, which names are asked for the unit tests
 `TestR_GENERIC_023_WhichFilesAGateAsksSignaturesFor` and `TestR_GENERIC_023_TheFetchAsksForEverySignatureFile`. A `HEAD` of a path the remote knows nothing of asks its name
 first, so that the probe names the file a download stores.
@@ -800,7 +800,7 @@ Acceptance criteria:
 ### R-GENERIC-024 · Remote: delivery rules decide by path
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-P4, GN-P4b): the platform's rule for every format without package names: the path decision of
+Status: **Built**: the platform's rule for every format without package names: the path decision of
 [remote-curation.md](../remote-curation.md) R-CUR-001, the `422` for what names a package, and kit check 23's path variant (`deliveryPaths`
 of [checks_delivery.go](../../../internal/formats/formattest/checks_delivery.go)), which the generic format's remote passes and may not
 skip (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go), `TestR_ARCH_010_R_GENERIC_032_Conformance`); integration
@@ -823,7 +823,7 @@ format's `PatternSubject: path` names ([repositories-and-proxy.md](../repositori
 
 Acceptance criteria:
 
-- Kit check 23, path variant (GN-P4): with `section blocked/** block`, `blocked/x.bin` answers the refusal with `Cache-Control: no-store`
+- Kit check 23, path variant: with `section blocked/** block`, `blocked/x.bin` answers the refusal with `Cache-Control: no-store`
   and the in-memory upstream records no request; in mode `onlyAllowed` with `ok/** allow`, `ok/x.bin` is served and `other/x.bin` refused.
 - Integration (`genericremote`): the table's second and third row against the counting stub, `v1.2/tool.tar.gz` and
   `nightly/tool.tar.gz` of 64 bytes; the refused path answers the refusal with `Cache-Control: no-store` and leaves the stub's count at 0.
@@ -832,7 +832,7 @@ Acceptance criteria:
 ### R-GENERIC-025 · Remote: checksum files are the upstream's, else Quader's
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1): [checksum.go](../../../internal/formats/generic/checksum.go); unit
+Status: **Built**: [checksum.go](../../../internal/formats/generic/checksum.go); unit
 `TestR_GENERIC_025_QuadersDigestWhereTheUpstreamHasNoChecksumFile`, integration `TestR_GENERIC_025_AChecksumFileIsTheUpstreamsElseQuaders`.
 Quader's text carries its own SHA-256 as its `ETag`, so a Bastion keeps it as it keeps a file.
 
@@ -856,11 +856,10 @@ Acceptance criteria:
 ### R-GENERIC-026 · Remote: the connection test, the account and the upstreams offered
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built**: the presets `github` (GN-1) and `flutter-sdk` (GAP-73b) with their well-known repositories
+Status: **Built**: the presets `github` and `flutter-sdk` with their well-known repositories
 ([generic.go](../../../internal/formats/generic/generic.go), `TestR_GENERIC_026_ThePresets`, `TestR_GENERIC_026_TheFlutterPreset` of the
-integration area `genericremote`), with what the preset `flutter-sdk` delivers, the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
-`TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
-on a fixture format without package names), and the screens (GN-3): GitHub releases pressed in the form and **Try a file** in the test's
+integration area `genericremote`), with what the preset `flutter-sdk` delivers, the public-address rule's addition (R-GENERIC-033) and the test's file (`TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
+on a fixture format without package names), and the screens: GitHub releases pressed in the form and **Try a file** in the test's
 result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), `upstreamTestBody` of
 [upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts); web unit `R-GENERIC-031 Q-UI-2009` of
 [repository-create.spec.ts](../../../web/src/app/features/repositories/repository-create.spec.ts)).
@@ -900,10 +899,10 @@ The preset `flutter-sdk` brings what it delivers: the mode `onlyAllowed` with `s
 
 Acceptance criteria:
 
-- Integration (`repository`, GN-P4): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
+- Integration (`repository`): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
   "v1.2/tool.tar.gz"` passes, with the stage HTTP's `request` ending in `/v1.2/tool.tar.gz` and the stage Format's fact `file`; the same
   `path` of an npm remote's test answers `422 not_applicable`.
-- Integration (`genericremote`, GAP-73b), against the area's stand-in at the preset's address: the connection test of `flutter-sdk` asks
+- Integration (`genericremote`), against the area's stand-in at the preset's address: the connection test of `flutter-sdk` asks
   its probe and passes, a file of the storage is fetched once for two downloads, and the client setup has the line while anonymous callers
   read the repository. A file below each of the preset's two folders is served; any other path, and an allowed one that redirects to it,
   answers `403 not_allowed_in_repository`; a `HEAD` of the repository's own address answers as at a remote without rules. A create with
@@ -912,11 +911,11 @@ Acceptance criteria:
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GN-P6, GN-3): the member and its default in `privateAddresses` of
+Status: **Built**: the member and its default in `privateAddresses` of
 [validate_remote.go](../../../internal/repository/validate_remote.go), the Owner's rule in `checkDelegatedRemote` of
 [delegated.go](../../../internal/repository/delegated.go), the check `WithoutPrivateAddresses` and `checkPrivate` of
 [policy.go](../../../internal/outbound/policy.go) on every connection of the remote's client (`build` of
-[clients.go](../../../internal/proxy/upstream/clients.go)); unit tests of the three packages; the flag on the screen (GN-3, **Reach private
+[clients.go](../../../internal/proxy/upstream/clients.go)); unit tests of the three packages; the flag on the screen (**Reach private
 addresses** of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), web unit `R-GENERIC-033 Q-UI-2013` of
 [upstream-settings.spec.ts](../../../web/src/app/features/repositories/upstream-settings.spec.ts)).
 
@@ -958,9 +957,8 @@ Acceptance criteria:
 ### R-GENERIC-010 · A generic virtual repository resolves a path over members of any format
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Built**: the platform's part (GN-P2): members of every format, each decided by its own, and `virtual.pinning` refused
-([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543); the format's virtual class and its handler (GN-2,
-[virtual.go](../../../internal/formats/generic/virtual.go)), tier (c) through the member format's route (`filesRoute` of
+Status: **Built**: the platform's part: members of every format, each decided by its own, and `virtual.pinning` refused
+([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543); the format's virtual class and its handler ([virtual.go](../../../internal/formats/generic/virtual.go)), tier (c) through the member format's route (`filesRoute` of
 [formathost/virtual.go](../../../internal/formathost/virtual.go), [Q-GENERIC-46](#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route));
 unit `TestR_GENERIC_027_ARemoteMemberOfAFilesFormatIsFilledByItsRoute`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`.
 
@@ -1000,9 +998,9 @@ Acceptance criteria:
 ### R-GENERIC-027 · Virtual: a member of another format gives its stored files, under its own checks
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Built**: the platform's tiers (GN-P2): the route, the read, the serve check and the upstream tier per member format
+Status: **Built**: the platform's tiers: the route, the read, the serve check and the upstream tier per member format
 (`MemberDescriptors` and `tiers` of [formathost/virtual.go](../../../internal/formathost/virtual.go), `Descriptor.Members` of
-[internal/virtual](../../../internal/virtual/types.go)); the format's route through them (GN-2); integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`, unit
+[internal/virtual](../../../internal/virtual/types.go)); the format's route through them; integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`, unit
 `TestR_REPO_019_TheUpstreamTierAsksOnlyRemoteMembersOfTheFilesProtocol` and
 `TestR_REPO_017_TheBridgeDecidesEachMemberOfAFilesVirtualRepositoryByItsOwnFormat`.
 
@@ -1022,7 +1020,7 @@ What a member of another format contributes is what `/files/` serves of it direc
   rule keeps from the caller at the member stays kept through the virtual: the walk skips the member as R-REPO-019 step 4 says.
 - `hideExistence` of a member (authorization.md R-AUTHZ-017) holds: a member the caller may not read is skipped silently, never named.
 - **No version of a member names the virtual repository** among its repositories (R-API-029): npm's clients cannot install through a
-  generic address, so a version's page and a list row's install panel offer the member's own repository (GN-4, `holders` of
+  generic address, so a version's page and a list row's install panel offer the member's own repository (`holders` of
   [service.go](../../../internal/packages/view/service.go)).
 
 Acceptance criteria:
@@ -1038,12 +1036,12 @@ Acceptance criteria:
 ### R-GENERIC-028 · Virtual: a write goes to the deploy target
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Built**: the platform's write (GN-P3), for a virtual repository of every format: `writtenTo` of
+Status: **Built**: the platform's write, for a virtual repository of every format: `writtenTo` of
 [deploy.go](../../../internal/files/deploy.go), the target's format's hand-over in `writeFormat` of
 [dispatch/files.go](../../../internal/api/dispatch/files.go), `Location` from `DeployResult.Repo` in
 [handler.go](../../../internal/api/rawfiles/handler.go); shown with the fixture format `testformat.Files` and an npm target
 (`TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish` of the area `npm`), and with a generic virtual repository
-(GN-2, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`).
+(integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`).
 
 R-REPO-021 and storage.md R-STOR-007 already say it, for every format ([Q-GENERIC-30](#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write)):
 
@@ -1064,13 +1062,12 @@ Acceptance criteria:
 ### R-GENERIC-029 · Virtual: a folder lists its members' folders merged
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Built**: the platform's merged listing (GN-P5): `mergedChildren` of
+Status: **Built**: the platform's merged listing: `mergedChildren` of
 [children_merged.go](../../../internal/files/children_merged.go), `resolvedFrom` of an entry in the JSON, the HTML index and the items
-listing; a generic virtual repository to list and the redirect of a folder asked without its slash (GN-2, `Folder` of
+listing; a generic virtual repository to list and the redirect of a folder asked without its slash (`Folder` of
 [download.go](../../../internal/files/download.go), the `folder` hand-back of `ServeFiles` in
 [files_read.go](../../../internal/api/dispatch/files_read.go)); unit `TestR_GENERIC_029_AFolderAskedWithoutItsSlash` and
-`TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`; the files view's member line under each name (GN-3,
-[folder-view.ts](../../../web/src/app/views/files/folder-view.ts), Q-UI-2011).
+`TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`; the files view's member line under each name ([folder-view.ts](../../../web/src/app/views/files/folder-view.ts), Q-UI-2011).
 
 A folder of a generic virtual repository (`GET …/files/<p>/<virtual>/<folder>/`, the JSON and the HTML index, the files view) lists
 the union of the same folder of each member the caller may read ([Q-GENERIC-31](#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged),
@@ -1096,7 +1093,7 @@ Acceptance criteria:
 ### R-GENERIC-030 · Virtual: a checksum file comes from the member that serves its file
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Built** (GN-2): `virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go); integration
+Status: **Built**: `virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go); integration
 `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`.
 
 A checksum file through a virtual repository is answered by the member that serves the file it belongs to, never by the first member
@@ -1118,7 +1115,7 @@ Acceptance criteria:
 ### R-GENERIC-031 · The creation flows, the details, the setup and the guide of each class
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
 
-Status: **Built** (GN-3): the remote's form ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts)), the
+Status: **Built**: the remote's form ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts)), the
 member picker of every format ([member-picker.ts](../../../web/src/app/features/repositories/member-picker.ts), `ofEvery` of
 [well-known-members.ts](../../../web/src/app/features/repositories/well-known-members.ts)), the delivery section and the tab Upstream of a
 remote without package names ([repository-delivery.ts](../../../web/src/app/features/repositories/repository-delivery.ts),
@@ -1127,8 +1124,8 @@ the upstream, `catalogueCaps` of [upstream_catalogue_api.go](../../../internal/a
 line of the files view ([folder-view.ts](../../../web/src/app/views/files/folder-view.ts)), the guide per class
 ([guide.go](../../../internal/formats/generic/guide.go)); the setup per class is the platform's `publishTarget` of
 [packages_api.go](../../../internal/api/v1/packages_api.go). A screen knows a format without package names by its descriptor's
-`packageNames` (Q-UI-2015). The member picker's lists grow the page (GN-4, Q-UI-2020); the remote's tab Downloads holds the queue alone
-(GN-4, `byPath` of [remote-downloads.ts](../../../web/src/app/features/repositories/downloads/remote-downloads.ts), Q-UI-2021).
+`packageNames` (Q-UI-2015). The member picker's lists grow the page (Q-UI-2020); the remote's tab Downloads holds the queue alone
+(`byPath` of [remote-downloads.ts](../../../web/src/app/features/repositories/downloads/remote-downloads.ts), Q-UI-2021).
 
 By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
@@ -1164,7 +1161,7 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 Acceptance criteria:
 
-- Web unit (GN-3, GN-4): the remote form sends `remote: {url}` alone when nothing else was touched; **Try a file** sends `path`; the virtual
+- Web unit: the remote form sends `remote: {url}` alone when nothing else was touched; **Try a file** sends `path`; the virtual
   form's member picker lists an npm and a generic repository, and no list box of it scrolls by itself; the remote's tab Upstream offers
   `section` alone; its tab Downloads names its rows under **File** and reads no bulk and no sync.
 - Go unit: the descriptor's `packageNames` is the catalog's, `false` for generic
@@ -1180,14 +1177,13 @@ Acceptance criteria:
 ### R-GENERIC-032 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built**: the unit and kit cases of GN-P1 to GN-P6 and GN-1, the integration sets `genericremote` and `genericvirtual`
-(GN-1, GN-2), the web unit cases and the Go unit `TestR_GENERIC_031_TheClientSetupPerClass` of GN-3.
+Status: **Built**: the unit and kit cases of GN-P1 to GN-P6 and GN-1, the integration sets `genericremote` and `genericvirtual`, the web unit cases and the Go unit `TestR_GENERIC_031_TheClientSetupPerClass` of GN-3.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
-| Unit and kit | the route and the handover (GN-P1), the member rules (GN-P2), the path rules and kit check 23's path variant (GN-P4), the listing's merge (GN-P5), the format's declarations and its rows in the contract tables (GN-1) | requests and rows, no bodies | about 4 |
+| Unit and kit | the route and the handover, the member rules, the path rules and kit check 23's path variant, the listing's merge, the format's declarations and its rows in the contract tables | requests and rows, no bodies | about 4 |
 | Integration `genericremote` | R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025 | files of 64 bytes to 4 KiB from the counting stub of `test/stubkit` | about 8 |
 | Integration `genericvirtual` | R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030 | the same | about 8 |
 | e2e | none ([Q-GENERIC-34](#q-generic-34--the-remote-and-the-virtual-class-add-no-e2e-leg)) | — | 0 |
@@ -1227,7 +1223,7 @@ Acceptance criteria:
 ### R-GENERIC-012 · Layout-based module identification
 Priority: **P1** · Covers: PKG-GENERIC-003
 
-Status: **Built** (FC-41): `ModuleLayout` of [modulelayout.go](../../../internal/formats/generic/modulelayout.go) (the contract's
+Status: **Built**: `ModuleLayout` of [modulelayout.go](../../../internal/formats/generic/modulelayout.go) (the contract's
 `formats.ModuleLayouter`, [ADR-523](../../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names)),
 `moduleFiles` of [cleanup/run.go](../../../internal/cleanup/run.go), [generic_latest.go](../../../internal/api/v1/generic_latest.go).
 
@@ -1286,7 +1282,7 @@ Acceptance criteria:
 ### R-GENERIC-013 · SHA-256 lookup for uncached items
 Priority: **P2** · Covers: PKG-GENERIC-007
 
-Status: **Built** (FC-42; SW-21 past a redirect to another host): `upstreamDigest` and `statedDigest` of
+Status: **Built** (SW-21 past a redirect to another host): `upstreamDigest` and `statedDigest` of
 [remote.go](../../../internal/formats/generic/remote.go), the name's document of [names.go](../../../internal/formats/generic/names.go),
 `pastOrigin` of [fetch.go](../../../internal/proxy/fetch.go) and `FollowPastOrigin` of
 [follow.go](../../../internal/outbound/follow.go); unit `TestR_GENERIC_013_TheNameKeepsTheDigestTheUpstreamStated`,
@@ -1600,7 +1596,7 @@ standard input.
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
 Context: curl's `--upload-file` sends no type, and a browser knows none for a `.md` file; such a `README.md` read as
-`application/octet-stream` on its page (W-30, B.3). The type decides what a browser does with the file when it is opened from Quader's
+`application/octet-stream` on its page (B.3). The type decides what a browser does with the file when it is opened from Quader's
 origin.
 
 | Option | What it means | For | Against |
@@ -1995,7 +1991,7 @@ protocol's paths and parses what comes back; a generic remote asks any path a re
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) As every remote | H-3230 stands, mitigated by `deny_cidrs` and the cluster's egress policy | Nothing to build | Every project's Owner reads every unauthenticated `GET` of the pod network |
-| (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time (chosen) | `remote.privateAddresses`, R-GENERIC-033 | A public file host stays the Owner's plain path; an internal file server is one administrator's act | A per-repository egress rule; about 1.5 builder-days (GN-P6) |
+| (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time (chosen) | `remote.privateAddresses`, R-GENERIC-033 | A public file host stays the Owner's plain path; an internal file server is one administrator's act | A per-repository egress rule; about 1.5 builder-days |
 | (c) Only a holder of `repositories:write-config` creates a generic remote | One rule | Simplest | A project's Owner cannot create a remote of a public file host |
 
 **Choice:** (b). **Applied in the spec:** R-GENERIC-033, R-GENERIC-026, H-3230; [repositories-and-proxy.md](../repositories-and-proxy.md)
@@ -2035,7 +2031,7 @@ under Q-GENERIC-23 alone the remote would keep the first answer (H-3231). GitHub
 ### Q-GENERIC-46 · A remote member of the `/files/` protocol is filled by its format's route
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-2, `filesRoute` of [formathost/virtual.go](../../../internal/formathost/virtual.go)).
+(`filesRoute` of [formathost/virtual.go](../../../internal/formathost/virtual.go)).
 
 Context: tier (c) of R-REPO-019 fetched a member's file through the remote engine (`Remote().Artifact`) with the path as it stands. A
 generic remote's moving name (Q-GENERIC-42) is no file there: the engine answered `502` for `latest/x` through the virtual, and a `HEAD`
@@ -2059,7 +2055,7 @@ spec:** R-GENERIC-010, R-GENERIC-023.
 ### Q-GENERIC-47 · A checksum file through the virtual does not fetch its file
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-2, `virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go)).
+(`virtualChecksum` of [virtual.go](../../../internal/formats/generic/virtual.go)).
 
 Context: Q-GENERIC-32 has the member that serves `<file>` answer `<file>.sha256`. When no member has `<file>` stored, finding the member
 that would serve it means tier (c), a download of the file.
@@ -2073,8 +2069,7 @@ that would serve it means tier (c), a download of the file.
 
 ### Q-GENERIC-48 · A module layout is a detail setting of the generic format, and `layout` stays `generic`
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(FC-41).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-GENERIC-012 asked for a repository that "names a second layout"; R-REPO-006 makes `layout` read-only and equal to the
 format's, so a generic repository cannot name `maven` there [V].
@@ -2089,8 +2084,7 @@ should rank. **Applied in the spec:** R-GENERIC-003, R-GENERIC-008, R-GENERIC-01
 
 ### Q-GENERIC-49 · The latest-version lookup is a format operation that reads the module's folders as `/files/` lists them
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(FC-41).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a script that fetches "the newest build" of a module from a generic repository needs its version before the path. A generic
 repository keeps no rows of modules or versions [V].
@@ -2106,8 +2100,7 @@ R-GENERIC-012.
 
 ### Q-GENERIC-50 · A stated digest is read by the question of the name and answered by a `HEAD` alone
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(FC-42).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: the remote engine's `HEAD` of an artifact it does not store forwards `Content-Type`, `Content-Length`, `ETag`, `Last-Modified`
 and `Accept-Ranges` of the upstream's answer and nothing else ([artifact.go](../../../internal/proxy/artifact.go) `head`) [V]; the generic
@@ -2126,7 +2119,7 @@ format already asks the upstream with a `HEAD` for the name of every path it kno
 ### Q-GENERIC-51 · The question of a name follows the redirect to another host for the digest
 
 Status: **Decided by the development agent** on 2026-12-15 (the sweep plan, H-3600) — selected from the options below; it stands until
-the owner objects. Built (SW-21).
+the owner objects. Built.
 
 Context: the question of a name stops at the redirect that leaves the upstream's origin
 ([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), so where a release
@@ -2166,7 +2159,7 @@ read reads up to 100,000 rows for its page, as every listing does. **Applied in 
 
 ### Q-GENERIC-53 · A path has at most 2,048 bytes, and every key holds it
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `repository.MaxPathBytes` of [path.go](../../../internal/repository/path.go), migration
 [00364_path_bound](../../../internal/meta/postgres/migrations/00364_path_bound.sql).
 

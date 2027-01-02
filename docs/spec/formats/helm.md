@@ -1,9 +1,9 @@
 # Helm chart repositories
 
 Status: specified on 2026-12-12 for block B's F3 and built whole: HELM-1's leaves (names, versions, `Chart.yaml`, the index writer), the
-format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3), the class remote reading its
-upstream's index (HELM-4) with its presets, catalogue and mirror (HELM-5), the class virtual merging its members (HELM-6), the view and
-the extractors (HELM-7), the setup, the guide and the screens (HELM-8) and the e2e set `helm` (HELM-9). Every requirement names the package of
+format with the class local, its upload, its index, provenance files and removal, the class remote reading its
+upstream's index with its presets, catalogue and mirror, the class virtual merging its members, the view and
+the extractors, the setup, the guide and the screens and the e2e set `helm`. Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that built it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -73,22 +73,22 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 ### R-HELM-001 · The Helm format and its descriptor
 Priority: **P1** · Covers: PKG-HELM-001
 
-Status: **Built** (HELM-2: [format.go](../../../internal/formats/helm/format.go) registers the format after `pypi` with the class
+Status: **Built** ([format.go](../../../internal/formats/helm/format.go) registers the format after `pypi` with the class
 `local` and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `noPackageDocument`, `pinsAndClaims`,
 `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion's error shape and `DataPort`; `ItemsRestorer`, `RawDeployer` and
 `ScreenPublisher`; `helm` among `FormatName` and `LocalFormatName` of the API; unit `TestR_API_079_…`'s row and the kit
-`TestR_HELM_001_Conformance`; HELM-3: the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
-the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; HELM-4:
+`TestR_HELM_001_Conformance`; the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
+the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them;
 the class remote with `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`,
 `MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `Search` since HELM-8, Q-HELM-33), `VersionCanon` and
 `DownloadUnit` ([remote.go](../../../internal/formats/helm/remote.go)), `priorityMembers` ([virtual.go](../../../internal/formats/helm/virtual.go)),
-`helm` among `RemoteFormatName` of the API, and the kit's remote checks 4, 22, 23, 24 and 28; HELM-7:
+`helm` among `RemoteFormatName` of the API, and the kit's remote checks 4, 22, 23, 24 and 28;
 `Deprecator` ([deprecation.go](../../../internal/formats/helm/deprecation.go)), `VersionLiner` ([cleanup.go](../../../internal/formats/helm/cleanup.go))
 and `DependencyRanges` ([dependencies.go](../../../internal/formats/helm/dependencies.go)), the kit's check 11 over five versions and six
-ranges; HELM-5: `upstreamPresets` ([presets.go](../../../internal/formats/helm/presets.go)), `probePath`, the `NameServer`
+ranges; `upstreamPresets` ([presets.go](../../../internal/formats/helm/presets.go)), `probePath`, the `NameServer`
 ([names_server.go](../../../internal/formats/helm/names_server.go)) and the mirror's `Lister` ([mirror.go](../../../internal/formats/helm/mirror.go));
-HELM-6: the class virtual and its adapter ([virtual.go](../../../internal/formats/helm/virtual.go)), `helm` among
-`VirtualFormatName` of the API, the kit's check 5 over a local and a remote member; HELM-8: `ProbeHinter` ([probe_hint.go](../../../internal/formats/helm/probe_hint.go))
+the class virtual and its adapter ([virtual.go](../../../internal/formats/helm/virtual.go)), `helm` among
+`VirtualFormatName` of the API, the kit's check 5 over a local and a remote member; `ProbeHinter` ([probe_hint.go](../../../internal/formats/helm/probe_hint.go))
 and `Search` with the screen's sentences (Q-HELM-33), `Clients` ([setup.go](../../../internal/formats/helm/setup.go)) and the guide
 ([guide.go](../../../internal/formats/helm/guide.go)), the kit's check 8 over both).
 
@@ -130,10 +130,9 @@ descriptor; `GET /api/v1/formats` returns it:
   repository. Each answers only its own protocol: `helm repo add` against an OCI repository finds no `index.yaml`, and an `oci://`
   reference to a Helm repository finds no registry. A virtual repository holds members of its own format, so the two flavors never meet
   in one. F3 changes nothing of the OCI flavor: the version page of both shows the same chart blocks (Q-UI-2030), and the reader of a
-  chart archive is shared (HELM-P2, [architecture.md](../architecture.md) Q-ARCH-1195). Moving charts between the flavors is F5's.
+  chart archive is shared ([architecture.md](../architecture.md) Q-ARCH-1195). Moving charts between the flavors is F5's.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/helm`, `internal/formatdata/helm` and the
-  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). What the platform gains for F3 names no format
-  (HELM-P1, HELM-P2).
+  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). What the platform gains for F3 names no format.
 
 Acceptance criteria:
 
@@ -143,11 +142,11 @@ Acceptance criteria:
 ### R-HELM-002 · The repository URL, the index and the archives
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Built** (HELM-2: [routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
+Status: **Built** ([routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
 a local repository (R-HELM-008), the error shape with the Basic challenge, `404` and `405`; integration
-`TestR_HELM_009_TheChartRepositoryAPI`; HELM-3: `index.yaml`, a provenance file, `api/prov` and the removal of a local repository;
-HELM-4: `index.yaml`, an archive and a provenance file of a remote ([handlers_remote.go](../../../internal/formats/helm/handlers_remote.go));
-HELM-6: the routes of the virtual class ([handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go)), integration
+`TestR_HELM_009_TheChartRepositoryAPI`; `index.yaml`, a provenance file, `api/prov` and the removal of a local repository;
+`index.yaml`, an archive and a provenance file of a remote ([handlers_remote.go](../../../internal/formats/helm/handlers_remote.go));
+the routes of the virtual class ([handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go)), integration
 `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
 
 The routes below `/api/helm/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
@@ -177,8 +176,8 @@ Acceptance criteria:
 ### R-HELM-003 · Chart names
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Built** (HELM-1: `Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
-`TestR_HELM_003_*`; HELM-2: an upload's `400` for a name Helm refuses and `409` for a name that differs from a held chart's only by case,
+Status: **Built** (`Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
+`TestR_HELM_003_*`; an upload's `400` for a name Helm refuses and `409` for a name that differs from a held chart's only by case,
 unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules HELM-5).
 
 - A name is what `helm create` accepts: `^[a-zA-Z0-9._-]+$`, 1 to 250 characters, neither `.` nor `..` ([V-doc] `chartName` and
@@ -196,10 +195,10 @@ Acceptance criteria:
 ### R-HELM-004 · Versions are SemVer as Helm reads them
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
-[version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; HELM-2: `SortKey`, the version row keyed by
+Status: **Built** (`Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
+[version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; `SortKey`, the version row keyed by
 the canonical form and the `409` of a second spelling, unit `TestR_HELM_004_TheSortKeyOrdersAsCompare` and
-`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: the index's order, unit `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`).
+`TestR_HELM_010_AVersionIsPublishedOnce`; the index's order, unit `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`).
 
 - **Read by Helm's library.** A version is what `semver.NewVersion` of [Masterminds/semver](https://github.com/Masterminds/semver) v3
   accepts, as Helm's validation and `helm repo index` read it: SemVer 2, a leading `v`, and a missing minor or patch (`v1.22.0-beta.0`,
@@ -219,11 +218,11 @@ Acceptance criteria:
 ### R-HELM-005 · A chart archive and what is read of it
 Priority: **P1** · Covers: PKG-HELM-009, PKG-HELM-010
 
-Status: **Built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
+Status: **Built** (the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
 [chart/](../../../internal/formats/helm/chart/chart.go), the archive's reader `Read` of
-[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; HELM-2: the refusal of an
+[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; the refusal of an
 upload and what is kept, the facts of `Chart.yaml` with its dependencies and annotations as JSON in the version's attributes and in
-`helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; HELM-7: the image list read out of its
+`helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; the image list read out of its
 annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/images.go) in the same leaf (Q-ARCH-1210), unit
 `TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
 
@@ -268,9 +267,9 @@ Acceptance criteria:
 ### R-HELM-006 · The index of a local repository, computed from its rows
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-006, PKG-HELM-007, PKG-HELM-008
 
-Status: **Built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
-[index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; HELM-2: the repository's revision
-`helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); HELM-3:
+Status: **Built** (the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
+[index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; the repository's revision
+`helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go));
 the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsDecision` in batches of
 whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
 `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`; NAME-INDEX: a caller whose grants name charts reads the index of those, `indexReader`
@@ -339,7 +338,7 @@ Acceptance criteria:
 ### R-HELM-007 · An entry: digest, created, deprecated, dependencies, kubeVersion
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-008
 
-Status: **Built** (HELM-3: `entryOf` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go) from the stored facts;
+Status: **Built** (`entryOf` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go) from the stored facts;
 `deprecated` is the flag of the stored facts, which the chart's `Chart.yaml` or the platform's deprecation sets, R-HELM-012 and Q-HELM-32).
 
 - An entry holds the fields of the archive's `Chart.yaml` that Helm's index knows (`apiVersion`, `name`, `version` as written,
@@ -357,9 +356,9 @@ Acceptance criteria: R-HELM-006's unit and integration cases; the e2e set instal
 ### R-HELM-008 · An archive and its provenance file
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Built** (HELM-2: an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
+Status: **Built** (an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
 cases and integration `TestR_HELM_009_TheChartRepositoryAPI`, built ahead of HELM-3 because the kit's checks 21 and 25 judge a read the
-format serves; HELM-3: the provenance file, `handleProv`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`, integration
+format serves; the provenance file, `handleProv`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`, integration
 `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`).
 
 - An archive is served with `Content-Type: application/gzip`, `Content-Length`, a strong `ETag` and `Cache-Control: private,
@@ -377,7 +376,7 @@ Acceptance criteria:
 ### R-HELM-009 · Upload through the chart repository API
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Built** (HELM-2: `POST api/charts` with the form and the raw body, the checks and the answers of
+Status: **Built** (`POST api/charts` with the form and the raw body, the checks and the answers of
 [upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the
 HELM-3: the field `prov` and `POST api/prov` ([upload_prov.go](../../../internal/formats/helm/upload_prov.go)), unit
 `TestR_HELM_023_R_HELM_008_AProvenanceFile`).
@@ -406,9 +405,9 @@ Acceptance criteria:
 ### R-HELM-010 · A version is published once
 Priority: **P1** · Covers: PKG-HELM-009
 
-Status: **Built** (HELM-2: a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
+Status: **Built** (a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
 commit and again in `OnCommit` behind the repository's revision row ([hooks.go](../../../internal/formats/helm/hooks.go)); unit and
-integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a provenance file once, `409 helm_provenance_exists`, unit
+integration `TestR_HELM_010_AVersionIsPublishedOnce`; a provenance file once, `409 helm_provenance_exists`, unit
 `TestR_HELM_023_R_HELM_008_AProvenanceFile`).
 
 - A chart version (its canonical form, R-HELM-004) is published once (Q-HELM-10). A second upload answers `409` `{"error": "<name>
@@ -428,9 +427,9 @@ Acceptance criteria:
 ### R-HELM-011 · Deploy through `/files/` and through the screen
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
+Status: **Built** (`RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
 `TestR_HELM_011_ADeployThroughFilesIsTheUpload`, `TestR_HELM_011_ADeployIsDecidedBeforeItsBodyIsKept`, integration
-`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`; HELM-8: the
+`TestR_HELM_010_AVersionIsPublishedOnce`; a `PUT` of a `.prov`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`; the
 answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
 ([helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts), `HelmApi` of
 [helm-api.ts](../../../web/src/app/api/helm-api.ts)), web unit `helm-api.spec.ts`, `helm-upload-dialog.spec.ts` and
@@ -457,15 +456,15 @@ Acceptance criteria:
 ### R-HELM-012 · Deleting and deprecating a version
 Priority: **P1** · Covers: PKG-HELM-005
 
-Status: **Built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
+Status: **Built** (`DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
 permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository` and
-`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; HELM-7: the deprecation,
+`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; the deprecation,
 [deprecation.go](../../../internal/formats/helm/deprecation.go) and the queries of [helm_view.sql](../../../internal/meta/postgres/queries/helm_view.sql),
 unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`;
-M8-7: the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/formats/helm/copy.go) and the query `HelmCopyVersion` of
+the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/formats/helm/copy.go) and the query `HelmCopyVersion` of
 [helm.sql](../../../internal/meta/postgres/queries/helm.sql), unit `TestR_HELM_012_ACopyIsDecidedAsAnUploadOfTheSameArchive` and
 `TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused`, the kit's check 31, integration
-`TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`; LO-111: a copy out of a remote fetches the `.prov` first,
+`TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`; a copy out of a remote fetches the `.prov` first,
 `CopyFetches` of [copy.go](../../../internal/formats/helm/copy.go) and storage.md's Q-STOR-808, unit
 `TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks`, integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its cases
 R-HELM-012; a chart its upstream's index dropped (Q-HELM-15280), unit
@@ -542,7 +541,7 @@ Acceptance criteria:
 ### R-HELM-013 · A remote reads an upstream index and serves its archives from Quader
 Priority: **P1** · Covers: PKG-HELM-011, PKG-HELM-012
 
-Status: **Built** (HELM-4: the bounded read of an upstream index, `Read` of [index/read.go](../../../internal/formats/helm/index/read.go)
+Status: **Built** (the bounded read of an upstream index, `Read` of [index/read.go](../../../internal/formats/helm/index/read.go)
 over the walk of [chart/reader.go](../../../internal/formats/helm/chart/reader.go); the fill, its URL map rows and its rows of the entries
 that changed, the expected digests and the version rows of a stored archive ([remote.go](../../../internal/formats/helm/remote.go),
 [remote_fill.go](../../../internal/formats/helm/remote_fill.go)); Quader's index of a remote
@@ -550,7 +549,7 @@ that changed, the expected digests and the version rows of a stored archive ([re
 of a restore ([formatdata/helm/remote.go](../../../internal/formatdata/helm/remote.go)); unit `TestR_HELM_013_…` of `helm` and
 `helm/index`, the kit's remote checks; integration `helmremote` over the counting stub [test/helmstub](../../../test/helmstub/stub.go)); the
 engine's part, the repository's one document naming the archives ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570), is
-built (HELM-P1).
+built.
 
 ```mermaid
 flowchart LR
@@ -590,7 +589,7 @@ sequenceDiagram
 - **One row per valid entry**: name, version as written and canonical, digest, created, deprecated, the entry's facts within R-HELM-005's
   bounds, and its archive URL resolved against `<url>`. An entry Helm would skip, a name outside R-HELM-003, a version outside R-HELM-004
   or a URL that is not `http` or `https` is left out and counted. Only the entries that changed since the stored index are written.
-- **The archives are named by the index** (Q-HELM-15, HELM-P1): each entry's archive URL, and that URL with `.prov`, are the URL map's
+- **The archives are named by the index** (Q-HELM-15): each entry's archive URL, and that URL with `.prov`, are the URL map's
   rows of `charts/<name>/<archive>` and its `.prov`; the format derives no address. An archive asked before the index (a client's
   cached index after the remote was purged) makes the engine fill `index.yaml` first and read the map again; still none answers `404`.
 - **Hosts**: a recorded URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` when its archive
@@ -632,11 +631,11 @@ Acceptance criteria:
 - Integration (`helmremote`, the counting stub `test/helmstub` serving an index whose archives are relative and absolute on a second host
   name, archives of 300 bytes): the index through the remote twice, one upstream request; an archive once fetched and then served with no
   request; an absolute URL on a host outside `extraHosts` `502`; a wrong digest `502`; an archive asked before the index served after one
-  index request and one archive request (HELM-P1); an index of 128 MiB plus one byte `502`; an entry with version `1.0.0.0` left out;
+  index request and one archive request; an index of 128 MiB plus one byte `502`; an entry with version `1.0.0.0` left out;
   an unknown archive `404`, then none for 1800 s.
 - Unit (`helm/index`, Q-HELM-3810): an index larger than what is parsed at once is read a batch of charts at a time, with the guard asked
   for a batch's tree; read by charts and read whole, any text gives the same entries (a fuzz target).
-- Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`, HELM-5): a row that a concurrent fill wrote without its
+- Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`): a row that a concurrent fill wrote without its
   URL map rows is written again by the next fill, which records its address (Q-HELM-34).
 - Unit (`helm`, `TestR_HELM_013_TheProvenanceFileOfAHeldArchiveIsAskedAfterTheIndexDroppedIt`): the `.prov` of a held chart the index
   dropped passes the remote's gate; an archive, a chart never held, another spelling and a chart in the trash are `404`; under `require`
@@ -651,13 +650,13 @@ every chart of the remote ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627-
 ### R-HELM-014 · Remote: presets, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Built** (HELM-4, because the class remote needs them to register: the probe, a `HEAD` of `helm.chart.get` that the
+Status: **Built** (because the class remote needs them to register: the probe, a `HEAD` of `helm.chart.get` that the
 remote's index lists, unit `TestR_REPO_065_WhatAProbeOfHelmIs`; the catalogue's `Lookup` and `VersionProbe` over the rows of the stored
-index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; HELM-5: the presets
+index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; the presets
 ([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
 reading of an answer ([probe_hint.go](../../../internal/formats/helm/probe_hint.go)) and the search over the rows (`searchIndex` of
 catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-INDEX: the upstream's index kept by the catalogue for a remote
-that stores none (`source`, `keptIndex` of [catalogue_index.go](../../../internal/formats/helm/catalogue_index.go), Q-CUR-296); HELM-8: the hint's two codes `helm_index_expected` and
+that stores none (`source`, `keptIndex` of [catalogue_index.go](../../../internal/formats/helm/catalogue_index.go), Q-CUR-296); the hint's two codes `helm_index_expected` and
 `helm_index_unreadable` in the API's list of a stage's reasons with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with
 `Search` switched on (ADR-453), each with the screen's sentence in `connection-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
 `Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
@@ -700,8 +699,8 @@ Acceptance criteria:
 ### R-HELM-015 · Remote: delivery rules, the shadowing check and the account
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Built** (HELM-4, because the kit's check 23 holds every remote to them: the delivery rules on Quader's index of a remote
-and on its archives, the kit's checks 23 and 24 over `index.yaml` as a listing of the whole repository; HELM-5: the shadowing check, `ServesName` of [names_server.go](../../../internal/formats/helm/names_server.go) over the query `HelmRemoteServesName`,
+Status: **Built** (because the kit's check 23 holds every remote to them: the delivery rules on Quader's index of a remote
+and on its archives, the kit's checks 23 and 24 over `index.yaml` as a listing of the whole repository; the shadowing check, `ServesName` of [names_server.go](../../../internal/formats/helm/names_server.go) over the query `HelmRemoteServesName`,
 and the job `helm-remote-index` that fills a remote holding no index ([formatdata/helm/remote_names.go](../../../internal/formatdata/helm/remote_names.go));
 the account, which the engine sends; Quader's cache view of a remote, `<key>~cache/index.yaml`, lists only what the remote stores).
 
@@ -730,7 +729,7 @@ Acceptance criteria:
 ### R-HELM-016 · Remote: a mirror of named charts or of the whole index
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Built** (HELM-5: [mirror.go](../../../internal/formats/helm/mirror.go) over the queries `HelmRemoteChartNames` and the
+Status: **Built** ([mirror.go](../../../internal/formats/helm/mirror.go) over the queries `HelmRemoteChartNames` and the
 chart's rows; unit `TestR_HELM_016_AMirrorListsTheIndexAndPlansEachVersion`; integration `helmremote`).
 
 ```mermaid
@@ -760,7 +759,7 @@ Acceptance criteria:
 ### R-HELM-017 · Virtual: the merged index
 Priority: **P1** · Covers: PKG-HELM-014
 
-Status: **Built** (HELM-6: the class and `Merge` of [virtual.go](../../../internal/formats/helm/virtual.go), the index, the rendition and
+Status: **Built** (the class and `Merge` of [virtual.go](../../../internal/formats/helm/virtual.go), the index, the rendition and
 the files of [handlers_virtual.go](../../../internal/formats/helm/handlers_virtual.go); unit
 `TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository`, the kit's
 check 5; integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`; NAME-INDEX: a caller whose grants name charts,
@@ -807,7 +806,7 @@ Acceptance criteria:
 ### R-HELM-018 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-HELM-014
 
-Status: **Built** (HELM-6: the dispatcher's redirect of the class local's routes (R-REPO-021) and the refusal of `DELETE` in
+Status: **Built** (the dispatcher's redirect of the class local's routes (R-REPO-021) and the refusal of `DELETE` in
 [handlers_local.go](../../../internal/formats/helm/handlers_local.go); unit `TestR_HELM_018_ARemovalThroughAVirtualRepositoryIsRefused`;
 integration `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads`).
 
@@ -829,7 +828,7 @@ Acceptance criteria:
 ### R-HELM-019 · Helm, the push plugin and the tools that read an index
 Priority: **P1** · Covers: PKG-HELM-002, PKG-HELM-023
 
-Status: **Built** (HELM-9): the three cases of `TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin` in [helm_test.go](../../../test/e2e/helm_test.go),
+Status: **Built**: the three cases of `TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin` in [helm_test.go](../../../test/e2e/helm_test.go),
 Helm 4.3.3 of the runner (`HELM_VERSION`) with the push plugin 0.11.1 (`HELM_PUSH_VERSION` of [versions.env](../../../tools/versions.env),
 `make helm-push`), the stub in the cluster from [deploy/dev/helmstub.yaml](../../../deploy/dev/helmstub.yaml), the leg `e2e (helm)` and
 the nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). [V-e2e]: seen in runs of the set `helm` with those releases
@@ -852,7 +851,7 @@ Acceptance criteria: R-HELM-024's e2e set.
 ### R-HELM-020 · Setup snippets and guide
 Priority: **P1** · Covers: PKG-HELM-024
 
-Status: **Built** (HELM-8: [setup.go](../../../internal/formats/helm/setup.go), the guide [guide.go](../../../internal/formats/helm/guide.go)
+Status: **Built** ([setup.go](../../../internal/formats/helm/setup.go), the guide [guide.go](../../../internal/formats/helm/guide.go)
 with [guide/](../../../internal/formats/helm/guide/), the clients and captions of
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_HELM_020_…` of setup_test.go, the kit's check 8 over the snippets and the guide, the
 renders `setup-helm-*` and the manual's shot `setup-helm`).
@@ -879,15 +878,15 @@ Acceptance criteria:
 ### R-HELM-021 · The screens of a Helm repository
 Priority: **P1** · Covers: PKG-HELM-016
 
-Status: **Built** (HELM-7: the version's data the page reads, [view.go](../../../internal/formats/helm/view.go), unit
-`TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart`; HELM-8: the creation flows and the line to OCI of
+Status: **Built** (the version's data the page reads, [view.go](../../../internal/formats/helm/view.go), unit
+`TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart`; the creation flows and the line to OCI of
 [repository-create.html](../../../web/src/app/features/repositories/repository-create.html), the presets' proper names of
 [upstream-project.ts](../../../web/src/app/core/upstream-project.ts), `chartOf` reading the top-level `chart` and the blocks **Images** and
 **Provenance** of [image-facts.ts](../../../web/src/app/views/packages/image-facts.ts) and
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the dependencies (Q-UI-2061), the
 deprecation without a message (Q-UI-2060), the sentence that a chart is not scanned for vulnerabilities; web unit
 `repository-create.spec.ts`, `chart-facts.spec.ts`, `deprecation-dialog.spec.ts`; the renders `new-helm-*`, `package-version-helm*`,
-`package-helm-versions`, `repository-helm-upload`; HELM-10: the Helm project's icon as the format's mark, Q-UI-225, and the label
+`package-helm-versions`, `repository-helm-upload`; the Helm project's icon as the format's mark, Q-UI-225, and the label
 **Archive size**, web unit `format-icon.spec.ts`, `package-version.spec.ts`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
@@ -931,7 +930,7 @@ Acceptance criteria:
 ### R-HELM-022 · Advisories, the Kubernetes runtime, dependencies, images, cleanup and malware
 Priority: **P1** · Covers: PKG-HELM-025
 
-Status: **Built** (HELM-3: the malware row of R-MAL-016; HELM-7: the extractors of [facts.go](../../../internal/formatdata/helm/facts.go),
+Status: **Built** (the malware row of R-MAL-016; the extractors of [facts.go](../../../internal/formatdata/helm/facts.go),
 the rows written at the upload ([hooks.go](../../../internal/formats/helm/hooks.go)), the runtime's rows of `runtimes_test.go` and
 `runtimes.go`, the sources of the task `describe` ([wire_remote_describe.go](../../../internal/app/wire_remote_describe.go)),
 `DependencyRanges`, `VersionLiner` and the images).
@@ -981,7 +980,7 @@ flowchart LR
 - **Cleanup rules** read the order of R-HELM-004; `VersionLiner` gives major, minor and patch, and the one line `""` of a format whose
   versions form one line (`v1.2` is 1, 2, 0; a pre-release is in its release's numbers). No version is protected by the format.
 - **Malware**: every archive and `.prov` is scanned and gated as every stored file (R-MAL-013); ClamAV reads tar.gz. When the gate holds
-  an archive back the answer is `403` in the error shape (R-MAL-016's row, HELM-3).
+  an archive back the answer is `403` in the error shape (R-MAL-016's row).
 
 Acceptance criteria:
 
@@ -999,7 +998,7 @@ Acceptance criteria:
 ### R-HELM-023 · Provenance, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (HELM-3: `ParseProvenance` of [provenance.go](../../../internal/formats/chartarchive/provenance.go) in the leaf the format
+Status: **Built** (`ParseProvenance` of [provenance.go](../../../internal/formats/chartarchive/provenance.go) in the leaf the format
 `oci` shares (Q-ARCH-1210),
 [signatures.go](../../../internal/formats/helm/signatures.go), [bastion.go](../../../internal/formats/helm/bastion.go); unit
 `TestR_HELM_023_*`, the kit, integration `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` with the fixture of
@@ -1031,10 +1030,10 @@ Acceptance criteria:
 ### R-HELM-024 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (HELM-1 to HELM-9): the unit and kit tiers and the three integration areas of [helm.md](../../developer/helm.md#tests),
+Status: **Built**: the unit and kit tiers and the three integration areas of [helm.md](../../developer/helm.md#tests),
 the counting stub [test/helmstub](../../../test/helmstub) in process and, as its own process with a control API, in the cluster
 ([deploy/dev/helmstub.yaml](../../../deploy/dev/helmstub.yaml)); the e2e set `helm` of R-HELM-019 with the leg `e2e (helm)` and the
-nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). The snippets' unit cases come with R-HELM-020 (HELM-8).
+nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). The snippets' unit cases come with R-HELM-020.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1062,10 +1061,9 @@ Made in this change: Q-REPO-570, R-REPO-043's paragraph of artifacts named by th
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1195 ([architecture.md](../architecture.md)); Q-UI-2030 and Q-UI-2031
 ([api-and-ui.md](../api-and-ui.md)); R-SIG-002's row ([signatures.md](../signatures.md)); R-OCI-042's sentence on the index-based flavor
 ([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F3 (the plan's checklist): R-ARCH-008's
-row of `DocumentNamedArtifacts` (HELM-P1); the allowed leaf of `internal/archtest` (HELM-P2); R-ARCH-005's route row and R-API-079's row
-(HELM-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (HELM-3; corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row (HELM-4);
-R-REPO-066's preset repositories and R-REPO-062's row (HELM-5, made); R-VULN-056's format list (HELM-7); Q-UI-2060 and Q-UI-2061
-([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)) (HELM-8, made).
+row of `DocumentNamedArtifacts`; the allowed leaf of `internal/archtest`; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row;
+R-REPO-066's preset repositories and R-REPO-062's row (made); R-VULN-056's format list; Q-UI-2060 and Q-UI-2061
+([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)) (made).
 
 ## Deferred
 
@@ -1270,7 +1268,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every entry's archive URL and `.prov` URL are URL map rows; the engine fills `index.yaml` first for a path without one (chosen, HELM-P1) | An index's archives live anywhere (github.com releases, relative folders) [V-live]; R-REPO-043's mechanism; a client's old index works after a purge | A platform change: the naming document is the repository's one, not a package's (Q-REPO-570) |
+| (a) Every entry's archive URL and `.prov` URL are URL map rows; the engine fills `index.yaml` first for a path without one (chosen) | An index's archives live anywhere (github.com releases, relative folders) [V-live]; R-REPO-043's mechanism; a client's old index works after a purge | A platform change: the naming document is the repository's one, not a package's (Q-REPO-570) |
 | (b) The format's own table of URLs read by its request builder | No platform change | A second address book beside the engine's, without its foreign-host check |
 | (c) Archives at the upstream's relative paths | No rows for relative URLs | Absolute URLs still need rows; two layouts of one format |
 

@@ -95,14 +95,14 @@ the requirement names.
 ### R-COMPOSER-001 · The Composer format and its descriptor
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Built** (COMPOSER-2: the format registered with the class `local`, the display name, `protocolBasePath`, the subject
+Status: **Built** (the format registered with the class `local`, the display name, `protocolBasePath`, the subject
 `name`, claims and the ownership check, the raw deploy and the screen's upload (`RawDeployer`, `ScreenPublisher`), the store port and
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
-COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
+the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
 lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes;
-COMPOSER-3: the deprecation subject `package`, [deprecate.go](../../../internal/formats/composer/deprecate.go); COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); GAP-75: the remote adapter's `FillInspector` and `FillStreamer`, [remote_fill.go](../../../internal/formats/composer/remote_fill.go), and the mark `composer.unread`; COMPOSER-8: the class `virtual` with its
+the deprecation subject `package`, [deprecate.go](../../../internal/formats/composer/deprecate.go); the ecosystem; the runtime PHP and the README as wiki content (`Wiki`); the remote adapter's `FillInspector` and `FillStreamer`, [remote_fill.go](../../../internal/formats/composer/remote_fill.go), and the mark `composer.unread`; the class `virtual` with its
 adapter, `virtualFacts` of [virtual.go](../../../internal/formats/composer/virtual.go), `composer` among `VirtualFormatName` of the API, the
-kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`; COMPOSER-9: `clients`,
+kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`; `clients`,
 [setup.go](../../../internal/formats/composer/setup.go)).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
@@ -126,11 +126,11 @@ Acceptance criteria:
 ### R-COMPOSER-002 · The repository URL, `packages.json` and the routes below it
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
-of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; integration `composerlocal`; COMPOSER-4: a
+Status: **Built** (every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
+of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; integration `composerlocal`; a
 remote's `packages.json` with the upstream's filter lists, its documents and archives,
-[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`; COMPOSER-6: the advisories'
-route and the root document's `security-advisories` (R-COMPOSER-021); COMPOSER-8: a virtual's `packages.json`, documents, archives and
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`; the advisories'
+route and the root document's `security-advisories` (R-COMPOSER-021); a virtual's `packages.json`, documents, archives and
 upload, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`).
 
 | Route below `<repo>/` | Method | Answer |
@@ -173,9 +173,9 @@ Acceptance criteria:
 ### R-COMPOSER-003 · Package names
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Built** (COMPOSER-1: the rule, the platform packages and the bound,
-[names.go](../../../internal/formats/composer/names/names.go), `422 composer_invalid_name`, unit `TestR_COMPOSER_003_*`; COMPOSER-2: the
-refusal at an upload, the lower-case path of the documents and the archives, kit `TestR_COMPOSER_001_Conformance`; COMPOSER-4: a
+Status: **Built** (the rule, the platform packages and the bound,
+[names.go](../../../internal/formats/composer/names/names.go), `422 composer_invalid_name`, unit `TestR_COMPOSER_003_*`; the
+refusal at an upload, the lower-case path of the documents and the archives, kit `TestR_COMPOSER_001_Conformance`; a
 remote's names, a document of a name outside the rule `404` before any upstream request, an entry of another name left out and
 counted, [rewrite.go](../../../internal/formats/composer/rewrite.go), unit `TestR_COMPOSER_003_ARemoteAsksNoDocumentOfANameOutsideTheRule`,
 `TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`).
@@ -198,7 +198,7 @@ Acceptance criteria:
 ### R-COMPOSER-004 · Versions, constraints and their order
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Built** (COMPOSER-1: [version.go](../../../internal/formats/composer/semver/version.go),
+Status: **Built** ([version.go](../../../internal/formats/composer/semver/version.go),
 [parse.go](../../../internal/formats/composer/semver/parse.go), [constraint.go](../../../internal/formats/composer/semver/constraint.go),
 [phpcompare.go](../../../internal/formats/composer/semver/phpcompare.go), `422 composer_invalid_version` and
 `422 composer_invalid_constraint`, unit `TestR_COMPOSER_004_*`; the exposure, the dependencies, the runtime and the advisories use it in
@@ -229,15 +229,15 @@ Acceptance criteria:
 ### R-COMPOSER-005 · A package's metadata documents
 Priority: **P2** · Covers: PKG-COMPOSER-002, PKG-COMPOSER-006
 
-Status: **Built** (COMPOSER-1: the minifier and the expander, one entry at a time and bounded,
-[minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; COMPOSER-2: a local's two documents
+Status: **Built** (the minifier and the expander, one entry at a time and bounded,
+[minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; a local's two documents
 rendered from the rows through the rendition cache, gzip, `Last-Modified` and `304`, the bound of 20,000 versions at an upload,
 [documents.go](../../../internal/formats/composer/documents.go), [dates.go](../../../internal/formats/composer/dates.go), unit
-`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; COMPOSER-3: a local's `abandoned`; COMPOSER-4: a remote's two
+`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; a local's `abandoned`; a remote's two
 documents rendered from the stored upstream document with the held entries last,
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_COMPOSER_015_*`, integration `composerremote`;
-COMPOSER-8: a virtual's two documents rendered from the merge, [virtual.go](../../../internal/formats/composer/virtual.go), unit
-`TestR_COMPOSER_019_*`, integration `composervirtual`; SRF-COMPOSER-1: the bounds and the charge of what an upstream's document expands to,
+a virtual's two documents rendered from the merge, [virtual.go](../../../internal/formats/composer/virtual.go), unit
+`TestR_COMPOSER_019_*`, integration `composervirtual`; the bounds and the charge of what an upstream's document expands to,
 unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead`).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
@@ -297,11 +297,11 @@ Acceptance criteria:
 ### R-COMPOSER-006 · The `dist` entry and Quader's archive addresses
 Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
 
-Status: **Built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
-[handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-3: the archive's route fact
-for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4: a remote's
+Status: **Built** (a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
+[handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; the archive's route fact
+for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; a remote's
 `dist`, its token (`tokenOf` of [dist.go](../../../internal/formats/composer/dist.go)) and the address of a dev version (Q-COMPOSER-36),
-unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; COMPOSER-8: a virtual's `dist`, the
+unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; a virtual's `dist`, the
 member's address on the virtual's, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`;
 COMPOSER-SAMEADDR: the version's segment, `versionSegment` of [dist.go](../../../internal/formats/composer/dist.go), Q-COMPOSER-55).
 
@@ -340,7 +340,7 @@ Acceptance criteria:
 ### R-COMPOSER-007 · Credentials and the `401`
 Priority: **P2** · Covers: PKG-COMPOSER-003
 
-Status: **Built** (COMPOSER-2): both credentials and the challenge are the platform's on every route of the format, the `401` in the
+Status: **Built**: both credentials and the challenge are the platform's on every route of the format, the `401` in the
 body of R-COMPOSER-008, [errors.go](../../../internal/formats/composer/errors.go); integration `composerlocal`.
 
 - **Two forms, both the platform's** (Q-COMPOSER-10): `Authorization: Basic base64(<any user>:<token>)` (Composer's `http-basic`) and
@@ -363,7 +363,7 @@ Acceptance criteria:
 ### R-COMPOSER-008 · Errors in Composer's form
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Built** (COMPOSER-2): [errors.go](../../../internal/formats/composer/errors.go), the codes `composer_archive_mismatch`,
+Status: **Built**: [errors.go](../../../internal/formats/composer/errors.go), the codes `composer_archive_mismatch`,
 `composer_version_exists` and `composer_too_many_versions`; unit `TestR_COMPOSER_008_EachStatusAnswersInComposersShape`, integration
 `composerlocal`.
 
@@ -386,10 +386,10 @@ Acceptance criteria:
 ### R-COMPOSER-009 · Uploading a version
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Built** (COMPOSER-2: [upload.go](../../../internal/formats/composer/upload.go),
+Status: **Built** ([upload.go](../../../internal/formats/composer/upload.go),
 [hooks.go](../../../internal/formats/composer/hooks.go), the table `composer_versions` (migration 00312) and its data port
-[store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`; COMPOSER-4: the `405` of an upload to a remote;
-COMPOSER-8: the upload through a virtual repository, R-COMPOSER-020, integration `composervirtual`; COMPOSER-9: the screen's dialog with
+[store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`; the `405` of an upload to a remote;
+the upload through a virtual repository, R-COMPOSER-020, integration `composervirtual`; the screen's dialog with
 its version field, R-COMPOSER-025).
 
 Composer has no publish command (the catalogue). A version gets into a local repository by its archive (Q-COMPOSER-11):
@@ -418,9 +418,9 @@ Acceptance criteria:
 ### R-COMPOSER-010 · What is read of an archive
 Priority: **P2** · Covers: PKG-COMPOSER-005, PKG-COMPOSER-006
 
-Status: **Built** (COMPOSER-1: the read, [archive.go](../../../internal/formats/composer/archive/archive.go),
+Status: **Built** (the read, [archive.go](../../../internal/formats/composer/archive/archive.go),
 [entry.go](../../../internal/formats/composer/entry/entry.go), [check.go](../../../internal/formats/composer/entry/check.go),
-[phpext.go](../../../internal/formats/composer/entry/phpext.go), `422 composer_invalid_archive`, unit `TestR_COMPOSER_010_*`; COMPOSER-2:
+[phpext.go](../../../internal/formats/composer/entry/phpext.go), `422 composer_invalid_archive`, unit `TestR_COMPOSER_010_*`;
 the upload that reads it, [upload.go](../../../internal/formats/composer/upload.go), integration `composerlocal`).
 
 - **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZip` of [zip.go](../../../internal/formats/untrusted/zip.go) [V],
@@ -461,9 +461,9 @@ Acceptance criteria:
 ### R-COMPOSER-011 · A version is uploaded once
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Built** (COMPOSER-2: a version once, the repeat and `1.2.0` against `v1.2.0`, checked before the archive is stored and
+Status: **Built** (a version once, the repeat and `1.2.0` against `v1.2.0`, checked before the archive is stored and
 again under the package's lock, [upload.go](../../../internal/formats/composer/upload.go),
-[hooks.go](../../../internal/formats/composer/hooks.go); COMPOSER-3: the trashed version and the tombstone, `admitVersion` of
+[hooks.go](../../../internal/formats/composer/hooks.go); the trashed version and the tombstone, `admitVersion` of
 [upload.go](../../../internal/formats/composer/upload.go), also for a copy's target; unit
 `TestR_COMPOSER_011_ATrashedOrDeletedVersionIsUploadedOnce`, integration `composerlocal`).
 
@@ -483,9 +483,9 @@ Acceptance criteria:
 ### R-COMPOSER-012 · Abandoned packages
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-3: a local's, [deprecate.go](../../../internal/formats/composer/deprecate.go), the table
+Status: **Built** (a local's, [deprecate.go](../../../internal/formats/composer/deprecate.go), the table
 `composer_abandoned` (migration 00314), rendered by [documents.go](../../../internal/formats/composer/documents.go); unit
-`TestR_COMPOSER_012_*`, integration `composerlocal`; COMPOSER-4: a remote's, the mark of the upstream's tagged versions' document
+`TestR_COMPOSER_012_*`, integration `composerlocal`; a remote's, the mark of the upstream's tagged versions' document
 recorded at its fill (`OnFill` of [remote.go](../../../internal/formats/composer/remote.go)), unit
 `TestR_COMPOSER_012_AnUpstreamsAbandonedIsTheRemotesMark`, integration `composerremote`).
 
@@ -511,9 +511,9 @@ Acceptance criteria:
 ### R-COMPOSER-013 · Deleting, restoring, copying and moving a version
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-3: a local's, [delete.go](../../../internal/formats/composer/delete.go),
+Status: **Built** (a local's, [delete.go](../../../internal/formats/composer/delete.go),
 [copy.go](../../../internal/formats/composer/copy.go): the version row follows its archive in the transaction that removes, restores or
-copies it; kit `TestR_COMPOSER_001_Conformance` (revision and copy checks), integration `composerlocal`; COMPOSER-4: a remote's archive
+copies it; kit `TestR_COMPOSER_001_Conformance` (revision and copy checks), integration `composerlocal`; a remote's archive
 deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledArchiveIsAVersionOfTheRemote`,
 `TestR_COMPOSER_013_ARemotesVersionIsPromotedIntoALocal`, integration `composerremote`).
 
@@ -546,7 +546,7 @@ Acceptance criteria:
 ### R-COMPOSER-014 · A remote reads the upstream's `packages.json` and per-package documents
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
-Status: **Built** (COMPOSER-4: [discovery.go](../../../internal/formats/composer/discovery.go), `UpstreamRequest` and `PrepareFill` of
+Status: **Built** ([discovery.go](../../../internal/formats/composer/discovery.go), `UpstreamRequest` and `PrepareFill` of
 [remote.go](../../../internal/formats/composer/remote.go), the store's remote side
 [formatdata/composer/remote.go](../../../internal/formatdata/composer/remote.go), the purger of
 [fixup/composer.go](../../../internal/backup/fixup/composer.go) and migration 00316 for R-REPO-067's purge; unit
@@ -606,11 +606,11 @@ Acceptance criteria:
 ### R-COMPOSER-015 · Remote: the document a client reads
 Priority: **P2** · Covers: PKG-COMPOSER-004, PKG-COMPOSER-007, PKG-COMPOSER-011
 
-Status: **Built** (COMPOSER-4: [rewrite.go](../../../internal/formats/composer/rewrite.go),
+Status: **Built** ([rewrite.go](../../../internal/formats/composer/rewrite.go),
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), the counter
 `quader_composer_remote_entries_left_out_total` of [metrics.go](../../../internal/formats/composer/metrics.go); unit
 `TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`, `TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone`;
-SRF-COMPOSER-1: `TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused`; the
+`TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused`; the
 kit's delivery and held cases, integration `composerremote` with the requests Composer sends).
 
 The remote renders each document from the stored upstream document per request (the `Rewrite` of the remote adapter [V], R-REPO-043),
@@ -654,9 +654,9 @@ Acceptance criteria:
 ### R-COMPOSER-016 · Remote: archives, their hosts and their checksums
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
-Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
+Status: **Built** (`BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
 [hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`;
-COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); GAP-75: what the fill
+COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); what the fill
 reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_fill.go); a lost archive, `distVersion` of
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_REPO_025_ALostArchiveIsFetchedAgain`; unit
 `TestR_COMPOSER_016_*`, the kit's checks 28 and 39, integration `composerremote` with the stub's archives behind a `302` to a second host).
@@ -719,7 +719,7 @@ Acceptance criteria:
 ### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
 Priority: **P2** · Covers: PKG-COMPOSER-007
 
-Status: **Built** (COMPOSER-4: the periods of `remoteFacts` and `DeletedStoredVersions` of
+Status: **Built** (the periods of `remoteFacts` and `DeletedStoredVersions` of
 [remote.go](../../../internal/formats/composer/remote.go), the absence of
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go); unit `TestR_COMPOSER_017_AnAbsentDocument`, the kit's check
 24, integration `composerremote`).
@@ -744,11 +744,11 @@ Acceptance criteria:
 ### R-COMPOSER-018 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
-Status: **Built** (COMPOSER-4: the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
+Status: **Built** (the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
 switched-off repositories of the project `upstream` (R-REPO-066); the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`; the lookup
 and `VersionProbe` (Q-COMPOSER-37); COMPOSER-READ: the reading of what Packagist and Drupal.org offer to copy (Q-COMPOSER-38),
 [catalogue_read.go](../../../internal/formats/composer/catalogue_read.go), unit
-`TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`; COMPOSER-5: the search, the versions as Packagist shows them, the
+`TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`; the search, the versions as Packagist shows them, the
 hint and the facts of the connection test, the shadowing check, the mirror: [catalogue.go](../../../internal/formats/composer/catalogue.go),
 [probe_hint.go](../../../internal/formats/composer/probe_hint.go), [mirror.go](../../../internal/formats/composer/mirror.go), `Display`
 of [version.go](../../../internal/formats/composer/semver/version.go); unit `TestR_COMPOSER_018_*` of
@@ -837,7 +837,7 @@ Acceptance criteria:
 ### R-COMPOSER-019 · Virtual: merged documents, the first member wins a version, claims
 Priority: **P2** · Covers: PKG-COMPOSER-010
 
-Status: **Built** (COMPOSER-8: the adapter and the virtual's routes, [virtual.go](../../../internal/formats/composer/virtual.go); unit
+Status: **Built** (the adapter and the virtual's routes, [virtual.go](../../../internal/formats/composer/virtual.go); unit
 `TestR_COMPOSER_019_EachVersionComesFromTheFirstMemberThatHasIt`, `TestR_COMPOSER_019_R_COMPOSER_022_TheDocumentIsServedOnTheVirtualsAddress`,
 `TestR_COMPOSER_019_ALocalMembersPartHasTheBoundOfADocument`,
 the kit's merge; integration `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers`).
@@ -875,7 +875,7 @@ Acceptance criteria:
 ### R-COMPOSER-020 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-COMPOSER-010
 
-Status: **Built** (COMPOSER-8: `writeTarget` of [virtual.go](../../../internal/formats/composer/virtual.go), the upload's route on both
+Status: **Built** (`writeTarget` of [virtual.go](../../../internal/formats/composer/virtual.go), the upload's route on both
 classes, [routes.go](../../../internal/formats/composer/routes.go); integration
 `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers`).
 
@@ -893,11 +893,11 @@ Acceptance criteria:
 ### R-COMPOSER-021 · Security advisories answered by Quader
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-6: the setting, the root document's member and the route on a local and a remote,
+Status: **Built** (the setting, the root document's member and the route on a local and a remote,
 [advisories.go](../../../internal/formats/composer/advisories.go), [settings.go](../../../internal/formats/composer/settings.go); unit
 `TestR_COMPOSER_021_TheModeFollowsTheSettingAndTheInstallation`, `TestR_COMPOSER_021_FourKindsOfRecordAreRenderedAsComposerReadsThem`,
 `TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData`, integration `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData`;
-COMPOSER-8: the virtual's, integration `composervirtual`).
+the virtual's, integration `composervirtual`).
 
 Composer asks the repository for the advisories of every package it resolves and, by default, leaves out every version an advisory
 affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V-run]. Quader answers from its own advisory data
@@ -953,10 +953,10 @@ Acceptance criteria:
 ### R-COMPOSER-022 · The upstream's filter lists are passed through
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Built** (COMPOSER-4: the remote's, `filterLists` of [discovery.go](../../../internal/formats/composer/discovery.go),
+Status: **Built** (the remote's, `filterLists` of [discovery.go](../../../internal/formats/composer/discovery.go),
 the root document's `filter` of [root.go](../../../internal/formats/composer/root.go), the document's `filter` kept by
 [rewrite.go](../../../internal/formats/composer/rewrite.go); unit `TestR_COMPOSER_022_ARemoteAnnouncesItsUpstreamsFilterLists`,
-integration `composerremote`; COMPOSER-8: the virtual's union, `memberLists` of
+integration `composerremote`; the virtual's union, `memberLists` of
 [discovery.go](../../../internal/formats/composer/discovery.go) and `unionFilters` of [virtual.go](../../../internal/formats/composer/virtual.go),
 unit `TestR_COMPOSER_022_TheFilterListsOfTheServedMembersAreJoined`, integration `composervirtual`).
 
@@ -983,7 +983,7 @@ Acceptance criteria:
 ### R-COMPOSER-023 · Composer
 Priority: **P2** · Covers: PKG-COMPOSER-004
 
-Status: **Built** (COMPOSER-10: the e2e set `composer`, [composer_test.go](../../../test/e2e/composer_test.go), the client image
+Status: **Built** (the e2e set `composer`, [composer_test.go](../../../test/e2e/composer_test.go), the client image
 [test/e2e/composerclients](../../../test/e2e/composerclients), the stub in the cluster [cmd/composerstub](../../../test/composerstub/cmd/composerstub);
 `TestR_COMPOSER_023_*`).
 
@@ -1004,7 +1004,7 @@ Acceptance criteria: R-COMPOSER-029's e2e set.
 ### R-COMPOSER-024 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-COMPOSER-003
 
-Status: **Built** (COMPOSER-9: the client `composer` and its templates, [setup.go](../../../internal/formats/composer/setup.go), the
+Status: **Built** (the client `composer` and its templates, [setup.go](../../../internal/formats/composer/setup.go), the
 fact `keepsPackagist` (Q-COMPOSER-51), the guide [guide.go](../../../internal/formats/composer/guide.go) with
 [guide/](../../../internal/formats/composer/guide/), the captions of [clients.ts](../../../web/src/app/features/setup/clients.ts);
 unit `TestR_COMPOSER_024_*` of [setup_test.go](../../../internal/formats/composer/setup_test.go), the kit's check of the setup, renders
@@ -1050,7 +1050,7 @@ Acceptance criteria:
 ### R-COMPOSER-025 · The screens of a Composer repository
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Built** (COMPOSER-9: the creation flows of the three classes over the format's presets, the upload dialog
+Status: **Built** (the creation flows of the three classes over the format's presets, the upload dialog
 [composer-upload-dialog.ts](../../../web/src/app/features/repositories/content/composer-upload-dialog.ts) with the archive's
 `composer.json` read in the browser, [composer-archive.ts](../../../web/src/app/api/composer-archive.ts) (Q-COMPOSER-52), the abandoned
 package's banner and its acts in Composer's word, [package-version.ts](../../../web/src/app/features/packages/package-version.ts) and
@@ -1059,7 +1059,7 @@ package's banner and its acts in Composer's word, [package-version.ts](../../../
 `new-composer-local`, `repository-composer-upload`, `package-version-composer-abandoned`; no render shows a dev version, which a local
 never holds and the renders' remote never fetches. UI-FOLLOW: the lists' mark in Composer's word, `deprecatedWord` of
 [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts); web unit `R-COMPOSER-025 …` of `deprecation-mark.spec.ts` and
-`package-list.spec.ts`. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read out
+`package-list.spec.ts`. The view data, [view.go](../../../internal/formats/composer/view.go), the README read out
 of the archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go)), since GAP-75 once, at the upload and
 at a remote's fill, into the version's row (migration 00385, Q-COMPOSER-7450), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
@@ -1104,11 +1104,11 @@ Acceptance criteria:
 ### R-COMPOSER-026 · Advisory matching, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-6: the advisories and their attribution,
+Status: **Built** (the advisories and their attribution,
 [vulnerability.go](../../../internal/formats/composer/vulnerability.go), `SourceOf` of
 [source.go](../../../internal/vuln/advisory/source.go), the ecosystem and the default of `public_upstreams` in
 [vulnerabilities.go](../../../internal/config/vulnerabilities.go); unit `TestR_COMPOSER_026_AnAdvisoryMeetsAPackageByItsNameInLowerCase`
-over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; COMPOSER-7: the runtime, `ProductPHP` and `composerReader` of
+over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; the runtime, `ProductPHP` and `composerReader` of
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go), the dependencies and the runtime of
 [facts.go](../../../internal/formatdata/composer/facts.go), written by the upload, the fill and the copy and by the task describe,
 [dependencies.go](../../../internal/formats/composer/dependencies.go), [cleanup.go](../../../internal/formats/composer/cleanup.go); unit
@@ -1146,7 +1146,7 @@ Acceptance criteria:
 ### R-COMPOSER-027 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-7: [exposure.go](../../../internal/formats/composer/exposure.go), the view in `readable` and `listedName` of
+Status: **Built** ([exposure.go](../../../internal/formats/composer/exposure.go), the view in `readable` and `listedName` of
 [filter.go](../../../internal/formats/composer/filter.go) over both documents, the archives and the advisories; unit
 `TestR_COMPOSER_027_ARangeIsAConstraintOfAtMost256Bytes`, `TestR_COMPOSER_027_TheAdvisoriesWithholdANameTheEndpointHides`, the kit's checks
 29 and 35, integration `composerlocal`).
@@ -1179,8 +1179,8 @@ Acceptance criteria:
 ### R-COMPOSER-028 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (COMPOSER-2: the Bastion's facts, [bastion.go](../../../internal/formats/composer/bastion.go), the archives
-immutable; COMPOSER-3: the declaration of no signature with the receipt attestation of every archive,
+Status: **Built** (the Bastion's facts, [bastion.go](../../../internal/formats/composer/bastion.go), the archives
+immutable; the declaration of no signature with the receipt attestation of every archive,
 [signatures.go](../../../internal/formats/composer/signatures.go), R-SIG-044's and R-SIG-063's rows; kit
 `TestR_COMPOSER_001_Conformance`).
 
@@ -1201,20 +1201,20 @@ Acceptance criteria:
 ### R-COMPOSER-029 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (each package its own tier's cases; COMPOSER-2: the kit, the unit tests of the format and integration
-`composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; COMPOSER-3: R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
-measured, archives of 300 to 400 bytes; COMPOSER-4: the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
+Status: **Built** (each package its own tier's cases; the kit, the unit tests of the format and integration
+`composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
+measured, archives of 300 to 400 bytes; the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
 counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s measured in two local runs, of which 2.4 and 4.6 s are
-its eleven cases and the rest the stack's start, archives of a few hundred bytes; COMPOSER-5: the catalogue's, the hint's and the
-display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits; COMPOSER-6: the advisories' unit tests, 0.3 s measured
+its eleven cases and the rest the stack's start, archives of a few hundred bytes; the catalogue's, the hint's and the
+display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits; the advisories' unit tests, 0.3 s measured
 for the package's four, two OSV records and Packagist's trimmed answer of 2 to 3 KB, and R-COMPOSER-021 in `composerlocal`, 2.5 s
-measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records; COMPOSER-7: the view's, the range's, the README's, the
+measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records; the view's, the range's, the README's, the
 extractor's and the runtime's unit tests, under 0.5 s each package measured, zips of a few hundred bytes and 64 KiB for the cut, the
 runtime over a 7 KB endoflife.date file; R-COMPOSER-025 to R-COMPOSER-027 in `composerlocal`, 4.5 s measured of which the three cases
-take under a second, three archives of 400 to 600 bytes; COMPOSER-8: the virtual's
+take under a second, three archives of 400 to 600 bytes; the virtual's
 three unit tests and the kit's merge, under 0.1 s, and `composervirtual` over the counting stub and two locals, 4.1 s measured, of which
-2.9 s its six cases, archives of a few hundred bytes and two advisory records; COMPOSER-10: the e2e set `composer`, the leg
-`e2e (composer)` and the nightly's `format-composer`; SRF-COMPOSER-1: four unit tests, 0.1 s measured, documents of 2 to 80 KB).
+2.9 s its six cases, archives of a few hundred bytes and two advisory records; the e2e set `composer`, the leg
+`e2e (composer)` and the nightly's `format-composer`; four unit tests, 0.1 s measured, documents of 2 to 80 KB).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1254,13 +1254,13 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
-plan's checklist): R-ARCH-003's leaves (COMPOSER-1), its tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row,
-R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories,
+plan's checklist): R-ARCH-003's leaves, its tree, R-ARCH-005's route row and R-API-079's row; R-MAL-016's row,
+R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-065's probe row, R-REPO-066's preset repositories,
 R-REPO-079's rows, R-OPS-049's row, the remote's row of R-STOR-071, R-CUR-029's guide and names, the metric's row of R-OPS-008 and the
-manual's list of upstream registries (COMPOSER-4); the mirror's column of R-OPS-049's row, the hint `composerSearch` of Q-CUR-166's table,
-the contract's `ProbeNamer` of R-ARCH-008 (COMPOSER-5); the ecosystems and the attribution of R-VULN-003, the default of
+manual's list of upstream registries; the mirror's column of R-OPS-049's row, the hint `composerSearch` of Q-CUR-166's table,
+the contract's `ProbeNamer` of R-ARCH-008; the ecosystems and the attribution of R-VULN-003, the default of
 `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-VULN-056's products and readers, R-VULN-038's list of declared runtimes
-(COMPOSER-6, COMPOSER-7) and the formats R-EP-018 names (COMPOSER-7).
+and the formats R-EP-018 names.
 
 ## Deferred
 

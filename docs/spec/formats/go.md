@@ -74,11 +74,11 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Built** (GO-2 to GO-9): the format is registered with the classes local, remote and virtual
+Status: **Built**: the format is registered with the classes local, remote and virtual
 ([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
-remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_R_GO_022_Conformance`. GO-7 added `VersionLiner`,
+remote adapter, `FillInspector`, `Catalogue` and `VersionProber`; kit `TestR_GO_001_R_GO_022_Conformance`. GO-7 added `VersionLiner`,
 `DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
 schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
 `ChecksumFormatChecked` (R-GO-012, Q-GO-32). GO-6 added
@@ -131,11 +131,11 @@ Acceptance criteria:
 ### R-GO-002 · The repository URL and the module proxy protocol
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Built** (GO-2, GO-4, GO-5, GO-8): the five read routes and the `PUT` of a local repository with their `Match`
+Status: **Built**: the five read routes and the `PUT` of a local repository with their `Match`
 ([routes.go](../../../internal/formats/go/routes.go)) and the errors in one line ([errors.go](../../../internal/formats/go/errors.go));
-integration `golocal`; the answers of a remote repository (GO-4, [handlers_remote.go](../../../internal/formats/go/handlers_remote.go),
-integration `goremote`); `go.sumdb.get` of a remote (GO-5, [relay.go](../../../internal/formats/go/relay.go)); the answers of a
-virtual repository (GO-8, [handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go), integration `govirtual`).
+integration `golocal`; the answers of a remote repository ([handlers_remote.go](../../../internal/formats/go/handlers_remote.go),
+integration `goremote`); `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); the answers of a
+virtual repository ([handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go), integration `govirtual`).
 
 The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` because a module path has any number of segments ([route.go](../../../internal/formats/route.go) [V]):
@@ -170,12 +170,11 @@ Acceptance criteria:
 ### R-GO-003 · Module paths
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
+Status: **Built**: the rules are built: `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
 `Fold`, `Confused` and `MatchPrefix` of [modpath/modpath.go](../../../internal/formats/go/modpath/modpath.go); unit `TestR_GO_003_*`. The
-path as the identity of patterns and claims, the case-encoded storage path and the `409` of a local repository are built (GO-2,
-[upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens show the path as written and the screen's upload
-case-encodes it (GO-9, `caseEncode` of [go-api.ts](../../../web/src/app/api/go-api.ts), web unit `go-api.spec.ts`). A remote's two
-spellings are built (GO-4): its storage path is the request's case-encoded path ([remote.go](../../../internal/formats/go/remote.go)) and
+path as the identity of patterns and claims, the case-encoded storage path and the `409` of a local repository are built ([upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens show the path as written and the screen's upload
+case-encodes it (`caseEncode` of [go-api.ts](../../../web/src/app/api/go-api.ts), web unit `go-api.spec.ts`). A remote's two
+spellings are built: its storage path is the request's case-encoded path ([remote.go](../../../internal/formats/go/remote.go)) and
 the check of case confusion, `admissible` of [upload.go](../../../internal/formats/go/upload.go), runs for a publish and a copy only; no
 test asks a remote for both spellings.
 
@@ -197,10 +196,10 @@ Acceptance criteria:
 ### R-GO-004 · Versions
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Built**: the rules are built (GO-1): `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
+Status: **Built**: the rules are built: `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
 `Sort` and `SortKey` of [version/version.go](../../../internal/formats/go/version/version.go); unit `TestR_GO_004_*`. The `404` of a read,
-the `400` of an upload and a pseudo-version left out of a list are built (GO-2, integration `golocal`); the non-canonical query of a
-remote is passed through as a query (GO-4, `UpstreamQuery` of [remote.go](../../../internal/formats/go/remote.go); integration
+the `400` of an upload and a pseudo-version left out of a list are built (integration `golocal`); the non-canonical query of a
+remote is passed through as a query (`UpstreamQuery` of [remote.go](../../../internal/formats/go/remote.go); integration
 `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream/the_.info_of_a_query_is_passed_through_and_kept`).
 
 - **Canonical only.** A version is a canonical semantic version with a leading `v` ([V-doc] `module.CanonicalVersion`, `semver`): `v1.2`,
@@ -223,11 +222,11 @@ Acceptance criteria:
 ### R-GO-005 · A module zip and what is read of it
 Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
-Status: **Built** (GO-1, GO-2): the read (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
+Status: **Built**: the read: `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
 [modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
 format's declared bounds (Q-GO-24, Q-GO-350, Q-GO-781); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
 unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
-the answer that names what was left out and what is kept (GO-2): the items, the properties, the facts as the version's attributes and in
+the answer that names what was left out and what is kept: the items, the properties, the facts as the version's attributes and in
 `gomod_versions` with the README ([00255_gomod.sql](../../../internal/meta/postgres/migrations/00255_gomod.sql)); unit
 `TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish`.
 
@@ -267,8 +266,8 @@ Acceptance criteria:
 ### R-GO-006 · Publishing a module version
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Built** (GO-2): [upload.go](../../../internal/formats/go/upload.go), [hooks.go](../../../internal/formats/go/hooks.go);
-integration `TestR_GO_006_APublishByPUTOfAModuleZip` of `golocal`, unit `TestR_GO_006_*`. The screen's upload (GO-9):
+Status: **Built**: [upload.go](../../../internal/formats/go/upload.go), [hooks.go](../../../internal/formats/go/hooks.go);
+integration `TestR_GO_006_APublishByPUTOfAModuleZip` of `golocal`, unit `TestR_GO_006_*`. The screen's upload:
 [go-api.ts](../../../web/src/app/api/go-api.ts), [go-upload-dialog.ts](../../../web/src/app/features/repositories/content/go-upload-dialog.ts),
 web unit `go-api.spec.ts`, `go-upload-dialog.spec.ts` and `repository-content.spec.ts`, render `repository-go-upload`.
 
@@ -321,7 +320,7 @@ Acceptance criteria:
 ### R-GO-007 · A version is published once
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Built** (GO-2, GO-3): the version once by its two `h1:` hashes for every caller, the holder of `overwrite` included
+Status: **Built**: the version once by its two `h1:` hashes for every caller, the holder of `overwrite` included
 ([upload.go](../../../internal/formats/go/upload.go) `admissible`, again under the module's lock in [hooks.go](../../../internal/formats/go/hooks.go));
 integration `TestR_GO_007_AVersionIsPublishedOnce`; the rule over a trashed row and a tombstone, unit
 `TestR_GO_007_AVersionIsTakenByItsHashesInEveryState`; the tombstone R-GO-009's delete writes, integration
@@ -341,7 +340,7 @@ Acceptance criteria:
 ### R-GO-008 · What a local repository serves
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Built** (GO-2): [handlers_local.go](../../../internal/formats/go/handlers_local.go), every list through
+Status: **Built**: [handlers_local.go](../../../internal/formats/go/handlers_local.go), every list through
 [filter.go](../../../internal/formats/go/filter.go); integration `TestR_GO_008_WhatALocalRepositoryServes`, unit
 `TestR_GO_008_LatestIsTheHighestReleaseElsePreReleaseElsePseudoVersion`.
 
@@ -364,13 +363,12 @@ Acceptance criteria:
 ### R-GO-009 · Deleting a version; Go's retractions and deprecations
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Built** (GO-3, GO-7, M8-8): the delete, its cascade, the tombstone and the restore's hook
+Status: **Built**: the delete, its cascade, the tombstone and the restore's hook
 ([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
-`TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_R_GO_022_Conformance` (check 9). Go's own marks are built
-(GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
+`TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_R_GO_022_Conformance` (check 9). Go's own marks are built: [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
 ([queries/gomod_view.sql](../../../internal/meta/postgres/queries/gomod_view.sql)); unit
 `TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule`, integration
-`TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`. The copy and the move are built (M8-8): `OnItemsCopied` of
+`TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`. The copy and the move are built: `OnItemsCopied` of
 [copy.go](../../../internal/formats/go/copy.go) and the query `GomodCopyVersion` of
 [gomod.sql](../../../internal/meta/postgres/queries/gomod.sql); unit `TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles`, the kit's
 check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`; the note of a version no database
@@ -436,7 +434,7 @@ Acceptance criteria:
 
 - Integration (`golocal`): the delete of `v1.0.0.zip` removes its `.mod` and the list drops it; its tombstone refuses other files and takes
   the same ones; a `.mod` alone is refused; the module's folder takes every version; a version `v1.1.0` whose `go.mod` retracts `v1.0.0`
-  marks `v1.0.0` in the package API (GO-7).
+  marks `v1.0.0` in the package API.
 - Unit (`go`, `TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord`): a toolchain a remote did not check, one the database does not
   hold and one with a record of other hashes refused; a verified one stored byte for byte with its record.
 - Unit (`go`, `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord`) and integration (`govirtual`): the note on a
@@ -454,14 +452,14 @@ Acceptance criteria:
 ### R-GO-010 · A remote speaks the module proxy protocol to its upstream
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
-Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go) (the upstream requests),
+Status: **Built**: [remote.go](../../../internal/formats/go/remote.go) (the upstream requests),
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go) (the answers), [remote_fill.go](../../../internal/formats/go/remote_fill.go)
-(`InspectFill` and the version rows of a fill; `StreamsFill`, LO-89), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
+(`InspectFill` and the version rows of a fill; `StreamsFill`), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
 `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, the engine's
 `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsKeepsItsTailUntilTheHookAccepts`
 ([streamed_fill_test.go](../../../internal/proxy/streamed_fill_test.go)), integration
 `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
-The lookup in the checksum database of the diagram below is R-GO-012's (GO-5); the priority member is the virtual's (GO-8, R-GO-015).
+The lookup in the checksum database of the diagram below is R-GO-012's; the priority member is the virtual's (R-GO-015).
 
 ```mermaid
 sequenceDiagram
@@ -525,7 +523,7 @@ Acceptance criteria:
 ### R-GO-011 · Remote: periods, immutables, `404` and `410`, queries
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-016
 
-Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go),
+Status: **Built**: [remote.go](../../../internal/formats/go/remote.go),
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go); integration
 `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream` (its subtests of absence, `410`, `500`, the query and the rule); the
 kit's remote, delivery and catalogue checks (`TestR_GO_001_R_GO_022_Conformance`).
@@ -550,7 +548,7 @@ Acceptance criteria:
 ### R-GO-012 · Remote: what Quader checks against the checksum database
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-014
 
-Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/go/settings.go)), the lookup
+Status: **Built**: the settings ([settings.go](../../../internal/formats/go/settings.go)), the lookup
 ([sumdb.go](../../../internal/formats/go/sumdb.go)), the gate in `BeforeArtifact` and the check in `InspectFill`
 ([verify.go](../../../internal/formats/go/verify.go), [remote_fill.go](../../../internal/formats/go/remote_fill.go)), the serve check
 ([servecheck.go](../../../internal/formats/go/servecheck.go), Q-GO-10790), the rows
@@ -561,13 +559,13 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
 `TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_TheSettingHoldsAPostQuantumKeyWithItsAddress`,
 `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
-`TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (LO-89),
-`TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed` (GAP-18b),
-`TestR_GO_012_ALookupVerifiesTheVersionAsAWhole`, `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord` (SRF-GOFILESGATE-1),
+`TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent`,
+`TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed`,
+`TestR_GO_012_ALookupVerifiesTheVersionAsAWhole`, `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord`,
 `TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck` (`queryChecks` of
 [query.go](../../../internal/formathost/query.go)), integration
 `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
-A fill through a virtual's remote member and a mirror pass reach the same `BeforeArtifact` (GO-8, GO-6; integration `govirtual` records
+A fill through a virtual's remote member and a mirror pass reach the same `BeforeArtifact` (integration `govirtual` records
 a fill through the virtual as verified).
 
 R-REPO-041 applied to Go (Q-GO-12): the checksum database is where Go announces a version's digests.
@@ -681,14 +679,14 @@ Acceptance criteria:
 ### R-GO-013 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
-Status: **Built** (GO-4, GO-6): `probePath` ([remote.go](../../../internal/formats/go/remote.go)), the probe's route (unit
+Status: **Built**: `probePath` ([remote.go](../../../internal/formats/go/remote.go)), the probe's route (unit
 `TestR_REPO_065_WhatAProbeOfGoIs`), the catalogue's `Lookup` and `VersionProbe` ([catalogue.go](../../../internal/formats/go/catalogue.go),
-kit check 22) (GO-4); the preset and its repository in the project `upstream` ([presets.go](../../../internal/formats/go/presets.go),
+kit check 22); the preset and its repository in the project `upstream` ([presets.go](../../../internal/formats/go/presets.go),
 `TestR_REPO_066_…`), the hint ([probe_hint.go](../../../internal/formats/go/probe_hint.go), unit `TestR_GO_013_TheHintNamesTheProxyURL`),
 the mirror ([mirror.go](../../../internal/formats/go/mirror.go), unit `TestR_GO_013_AMirrorNamesTheModulePathsItsIncludeNames`, kit
-check 28) and the mirror's integration case of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go) (GO-6). The preset carries
+check 28) and the mirror's integration case of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go). The preset carries
 `checksumDatabase: sum.golang.org` (Q-GO-13); the shadowing check needed no code of its own, as `<module>/@v/list` is the
-format's package document (R-GO-001); its integration case runs in `govirtual`, beside the virtual repository it reads (GO-8).
+format's package document (R-GO-001); its integration case runs in `govirtual`, beside the virtual repository it reads.
 
 - **The preset** (R-REPO-062, Q-GO-11), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -726,14 +724,14 @@ Acceptance criteria:
 ### R-GO-014 · Clients reach the checksum database through Quader
 Priority: **P1** · Covers: PKG-GO-014
 
-Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); unit
+Status: **Built**: the route `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); unit
 `TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk`, integration
-`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt` (GO-5); the relay of a virtual repository through
+`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`; the relay of a virtual repository through
 its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
-`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8), its hint only to a caller
-who may read the module (`privateLookup`, Q-GO-39, FU-7); the go command checks a
-module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand` (GO-10); `supported`
-refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44, LO-122); on an endpoint with exposure rules `supported`, `latest` and
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`, its hint only to a caller
+who may read the module (`privateLookup`, Q-GO-39); the go command checks a
+module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand`; `supported`
+refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44); on an endpoint with exposure rules `supported`, `latest` and
 the tiles decided on the repository (`ofRepository`, [endpoints.md](../endpoints.md) Q-EP-118, EP-FIX), by the grants too
 ([authorization.md](../authorization.md) Q-AUTHZ-460, EP-FIX), unit `TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`,
 `TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase`; a local member's record counted by the database's identity (`relayedBy`,
@@ -804,7 +802,7 @@ Acceptance criteria:
 ### R-GO-015 · Virtual: the merged list, `@latest`, the resolution order and claims
 Priority: **P1** · Covers: PKG-GO-003, PKG-GO-016
 
-Status: **Built** (GO-8): the merge ([virtual.go](../../../internal/formats/go/virtual.go), the core's merged-metadata cache), the
+Status: **Built**: the merge ([virtual.go](../../../internal/formats/go/virtual.go), the core's merged-metadata cache), the
 answers ([handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go)); unit `TestR_GO_015_AVersionComesFromTheFirstMemberThatHasIt`,
 `TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository`, kit check 5 (`TestR_GO_001_R_GO_022_Conformance`), integration
 `TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`.
@@ -848,7 +846,7 @@ Acceptance criteria:
 ### R-GO-016 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-GO-016
 
-Status: **Built** (GO-8): the dispatcher sends the local route `go.zip.put` to the deploy target (R-REPO-021); integration
+Status: **Built**: the dispatcher sends the local route `go.zip.put` to the deploy target (R-REPO-021); integration
 `TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`.
 
 - `PUT <virtual>/<emodule>/@v/<version>.zip` goes to the virtual's deploy target as a publish to that local repository, with its checks;
@@ -863,7 +861,7 @@ Acceptance criteria:
 ### R-GO-017 · The go command
 Priority: **P1** · Covers: PKG-GO-004, PKG-GO-005
 
-Status: **Built** (GO-10): the two cases of `TestR_GO_017_R_GO_023_TheGoCommand` in [go_test.go](../../../test/e2e/go_test.go), the go command of
+Status: **Built**: the two cases of `TestR_GO_017_R_GO_023_TheGoCommand` in [go_test.go](../../../test/e2e/go_test.go), the go command of
 the runner (`actions/setup-go` from `go.mod`), the stub in the cluster from [deploy/dev/gostub.yaml](../../../deploy/dev/gostub.yaml), the
 leg `e2e (go)` and the nightly's `format-go` ([e2e.md](../../developer/e2e.md#the-go-tests)).
 
@@ -882,10 +880,10 @@ Acceptance criteria: R-GO-023's e2e set.
 ### R-GO-018 · Setup snippets and guide
 Priority: **P1** · Covers: PKG-GO-004
 
-Status: **Built** (GO-9): [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
+Status: **Built**: [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
 [guide/](../../../internal/formats/go/guide/)), the prefixes of `GONOSUMDB` ([setup_prefixes.go](../../../internal/api/v1/setup_prefixes.go));
 unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_R_GO_022_Conformance` (check 8); web unit `clients.spec.ts`; renders
-`setup-go-local`, `setup-go-remote`, `setup-go-virtual` (GO-11); the line `GOSUMDB` (LO-122, Q-GO-43).
+`setup-go-local`, `setup-go-remote`, `setup-go-virtual`; the line `GOSUMDB` (Q-GO-43).
 
 The client setup (R-API-030) gives each client its snippets; the token is read from the environment, never typed into a command, a URL
 or `GOPROXY` (Q-GO-17):
@@ -926,7 +924,7 @@ Acceptance criteria:
 ### R-GO-019 · The screens of a Go repository
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Built** (GO-9, GO-11): New Go repository's three classes, the preset's checksum database the value in its field and gone with
+Status: **Built**: New Go repository's three classes, the preset's checksum database the value in its field and gone with
 the class virtual ([repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts) with `presetSettingsOf` and
 `withPresetDefaults`, web unit `repository-create.spec.ts`); the version page's block **Module**, the requirements and the retraction's
 link ([go-facts.ts](../../../web/src/app/views/packages/go-facts.ts), web unit `go-facts.spec.ts`); a module's other major versions
@@ -957,7 +955,7 @@ Acceptance criteria:
 ### R-GO-020 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GO-7): the adapter ([vulnerability.go](../../../internal/formats/go/vulnerability.go)) and OSV's `Go` among the
+Status: **Built**: the adapter ([vulnerability.go](../../../internal/formats/go/vulnerability.go)) and OSV's `Go` among the
 default ecosystems ([vulnerabilities.go](../../../internal/config/vulnerabilities.go)), the dependency rows written in the publish's
 transaction and a remote's fill's ([remote_fill.go](../../../internal/formats/go/remote_fill.go)) and read again by the task describe ([formatdata/go/facts.go](../../../internal/formatdata/go/facts.go)), `DependencyRanges`
 ([dependencies.go](../../../internal/formats/go/dependencies.go)) and `VersionLiner` ([cleanup.go](../../../internal/formats/go/cleanup.go));
@@ -995,7 +993,7 @@ Acceptance criteria:
 ### R-GO-021 · Endpoint exposure
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GO-7): [exposure.go](../../../internal/formats/go/exposure.go), the filter of every list
+Status: **Built**: [exposure.go](../../../internal/formats/go/exposure.go), the filter of every list
 ([filter.go](../../../internal/formats/go/filter.go)); unit `TestR_GO_021_TheRangeGrammarIsGosComparisonsJoinedBySpaces`, kit
 `TestR_GO_001_R_GO_022_Conformance` (checks 29 and 35), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
 
@@ -1024,9 +1022,9 @@ Acceptance criteria:
 ### R-GO-022 · Signatures and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GO-2, GO-3): the signature adapter ([signatures.go](../../../internal/formats/go/signatures.go)) and the Bastion facts
+Status: **Built**: the signature adapter ([signatures.go](../../../internal/formats/go/signatures.go)) and the Bastion facts
 ([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_R_GO_022_Conformance` (checks 12, 18, 19, 21, 25). The route `sumdb/…`
-(GO-5) is `Volatile` and passes through a Bastion as every format's.
+is `Volatile` and passes through a Bastion as every format's.
 
 - **Signatures** (R-SIG-022): the format declares no kind (Q-GO-18), detects nothing, and the signature gate judges none of its items
   (`GateNone`, R-SIG-063's row). The checksum database is a transparency log of `h1:` hashes, signed by its operator, not by a module's
@@ -1048,7 +1046,7 @@ Acceptance criteria:
 ### R-GO-023 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GO-1 to GO-10). Measured on 2026-12-13 [V], each case with its
+Status: **Built**. Measured on 2026-12-13 [V], each case with its
 seconds in the Tests table of [go.md](../../developer/go.md#tests):
 
 | Tier | Package | Seconds |
@@ -1085,10 +1083,10 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
-checklist): R-ARCH-003's tree and R-API-079's row (GO-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
-format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3, made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6, made); the default of
+checklist): R-ARCH-003's tree and R-API-079's row (R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
+format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (made); the default of
 `vulnerabilities.matching.public_upstreams` and the default ecosystems in R-VULN-003 and R-VULN-009, the formats R-EP-018 names, Go's
-rows of R-API-085 and R-API-087 and the formats of the task describe (GO-7, made).
+rows of R-API-085 and R-API-087 and the formats of the task describe (made).
 
 ## Deferred
 

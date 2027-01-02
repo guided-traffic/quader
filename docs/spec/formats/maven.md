@@ -1,17 +1,16 @@
 # Maven repositories
 
-Status: specified on 2026-12-13 for block B's F7 and built whole; built are its rule libraries (MVN-1), the product Java of the end-of-life data
-(MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
-the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
-scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8), the sweep of superseded snapshot
-builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Maven and Gradle (MVN-11), the copy and the promotion
-(M8-5) and the screen's upload (FC-36). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+Status: specified on 2026-12-13 for block B's F7 and built whole; built are its rule libraries, the product Java of the end-of-life data, the deploy and the file reads of the class local and its documents, removal, signatures and Bastion facts, and
+the class remote with its presets and mirror, the class virtual, the view's facts and the adapters of the
+scanning, the runtime, the dependencies and the cleanup, the exposure on an endpoint, the sweep of superseded snapshot
+builds, the setup, the guide and the screens, the e2e set of Maven and Gradle, the copy and the promotion
+and the screen's upload. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
 later): R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its package of
 [sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built are
-the stamp of a base-version deploy (SBT-2, R-MVN-028), a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029), sbt's
-setup, guide and screens (SBT-3, SBT-4, R-MVN-030) and sbt's case in the e2e set `maven` (SBT-5, R-MVN-031).
+the stamp of a base-version deploy (R-MVN-028), a remote's read of an sbt plugin's legacy names (R-MVN-029), sbt's
+setup, guide and screens (R-MVN-030) and sbt's case in the e2e set `maven` (R-MVN-031).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -118,9 +117,8 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 ### R-MVN-001 · The Maven format and its descriptor
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Built**: the format is registered with the classes local (MVN-2, [format.go](../../../internal/formats/maven/format.go))
-remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)) and virtual with `priorityMembers` (MVN-6,
-[virtual.go](../../../internal/formats/maven/virtual.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
+Status: **Built**: the format is registered with the classes local ([format.go](../../../internal/formats/maven/format.go))
+remote ([remote.go](../../../internal/formats/maven/remote.go)) and virtual with `priorityMembers` ([virtual.go](../../../internal/formats/maven/virtual.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
 the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_R_MVN_022_Conformance`. MVN-5 added `upstreamPresets`
@@ -167,18 +165,16 @@ descriptor; `GET /api/v1/formats` returns it:
   (Q-MVN-14).
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/maven`, `internal/formatdata/maven` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The one platform change F7 needs names no
-  format (MVN-P1, R-MVN-023).
+  format (R-MVN-023).
 
 ### R-MVN-002 · Routes
 Priority: **P1** · Covers: PKG-MAVEN-036
 
-Status: **Built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files (MVN-2,
-[routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go)), the
-documents and the base-version name on `maven.metadata.get` (MVN-3, [documents.go](../../../internal/formats/maven/documents.go)); kit
+Status: **Built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files ([routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go)), the
+documents and the base-version name on `maven.metadata.get` ([documents.go](../../../internal/formats/maven/documents.go)); kit
 `TestR_MVN_001_R_MVN_022_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
-remote are built (MVN-4, [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go)); integration
-`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The reads of the class virtual are built (MVN-6,
-[handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)), and its `PUT` is the dispatcher's to the deploy target; integration
+remote are built ([handlers_remote.go](../../../internal/formats/maven/handlers_remote.go)); integration
+`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The reads of the class virtual are built ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)), and its `PUT` is the dispatcher's to the deploy target; integration
 `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget` of `mavenvirtual`.
 
 Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MVN-003):
@@ -204,13 +200,13 @@ Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MV
 ### R-MVN-003 · Coordinates, names and the Maven 2 layout
 Priority: **P1** · Covers: PKG-MAVEN-002, PKG-MAVEN-038
 
-Status: **Built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inverse) and `ParseBuild` of
+Status: **Built**: the parse is built: `Parse`, `Path.String` (its inverse) and `ParseBuild` of
 [layout/layout.go](../../../internal/formats/maven2/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
-built (MVN-2): `properties` of [format.go](../../../internal/formats/maven/format.go) set by the deploy's hook
+built: `properties` of [format.go](../../../internal/formats/maven/format.go) set by the deploy's hook
 ([hooks.go](../../../internal/formats/maven/hooks.go)), the `400 invalid_path` of [upload.go](../../../internal/formats/maven/upload.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused"). An sbt plugin's legacy
-name is built (SBT-1): `KindLegacyPluginName` and `File.Legacy` of layout.go; unit `TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn`.
-The bound of a name is built (SRF-CLAIMLEN-1): `MaxPackageBytes` of layout.go; unit `TestR_MVN_003_APackageNameHasAtMost1024Bytes`.
+name is built: `KindLegacyPluginName` and `File.Legacy` of layout.go; unit `TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn`.
+The bound of a name is built: `MaxPackageBytes` of layout.go; unit `TestR_MVN_003_APackageNameHasAtMost1024Bytes`.
 
 ```text
 <g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release or a snapshot build's file
@@ -243,12 +239,12 @@ The bound of a name is built (SRF-CLAIMLEN-1): `MaxPackageBytes` of layout.go; u
 ### R-MVN-004 · Versions, their order, pre-releases and lines
 Priority: **P1** · Covers: PKG-MAVEN-013
 
-Status: **Built**: the order is built (MVN-1): `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
+Status: **Built**: the order is built: `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
 [version/version.go](../../../internal/formats/maven2/version/version.go), `SortKey` of
 [version/sortkey.go](../../../internal/formats/maven2/version/sortkey.go), `ParseRange` and `ParseConstraint` of
 [version/ranges.go](../../../internal/formats/maven2/version/ranges.go); unit `TestR_MVN_004_*` over 1,184 pairs of Maven's reference
 tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 comparisons without a difference [V, run on 2026-12-13]. The
-`400` is built (MVN-2): unit `TestR_MVN_006_APathOutsideTheLayoutIsRefused`. The lines are built (MVN-7): `VersionLine` of
+`400` is built: unit `TestR_MVN_006_APathOutsideTheLayoutIsRefused`. The lines are built: `VersionLine` of
 [cleanup.go](../../../internal/formats/maven/cleanup.go); kit check 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`.
 
 - **Order** is Maven Resolver's generic version scheme ([version order](https://maven.apache.org/pom.html#version-order-specification)):
@@ -267,13 +263,13 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
 ### R-MVN-005 · Releases and snapshots in one repository
 Priority: **P1** · Covers: PKG-MAVEN-003
 
-Status: **Built** (MVN-2, MVN-4, MVN-6): one repository takes both kinds, and the setting `maven.versionPolicy`
+Status: **Built**: one repository takes both kinds, and the setting `maven.versionPolicy`
 ([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT` and in a copy into it
 (`policyRefusal`, [Q-MVN-850](#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does)); unit
-`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`, `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
+`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`, `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy`. The remote's half is built: a file, a checksum file, a snapshot document and a
 base-version name of the other kind answer `404` without asking the upstream, on every road to the file (`BeforeArtifact`), and an
 artifact's document leaves the other kind out; unit `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
-`TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is built (MVN-6): a remote member that does
+`TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is built: a remote member that does
 not take the kind is skipped for a file, a checksum file, a snapshot document and a base-version name, and its versions of the other kind
 are left out of the merge; a local member answers what it holds; unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`,
 integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
@@ -288,15 +284,14 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 ### R-MVN-006 · Deploy: one `PUT` per file
 Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-008, PKG-MAVEN-012
 
-Status: **Built** (MVN-2): [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
+Status: **Built**: [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (its subtest "R-MVN-006 … a deploy by one PUT per file"), unit `TestR_MVN_006_*`. Matrix parameters on Maven's address
 ([Q-MVN-51](#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them)) and a checksum file or a
 `maven-metadata.xml` through `/files/` ([Q-MVN-52](#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them))
-are built (LO-90): unit `TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem`,
+are built: unit `TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem`,
 `TestR_MVN_006_ADeployThroughFilesTakesWhatTheMavenRouteTakes`, integration subtests "R-STOR-009 …" and "R-MVN-006 … through /files/" of
-`mavenlocal`. A base-version name is stamped (SBT-2, R-MVN-028): `deployStamped` of [stamp.go](../../../internal/formats/maven/stamp.go),
-unit `TestR_MVN_028_ADeployThroughFilesAnswersTheStampedPath`. The screen's upload is built (FC-36,
-[Q-MVN-50](#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version)):
+`mavenlocal`. A base-version name is stamped (R-MVN-028): `deployStamped` of [stamp.go](../../../internal/formats/maven/stamp.go),
+unit `TestR_MVN_028_ADeployThroughFilesAnswersTheStampedPath`. The screen's upload is built ([Q-MVN-50](#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version)):
 [maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts),
 [maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts), [maven-api.ts](../../../web/src/app/api/maven-api.ts);
 web unit `maven-upload-plan.spec.ts`, `maven-upload-dialog.spec.ts`, `maven-api.spec.ts`, render `repository-maven-upload`.
@@ -349,10 +344,10 @@ flowchart LR
 ### R-MVN-007 · The POM and its consistency check
 Priority: **P1** · Covers: PKG-MAVEN-005
 
-Status: **Built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
-[pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are built (MVN-2):
+Status: **Built**: the reader is built: `Read`, `Coordinates` and `Resolve` of
+[pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are built:
 `checkPOM` of [upload.go](../../../internal/formats/maven/upload.go), unit `TestR_MVN_007_APOMNamesItsPathsCoordinates`. Only the identity's
-elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the version page (MVN-10, R-MVN-021).
+elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the version page (R-MVN-021).
 
 - A `.pom` of a version (not a build's other files) is read within R-ARCH-028's bounds (1 MiB, XML without DTDs or entities,
   [xml.go](../../../internal/formats/untrusted/xml.go) [V]): `groupId`, `artifactId`, `version`, `packaging`, `parent`'s `groupId` and
@@ -373,13 +368,13 @@ elements are refused when repeated (Q-MVN-28). The facts the version shows are r
 ### R-MVN-008 · Snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-010, PKG-MAVEN-013, PKG-MAVEN-038
 
-Status: **Built** (MVN-2, MVN-3) for the class local: a build's files and its row of time, number, uploader and mark
-([hooks.go](../../../internal/formats/maven/hooks.go)); a base-version name's file stamped as a build's (SBT-2, R-MVN-028,
+Status: **Built** for the class local: a build's files and its row of time, number, uploader and mark
+([hooks.go](../../../internal/formats/maven/hooks.go)); a base-version name's file stamped as a build's (R-MVN-028,
 [stamp.go](../../../internal/formats/maven/stamp.go)); the newest build and the read by the base-version name
 (`snapshotName` of [documents.go](../../../internal/formats/maven/documents.go)); unit `TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp`,
 `TestR_MVN_008_ABaseVersionNameIsTheNewestBuildsFileOfItsKind`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's
-read of a base-version name is built (MVN-4, Q-MVN-31): unit `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`,
-integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`. A virtual's read is built (MVN-6): the build the snapshot
+read of a base-version name is built (Q-MVN-31): unit `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`,
+integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`. A virtual's read is built: the build the snapshot
 document of the member R-MVN-016 picks names, read through the tiers (`virtualSnapshotName` of [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
 integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
@@ -403,7 +398,7 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Built** (MVN-9). Off by default, the owner's choice ([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
+Status: **Built**. Off by default, the owner's choice ([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
 The sweep and its decision `dueBuilds` ([sweep.go](../../../internal/formatdata/maven/sweep.go)) over
 [maven_sweep.sql](../../../internal/meta/postgres/queries/maven_sweep.sql), the task's registration in
 [wire_formats.go](../../../internal/app/wire_formats.go), the settings in [settings.schema.json](../../../internal/formats/maven/settings.schema.json),
@@ -412,9 +407,8 @@ unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_
 `TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_AChangedRetentionIsNotTheRuns`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
 `TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, `TestR_MVN_009_AnOutsideCallersEarlierBuildsNameNoUploader`, integration
 `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its cases R-MVN-009). The task's entry in the default `maintenance.tasks`
-([maintenance.go](../../../internal/config/maintenance.go)) and the counter `quader_maven_sweep_builds_removed_total` (LO-91), counted by
-the same integration case. The screen's **Earlier builds** (MVN-10,
-[maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), render `package-version-maven-snapshot`).
+([maintenance.go](../../../internal/config/maintenance.go)) and the counter `quader_maven_sweep_builds_removed_total`, counted by
+the same integration case. The screen's **Earlier builds** ([maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), render `package-version-maven-snapshot`).
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
   version's **Earlier builds**, newest first: the details' `earlierBuilds` (each with `build`, `number`, `builtAt`, `storedAt`, the
@@ -462,15 +456,15 @@ flowchart LR
 ### R-MVN-010 · The computed `maven-metadata.xml`
 Priority: **P1** · Covers: PKG-MAVEN-014, PKG-MAVEN-037
 
-Status: **Built**: the writer is built (MVN-1): `Render` and `Newest` of
+Status: **Built**: the writer is built: `Render` and `Newest` of
 [metadata/metadata.go](../../../internal/formats/maven/metadata/metadata.go), and `Plugin` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), the
 read of a plugin's `goalPrefix`; unit `TestR_MVN_010_*` with three golden documents, the bytes Maven 3.10.3's own writer writes of them
-[V, run on 2026-12-13]. The documents of the class local are built (MVN-3): `handleDocument` and `renderDocument` of
+[V, run on 2026-12-13]. The documents of the class local are built: `handleDocument` and `renderDocument` of
 [documents.go](../../../internal/formats/maven/documents.go), the prefix taken at the upload by `readPlugin` of
 [facts.go](../../../internal/formats/maven/facts.go); unit `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes` (the three documents
 through the route equal the golden files), `TestR_MVN_010_ASnapshotFolderIsReadAsItsVersionsLevel`,
 `TestR_MVN_010_AGroupsDocumentReadsAsMuchForTwentyPluginsAsForOne` (a group's read does not grow with its plugins), kit check 12,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are built (MVN-6, R-MVN-016).
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are built (R-MVN-016).
 
 Quader computes the three documents of a local repository from its rows at each read and stores none of them (Q-MVN-9):
 
@@ -525,10 +519,10 @@ flowchart LR
 ### R-MVN-011 · Metadata follows every change
 Priority: **P1** · Covers: PKG-MAVEN-015, PKG-MAVEN-016
 
-Status: **Built** (MVN-3) for the deploy, the removal and the restore of the class local: the documents read the live rows at each
+Status: **Built** for the deploy, the removal and the restore of the class local: the documents read the live rows at each
 request, and the hooks change those rows in the item's transaction and raise the revision ([hooks.go](../../../internal/formats/maven/hooks.go),
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go)); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built (M8-5) for a copy and a move into a local repository
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for a copy and a move into a local repository
 ([storage.md](../storage.md) R-STOR-019): the copier writes the target's rows in the copy's transaction and raises its revision
 ([copy.go](../../../internal/formats/maven/copy.go)); kit check 31, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, the case
 R-MVN-025 of the integration test. The sweep is MVN-9's.
@@ -542,11 +536,11 @@ R-MVN-025 of the integration test. The sweep is MVN-9's.
 ### R-MVN-012 · Checksum files
 Priority: **P1** · Covers: PKG-MAVEN-006, PKG-MAVEN-007
 
-Status: **Built** (MVN-2, MVN-3) for the class local: a file's checksum files, read and deployed before and after their file
+Status: **Built** for the class local: a file's checksum files, read and deployed before and after their file
 ([handlers_local.go](../../../internal/formats/maven/handlers_local.go), the host's pending checksums of Q-MVN-29), a document's and a
 base-version name's ([documents.go](../../../internal/formats/maven/documents.go)); kit `TestR_MVN_001_R_MVN_022_Conformance` (check 26), unit
 `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes` of the host's declaration, `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the class remote (MVN-4, R-MVN-014): unit
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the class remote (R-MVN-014): unit
 `TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`.
 
 - A file's `.sha1`, `.md5`, `.sha256` and `.sha512` are storage.md R-STOR-010's sidecars, answered from Quader's digests through
@@ -561,10 +555,10 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the cla
 ### R-MVN-013 · Removal and restore
 Priority: **P1** · Covers: PKG-MAVEN-016
 
-Status: **Built** (MVN-3) for the class local: `OnItemsRemoved` and `OnItemsRestored` of
+Status: **Built** for the class local: `OnItemsRemoved` and `OnItemsRestored` of
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
 `TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's removed
-files are recorded by the same hooks (MVN-4); a remote's file fetched again after its removal takes the bytes its upstream holds then, and a
+files are recorded by the same hooks; a remote's file fetched again after its removal takes the bytes its upstream holds then, and a
 restore's purge of a remote's cache deletes its rows ([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go), R-BAK-008).
 The screens of a removal and a restore are the platform's, for Maven as for every format.
 
@@ -649,7 +643,7 @@ flowchart LR
 ### R-MVN-014 · The remote: upstreams, what expires, the check of a fetched file
 Priority: **P1** · Covers: PKG-MAVEN-017, PKG-MAVEN-018
 
-Status: **Built** (MVN-4): the adapter of [remote.go](../../../internal/formats/maven/remote.go), the reads of
+Status: **Built**: the adapter of [remote.go](../../../internal/formats/maven/remote.go), the reads of
 [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go), the fill's rows of
 [remote_fill.go](../../../internal/formats/maven/remote_fill.go), the reader of an upstream's document
 ([metadata/read.go](../../../internal/formats/maven/metadata/read.go)), the purge of a restore
@@ -714,14 +708,14 @@ flowchart LR
 ### R-MVN-015 · The remote's presets, probe, catalogue and mirror
 Priority: **P1** · Covers: PKG-MAVEN-017
 
-Status: **Built** (MVN-4, MVN-5): `probePath`, the probe and the catalogue's lookup ([catalogue.go](../../../internal/formats/maven/catalogue.go);
-kit check 22, unit `TestR_REPO_065_WhatAProbeOfMavenIs`) (MVN-4); the presets and their repositories in the project `upstream`
+Status: **Built**: `probePath`, the probe and the catalogue's lookup ([catalogue.go](../../../internal/formats/maven/catalogue.go);
+kit check 22, unit `TestR_REPO_065_WhatAProbeOfMavenIs`); the presets and their repositories in the project `upstream`
 ([presets.go](../../../internal/formats/maven/presets.go), `TestR_REPO_066_…`), a preset's own probe
 (`catalog.UpstreamPreset.ProbePath`, `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules`), the hint
 ([probe_hint.go](../../../internal/formats/maven/probe_hint.go), unit `TestR_MVN_015_TheHintTellsAWebSiteFromAMavenRepository`), a version's
 files and the mirror ([mirror.go](../../../internal/formats/maven/mirror.go), unit `TestR_MVN_015_AVersionsDownloadIsItsPOMAndTheFilesThePOMNames`,
 `TestR_MVN_015_AMirrorPassReadsTheVersionsTheEngineKeeps`, `TestR_MVN_015_AVersionWhosePOMHadToWaitIsPlannedAgain`, kit check 28) and the integration cases of
-[catalogue_test.go](../../../test/integration/mavenremote/catalogue_test.go) (MVN-5). The shadowing check needed no code of its own: an
+[catalogue_test.go](../../../test/integration/mavenremote/catalogue_test.go). The shadowing check needed no code of its own: an
 artifact's `maven-metadata.xml` is the format's package document (R-MVN-001), so the format implements no `NameServer`; its case writes
 the virtual repository as rows before the replica starts.
 
@@ -770,9 +764,9 @@ the virtual repository as rows before the replica starts.
 ### R-MVN-016 · The virtual repository
 Priority: **P1** · Covers: PKG-MAVEN-022
 
-Status: **Built** (MVN-6): the adapter ([virtual.go](../../../internal/formats/maven/virtual.go)) and the reads ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
+Status: **Built**: the adapter ([virtual.go](../../../internal/formats/maven/virtual.go)) and the reads ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
 unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`, `TestR_MVN_016_ALocalMembersPartIsWhatItHolds`,
-`TestR_MVN_016_AGroupsDocumentSaysThatAMemberIsMissing` (the partial mark, LO-91), kit `TestR_MVN_001_R_MVN_022_Conformance` (check 5), integration
+`TestR_MVN_016_AGroupsDocumentSaysThatAMemberIsMissing` (the partial mark), kit `TestR_MVN_001_R_MVN_022_Conformance` (check 5), integration
 [`TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`](../../../test/integration/mavenvirtual/virtual_test.go).
 
 ```mermaid
@@ -808,9 +802,9 @@ flowchart LR
 ### R-MVN-017 · POMs are served as stored
 Priority: **P1** · Covers: PKG-MAVEN-023, PKG-MAVEN-024
 
-Status: **Built** (MVN-3) for the class local: a POM is read as any file, its stored bytes through `Items().Serve`
+Status: **Built** for the class local: a POM is read as any file, its stored bytes through `Items().Serve`
 ([handlers_local.go](../../../internal/formats/maven/handlers_local.go)); integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`.
-**Built** (MVN-6) for the class virtual: a POM is the member's bytes through the engine's walk of the tiers (`handleVirtualFile` of
+**Built** for the class virtual: a POM is the member's bytes through the engine's walk of the tiers (`handleVirtualFile` of
 [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)); integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
 - No class rewrites a POM: the `<repositories>` and `<pluginRepositories>` a third-party POM names stay, so its bytes keep their checksums
@@ -823,9 +817,9 @@ Status: **Built** (MVN-3) for the class local: a POM is read as any file, its st
 ### R-MVN-018 · Authentication
 Priority: **P1** · Covers: PKG-MAVEN-025, PKG-MAVEN-027, PKG-MAVEN-028
 
-Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` with the Basic challenge of every Maven route
+Status: **Built**: Basic credentials with any user name, and a `401` with the Basic challenge of every Maven route
 ([errors.go](../../../internal/formats/maven/errors.go)); integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The setup's snippets
-(MVN-10) are R-MVN-020's.
+are R-MVN-020's.
 
 - Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup reads the token from the
   environment variable `QUADER_TOKEN` (Maven, `${env.QUADER_TOKEN}` in `settings.xml`) or from `~/.gradle/gradle.properties` (Gradle), never
@@ -839,9 +833,9 @@ Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` wit
 ### R-MVN-019 · Gradle
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Built** (MVN-2, MVN-11): Gradle's files, the `.module` among them, are deployed and served as any version file
+Status: **Built**: Gradle's files, the `.module` among them, are deployed and served as any version file
 ([upload.go](../../../internal/formats/maven/upload.go)); unit `TestR_MVN_019_GradlesModuleFileIsAVersionFile`. Gradle 9.9.4 on the kind
-cluster (MVN-11): `gradle publish` of a `java-library` with `maven-publish` through a virtual repository stores the `.module`, the POM and
+cluster: `gradle publish` of a `java-library` with `maven-publish` through a virtual repository stores the `.module`, the POM and
 the JAR in its deploy target as Gradle built them, and a second build resolves `1.+` of that library through its `.module` (the variant
 `runtimeElements`) and `1.+` of a remote's artifact through the merged document (the variant `runtime`, which Gradle derives from a
 POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/maven_test.go)).
@@ -856,7 +850,7 @@ POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/mave
 ### R-MVN-020 · Clients, setup and guide
 Priority: **P1** · Covers: PKG-MAVEN-029
 
-Status: **Built** (MVN-10): [setup.go](../../../internal/formats/maven/setup.go), the guide ([guide.go](../../../internal/formats/maven/guide.go),
+Status: **Built**: [setup.go](../../../internal/formats/maven/setup.go), the guide ([guide.go](../../../internal/formats/maven/guide.go),
 [guide/](../../../internal/formats/maven/guide/)); unit `TestR_MVN_020_TheSnippetsOfEveryClass`, kit `TestR_MVN_001_R_MVN_022_Conformance` (check 8);
 a class guide's XML snippet names the address with `<project>/<repository>` as written and marks it as one part, so Maven's
 `<repository>` element is no reader's part ([Q-UI-2182](../api-and-ui.md#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written),
@@ -887,11 +881,11 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Built** (MVN-7, MVN-10): the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
+Status: **Built**: the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
 over one query of the data port ([maven_view.sql](../../../internal/meta/postgres/queries/maven_view.sql)): the POM's description,
 licences, facts and dependencies by scope (`compile`, `provided`, `runtime`, `test`, `system`, `import`), the files per classifier and
 extension, a snapshot version's newest build, each with its size and its `.asc`, and `java`, `plugin` and the annotation processors as content of the main JAR; unit
-`TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (MVN-9, R-MVN-009). The screens (MVN-10): the version page's
+`TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (R-MVN-009). The screens: the version page's
 facts, files, dependencies and **Earlier builds** ([maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
 [maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), web unit `maven-facts.spec.ts`); the creation form is the generic
 one with the presets and the format's settings; renders `new-maven-local`, `new-maven-remote`, `new-maven-virtual`, `package-maven-versions`,
@@ -919,7 +913,7 @@ version's file list carries (`PackageFile.sha1`, [storage.md](../storage.md) R-S
 ### R-MVN-022 · Signatures and the Bastion
 Priority: **P1** · Covers: PKG-MAVEN-007
 
-Status: **Built** (MVN-3): the declaration, the detector, the gate and the attestation's subjects of
+Status: **Built**: the declaration, the detector, the gate and the attestation's subjects of
 [signatures.go](../../../internal/formats/maven/signatures.go), the Bastion's facts of [bastion.go](../../../internal/formats/maven/bastion.go);
 kit checks 18 and 19, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (an `.asc` that goes with its file).
 
@@ -936,11 +930,11 @@ kit checks 18 and 19, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallati
 ### R-MVN-023 · Vulnerabilities, the runtime and malware
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Built**: the runtime's product (MVN-P1): `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
+Status: **Built**: the runtime's product: `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_VULN_038_TheVerdictOnARuntime`. The read of the class-file
-version (MVN-1): `ClassVersion` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), and a range's read by `ParseConstraint` of the
-version leaf; unit `TestR_MVN_023_*`. The gate's answer (MVN-3): `writeText` of [errors.go](../../../internal/formats/maven/errors.go)
-writes the refusals and `Retry-After`; kit check 17. The adapter and the extractors (MVN-7): `VulnerabilityAdapter` of
+version: `ClassVersion` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), and a range's read by `ParseConstraint` of the
+version leaf; unit `TestR_MVN_023_*`. The gate's answer: `writeText` of [errors.go](../../../internal/formats/maven/errors.go)
+writes the refusals and `Retry-After`; kit check 17. The adapter and the extractors: `VulnerabilityAdapter` of
 [vulnerability.go](../../../internal/formats/maven/vulnerability.go), `DependencyRanges` of
 [dependencies.go](../../../internal/formats/maven/dependencies.go), the main JAR's read at a deploy and a fill (`readJAR` of
 [facts.go](../../../internal/formats/maven/facts.go)), and `Runtimes`, `Dependencies` and their sources of the task describe in
@@ -991,11 +985,11 @@ data port.
 ### R-MVN-024 · Exposure
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Built** (MVN-8): the adapter of [exposure.go](../../../internal/formats/maven/exposure.go), the documents' filter (`visible` of
+Status: **Built**: the adapter of [exposure.go](../../../internal/formats/maven/exposure.go), the documents' filter (`visible` of
 [documents.go](../../../internal/formats/maven/documents.go); `readableVersions` and `remotePlugins` of the remote and the virtual), a
 missing path's `404` in the decision point's sentence (`notFound` of [errors.go](../../../internal/formats/maven/errors.go)); unit
 `TestR_MVN_024_*`, kit checks 29 and 35, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`, a rule by
-package names). The group's level alone on an endpoint whose exposure hides the folder's artifact (Q-MVN-53, LO-91): `groupAlone` and
+package names). The group's level alone on an endpoint whose exposure hides the folder's artifact (Q-MVN-53): `groupAlone` and
 `authorizeDocument` of [exposure.go](../../../internal/formats/maven/exposure.go), unit `TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument`.
 
 Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
@@ -1023,10 +1017,10 @@ Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 ### R-MVN-025 · Cleanup, quotas and promotion
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Built** (MVN-7, M8-5): the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
+Status: **Built**: the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`); a rule removes a version's linked items, every file of every build linked to
 its version at its deploy or fill ([hooks.go](../../../internal/formats/maven/hooks.go)). Quotas count stored items with nothing of the
-format's. Promotion (M8-5): the copier of [copy.go](../../../internal/formats/maven/copy.go); kit check 31 over a snapshot version of two
+format's. Promotion: the copier of [copy.go](../../../internal/formats/maven/copy.go); kit check 31 over a snapshot version of two
 builds and a signature, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, integration
 `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (case R-MVN-025: a copy by the version route and a move by the folder).
 
@@ -1057,8 +1051,8 @@ flowchart LR
 ### R-MVN-026 · Tests and what they cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
-with the race detector and coverage [measured 2026-12-13]. The local class's tiers are partly built (MVN-2): the kit's local fixture
+Status: **Built**: the unit tier of the leaves is built: five packages, 0.5 s together, 6.1 s as `make test` runs them
+with the race detector and coverage [measured 2026-12-13]. The local class's tiers are partly built: the kit's local fixture
 (`TestR_MVN_001_R_MVN_022_Conformance`, 0.01 s), the format's unit tests (0.23 s, 1.54 s with the race detector and coverage) and in
 `mavenlocal` the deploy by one `PUT` per file (about 20 files under 300 bytes, 3.3 to 5.2 s with the stack's start) [measured 2026-12-13].
 MVN-3 adds to the same tiers [measured 2026-12-13]: kit checks 9, 12, 17, 18, 19, 21 and 25 over the local fixture (the fixture 0.02 s);
@@ -1107,7 +1101,7 @@ flowchart TB
 ### R-MVN-027 · sbt, a client of the format
 Priority: **P2** · Covers: PKG-JVM-012
 
-Status: **Built** (SBT-1 to SBT-5): sbt 1's publish of a snapshot by its base-version names is stamped (R-MVN-028), a
+Status: **Built**: sbt 1's publish of a snapshot by its base-version names is stamped (R-MVN-028), a
 remote reads an sbt plugin's legacy names (R-MVN-029), the setup and the guide name sbt (R-MVN-030), and sbt 1.13.2 publishes and resolves
 through Quader in the e2e set `maven` (`TestR_MVN_031_Sbt`, R-MVN-031). sbt 2's resolve and publish ran against a stand-in that answers as
 R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run], not against Quader (Q-MVN-61).
@@ -1137,7 +1131,7 @@ R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run], not against Quader (Q-
 ### R-MVN-028 · A base-version deploy is stamped by Quader
 Priority: **P2** · Covers: PKG-JVM-016
 
-Status: **Built** (SBT-2), and with it H-3412 closed: `deployStamped`, `openBuild`, `checkStamp` and `declareStamped` of
+Status: **Built**, and with it H-3412 closed: `deployStamped`, `openBuild`, `checkStamp` and `declareStamped` of
 [stamp.go](../../../internal/formats/maven/stamp.go), `deploy`, `admit` and `commit` of [upload.go](../../../internal/formats/maven/upload.go),
 the choice made again and the mark written in `OnCommit` of [hooks.go](../../../internal/formats/maven/hooks.go), a copied build unmarked
 in `putCopied` of [copy.go](../../../internal/formats/maven/copy.go); the column in
@@ -1195,7 +1189,7 @@ flowchart LR
 ### R-MVN-029 · A remote reads an sbt plugin's legacy file names
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (SBT-1): `KindLegacyPluginName`, `File.Legacy` and `pluginName` of
+Status: **Built**: `KindLegacyPluginName`, `File.Legacy` and `pluginName` of
 [layout/layout.go](../../../internal/formats/maven2/layout/layout.go); `versionFile` of [routes.go](../../../internal/formats/maven/routes.go)
 takes the name into a remote's and a virtual's file route, `Classify`, the fill and the removal; a local's `deploy` of
 [upload.go](../../../internal/formats/maven/upload.go) answers it `400 invalid_path` and `handleFile` of
@@ -1228,10 +1222,10 @@ flowchart LR
 ### R-MVN-030 · sbt's setup and guide
 Priority: **P2** · Covers: PKG-JVM-014
 
-Status: **Built** (SBT-2, SBT-3, SBT-4): the client and its five templates in [setup.go](../../../internal/formats/maven/setup.go), the
+Status: **Built**: the client and its five templates in [setup.go](../../../internal/formats/maven/setup.go), the
 guide's sbt parts of [configure.md](../../../internal/formats/maven/guide/configure.md), [authenticate.md](../../../internal/formats/maven/guide/authenticate.md),
 [install.md](../../../internal/formats/maven/guide/install.md), [publish.md](../../../internal/formats/maven/guide/publish.md) and
-[troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md) (SBT-2), the contract's `<package-head>` (SBT-3); the tab
+[troubleshooting.md](../../../internal/formats/maven/guide/troubleshooting.md), the contract's `<package-head>`; the tab
 and its captions in `FORMAT_CLIENTS` and `snippetText` ([clients.ts](../../../web/src/app/features/setup/clients.ts)). Unit
 `TestR_MVN_030_TheSbtSnippetsOfEveryClass`, `TestR_MVN_030_TheSbtShellSnippetsWriteTheirFilesOnce` (the two shell snippets run twice in
 `sh` against an empty home, [setup_test.go](../../../internal/formats/maven/setup_test.go)), `TestR_MVN_030_TheSbtSnippetsInEveryCredentialMode`
@@ -1273,7 +1267,7 @@ name `quader` and the token's variable filled in:
 ### R-MVN-031 · sbt's tests and what they cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (SBT-1 to SBT-5): SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
+Status: **Built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
 (0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB); SBT-3's rows, unit `TestR_API_030_APackagesHeadAndLeafAreWrittenApart`
 and the kit's cases of check 8 (strings, under 0.1 s); SBT-1's rows, unit `TestR_MVN_029_*` (under 10 ms together) and the integration
 case R-MVN-029 of `mavenremote` (0.27 s measured, seven requests of a POM and a JAR of bytes); SBT-4's rows, the three unit tests of
@@ -1290,10 +1284,10 @@ Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` an
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
-| Unit | the legacy plugin name's parse and its refusal on a `PUT` (SBT-1); the open build, a new build's number and stamp, another principal, a client-stamped build, a copied build and the checksum's file on the format's twin (SBT-2); the placeholders and kit check 8 (SBT-3); the snippets of every class (SBT-4) | strings, POMs and JARs of bytes | under 1 s together |
-| Integration `mavenlocal` | sbt 1.13.2's publish as it was logged (the `401` first, the POM, the JARs, each with `.sha1` and `.md5`) replayed twice: two builds, the document names the second, a base-version read answers it; a Maven deploy after them is build 3; a second principal's file opens its own build; a checksum without its file; two deploys of one name at once (SBT-2) | about 30 files under 1 KiB | about 2 s |
-| Integration `mavenremote` | a plugin under its legacy name through the counting stub: fetched once, checked against its `.sha1`, the valid name `404`; a local's `PUT` of it `400` (SBT-1) | one POM and one JAR of bytes | under 1 s |
-| e2e, set `maven`, `TestR_MVN_031_Sbt` | sbt 1.13.2 publishes a snapshot twice, the second with other bytes, through a virtual to its local deploy target: builds 1 and 2; a second project, whose own resolver holds build 1, resolves it with the repositories file (the image's read-only repository of sbt and Scala, then Quader), the override and the credentials file, runs build 2, and its meta-build gets the stub's sbt plugin by its legacy names through the remote member (SBT-5) | two projects of one class each; per publish a POM, a JAR, a sources and an empty javadoc JAR of 3.1 KB together with their `.sha1` and `.md5` (Scaladoc is left out: its files would make the javadoc JAR 1.1 MB); the plugin's POM and JAR of about 750 bytes; about 12 KB of bodies on the wire | the case 48.0 to 63.2 s in four green runs (the first publish about 20 s: sbt boots from the image's repository and compiles the compiler bridge; the second about 8 s; the second project 10 to 18 s); the set's go test 85.6 to 118.3 s, the step 127 to 171 s on a running cluster and 207 s with the client image rebuilt and loaded, on a machine under a load of 20 to 35 [measured 2026-12-19] |
+| Unit | the legacy plugin name's parse and its refusal on a `PUT`; the open build, a new build's number and stamp, another principal, a client-stamped build, a copied build and the checksum's file on the format's twin; the placeholders and kit check 8; the snippets of every class | strings, POMs and JARs of bytes | under 1 s together |
+| Integration `mavenlocal` | sbt 1.13.2's publish as it was logged (the `401` first, the POM, the JARs, each with `.sha1` and `.md5`) replayed twice: two builds, the document names the second, a base-version read answers it; a Maven deploy after them is build 3; a second principal's file opens its own build; a checksum without its file; two deploys of one name at once | about 30 files under 1 KiB | about 2 s |
+| Integration `mavenremote` | a plugin under its legacy name through the counting stub: fetched once, checked against its `.sha1`, the valid name `404`; a local's `PUT` of it `400` | one POM and one JAR of bytes | under 1 s |
+| e2e, set `maven`, `TestR_MVN_031_Sbt` | sbt 1.13.2 publishes a snapshot twice, the second with other bytes, through a virtual to its local deploy target: builds 1 and 2; a second project, whose own resolver holds build 1, resolves it with the repositories file (the image's read-only repository of sbt and Scala, then Quader), the override and the credentials file, runs build 2, and its meta-build gets the stub's sbt plugin by its legacy names through the remote member | two projects of one class each; per publish a POM, a JAR, a sources and an empty javadoc JAR of 3.1 KB together with their `.sha1` and `.md5` (Scaladoc is left out: its files would make the javadoc JAR 1.1 MB); the plugin's POM and JAR of about 750 bytes; about 12 KB of bodies on the wire | the case 48.0 to 63.2 s in four green runs (the first publish about 20 s: sbt boots from the image's repository and compiles the compiler bridge; the second about 8 s; the second project 10 to 18 s); the set's go test 85.6 to 118.3 s, the step 127 to 171 s on a running cluster and 207 s with the client image rebuilt and loaded, on a machine under a load of 20 to 35 [measured 2026-12-19] |
 | Client image | sbt 1.13.2's release archive from GitHub (checked against its pinned SHA-256, Q-MVN-62): the runner script and the launcher in `quader-e2e-mavenclients`, with what sbt, Scala 2.12 and the compiler bridge need, fetched at the build into `/opt/sbt/repository`, read-only, which the case names before Quader | 738 MB, 446 MB as `docker save` through `gzip -1`, against 674 and 387 MB before: the repository 59.1 MB, the runner and the launcher 4.9 MB; its two layers built in 48 s [measured 2026-12-19] | built only when the key of the set `maven` changes |
 
 sbt 2 has no case: its publish is Maven's deploy and its resolve is Coursier's as in sbt 1, and its caches would add about 390 MB to the
@@ -1303,10 +1297,10 @@ paths and in the nightly, and nothing in any other leg.
 
 ## Changes to other pages
 
-Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table (MVN-P1); R-ARCH-003's tree, R-API-079's
-row, R-REPO-006's layout and R-SIG-002's row, marked not built (MVN-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
+Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table; R-ARCH-003's tree, R-API-079's
+row, R-REPO-006's layout and R-SIG-002's row, marked not built (R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
 every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row, R-STOR-010's
-list of formats that opt in and R-SIG-002's row marked built (MVN-3);
+list of formats that opt in and R-SIG-002's row marked built;
 R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
 preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row, R-VULN-056's format list,
 R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039 (made by MVN-7); R-EP-018's row
@@ -2443,7 +2437,7 @@ Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live
 Component: the remote's check (R-MVN-014). Subject: an upstream that serves other bytes, with a matching `.sha1`, for a release a remote
 holds. Live since MVN-4: the `.sha1` is read only before a file is fetched, so the stored file is served and no
 `proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. A mirror pass does not see
-it either (MVN-5): the engine counts a stored file of a plan as present without asking the format's check, and seeing it would cost a
+it either: the engine counts a stored file of a plan as present without asking the format's check, and seeing it would cost a
 `.sha1` request per stored file on every pass. What makes it real: an upstream that lets a release be redeployed. Accepted by the owner
 on 2026-12-15 ("(a) So lassen").
 

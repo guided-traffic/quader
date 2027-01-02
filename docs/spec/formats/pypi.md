@@ -68,14 +68,14 @@ that records requests, on 2026-12-12; [I] inferred, proven by the test the requi
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Built** (PY-2 to PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
-the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers` and `pypi` among `VirtualFormatName` of the API,
-PY-5) and the rows `name`, `clients` (pip and Twine, uv, Poetry: [setup.go](../../../internal/formats/pypi/setup.go), Q-PYPI-35), `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
+Status: **Built**: [format.go](../../../internal/formats/pypi/format.go) registers the format with
+the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers` and `pypi` among `VirtualFormatName` of the API)
+and the rows `name`, `clients` (pip and Twine, uv, Poetry: [setup.go](../../../internal/formats/pypi/setup.go), Q-PYPI-35), `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
-below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
+below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker`, `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
-`DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), `ProbeHinter` (PY-7, [probe_hint.go](../../../internal/formats/pypi/probe_hint.go)),
-and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go) (PY-5). Kit `TestR_PYPI_001_R_PYPI_024_Conformance`;
+`DocumentNamedArtifacts`, `MirrorLister`, `ProbeHinter` ([probe_hint.go](../../../internal/formats/pypi/probe_hint.go)),
+and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go). Kit `TestR_PYPI_001_R_PYPI_024_Conformance`;
 `TestR_API_079_…` holds `FetchAnyFile`. It implements no `RemovalLocker` ([Q-PYPI-60](#q-pypi-60--a-removal-takes-no-package-row-before-its-items)).
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
@@ -109,8 +109,7 @@ descriptor; `GET /api/v1/formats` returns it:
   `MirrorLister`, `ProbeHinter` and the new `DocumentNamedArtifacts` (R-PYPI-013, [repositories-and-proxy.md](../repositories-and-proxy.md)
   Q-REPO-552). It implements no `Deprecator`: PyPI has no deprecation.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pypi`, `internal/formatdata/pypi` and the
-  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). What the platform gains for F2 names no format
-  (PY-P1 to PY-P3).
+  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). What the platform gains for F2 names no format.
 
 Acceptance criteria:
 
@@ -120,7 +119,7 @@ Acceptance criteria:
 ### R-PYPI-002 · The repository URL, the index and the files
 Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
 
-Status: **Built** (PY-2, PY-3, PY-4, PY-5): [routes.go](../../../internal/formats/pypi/routes.go) declares
+Status: **Built**: [routes.go](../../../internal/formats/pypi/routes.go) declares
 the routes of the table and the redirect `pypi.project.redirect` (Volatile); the upload, the redirects, the pages
 ([handlers_local.go](../../../internal/formats/pypi/handlers_local.go), a remote's in
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go), a virtual's in
@@ -162,11 +161,11 @@ Acceptance criteria:
 ### R-PYPI-003 · One project per normalized name
 Priority: **P1** · Covers: PKG-PYPI-003
 
-Status: **Built**: the name rule is built (PY-1): `Check`, `Normalize` and `Parse` of
+Status: **Built**: the name rule is built: `Check`, `Normalize` and `Parse` of
 [names/names.go](../../../internal/formats/pypi/names/names.go); unit `TestR_PYPI_003_NamesNormalizeAsPEP503`. The upload's refusal, the
 one package row, the display name, the patterns and claims on the normalized name and the path grants below `packages/<project>/` are
-built (PY-2, integration `TestR_PYPI_003_OneProjectPerNormalizedName`, the kit's name cases, `TestR_AUTHZ_005_…`'s rows); so are the
-delivery rules on the normalized name (PY-4, the descriptor's `Names` in the kit's check 23 with `remoteDelivery` of
+built (integration `TestR_PYPI_003_OneProjectPerNormalizedName`, the kit's name cases, `TestR_AUTHZ_005_…`'s rows); so are the
+delivery rules on the normalized name (the descriptor's `Names` in the kit's check 23 with `remoteDelivery` of
 [remote_conformance_test.go](../../../internal/formats/pypi/remote_conformance_test.go)) and the shadowing check of a project's first
 version (`shadowCheck` of [upload.go](../../../internal/formats/pypi/upload.go), the kit's check 27).
 
@@ -188,13 +187,12 @@ Acceptance criteria:
 ### R-PYPI-004 · Versions are PEP 440's
 Priority: **P1** · Covers: PKG-PYPI-007
 
-Status: **Built**: the leaf is built (PY-1): `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
+Status: **Built**: the leaf is built: `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
 [pep440/version.go](../../../internal/formats/pypi/pep440/version.go) and [pep440/order.go](../../../internal/formats/pypi/pep440/order.go),
 `ParseSpecifiers`, `Match`, `Admits` and `Filter` of [pep440/specifier.go](../../../internal/formats/pypi/pep440/specifier.go); unit
 `TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The upload's refusal and the version row keyed by the canonical form,
-shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAnSdistAreStored`), and so is `VersionLiner` (PY-6,
-[cleanup.go](../../../internal/formats/pypi/cleanup.go), the kit's lines and `TestR_PYPI_004_AnEpochIsALineOfItsOwn`), and so is a
-delivery rule's version in the normal form (PY-4, `VersionCanon` of [remote.go](../../../internal/formats/pypi/remote.go), the kit's
+shown by its first file's spelling, are built (`TestR_PYPI_009_AWheelAndAnSdistAreStored`), and so is `VersionLiner` ([cleanup.go](../../../internal/formats/pypi/cleanup.go), the kit's lines and `TestR_PYPI_004_AnEpochIsALineOfItsOwn`), and so is a
+delivery rule's version in the normal form (`VersionCanon` of [remote.go](../../../internal/formats/pypi/remote.go), the kit's
 check 23).
 
 - A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
@@ -227,7 +225,7 @@ Acceptance criteria:
 ### R-PYPI-005 · Distribution files and what is read of them
 Priority: **P1** · Covers: PKG-PYPI-007, PKG-PYPI-009, PKG-PYPI-010
 
-Status: **Built** (PY-1, PY-2): the file names by `Parse`, `ParseFor`, `Tags` and `CompareBuild` of
+Status: **Built**: the file names by `Parse`, `ParseFor`, `Tags` and `CompareBuild` of
 [dist/filename.go](../../../internal/formats/pypi/dist/filename.go), the contents and the agreement by `Read`, `ParseMetadata` and
 `Agree` of [dist/metadata.go](../../../internal/formats/pypi/dist/metadata.go), the properties by the upload; unit
 `TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`, `TestR_PYPI_005_AFileNameIsReadForItsProject`,
@@ -277,7 +275,7 @@ Acceptance criteria:
 ### R-PYPI-006 · The project list and the project pages, in HTML and in JSON
 Priority: **P1** · Covers: PKG-PYPI-011, PKG-PYPI-012, PKG-PYPI-013, PKG-PYPI-014, PKG-PYPI-028
 
-Status: **Built** (PY-3, PY-4, PY-5): a local repository's list and pages, from the model and the negotiation of
+Status: **Built**: a local repository's list and pages, from the model and the negotiation of
 [index/](../../../internal/formats/pypi/index/index.go) and [handlers_local.go](../../../internal/formats/pypi/handlers_local.go); a
 remote's list from the rows of the files it stored and its pages from its stored upstream page
 ([handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)); a virtual's list and pages from its members (R-PYPI-017,
@@ -324,7 +322,7 @@ Acceptance criteria:
 ### R-PYPI-007 · A file's entry: hashes, size, Python, yank and core metadata
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Built** (PY-3, PY-4; api-version 1.3 PY-11): every fact of a local repository's file, `File` of
+Status: **Built** (api-version 1.3 PY-11): every fact of a local repository's file, `File` of
 [index.go](../../../internal/formats/pypi/index/index.go), and of a remote's from its upstream's page, read by `Parse` of
 [parse.go](../../../internal/formats/pypi/index/parse.go) in either form; unit `TestR_PYPI_007_R_PYPI_022_AFilesEntry`,
 `TestR_PYPI_013_PyPIOrgsTwoFormsParseToOneModel`. A file a remote holds that its upstream's page no longer lists carries the hash, size
@@ -351,16 +349,16 @@ Acceptance criteria:
 ### R-PYPI-008 · A file, and a wheel's core metadata beside it
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Built** (PY-2, PY-3, PY-4, PY-5): a local repository writes the companion beside a wheel and none for an sdist, serves both from
+Status: **Built**: a local repository writes the companion beside a wheel and none for an sdist, serves both from
 their items `immutable`, a delete of the wheel takes the companion and a delete of the companion alone is refused
 ([hooks.go](../../../internal/formats/pypi/hooks.go)); unit `TestR_PYPI_008_AWheelsCoreMetadataIsStoredBesideIt`,
 `TestR_PYPI_008_AFileIsServedImmutable`, `TestR_PYPI_008_TheCoreMetadataGoesOnlyWithItsWheel`; integration
 `TestR_PYPI_008_AWheelsCoreMetadataBesideIt`, `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`. The trash and the restore of a wheel take
 the companion through `ItemsRestorer` and the cascade, which the kit's change case and the unit test drive; no integration case of this
 format restores a wheel from the platform's trash can. A remote fetches a `.metadata` its upstream's page announced, checked against the announced SHA-256, and stores it as an item no
-version links (PY-4); integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. A remote's `.metadata` is cached on its own: it neither
+version links; integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. A remote's `.metadata` is cached on its own: it neither
 holds nor follows its wheel. A virtual serves a file and a `.metadata` through the member that holds them, by the engine's walk of the
-tiers (PY-5, `virtualFile` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); integration
+tiers (`virtualFile` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); integration
 `TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`. The download count of a `.metadata` read is held by the unit test's check that the companion is linked to
 no version, not by an integration case.
 
@@ -389,11 +387,11 @@ Acceptance criteria:
 ### R-PYPI-009 · Upload through PyPI's upload API
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-006, PKG-PYPI-029
 
-Status: **Built** (PY-2, PY-5): [upload.go](../../../internal/formats/pypi/upload.go) and
+Status: **Built**: [upload.go](../../../internal/formats/pypi/upload.go) and
 [hooks.go](../../../internal/formats/pypi/hooks.go) over the table `pypi_files` (migration 00246, the data port
 [internal/formatdata/pypi](../../../internal/formatdata/pypi/store.go)); unit `TestR_PYPI_009_AWheelAndAnSdistAreStored`,
 `TestR_PYPI_009_TheFormIsChecked`; integration `TestR_PYPI_009_TheUploadAPI`. Through a virtual repository the upload goes to its
-deploy target (PY-5, R-PYPI-018).
+deploy target (R-PYPI-018).
 
 ```mermaid
 sequenceDiagram
@@ -445,7 +443,7 @@ Acceptance criteria:
 ### R-PYPI-010 · A file name is published once
 Priority: **P1** · Covers: PKG-PYPI-006
 
-Status: **Built** (PY-2): the check of `pypi_files` under the package's lock in [hooks.go](../../../internal/formats/pypi/hooks.go),
+Status: **Built**: the check of `pypi_files` under the package's lock in [hooks.go](../../../internal/formats/pypi/hooks.go),
 and before the commit in [upload.go](../../../internal/formats/pypi/upload.go); unit `TestR_PYPI_010_AFileNameIsPublishedOnce`,
 integration `TestR_PYPI_010_AFileNameIsPublishedOnce`. A delete of a version's last file takes the version (its package row stays).
 
@@ -466,7 +464,7 @@ Acceptance criteria:
 ### R-PYPI-011 · A distribution deployed through the screen or through `/files/`
 Priority: **P1** · Covers: PKG-PYPI-008
 
-Status: **Built** (PY-2, PY-7): `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
+Status: **Built**: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
 `TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, `TestR_PYPI_011_ADeployIsDecidedBeforeItsBodyIsKept`, integration
 `TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload package**: [pypi-api.ts](../../../web/src/app/api/pypi-api.ts) and
 [pypi-upload-dialog.ts](../../../web/src/app/features/repositories/content/pypi-upload-dialog.ts), web units `pypi-api.spec.ts` and
@@ -489,24 +487,24 @@ Acceptance criteria:
 ### R-PYPI-012 · Deleting, and yanking a version
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-3) over the platform's state and operation (PY-P2, R-API-085): `Yank` of
+Status: **Built** over the platform's state and operation (R-API-085): `Yank` of
 [yank.go](../../../internal/formats/pypi/yank.go) keeps a version's yank in `pypi_yanks` (migration 00247), the pages and the version's
 details show it; the kit's `YankFixture`; unit `TestR_PYPI_012_AYankIsShownOnThePagesAndInTheView`; integration
 `TestR_PYPI_006_TheReadsTheDeleteAndTheYank` (the yank by a holder of `deploy`, `403` for a reader, the details' `yanked`, the unyank, the delete
 of a version's last file, which takes the version and its companion, and of the project's folder). The `409` on a remote is the
-platform's, held by its operation's test and shown on a PyPI remote by `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (PY-4). The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
-The copy and the move (M8-6): [copy.go](../../../internal/formats/pypi/copy.go); kit check 31, unit
+platform's, held by its operation's test and shown on a PyPI remote by `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
+The copy and the move: [copy.go](../../../internal/formats/pypi/copy.go); kit check 31, unit
 `TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, `TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed`, the case R-PYPI-012 of the
 integration test above (a project's folder copied with its core metadata and a yank, and again `unchanged`) and that of
-`TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored` (a provenance brought to a held wheel). Out of a remote (SW-9, LO-44): `renewRemote` and `sourceYank` of the same file
+`TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored` (a provenance brought to a held wheel). Out of a remote: `renewRemote` and `sourceYank` of the same file
 over the data port's `StoredPage`, `StoredPageState` and `BackgroundUpstream`; unit
 `TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata`,
 `TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage`, the cases R-PYPI-012 of
 `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release copied with the `.metadata` it fetched; offline, a page past its period
-refused with `pypi_page_stale` as Quader's own doing, one within it copied). Why a page was not renewed (SRF-PYPICOPYSIDE-1): `Renew` of
+refused with `pypi_page_stale` as Quader's own doing, one within it copied). Why a page was not renewed: `Renew` of
 [copy_renew.go](../../../internal/formathost/copy_renew.go); unit `TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas`,
 `TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy`. A remote's own
-yank (SW-30): `recordPageYanks` and `recordFileYank` of [remote_yank.go](../../../internal/formats/pypi/remote_yank.go) over the data
+yank: `recordPageYanks` and `recordFileYank` of [remote_yank.go](../../../internal/formats/pypi/remote_yank.go) over the data
 port's `SetRemoteYanks`; unit `TestR_PYPI_012_ARemoteMarksTheVersionsItsUpstreamYanked`, the cases R-PYPI-012 of
 `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (the remote's version details yanked before the copy, unyanked after the upstream lifts it);
 the banner's word is the platform's (Q-UI-2148).
@@ -585,7 +583,7 @@ Acceptance criteria:
 ### R-PYPI-013 · A remote reads a simple index and serves its files from Quader
 Priority: **P1** · Covers: PKG-PYPI-017, PKG-PYPI-018
 
-Status: **Built** (PY-4) over the engine's document-first fill (PY-P1, Q-REPO-552): the request, `PrepareFill`'s URL map, the digest
+Status: **Built** over the engine's document-first fill (Q-REPO-552): the request, `PrepareFill`'s URL map, the digest
 `BeforeArtifact` holds a fill to, `Rewrite`, `OnFill` and `DocumentNamedArtifacts` of [remote.go](../../../internal/formats/pypi/remote.go),
 the parse of both forms of [parse.go](../../../internal/formats/pypi/index/parse.go), the fill's read of a file's core metadata
 ([remote_fill.go](../../../internal/formats/pypi/remote_fill.go)) and the rows of `commitFill`
@@ -624,7 +622,7 @@ sequenceDiagram
   `packages/<project>/<file>`; a URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` when
   the file is asked for. The preset carries `files.pythonhosted.org`, which receives no credential. A file whose name does not parse as
   the project's wheel or sdist (R-PYPI-005: an egg, an `.exe`, another project's name) is left out of the page, as pip skips it.
-- **A file's address is the page's** (Q-REPO-552, PY-P1): pypi.org's file paths are hashes no rule derives. A request for a file whose
+- **A file's address is the page's** (Q-REPO-552): pypi.org's file paths are hashes no rule derives. A request for a file whose
   path the URL map holds no row for (a lock file's URL after the remote's pages were cleaned up) makes the engine fill the project's page
   first and read the map again; still none answers `404` without a request to a derived address.
 - **Digests bind**: the page's `sha256` is the expected digest of the file, and the core metadata's of its `.metadata`; a mismatch
@@ -657,23 +655,23 @@ Acceptance criteria:
 - Integration (`pypiremote`, the counting stub `test/pypistub` serving a page in JSON and in HTML and two files of 300 bytes on a second
   host name): a project page through the remote twice, one upstream request; a file once fetched and then served with no request; a file
   on a host outside `extraHosts` `502`; a wrong SHA-256 `502`; an HTML-only upstream served as JSON to a client that asks for it; a file
-  asked first, before its page, served after one page request and one file request (PY-P1); an unknown project `404`, then none for 1800
+  asked first, before its page, served after one page request and one file request; an unknown project `404`, then none for 1800
   s; an egg on the page left out; the version row of a cached file described from its core metadata; the purger of R-BAK-008 empties the
   cache, and the first request afterwards asks the page and the file again.
 
 ### R-PYPI-014 · Remote: the preset, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-PYPI-017
 
-Status: **Built** (PY-4, PY-5, PY-7): the preset and its well-known repository (`remoteFacts` of
+Status: **Built**: the preset and its well-known repository (`remoteFacts` of
 [format.go](../../../internal/formats/pypi/format.go)), the probe (`handleRemoteFile` of
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)), the catalogue and `VersionProbe`
 ([catalogue.go](../../../internal/formats/pypi/catalogue.go)), the download unit; unit `TestR_REPO_065_WhatAProbeOfPyPIIs`, the kit's
 checks 22 and 28, the tables of `internal/formats/all`. A probe names every file of its version the page lists and each wheel's announced
 `.metadata` (R-PYPI-016), as `VersionProbe` does:
-the version is the download (the kit's check 28). Through a virtual repository (PY-5) a probe names the files of the version the merged
+the version is the download (the kit's check 28). Through a virtual repository a probe names the files of the version the merged
 page takes from the probed file's member, the member the host decides the probe on (`virtualVersionFiles` of
 [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit
-`TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. The hint (PY-7): `ProbeHint` of
+`TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. The hint: `ProbeHint` of
 [probe_hint.go](../../../internal/formats/pypi/probe_hint.go), the code `pypi_simple_index_expected` of the API and its words
 (`connection-test-words.ts`), unit `TestR_PYPI_014_TheHintNamesTheIndexURL`, the render `new-pypi-remote`. An HTML answer is a simple index
 when it declares `pypi:repository-version` (PEP 629) or holds links and no script and no form; a JSON answer when it has `projects`.
@@ -704,7 +702,7 @@ Acceptance criteria:
 ### R-PYPI-015 · Remote: delivery rules, the shadowing check and the account
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-4): `remotePage` and `deliveredFiles` of [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go),
+Status: **Built**: `remotePage` and `deliveredFiles` of [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go),
 the engine's refusal of a held-back file, the remote's `PackageDocumentPath` for the shadowing check, the host rule of the upstream
 client; the kit's check 23; integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (its subtest `R-PYPI-015 …`).
 
@@ -724,7 +722,7 @@ Acceptance criteria:
 ### R-PYPI-016 · Remote: a mirror of named projects or of the upstream's list
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-8, PY-14): `MirrorMethods`, `MirrorNames` and `MirrorPlan` of [mirror.go](../../../internal/formats/pypi/mirror.go),
+Status: **Built**: `MirrorMethods`, `MirrorNames` and `MirrorPlan` of [mirror.go](../../../internal/formats/pypi/mirror.go),
 the list's parse `ParseList` of [list.go](../../../internal/formats/pypi/index/list.go), a version's paths `entryPaths` of
 [remote.go](../../../internal/formats/pypi/remote.go); unit
 `TestR_PYPI_016_TheListIsReadWithinItsBoundAndPagedByTheScope`, `TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles`; the kit's check 28
@@ -772,7 +770,7 @@ Acceptance criteria:
 ### R-PYPI-017 · Virtual: the project list and the project pages merged
 Priority: **P1** · Covers: PKG-PYPI-019
 
-Status: **Built** (PY-5): the adapter of [virtual.go](../../../internal/formats/pypi/virtual.go) (`Strategy`, `LocalDocument`,
+Status: **Built**: the adapter of [virtual.go](../../../internal/formats/pypi/virtual.go) (`Strategy`, `LocalDocument`,
 `Merge`, `ArtifactPrefix`) under the platform's virtual engine, the list, the page and the file of
 [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go); unit
 `TestR_PYPI_017_APageTakesEachFileFromTheFirstMemberThatHasIt`, `TestR_PYPI_017_ThePagesOfAVirtualRepository`, the kit's check 5 over a
@@ -800,7 +798,7 @@ flowchart LR
 - A member that cannot answer (an upstream failing, the circuit open) leaves its files out and the page says nothing of it; a member
   whose page is stale is merged with what it stored (R-REPO-019).
 - Files are served from the member that has them; their URLs are the virtual repository's own (R-PYPI-006, relative).
-- **As built** (PY-5): the merged document is the caller-independent merge of the members the plan admits, cached by the engine; each
+- **As built**: the merged document is the caller-independent merge of the members the plan admits, cached by the engine; each
   file carries its member's key, and the caller's read is decided per member on the merged files at each request, so a path pattern of a
   grant on one member does not hide another member's file. A yank, Requires-Python and the core metadata's hash are the serving member's
   entry. A remote member that the caller may not fill contributes only versions it holds (`CachedVersions`, R-AUTHZ-008), and a remote
@@ -818,7 +816,7 @@ Acceptance criteria:
 ### R-PYPI-018 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-PYPI-019
 
-Status: **Built** (PY-5): the upload route and `/files/` are write routes of the class local, which the platform's dispatch sends from a
+Status: **Built**: the upload route and `/files/` are write routes of the class local, which the platform's dispatch sends from a
 virtual repository to its deploy target (R-REPO-021) with the target's checks; the format adds no code for it. The read per member is
 `readable` and `virtualList` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go). Integration `pypivirtual`
 (`TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`: Twine's form and `/files/` through the virtual land in its target and are on the
@@ -840,7 +838,7 @@ Acceptance criteria:
 ### R-PYPI-019 · pip, uv, Poetry and Twine
 Priority: **P1** · Covers: PKG-PYPI-022, PKG-PYPI-023, PKG-PYPI-024, PKG-PYPI-025
 
-Status: **Built** (PY-9): the four cases of `TestR_PYPI_019_FourClients` and the smoke test `TestR_PYPI_019_PyPIClients` in
+Status: **Built**: the four cases of `TestR_PYPI_019_FourClients` and the smoke test `TestR_PYPI_019_PyPIClients` in
 [pypi_test.go](../../../test/e2e/pypi_test.go), the image of [test/e2e/pypiclients](../../../test/e2e/pypiclients) with pip 26.3.1,
 uv 0.13.15, Poetry 2.5.3 and Twine 7.0.0 on Python 3.15 (`E2E_PYPICLIENTS_*` of [versions.env](../../../tools/versions.env)), the stub
 in the cluster from [deploy/dev/pypistub.yaml](../../../deploy/dev/pypistub.yaml), the leg `e2e (pypi)` and the nightly's `format-pypi`
@@ -865,7 +863,7 @@ Acceptance criteria: R-PYPI-025's e2e set.
 ### R-PYPI-020 · Setup snippets and guide per client
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-026
 
-Status: **Built** (PY-7, PY-16): [setup.go](../../../internal/formats/pypi/setup.go), the guide
+Status: **Built**: [setup.go](../../../internal/formats/pypi/setup.go), the guide
 [guide.go](../../../internal/formats/pypi/guide.go) with [guide/](../../../internal/formats/pypi/guide/), the captions of
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_PYPI_020_*`, the kit's check of the setup, renders
 `setup-pypi-local`, `setup-pypi-remote` and `setup-pypi-uv`. The virtual class's snippets are the local's (`writable` of setup.go).
@@ -894,10 +892,9 @@ Acceptance criteria:
 ### R-PYPI-021 · The screens of a PyPI repository
 Priority: **P1** · Covers: PKG-PYPI-016, PKG-PYPI-021
 
-Status: **Built** (PY-6, PY-7): the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
+Status: **Built**: the view's data, `Describe` of [view.go](../../../internal/formats/pypi/view.go) over the facts the first
 file of a version leaves in its attributes ([facts.go](../../../internal/formats/pypi/facts.go)); unit
-`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`, `TestR_PYPI_021_AReadmeIsAnnouncedOnlyWhereAStoredFileHoldsIt`
-(PY-15), integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. The screens (PY-7): **Files** of
+`TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata`, `TestR_PYPI_021_AReadmeIsAnnouncedOnlyWhereAStoredFileHoldsIt`, integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. The screens: **Files** of
 [pypi-files.ts](../../../web/src/app/features/packages/pypi-files.ts) in the version's page, the facts, dependencies and project links of
 `pypiFacts`, `pypiDependencies` and `pypiLinks` ([version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts)), the
 creation flows of the three classes, the README as text (Q-PYPI-36); web units `pypi-files.spec.ts`, the PyPI cases of
@@ -945,7 +942,7 @@ Acceptance criteria:
 ### R-PYPI-022 · Build tools use the native clients
 Priority: **P1** · Covers: PKG-PYPI-027
 
-Status: **Built** (PY-7): the guide's section `pypi.lockfiles` ([lockfiles.md](../../../internal/formats/pypi/guide/lockfiles.md)).
+Status: **Built**: the guide's section `pypi.lockfiles` ([lockfiles.md](../../../internal/formats/pypi/guide/lockfiles.md)).
 
 Quader ships no wrapper around pip, uv, Poetry, Pipenv or Twine. The hashes a build records are in the pages (R-PYPI-007) and in the
 clients' lock files, and a version's files and digests are read through the package API. Recording build metadata belongs to the
@@ -958,7 +955,7 @@ Acceptance criteria: none beyond R-PYPI-007's.
 ### R-PYPI-023 · Vulnerabilities, the Python runtime, dependencies and cleanup
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-6): [vulnerability.go](../../../internal/formats/pypi/vulnerability.go),
+Status: **Built**: [vulnerability.go](../../../internal/formats/pypi/vulnerability.go),
 [dependencies.go](../../../internal/formats/pypi/dependencies.go), [cleanup.go](../../../internal/formats/pypi/cleanup.go); the
 extractors `Runtimes` and `Dependencies` of [internal/formatdata/pypi](../../../internal/formatdata/pypi/facts.go), written when a version
 is created and read again by the task `describe`; the product `python` of `runtimeeol`. Unit `TestR_PYPI_023_*`,
@@ -979,7 +976,7 @@ is created and read again by the task `describe`; the product `python` of `runti
   requirement with a URL or a set PEP 440 does not read; a marker or an extra does not change the verdict.
 - **Cleanup rules** read the version line of R-PYPI-004; no version is protected by the format.
 - **Malware**: every wheel, sdist and `.metadata` is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip and tar.gz. The
-  format's answer when the gate holds a file back is `403` in the text shape, one line, as every error of its routes (R-MAL-016's row, PY-3).
+  format's answer when the gate holds a file back is `403` in the text shape, one line, as every error of its routes (R-MAL-016's row).
   Image scanning does not apply.
 
 Acceptance criteria:
@@ -992,7 +989,7 @@ Acceptance criteria:
 ### R-PYPI-024 · Signatures, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-3): the declaration of [signatures.go](../../../internal/formats/pypi/signatures.go) and the facts of
+Status: **Built**: the declaration of [signatures.go](../../../internal/formats/pypi/signatures.go) and the facts of
 [bastion.go](../../../internal/formats/pypi/bastion.go); the kit `TestR_PYPI_001_R_PYPI_024_Conformance` runs checks 12, 19, 21 and 25 over them,
 and `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification` over the declaration's row.
 
@@ -1013,10 +1010,10 @@ Acceptance criteria:
 ### R-PYPI-025 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-1 to PY-9): the unit and kit tiers and the three integration areas of [pypi.md](../../developer/pypi.md#tests),
+Status: **Built**: the unit and kit tiers and the three integration areas of [pypi.md](../../developer/pypi.md#tests),
 the counting stub [test/pypistub](../../../test/pypistub) in process and, as its own process with a control API, in the cluster
 ([deploy/dev/pypistub.yaml](../../../deploy/dev/pypistub.yaml)); the e2e set `pypi` of R-PYPI-019 with the leg `e2e (pypi)` and the
-nightly's `format-pypi` ([e2e.md](../../developer/e2e.md#the-pypi-tests)). The snippets' unit cases come with R-PYPI-020 (PY-7), the
+nightly's `format-pypi` ([e2e.md](../../developer/e2e.md#the-pypi-tests)). The snippets' unit cases come with R-PYPI-020, the
 attestations' with R-PYPI-026 to R-PYPI-030.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
@@ -1040,7 +1037,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   and no other format's.
 - The attestations' cases are R-PYPI-026 to R-PYPI-030's: about 1 unit second and about 6 integration seconds, no end-to-end case
   (Q-PYPI-48). R-PYPI-026 and R-PYPI-027's integration case measured 4.9 s of `pypilocal`'s 12.4 s [V, locally].
-- The copy's cases (M8-6, R-PYPI-012): kit check 31 and one unit test, each under 0.01 s; in `pypilocal` one case of a project's copy
+- The copy's cases (R-PYPI-012): kit check 31 and one unit test, each under 0.01 s; in `pypilocal` one case of a project's copy
   into a second repository, 0.28 s of the package's 15.7 s, the three files the test already uploaded [V, locally, 2026-12-14].
 
 ## PEP 740 attestations
@@ -1075,7 +1072,7 @@ flowchart LR
 ### R-PYPI-026 · An upload's attestations are checked before the file is stored
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-10, with the platform's check of PY-P5): the field and the answer in
+Status: **Built** (with the platform's check of PY-P5): the field and the answer in
 [upload.go](../../../internal/formats/pypi/upload.go) and [attestations.go](../../../internal/formats/pypi/attestations.go), the check
 behind the port `CheckAttestations` (signatures.md R-SIG-081); `TestR_PYPI_026_TheFieldIsBoundedAndSplit`,
 `TestR_PYPI_026_ARefusedAttestationRefusesTheUpload` and, in `pypilocal`,
@@ -1135,7 +1132,7 @@ Acceptance criteria:
 ### R-PYPI-027 · The provenance is kept beside its file and detected as its signatures
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-10): the companion in [upload.go](../../../internal/formats/pypi/upload.go) and
+Status: **Built**: the companion in [upload.go](../../../internal/formats/pypi/upload.go) and
 [hooks.go](../../../internal/formats/pypi/hooks.go), the column `pypi_files.provenance_sha256` (migration 00250), `Detect`, `Gate` and the
 declaration in [signatures.go](../../../internal/formats/pypi/signatures.go); `TestR_PYPI_027_AnAttestedUploadKeepsItsProvenance`,
 `TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance`, the kit's check 18 in `TestR_PYPI_001_R_PYPI_024_Conformance`, and the integration case
@@ -1178,12 +1175,12 @@ Acceptance criteria:
 ### R-PYPI-028 · The pages name a file's provenance, at api-version 1.3
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-11): `File.Provenance` of [index.go](../../../internal/formats/pypi/index/index.go), set by
+Status: **Built**: `File.Provenance` of [index.go](../../../internal/formats/pypi/index/index.go), set by
 `projectPage` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go) for a row with a provenance;
 `TestR_PYPI_028_AFilesProvenance`, the golden pages of `TestR_PYPI_006_PagesMatchTheirGoldenForms`,
 `TestR_PYPI_028_ThePageNamesTheProvenanceAtItsAddress`, and the integration case of R-PYPI-026; a remote's page by `upstreamPage` of
-[remote.go](../../../internal/formats/pypi/remote.go) (PY-12, R-PYPI-029); a virtual's by `virtualPage` of
-[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go) (PY-13, R-PYPI-029).
+[remote.go](../../../internal/formats/pypi/remote.go) (R-PYPI-029); a virtual's by `virtualPage` of
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go) (R-PYPI-029).
 
 - A file with a provenance carries `data-provenance="<URL>"` on its anchor and `"provenance": "<URL>"` in JSON; a file without one carries
   no attribute and `"provenance": null`.
@@ -1205,7 +1202,7 @@ Acceptance criteria:
 ### R-PYPI-029 · A remote fetches its upstream's provenance and checks it; a virtual serves its member's
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-12: the remote; PY-13: the virtual; PY-18: the order): the address and the fetch in
+Status: **Built** (the remote; the virtual; the order): the address and the fetch in
 [remote.go](../../../internal/formats/pypi/remote.go) (`PrepareFill`, `prepareProvenance`, `upstreamPage`), the client's read in
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go) (`handleRemoteProvenance`), the background fetch in
 [signatures_fetch.go](../../../internal/formats/pypi/signatures_fetch.go) queued by `commitFill` of
@@ -1271,7 +1268,7 @@ Acceptance criteria:
 ### R-PYPI-030 · What the screens and the guide say of an attestation
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-P6): the column in [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the
+Status: **Built**: the column in [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the
 details of signatures.md R-SIG-083, the guide's [publish.md](../../../internal/formats/pypi/guide/publish.md) and its two rows of
 [troubleshooting.md](../../../internal/formats/pypi/guide/troubleshooting.md). Web unit `R-PYPI-030 …` (`package-version.spec.ts`);
 unit `TestR_PYPI_030_TheGuideSaysHowToUploadWithAttestations`; renders `package-version-pypi-files`, `package-version-pypi-signatures`,
@@ -1407,17 +1404,15 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 Made in this change: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
 and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
-page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (PY-P1
-and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (PY-3, made; R-SIG-002's row
+page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (made); R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (made; R-SIG-002's row
 was made with this page); R-REPO-065's probe row,
-R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003 (PY-6,
-made).
+R-REPO-066's preset repository and R-OPS-049's row; R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003 (made).
 
 The attestations (Q-PYPI-38). Made in their change: R-SIG-080 to R-SIG-084 and Q-SIG-450 to Q-SIG-456 ([signatures.md](../signatures.md));
 H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435
-([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows (PY-10, made), R-SIG-026's row (PY-12), the
+([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows (made), R-SIG-026's row, the
 scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candidate's member in R-SIG-022 and
-[architecture.md](../architecture.md) R-ARCH-008 (PY-P4, made, with Q-SIG-457 and ADR-441), the event and metrics of R-SIG-039 (PY-P5).
+[architecture.md](../architecture.md) R-ARCH-008 (made, with Q-SIG-457 and ADR-441), the event and metrics of R-SIG-039.
 
 ## Deferred
 
@@ -2040,7 +2035,7 @@ flowchart LR
 ### Q-PYPI-70 · A remote's screen renews the project's page it shows the yank from
 
 Status: **Decided by the owner** on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the
-project's page as last filled (H-3698, closed by this decision). **Built** (LO-63): `ViewPages` and `RefreshPage` of
+project's page as last filled (H-3698, closed by this decision). **Built**: `ViewPages` and `RefreshPage` of
 [view_refresh.go](../../../internal/formats/pypi/view_refresh.go) over the remote's refresh of
 [repositories-and-proxy.md](../repositories-and-proxy.md) [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background).
 Tests: the PyPI row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
@@ -2172,7 +2167,7 @@ They are now held to 16 MiB together, for every format, before the standard libr
 
 ### Q-PYPI-7170 · A copy says why the page was not renewed through the one classification, and the refusal is a conflict
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-PYPICOPYSIDE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `Renew` and `closurePath` of [copy_renew.go](../../../internal/formathost/copy_renew.go), `AttemptLog.Unrenewed` of

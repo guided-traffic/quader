@@ -3,7 +3,7 @@
 Status: specification — built (phase T-17, closed; FULL.md block D row "Debian / APT repositories"): local, remote (modes `pullThrough` and `mirror`) and virtual repositories for
 `apt` and `apt-get` on Debian and Ubuntu; what stays is in [Deferred](#deferred) and in the gaps below.
 [R-DEB-036](#r-deb-036--the-upstream-catalogue-and-the-delivery-rules-of-a-debian-remote), the upstream catalogue and the delivery
-rules of a Debian remote (T-24, [remote-curation.md](../remote-curation.md)), is built, since 2026-12-10 with the long descriptions in
+rules of a Debian remote ([remote-curation.md](../remote-curation.md)), is built, since 2026-12-10 with the long descriptions in
 the search and **Read the index**
 ([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
 [Q-CUR-270](../remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)).
@@ -2358,7 +2358,7 @@ Priority: **P2** · Covers: quader-only
   signature by an unknown key, by an expired key with a backdated signature time, a broken signature, a SHA-1 signature, an older
   `Date`, a `Date` 20 minutes ahead, a passed `Valid-Until`, a `Valid-Until` six days ahead, a suite that answers 404, a package
   file that does not match its index, an index that matches no release, a delay per response, down, and the throttling modes of
-  R-REPO-059. The stub as built (T-17 WP5): the large index is the suite `bulk`; the keys a, b, c (valid) and d (expired) have fixed
+  R-REPO-059. The stub as built: the large index is the suite `bulk`; the keys a, b, c (valid) and d (expired) have fixed
   seeds and creation dates (Q-DEB-70); `InRelease` is framed as `gpg` writes it and indexes are plain and gzip (Q-DEB-73); the paths,
   the switches and the control API are described in [developer/deb.md](../../developer/deb.md).
 - **Integration** (`test/integration/deb`, the stack of R-HA-051: PostgreSQL, Valkey with Sentinel, S3, several replicas): every
@@ -3935,7 +3935,7 @@ development agent would revisit it if a reindex had to leave the revision number
 
 ### Q-DEB-62 · A local member contributes the index file of its published generation, not its rows
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3951,7 +3951,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-63 · The order of the members and the names each serves are decided on stored configuration, one name at a time with a cache per build
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3967,7 +3967,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-64 · A remote member's release is asked of the remote engine at every build, and its stored verified copy is the member's release
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3983,7 +3983,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-65 · A build whose inputs did not change commits only its check time, and a change of claims enqueues the builds
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4000,7 +4000,7 @@ transaction and enqueues the builds; an automatic claim falls inside a publicati
 
 ### Q-DEB-66 · The index state of a virtual repository is readable and does not wait
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4016,7 +4016,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-67 · An upload through a virtual repository needs no code of the format
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4033,7 +4033,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-68 · A virtual build is enqueued by a publication of a member, by a change of the repository or a member, at creation, and by the period
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4053,7 +4053,7 @@ the publication of a local member enqueues in its transaction, (c); the other tr
 ### Q-DEB-70 · The stub's test keys have a fixed creation date, not "an hour back"
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with
-the counting stub archive (T-17 WP5).
+the counting stub archive.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4071,7 +4071,7 @@ that and adds reproducibility. The development agent would revisit (b) if a test
 ### Q-DEB-71 · The OpenPGP library: error classes, bounds that default, and what the key carries
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with
-`internal/openpgp` (T-17 WP2, library stage).
+`internal/openpgp` (library stage).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4092,7 +4092,7 @@ the import and not at the first build.
 ### Q-DEB-72 · Verification: a hash header that does not match ignores the signature; signing subkeys count; certificates are read strictly
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with
-`internal/openpgp` (T-17 WP2, library stage).
+`internal/openpgp` (library stage).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4111,7 +4111,7 @@ the verifier relies on. The development agent would revisit (b) if an upstream i
 ### Q-DEB-73 · The stub frames InRelease as gpg does, serves gzip only, and names a flat directory's suite after the directory
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with
-the counting stub archive (T-17 WP5).
+the counting stub archive.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4130,7 +4130,7 @@ needs `Packages.xz` from an upstream.
 ### Q-DEB-74 · A repository without a primary key promotes its next key, and the event then names no old fingerprint
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the
-signing keys (T-17 WP2).
+signing keys.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4148,7 +4148,7 @@ agent would revisit (c) if operators find the two calls tedious.
 ### Q-DEB-75 · The changes of one repository's keys run one after the other; the loser of a race answers 409
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the
-signing keys (T-17 WP2).
+signing keys.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4166,7 +4166,7 @@ development agent would revisit (c) if the transaction runner moves to a stricte
 ### Q-DEB-76 · The first key is made by a hook the composition root binds once; signing-key.asc is decided on the file with no package
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the
-signing keys (T-17 WP2).
+signing keys.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4184,7 +4184,7 @@ registry learns to replace a registration.
 ### Q-DEB-77 · The replay acts on the key in the state the entry assumes and on nothing else
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the
-signing keys (T-17 WP2).
+signing keys.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4201,7 +4201,7 @@ restriction. The development agent would revisit the "subject unknown" cases if 
 
 ### Q-DEB-78 · A Release and its Release.gpg are verified as a pair when they are served, not when they are stored
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4217,7 +4217,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-79 · The files a stored release lists are rows of their own: `deb_remote_files`
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4233,7 +4233,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-80 · A fetched index is stored only when it is the listed file; a stored document that is not the listed file is replaced by a read outside the cache
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4249,7 +4249,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-81 · A directory whose stored release no key verifies serves nothing, and its release is revalidated without validators
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4265,7 +4265,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-82 · The re-verification reads the stored bytes through the cache view of the background upstream
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4281,7 +4281,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-83 · The `deb-index` job of a remote repository is its re-verification and housekeeping; the handler is chosen by the class of the repository
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4297,7 +4297,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-84 · The housekeeping of a remote removes by-hash files and the rows of replaced releases, and nothing else
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4313,7 +4313,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-85 · A remote repository's cache owns no row of the local class: the commit hook does nothing for a fetched file
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4321,7 +4321,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Create package and version rows as npm does | Package screens work at once | Uniform with npm | The Debian identity of a file is a path and an architecture; the version rows belong to the screens (R-DEB-030) and are not needed to serve |
 | (c) Refuse | As the hook did for a raw deploy | Unchanged | Every fill would answer 409 |
 
-**Choice:** (a). **Revised on 2026-11-19** ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-330, W-24): the fill of a pool
+**Choice:** (a). **Revised on 2026-11-19** ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-330): the fill of a pool
 file now writes the generic package and version rows of option (b), named by the parsed index row of its path, so that a Debian remote lists
 what was fetched through it as every format's remote does (R-API-081); it still writes no row of the local class (`deb_binaries`, the
 coordinates, the suites), and a file no parsed index lists gets no row. **Revised again on 2026-11-25** (R-DEB-037,
@@ -4337,7 +4337,7 @@ index row, and has none without one.
 
 ### Q-DEB-86 · A failed verification is counted and written as the security event where a client meets it
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4354,7 +4354,7 @@ the jobs count too, and the hour is claimed for the cluster.
 
 ### Q-DEB-87 · The fingerprints of `deb.upstreamKeys` are derived when a document is written and are read-only
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4370,7 +4370,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-88 · The conformance kit holds a Rewrite that is the identity to the identity
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4386,7 +4386,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-89 · A key that expired after it was saved stays in the set and is judged when it is used
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4402,7 +4402,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-90 · A Sources index is parsed when a job asks for it; the fill of a Packages index enqueues its parse
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4418,7 +4418,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-DEB-100 · The signing keys and the index state are two lazy tabs of a local or virtual repository's edit form
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the
-Debian screens (T-17 WP11).
+Debian screens.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4485,7 +4485,7 @@ revisits this when the screen is reached from an upload (then it knows the `chan
 
 ### Q-DEB-103 · The version's architectures, coordinates and control fields are one block of the Metadata tab
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the block is in the tab **Details** of the version's page ([api-and-ui.md](../api-and-ui.md) R-UI-111, Q-UI-458).
+**Revisited on 2026-11-18** (the owner's walk of 2026-11-18): the block is in the tab **Details** of the version's page ([api-and-ui.md](../api-and-ui.md) R-UI-111, Q-UI-458).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -4521,7 +4521,7 @@ the format. The development agent revisits this when the dialog offers a variant
 
 ### Q-DEB-91 · The index step of a pass runs in its first page, through the data port, and the names and plans read the rows
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
 **Amended** on 2026-12-21: the step runs before the first page, index by index, and the packages of the indexes read
 are stored meanwhile ([Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)); that
 the pass parses through the data port and that names and plans read the rows stands.
@@ -4540,7 +4540,7 @@ the pass parses through the data port and that names and plans read the rows sta
 
 ### Q-DEB-92 · A release with a SHA512 section has its index files kept by that hash as well
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4556,7 +4556,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-93 · A pass lists the names of the suites whose stored release a key verifies; expiry is judged when the pass begins
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4572,7 +4572,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-94 · The notes of the index step travel in the note of the first page
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4588,7 +4588,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-DEB-95 · A mirror asks for a suite's indexes in the variants the release lists, not the ones the format prefers
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5264,8 +5264,8 @@ statements on the flat root's copies).
 
 ### Q-DEB-163 · The gate parses a scope again only after the not-found period
 
-Status: **Decided by the development agent on 2026-12-14**, revised the same day (package FC-53: a parse that waits for
-its retry had been remembered as ended) and on 2026-12-16 (package LO-52: a fill moved a waiting retry to now; the same day its
+Status: **Decided by the development agent on 2026-12-14**, revised the same day (a parse that waits for
+its retry had been remembered as ended) and on 2026-12-16 (a fill moved a waiting retry to now; the same day its
 enqueue also keeps a retry, closing the window between the read and the enqueue) — selected from the options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
 
 Context: an index that never gets rows (no key verifies its release, the upstream lacks it) left the gate of Q-DEB-160 enqueueing one
@@ -5759,7 +5759,7 @@ the rule holds for every remote and every scope.
 
 ### Q-DEB-105270 · A remote serves the names of the package files it holds, whatever its indexes list
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBHELDNAMECHECK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built.** R-DEB-023, R-DEB-025.
 
 Context: a virtual repository lists what a remote member holds also after the upstream dropped the package (R-DEB-025). The check of names
@@ -5784,7 +5784,7 @@ subtest of `TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHolds
 
 ### Q-DEB-105280 · The archives of old Debian and Ubuntu releases are presets
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBARCHIVECHOICE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built.** R-DEB-001, R-REPO-062.
 
 Context: an old image or build needs a release its distribution has moved to an archive of its own. Debian's archive is signed by keys that
@@ -5915,7 +5915,7 @@ each, and one `GET` each for a replay whose window holds them.
 
 ### Q-DEB-380 · A DSA key below 2048 bits verifies nothing, the floor of RSA
 
-Status: **Decided by the development agent on 2026-12-24** (SRL-PGP-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner
 objects. **Built:** `tooWeak` and `signingKeys` of [certs.go](../../../internal/openpgp/certs.go); unit
 `TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing`, `TestR_DEB_020_TheFloorOfAnUpstreamsSigningKey`,
 `TestR_TF_016_ADSAKeyOf2048BitsVerifies`. R-DEB-020, R-RPM-017, R-TF-016, R-SIG-015.
@@ -6438,7 +6438,7 @@ repository, which starts without a floor. A floor holds for one address since
 
 ### Q-DEB-45090 · A rollback floor belongs to the address its release was verified from
 
-Status: **Decided by the development agent** on 2026-12-28 (SRF-DEBFLOORURL-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-019, [ADR-937](../../decisions.md#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from); amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor)
 and [Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored).
 
@@ -6480,7 +6480,7 @@ address the record names; and a fetch that spans the change answers 503 also whe
 
 ### Q-DEB-53720 · A build holds the keys of one suite and one batch of paragraphs, and its index files go to the spool
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-DEBBUILDMEM-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-010, R-DEB-011, R-DEB-025.
 
 Context: the indexes of a suite grow with the repository; what a build holds in memory while it writes them must not.
@@ -6518,7 +6518,7 @@ the budget is shared with the replica's other jobs.
 
 ### Q-DEB-63060 · A merge opens its signing keys after the last member
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-VIRTKEYSLATE-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-026, [rpm.md](rpm.md) R-RPM-021, [alpine.md](alpine.md) R-APK-009.
 
 Context: a virtual repository's build named its keys as an input of the merge and therefore opened them before it, for all of its suites or
@@ -6542,7 +6542,7 @@ meet. A virtual Alpine repository signs at each request and stores no index. A b
 
 ### Q-DEB-73920 · Control data past a bound has a code of its own
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBREMOTEFIELDS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-005, R-DEB-007, [storage.md](../storage.md) Q-STOR-2210.
 
 Context: the code of a refused file is also the mark a remote sets on it, and a copy out of the remote says the reason by that code alone. The
@@ -6562,7 +6562,7 @@ general code of a bound is worded for the body of a request, which a copy has no
 
 ### Q-DEB-73930 · A cached file is described under the upload's bounds, and once where its stored object is lost
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBDESCRIBEBOUND-1, SRF-DEBDESCRIBELOST-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it
 stands until the owner objects. **Built.** R-DEB-037, R-DEB-039.
 
 Context: a cached package file is read three times: by the fill, which marks what an upload would refuse, by the job that describes it, and by
@@ -6582,7 +6582,7 @@ package, in an upload and a fill as well.
 
 ### Q-DEB-73940 · The changelog and the copyright file are read on their own, and shown by the rule of a script's text
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBCONTENTSPAGE-1, SRF-DEBTEXTCONTROLS-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it
 stands until the owner objects. **Built.** R-DEB-039.
 
 Context: the page of a version shows two texts of up to 64 KiB each once, and its file list in as many pages as a person asks for. Texts and
@@ -6607,7 +6607,7 @@ carries `altered` and a mark on its row; the filter compares the path as it is s
 
 ### Q-DEB-73950 · The search in the control data of Debian packages reads a trigram index
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBFINDCONTROL-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-030.
 
 Context: the package list finds a Debian package by any text of its control data. The statement compares a pattern with the stored text.
@@ -6625,7 +6625,7 @@ Context: the package list finds a Debian package by any text of its control data
 
 ### Q-DEB-73960 · The mirror status says in a sentence which suite a pass left out and why
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBMIRRORNOTE-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-024.
 
 Context: a pass that leaves a suite or an index out notes one of five codes with its name (R-DEB-024), and the note reaches the status as one
@@ -6759,7 +6759,7 @@ R-RPM-017; [operations-and-observability.md](../operations-and-observability.md)
 
 ### Q-DEB-76730 · Every writer of a package file's coordinates holds the package's row first
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBREMOVELOCK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-009, R-DEB-013.
 
 Context: a removal raises the suites a file is listed in, so it must read them after every change of them has ended. An upload and a
@@ -6785,7 +6785,7 @@ hook leaves a remote out.
 
 ### Q-DEB-76740 · A suite taken away keeps its row while a file in the trash can names it
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBTRASHCOORD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-009, R-DEB-013, R-DEB-014.
 
 Context: a file in the trash can keeps its coordinates, which name their suites by a foreign key, and a recalculation takes away every
@@ -6818,7 +6818,7 @@ still holds the old `Release`. It counts to the 64 suites, because a restore is 
 
 ### Q-DEB-76760 · The gate of an offline remote's package file waits for no parse
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBOFFLINEPARSE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-022, R-DEB-023, Q-DEB-160.
 
 Context: the gate of Q-DEB-160 waits for the parse whose rows verify a file that is about to be fetched. An offline remote, by
@@ -6836,7 +6836,7 @@ Context: the gate of Q-DEB-160 waits for the parse whose rows verify a file that
 
 ### Q-DEB-91000 · Switching `acceptExpiredReleases` off leaves the mark to the stored releases within their date
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBEXPIREDOFF-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-019, R-DEB-020, R-DEB-025.
 
 Context: `deb.acceptExpiredReleases` lets a remote serve releases past their `Valid-Until` (Q-DEB-23060). Who switches it off wants the
@@ -6892,7 +6892,7 @@ tries again. **Applied in the spec:** R-DEB-026.
 
 ### Q-DEB-105950 · The periodic task asks again for a judgement of the dates that no run finished
 
-Status: **Decided by the development agent** on 2027-01-01 (SRF-DATESRETRY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-019, R-DEB-021.
 
 Context: the `deb-index` job that judges the stored releases' dates (Q-DEB-91000) is asked for by an argument of its own. It can end without

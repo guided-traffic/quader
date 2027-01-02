@@ -105,11 +105,11 @@ container against a stand-in gallery that logged every request: code-server 4.15
 ### R-VSX-001 · The format and its descriptor
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-3: the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
+Status: **Built in part** (the format `vsx` with the class remote and every fact of its descriptor, `remoteFacts` and `Descriptor`
 of [format.go](../../../internal/formats/vsx/format.go) and [remote.go](../../../internal/formats/vsx/remote.go), kit
-`TestR_VSX_001_Conformance`; VSX-6: the OSV ecosystem `VSCode` declared and matched, R-VSX-019; VSX-11: the class local and its facts,
+`TestR_VSX_001_Conformance`; the OSV ecosystem `VSCode` declared and matched, R-VSX-019; the class local and its facts,
 VSX-12: the class virtual, `virtualFacts` of [virtual.go](../../../internal/formats/vsx/virtual.go); kit `TestR_VSX_001_Conformance` over the
-three classes; VSX-13: their setup, R-VSX-034).
+three classes; their setup, R-VSX-034).
 
 - **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
   `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
@@ -132,12 +132,12 @@ Acceptance criteria:
 ### R-VSX-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (VSX-3: every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
-`.vsix`, its `.sha256`, its `.sigzip` and a key answered (Q-VSX-46); VSX-4: the gallery's routes; VSX-5: Open VSX's read routes and
+Status: **Built** (every route of the remote declared in [routes.go](../../../internal/formats/vsx/routes.go); the
+`.vsix`, its `.sha256`, its `.sigzip` and a key answered (Q-VSX-46); the gallery's routes; Open VSX's read routes and
 VS Code's form of `latest` (Q-VSX-59); integration `vsxremote` (`routes_test.go`);
-VSX-7: `vscode/control` (R-VSX-023) and the asset route split into a download and a metadata route (Q-VSX-64); VSX-11: the last four of
-the table, `405` with `Allow` at a remote, and every read of the table at a local; integration `vsxlocal`; VSX-12: every route of the
-table at a virtual, `api/-/size-limit` of the kind Admin (Q-VSX-98); integration `vsxvirtual`; GAP-62: the lists of versions).
+`vscode/control` (R-VSX-023) and the asset route split into a download and a metadata route (Q-VSX-64); the last four of
+the table, `405` with `Allow` at a remote, and every read of the table at a local; integration `vsxlocal`; every route of the
+table at a virtual, `api/-/size-limit` of the kind Admin (Q-VSX-98); integration `vsxvirtual`; the lists of versions).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -176,12 +176,12 @@ Acceptance criteria:
 ### R-VSX-003 · Extensions, versions and target platforms
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-1: the leaves [names](../../../internal/formats/vsx/names/names.go),
+Status: **Built in part** (the leaves [names](../../../internal/formats/vsx/names/names.go),
 [version](../../../internal/formats/vsx/version/version.go) and [platform](../../../internal/formats/vsx/platform/platform.go) with
-`400 vsx_invalid_name`, `vsx_invalid_version` and `vsx_invalid_platform`, unit `TestR_VSX_003_*`; VSX-3: the refusal on every route before
+`400 vsx_invalid_name`, `vsx_invalid_version` and `vsx_invalid_platform`, unit `TestR_VSX_003_*`; the refusal on every route before
 any upstream request, `refusal` of [routes.go](../../../internal/formats/vsx/routes.go) (Q-VSX-47), the row key of the folded ID and the
 pre-release flag kept in the rows, [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql)). Not built: the exposure's
-dimensions over the rendered answers (VSX-4, VSX-5).
+dimensions over the rendered answers.
 
 - **The extension ID** is `<ns>.<ext>`; both parts are matched without regard to case, as Open VSX and the editors match them, and kept in
   the spelling of the upstream's document. Quader's name rule (R-REPO-005) folds to lower case: the patterns of the delivery rules, the
@@ -254,7 +254,7 @@ Acceptance criteria:
 ### R-VSX-006 · Authentication: a Bearer token, or the public level
 Priority: **P2** · Covers: PKG-AI-018, PKG-AI-019
 
-Status: **Built** (VSX-3: the dispatcher's credential and the anonymous subject, the challenge of
+Status: **Built** (the dispatcher's credential and the anonymous subject, the challenge of
 [errors.go](../../../internal/formats/vsx/errors.go), R-AUTH-033's rows; integration `vsxremote` (`auth_test.go`)).
 
 - **code-server** sends `Authorization: Bearer <token>` on every request; a read token (R-AUTH-022) reads what its principal may read. The
@@ -280,12 +280,12 @@ Acceptance criteria:
 ### R-VSX-007 · The gallery's query
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-1: the parser [query](../../../internal/formats/vsx/query/query.go) with its bounds,
+Status: **Built in part** (the parser [query](../../../internal/formats/vsx/query/query.go) with its bounds,
 `400 vsx_invalid_query` and `413 vsx_query_too_large`, unit `TestR_VSX_007_*` over the bodies code-server 4.151.0 and VSCodium 1.143.17232
-sent; VSX-4: the lookups, the search, the flags and the answer with each caller's exposure, `handleQuery` of
+sent; the lookups, the search, the flags and the answer with each caller's exposure, `handleQuery` of
 [gallery.go](../../../internal/formats/vsx/gallery.go) and the renderer of [render.go](../../../internal/formats/vsx/render.go), unit
 `TestR_VSX_007_*` against the in-memory twin, integration `vsxremote` (`gallery_test.go`); code-server 4.151.0 installed, pinned and
-searched through it once [V-run]; VSX-7: the minimum release age in every answer beside the delivery rules, `versionFilter` of
+searched through it once [V-run]; the minimum release age in every answer beside the delivery rules, `versionFilter` of
 [filter.go](../../../internal/formats/vsx/filter.go), unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)).
 
 `POST <gallery>/extensionquery` with a JSON body `{"filters": [{"criteria": [{"filterType", "value"}], "pageNumber", "pageSize",
@@ -334,17 +334,17 @@ Acceptance criteria:
 ### R-VSX-008 · The gallery's other routes: latest, item, assets and web resources
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (VSX-4: `latest` and `item` of [gallery.go](../../../internal/formats/vsx/gallery.go), the assets and `unpkg`
-of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`); VSX-5: VS
-Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`; VSX-7: the release age at every asset,
+Status: **Built in part** (`latest` and `item` of [gallery.go](../../../internal/formats/vsx/gallery.go), the assets and `unpkg`
+of [assets.go](../../../internal/formats/vsx/assets.go), unit `TestR_VSX_008_*`, integration `vsxremote` (`gallery_test.go`); VS
+Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys`; the release age at every asset,
 [releaseage.go](../../../internal/formats/vsx/releaseage.go), and the route `vsx.gallery.asset` split in two (Q-VSX-64), kit
-`TestR_VSX_001_Conformance` with a content case of each metadata route; VSX-11: a local's answers out of its stored `.vsix`, `serveHeld*` of
+`TestR_VSX_001_Conformance` with a content case of each metadata route; a local's answers out of its stored `.vsix`, `serveHeld*` of
 [local.go](../../../internal/formats/vsx/local.go), and the wiki level at every route that hands out a readme, unit
-`TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`); GAP-62: the
+`TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`); the
 kept zip directory, [stored.go](../../../internal/formats/vsx/vsix/stored.go), unit `TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce`; a lost
 `.vsix`, unit `TestR_VSX_008_ALostVSIXIsFetchedAgain`, integration `vsxremote` (`gallery_test.go`); a remote without a copy, unit `TestR_VSX_008_ARemoteWithoutACopyReadsNoMemberOfAVSIX`). The
 malware gate and the vulnerability block of the `.vsix` asset
-and of a web resource are the file route's (VSX-6, integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
+and of a web resource are the file route's (integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
 
 - `vscode/gallery/{ns}/{ext}/latest` answers one extension with its newest delivered version, in the shape of R-VSX-007 with flags `950`.
   VS Code 1.151 builds `<gallery>/vscode/{publisher}/{name}/latest` from `serviceUrl` and reads it before its query [V-run]; that path
@@ -399,8 +399,8 @@ Acceptance criteria:
 ### R-VSX-009 · The gallery's identifiers
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (VSX-1: `ExtensionUUID` and `PublisherUUID` of [names](../../../internal/formats/vsx/names/names.go), unit
-`TestR_VSX_009_TheGallerysIdentifiersAreUUIDsOfTheFoldedNames`; VSX-4: the identifiers in the answers and a foreign UUID resolved and
+Status: **Built** (`ExtensionUUID` and `PublisherUUID` of [names](../../../internal/formats/vsx/names/names.go), unit
+`TestR_VSX_009_TheGallerysIdentifiersAreUUIDsOfTheFoldedNames`; the identifiers in the answers and a foreign UUID resolved and
 kept, [ids.go](../../../internal/formats/vsx/ids.go), unit `TestR_VSX_009_*`, integration `vsxremote` (`ids_test.go`)).
 
 - An extension's `extensionId` is the UUID of version 5 of the UTF-8 bytes of its folded `<id>` in the namespace UUID
@@ -425,11 +425,11 @@ Acceptance criteria:
 ### R-VSX-010 · Open VSX's read API
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (VSX-5: the extension's documents and the queries of [restquery.go](../../../internal/formats/vsx/restquery.go), the
+Status: **Built** (the extension's documents and the queries of [restquery.go](../../../internal/formats/vsx/restquery.go), the
 search of [restsearch.go](../../../internal/formats/vsx/restsearch.go), the shapes of [restrender.go](../../../internal/formats/vsx/restrender.go),
 the version's documents below `file/` of [restapi.go](../../../internal/formats/vsx/restapi.go); unit `TestR_VSX_010_*`, kit
-`TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run]; VSX-7:
-the release age in every answer, `versionFilter` of [filter.go](../../../internal/formats/vsx/filter.go); GAP-62: the list of versions,
+`TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run];
+the release age in every answer, `versionFilter` of [filter.go](../../../internal/formats/vsx/filter.go); the list of versions,
 `handleVersions` of restquery.go).
 
 The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012), each answered from the rows
@@ -496,9 +496,9 @@ Acceptance criteria:
 ### R-VSX-011 · Error answers
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (VSX-3: the body `{"error", "code"}` of `WriteError` in [errors.go](../../../internal/formats/vsx/errors.go),
+Status: **Built in part** (the body `{"error", "code"}` of `WriteError` in [errors.go](../../../internal/formats/vsx/errors.go),
 the Bastion's facts of [bastion.go](../../../internal/formats/vsx/bastion.go) with `ReadWithBody`; unit
-`TestR_VSX_011_ErrorsAreOpenVSXsResultJSON`, integration `vsxremote`; VSX-6: R-MAL-016's answers and the vulnerability block at the
+`TestR_VSX_011_ErrorsAreOpenVSXsResultJSON`, integration `vsxremote`; R-MAL-016's answers and the vulnerability block at the
 `.vsix`, the gallery's asset and a web resource, kit check 17, integration `vsxremote`, `malware_test.go` and `advisory_test.go`).
 
 - Every refusal is `{"error": "<text>"}` of `application/json`, the member Open VSX's `ResultJson` writes and ovsx prints [V-doc], with
@@ -518,9 +518,9 @@ Acceptance criteria:
 ### R-VSX-012 · The remote reads an Open VSX registry
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (VSX-3: the documents, the pages of versions and the files with their periods, the redirect, `429` and held
+Status: **Built** (the documents, the pages of versions and the files with their periods, the redirect, `429` and held
 versions, [remote.go](../../../internal/formats/vsx/remote.go) and [documents.go](../../../internal/formats/vsx/documents.go);
-integration `vsxremote` (`remote_test.go`); VSX-4 and VSX-5: the search passed through, `search` of
+integration `vsxremote` (`remote_test.go`); the search passed through, `search` of
 [gallery.go](../../../internal/formats/vsx/gallery.go) and [restsearch.go](../../../internal/formats/vsx/restsearch.go); a remote of a
 repository of another installation, integration `vsxremote` (`rest_test.go`), read anonymously; the Bearer credential to an upstream is
 the engine's (R-REPO-024) and was not run against a vsx upstream).
@@ -556,12 +556,12 @@ Acceptance criteria:
 ### R-VSX-013 · Rows and rendering
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (VSX-3: the rows `vsx_extensions`, `vsx_versions` and `vsx_files` of
+Status: **Built** (the rows `vsx_extensions`, `vsx_versions` and `vsx_files` of
 [00328_vsx.sql](../../../internal/meta/postgres/migrations/00328_vsx.sql), written by `OnFill` and `OnCommit`
 ([hooks.go](../../../internal/formats/vsx/hooks.go)) through [formatdata/vsx](../../../internal/formatdata/vsx/store.go); unit
-`TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL; VSX-4: the gallery's answers rendered from the
-rows, `render.go`; VSX-5: Open VSX's REST answers rendered from the rows, `restrender.go`; VSX-7: the column `seen_at` of
-`vsx_versions`, [00330_vsx_seen_at.sql](../../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) (Q-VSX-61); VSX-11: a local's rows and the
+`TestR_VSX_013_*` against the in-memory twin, integration `vsxremote` against PostgreSQL; the gallery's answers rendered from the
+rows, `render.go`; Open VSX's REST answers rendered from the rows, `restrender.go`; the column `seen_at` of
+`vsx_versions`, [00330_vsx_seen_at.sql](../../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) (Q-VSX-61); a local's rows and the
 columns `contents` and `assets` of `vsx_files`,
 [00338_vsx_file_contents.sql](../../../internal/meta/postgres/migrations/00338_vsx_file_contents.sql) (Q-VSX-85, ADR-896), integration
 `vsxlocal`).
@@ -589,9 +589,9 @@ Acceptance criteria:
 ### R-VSX-014 · A `.vsix` is read as untrusted input and checked at the fill
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Partly built** (VSX-2: the reads of the two members within the untrusted readers' bounds, both members as written, their
+Status: **Partly built** (the reads of the two members within the untrusted readers' bounds, both members as written, their
 disagreements reported and each fact compared with the identity asked for, `Read`, `Info.Disagreements` and `Info.Against` of
-[vsix.go](../../../internal/formats/vsx/vsix/vsix.go) and [compare.go](../../../internal/formats/vsx/vsix/compare.go); VSX-3: the fill that
+[vsix.go](../../../internal/formats/vsx/vsix/vsix.go) and [compare.go](../../../internal/formats/vsx/vsix/compare.go); the fill that
 calls them, `InspectFill` of [fill.go](../../../internal/formats/vsx/fill.go), the digest held to the `.sha256` by the engine, the refusals
 `502` `upstream_package_mismatch` and `upstream_integrity_mismatch` with the engine's event (Q-VSX-44); integration `vsxremote`
 (`fill_test.go`)).
@@ -628,11 +628,11 @@ Acceptance criteria:
 ### R-VSX-015 · Open VSX's signature
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Partly built** (VSX-2: the `.sigzip`'s reader and the streaming Ed25519 check against a PEM key, `Read`, `ParseKey`,
-`Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); VSX-3: the fetch of the
+Status: **Partly built** (the `.sigzip`'s reader and the streaming Ed25519 check against a PEM key, `Read`, `ParseKey`,
+`Verifier`, `Invalid` and `KeyUnavailable` of [sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go); the fetch of the
 `.sigzip` and the key before the fill, the check over the spooled bytes and the result **Verified**, **No signature** or **Key unavailable**
 in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go) (Q-VSX-43), the scheme `openvsx-ed25519`
-admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). VSX-6: the store's check of `openvsx-ed25519` with the key
+admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). The store's check of `openvsx-ed25519` with the key
 the remote stored, `Check` of [openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go) and the query
 `SignatureUpstreamKeys` (Q-VSX-66), shown in the section **Signatures** of the stored `.vsix`'s page; unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`,
 integration `signatures` and `vsxremote` (`remote_test.go`). 2026-12-26, package GAP-35: the setting `upstreamKeys`, `trustedKeys` of
@@ -684,7 +684,7 @@ Acceptance criteria:
 ### R-VSX-016 · The upstream preset and the Visual Studio Marketplace
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (VSX-3: the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
+Status: **Built** (the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
 `checkPresets`, kit. 2026-12-21, package VSX-8: the hint of a Marketplace host, R-VSX-017. 2026-12-26, package GAP-35: the preset's key).
 
 - **One preset** (R-REPO-062, Q-VSX-8): `open-vsx`, **Open VSX**, `https://open-vsx.org/`, the default, with the extra host
@@ -939,9 +939,9 @@ Acceptance criteria:
 ### R-VSX-029 · The page's upload, deleting, copying and namespaces
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package VSX-11: [delete.go](../../../internal/formats/vsx/delete.go),
+Status: **Built** (2026-12-21: [delete.go](../../../internal/formats/vsx/delete.go),
 [copy.go](../../../internal/formats/vsx/copy.go), [namespace.go](../../../internal/formats/vsx/namespace.go), the server's side of the
-page's upload; kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`delete_test.go`, `publish_test.go`); VSX-13: the upload dialog,
+page's upload; kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`delete_test.go`, `publish_test.go`); the upload dialog,
 [vsx-upload-dialog.ts](../../../web/src/app/features/repositories/content/vsx-upload-dialog.ts) over
 [vsx-api.ts](../../../web/src/app/api/vsx-api.ts); web unit `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts`, render `repository-vsx-upload`).
 
@@ -1110,7 +1110,7 @@ Acceptance criteria:
 ### R-VSX-019 · Advisories from OSV's `VSCode` ecosystem
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built** (VSX-6: the adapter of [vulnerability.go](../../../internal/formats/vsx/vulnerability.go), `VSCode` in
+Status: **Built** (the adapter of [vulnerability.go](../../../internal/formats/vsx/vulnerability.go), `VSCode` in
 `vulnerabilityEcosystems()` of [vulnerabilities.go](../../../internal/config/vulnerabilities.go) and `open-vsx.org` in its
 `public_upstreams`; unit `TestR_VSX_019_RealVSCodeRecordsMatchBothSpellingsByTheFoldedID` against four records of OSV's in
 [testdata/osv](../../../internal/formats/vsx/testdata/osv), integration `vsxremote` (`advisory_test.go`)).
@@ -1140,7 +1140,7 @@ Acceptance criteria:
 ### R-VSX-020 · The malware gate
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built** (VSX-6: the gate of the platform at the `.vsix`, the gallery's asset and a web resource, the answers of
+Status: **Built** (the gate of the platform at the `.vsix`, the gallery's asset and a web resource, the answers of
 `WriteError` in [errors.go](../../../internal/formats/vsx/errors.go); kit check 17, integration `vsxremote` (`malware_test.go`)).
 
 - Every `.vsix` passes the gate before its first delivery (R-MAL-013): the scanner hands the `.vsix` to `clamd` whole, which reads the zip's
@@ -1157,10 +1157,10 @@ Acceptance criteria:
 ### R-VSX-021 · Blocking by publisher and by name; packs and dependencies
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built** (VSX-3 to VSX-5: the delivery rules in every answer and at every asset, `Undelivered` and `DocumentView` in
+Status: **Built** (the delivery rules in every answer and at every asset, `Undelivered` and `DocumentView` in
 [gallery.go](../../../internal/formats/vsx/gallery.go), [restquery.go](../../../internal/formats/vsx/restquery.go),
-[restapi.go](../../../internal/formats/vsx/restapi.go) and [assets.go](../../../internal/formats/vsx/assets.go), kit check 23; VSX-7:
-each member of a pack and each dependency decided on its own request (Q-VSX-63), integration `vsxremote` (`rules_test.go`); VSX-9: the
+[restapi.go](../../../internal/formats/vsx/restapi.go) and [assets.go](../../../internal/formats/vsx/assets.go), kit check 23;
+each member of a pack and each dependency decided on its own request (Q-VSX-63), integration `vsxremote` (`rules_test.go`); the
 version page's members with their decisions and "Block this publisher" and "Block this extension" (Q-VSX-77), web unit
 `vsx-facts.spec.ts`, render `package-version-vsx-details`).
 
@@ -1181,8 +1181,8 @@ Acceptance criteria:
 ### R-VSX-022 · A minimum release age
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built** (VSX-3: the setting with its default, [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
-VSX-7: `releaseAge`, `heldBack` and `objectHeldBack` of [releaseage.go](../../../internal/formats/vsx/releaseage.go), `versionFilter` of
+Status: **Built** (the setting with its default, [settings.schema.json](../../../internal/formats/vsx/settings.schema.json);
+`releaseAge`, `heldBack` and `objectHeldBack` of [releaseage.go](../../../internal/formats/vsx/releaseage.go), `versionFilter` of
 [filter.go](../../../internal/formats/vsx/filter.go) in every answer that lists versions, the check before a fill of the `.vsix` and of
 a version's document, the column `seen_at` (Q-VSX-61); unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)). The owner's
 decision of 2026-12-20, Q-VSX-19. 2026-12-26, package GAP-35: the exceptions, `releaseAges` of `releaseage.go`.
@@ -1210,10 +1210,10 @@ Acceptance criteria:
 ### R-VSX-023 · The control manifest
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built in part** (VSX-7: `handleControl` and `manifestOf` of [control.go](../../../internal/formats/vsx/control.go), the
+Status: **Built in part** (`handleControl` and `manifestOf` of [control.go](../../../internal/formats/vsx/control.go), the
 rule set's listing `BlockedNames` of [rules.go](../../../internal/remotecuration/rules/rules.go) (Q-ARCH-1464), the entries of Q-VSX-60
 and the answer's period of Q-VSX-62; unit `TestR_VSX_023_*` and `TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole`, kit
-`TestR_VSX_001_Conformance` with a content case of the route, integration `vsxremote` (`rules_test.go`); VSX-11: a local's manifest, integration `vsxlocal`
+`TestR_VSX_001_Conformance` with a content case of the route, integration `vsxremote` (`rules_test.go`); a local's manifest, integration `vsxlocal`
 (`reads_test.go`). Not built: a remote's extensions of an open malicious finding).
 
 - `GET <repo>/vscode/control` answers the control manifest VS Code's code reads [V-doc]: `{"malicious": [...], "learnMoreLinks": {...},
@@ -1273,7 +1273,7 @@ the icon read out of the stored `.vsix` (Q-VSX-72, its directory kept, Q-VSX-169
 decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packages/vsx-block-act.ts) (Q-VSX-77), the deprecation's
 banner (Q-VSX-74), the title by the format's singular (Q-UI-2513 of [api-and-ui.md](../api-and-ui.md)); unit
 `TestR_VSX_025_ReadsTheAssetsTheManifestNames`, kit check 11, web unit `vsx-facts.spec.ts`, renders `package-vsx*`,
-`package-version-vsx*`, `new-vsx-remote`; VSX-11: the repository's wiki level decides who reads the readme, on the page and in the
+`package-version-vsx*`, `new-vsx-remote`; the repository's wiki level decides who reads the readme, on the page and in the
 gallery (Q-VSX-73); PRE-MARK: **Pre-release** of Open VSX's flag in the lists, their filter, the latest version and the version's page
 alike, by the stored flag (Q-VSX-114), integration `vsxremote`.
 
@@ -1338,10 +1338,10 @@ Acceptance criteria:
 ### R-VSX-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** for the e2e set (VSX-10: the client image [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile), the stub's
+Status: **Built** for the e2e set (the client image [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile), the stub's
 e2e process `NewE2E` of [e2e.go](../../../test/vsxstub/e2e.go) and [cmd/vsxstub](../../../test/vsxstub/cmd/vsxstub/main.go),
 `TestR_VSX_026_VSXClients` and `TestR_VSX_026_VSXCases` of [vsx_test.go](../../../test/e2e/vsx_test.go), the job `e2e (vsx)` and the
-nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are each package's own cases (VSX-1 to VSX-9 the unit
+nightly's `format-vsx`; Q-VSX-79 to Q-VSX-81). The unit, kit and integration rows are each package's own cases (the unit
 cases, the kit and `vsxremote`, VSX-11 `vsxlocal`, VSX-12 `vsxvirtual`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
@@ -2282,7 +2282,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects.
 
 Context: Open VSX names a version's documents below `file/` by the names inside the `.vsix` (`package.json`, `README.md`, `icon.png`)
-[V-live]. The remote stores each as `<ns>.<ext>-<v>[@<tp>].<kind>` beside the `.vsix` (VSX-4, Q-VSX-52), and the gallery's assets answer
+[V-live]. The remote stores each as `<ns>.<ext>-<v>[@<tp>].<kind>` beside the `.vsix` (Q-VSX-52), and the gallery's assets answer
 them from there.
 
 | Option | For | Against |
@@ -3175,7 +3175,7 @@ until the owner objects. Built: the refusal of `PrereleaseFlag` beside `Exposure
 [catalog.go](../../../internal/formats/catalog/catalog.go). Test: `TestR_REPO_003_RegisterRefusesAMalformedEntry`.
 
 Context: `catalog.Versioning.Prerelease` answers by the number alone. VSX has no exposure adapter today: a rule on a VSX repository is
-refused and an endpoint with rules shows none of it, so no rule let a flagged version through. The planned exposure (VSX-4, VSX-5) would
+refused and an endpoint with rules shows none of it, so no rule let a flagged version through. The planned exposure would
 have, under a rule without pre-releases.
 
 | Option | For | Against |

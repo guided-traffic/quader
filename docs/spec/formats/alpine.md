@@ -1,8 +1,8 @@
 # Alpine and OpenWrt apk repositories
 
-Status: specified on 2026-12-17; built are the readers and writers (APK-1), the format with its three classes, its indexes, keys, remote
-and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8), the advisories (APK-6), the package signatures (APK-7)
-and the e2e set (APK-10), the indexes an endpoint with exposure rules cuts (APK-EP). Every requirement names the package of
+Status: specified on 2026-12-17; built are the readers and writers, the format with its three classes, its indexes, keys, remote
+and virtual repositories, its setup and screens, the advisories, the package signatures
+and the e2e set, the indexes an endpoint with exposure rules cuts (APK-EP). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
@@ -287,7 +287,7 @@ Built: [version.go](../../../internal/formats/apk/version/version.go) (the gramm
 - **The order** of two versions is apk's, written from `apk-package(5)` and `apk-version(8)` (Q-APK-13) and held to apk's own answers by a
   table test: `apk version -t` of apk-tools 3.0.12 over 200 pairs, run once in the official image and committed as the table.
 - **No version is a prerelease** on the screens or for the cleanup: apk installs the highest version an index lists, a suffix before the
-  release included (Q-APK-28). The sort key the version screens order by is the order's ([sortkey.go](../../../internal/formats/apk/version/sortkey.go), APK-2).
+  release included (Q-APK-28). The sort key the version screens order by is the order's ([sortkey.go](../../../internal/formats/apk/version/sortkey.go)).
 - **A dependency's name** holds no white space and none of `! < > = ~`, and its version does not begin with `~`: a v3 file stores name,
   relation and version apart, and Quader keeps and signs the text of the three, which would read as another dependency or as none. A v3
   package or index with such a dependency is refused.
@@ -489,7 +489,7 @@ Acceptance criteria:
 ### R-APK-011 · The public key file
 Priority: **P2** · Covers: PKG-APK-009
 
-Built (2026-12-17, packages APK-3, APK-4 and APK-5; the remote's code 2026-12-19):
+Built (2026-12-17; the remote's code 2026-12-19):
 [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by `RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)).
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
@@ -829,8 +829,7 @@ Priority: **P2** · Covers: PKG-APK-007
 Built: [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
-`packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`,
-APK-9). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
+`packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
 may not fill it: until then the merge asked the member's cache for them as artifacts, which the engine keeps as documents, so such a
 caller got nothing of the member (Q-APK-49).
 
@@ -998,7 +997,7 @@ Built: the e2e set `apk` ([apk_clients_test.go](../../../test/e2e/apk_clients_te
 | Alpine 3.25 | 3.0.12 | `APKINDEX.tar.gz` (plain and `v2` lines), `Packages.adb` (`v3` lines) | `.netrc` after a `401` | e2e cases 1, 2, 4 |
 | Alpine 3.23, 3.24 | 3.0.9 | as 3.25 | as 3.25 | not separately: the same code paths as 3.0.12 [I] |
 | Alpine 3.22 | 2.14.13 | `APKINDEX.tar.gz` | `.netrc` after a `401` | e2e case 3 |
-| OpenWrt 25.12 | 3.0.5 (`apk-mbedtls`) | `Packages.adb` (`v3` lines), `packages.adb` (`ndx` lines) | the URL's user information | e2e case 5 (APK-9) |
+| OpenWrt 25.12 | 3.0.5 (`apk-mbedtls`) | `Packages.adb` (`v3` lines), `packages.adb` (`ndx` lines) | the URL's user information | e2e case 5 |
 
 - The catalogue's Alpine 3.9.6 and apk-tools 2.10.3 (PKG-APK-001) are out of support; Quader serves the releases that are supported.
 - apk prints no body of an error, only the status (`HTTP 401: Unauthorized`) or wget's exit code (Q-APK-14).
@@ -1276,7 +1275,7 @@ Acceptance criteria:
 ### R-APK-025 · Exposure, cleanup, quotas, malware, the Bastion
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package APK-2; the cut 2026-12-18): [exposure.go](../../../internal/formats/apk/exposure.go) (the
+Built (2026-12-17; the cut 2026-12-18): [exposure.go](../../../internal/formats/apk/exposure.go) (the
 dimensions, the ranges of apk's order), [exposed.go](../../../internal/formats/apk/exposed.go) (a local's cut, its key and its date),
 the view as a member's filter in [virtual.go](../../../internal/formats/apk/virtual.go). Cleanup, quotas, the malware gate and the
 Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). The advisories are APK-6's
@@ -1341,7 +1340,7 @@ Acceptance criteria:
 ### R-APK-026 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, packages APK-1 to APK-10): every tier; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
+Built: every tier; the developer page's [Tests](../../developer/apk.md#tests) and [the apk tests](../../developer/e2e.md#the-apk-tests) name
 each test and its time.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
@@ -1358,7 +1357,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 - **The e2e cases**, each through the setup snippets of R-APK-021 against a virtual over a local (one published package) and a remote of
   the stub: (1) Alpine 3.25, plain lines: `apk add` of the local's and the remote's package from `APKINDEX.tar.gz`, `.netrc` after the
   `401`; (2) Alpine 3.25, a `v3` line: the same from `Packages.adb`; (3) Alpine 3.22 (apk 2.14.13), plain lines: `apk add`; (4) Alpine
-  3.25 without the `.netrc`: `apk update` fails with `HTTP 401: Unauthorized`; (5) OpenWrt 25.12.6 (APK-9): a `v3` line with the token
+  3.25 without the `.netrc`: `apk update` fails with `HTTP 401: Unauthorized`; (5) OpenWrt 25.12.6: a `v3` line with the token
   in the URL, `apk add` of an unsigned v3 package from the local.
 - The client pods run as root in a namespace of their own at the Pod Security level `baseline`, as Debian's
   ([deploy/dev/apk-clients.yaml](../../../deploy/dev/apk-clients.yaml)); the images are the official ones pinned by digest, OpenWrt's of the
@@ -1966,7 +1965,7 @@ Context: apk reads the index before a package, but a client with a stale index, 
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 only; the plan had ECDSA join with OpenWrt (APK-9).
+Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 only; the plan had ECDSA join with OpenWrt.
 
 | Option | For | Against |
 |---|---|---|
@@ -3138,7 +3137,7 @@ name, so the refusal ends it, and it neither reads nor writes such a note. **App
 
 ### Q-APK-71250 · A package is fetched only by an index the keys in force verify
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-APKSTALEROWS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-APK-015, R-APK-016. Completes Q-APK-37 and Q-APK-22661.
 
 Context: a change of `apk.upstreamKeys` held an index to the new keys when it was served. A package is vouched for by the rows the remote
