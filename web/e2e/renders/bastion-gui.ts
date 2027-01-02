@@ -136,6 +136,8 @@ async function* listsLeftOut(page: Page): AsyncGenerator<string> {
 
 const leftOutAnswers = [
   { match: /^GET \/ui\/data\/v1\/(?:packages\/[^/]+\/(?:versions|images)|files\/\S+\/folder\/\S+)(?:\?\S*)? answered 404$/, why: 'the walk answers the lists as a catalogue that left them out does' },
+  // The page asks after such a 404 whether the package is withheld; of one that stands whole the catalogue holds no state (Q-BAS-182335).
+  { match: /^GET \/ui\/data\/v1\/packages\/[^/]+\/state answered 404$/, why: 'nothing of these packages is lacking for now, so the catalogue has no state of them' },
 ];
 
 /**
