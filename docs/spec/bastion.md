@@ -15245,17 +15245,34 @@ rule for every answer, and told to him.
 
 Context: which places of a Bastion's answers could name something of the main installation (R-BAS-099).
 
+The owner's words: "Der Bastion verrät keine internen Informationen über die Hauptinstanz. Es ist davon auszugehen, das es einen Grund
+gibt wieso ein User auf dem Bastion landet und nicht direkt auf der Hauptinstanz."
+
+**Choice:** the rule of R-BAS-099, for every body, header and page a Bastion answers. There were no options: it is his rule. The codes and
+texts are [Q-BAS-321](#q-bas-321--the-bastions-own-codes-are-named-by-their-status-its-texts-name-no-party-and-its-problem-type-is-aboutblank).
+**Applied in the spec:** R-BAS-017, R-BAS-029, R-BAS-099;
+[ADR-300](../decisions.md#adr-300--a-bastion-is-a-place-of-the-download-limits-configured-from-the-main-installation-and-names-nothing-of-it).
+
+### Q-BAS-339 · A registry token seals the claims that name the main installation and keeps readable those a Bastion reads
+
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
+
+Context: the registry token's payload (R-OCI-005) carries the endpoint's name, the principal's kind and ID, the underlying token's ID,
+type and hash, and the key ID, and every caller through a Bastion holds the token (R-BAS-099). The Bastion reads `a`, `exp` and `g`
+without verifying them (Q-BAS-168, Q-BAS-252, Q-BAS-246).
+
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Payload version 2: `a`, `exp` and `g` readable, every other claim sealed under a key of the main installation's ring (chosen) | `2:<key id>:<readable JSON>:<sealed>` | The Bastion keeps its three readers; nothing else of the main installation is legible | A second payload version to read |
+| (a) `a`, `exp` and `g` readable, every other claim sealed under a key of the main installation's ring (chosen) | `<version>:<opaque key id>:<readable JSON>:<sealed>` | The Bastion keeps its three readers; nothing else of the main installation is legible | Two parts of the payload to read |
 | (b) Everything sealed, the Bastion asks the main installation | | Nothing legible | A request per token at the Bastion, against Q-BAS-326 |
-| (c) As today | | Nothing to build | The main installation's internals in every caller's hand |
+| (c) Every claim readable | | Nothing to build | The main installation's internals in every caller's hand |
 
-**Choice:** (a). The key ID of a version-2 token is opaque (a hash of the ring's key ID), so it names no key of the ring either.
-**Applied in the spec:** R-BAS-052, R-BAS-099, [formats/oci.md](formats/oci.md) R-OCI-005. The sealed part is AES-256-GCM under a key derived from the ring, and the opaque key ID an HMAC of the ring key's ID under
-its MAC key ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
+**Choice:** (a). The key ID of a token is opaque (a hash of the ring's key ID), so it names no key of the ring either.
+**Applied in the spec:** R-BAS-052, R-BAS-099, [formats/oci.md](formats/oci.md) R-OCI-005. The sealed
+part is AES-256-GCM under a key derived from the ring, and the opaque key ID an HMAC of the ring key's ID under its MAC key ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
 token of a system subject keeps `s` readable ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire)).
-By [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps): the Bastion reads a fourth claim, `x`, which marks a Xet token and
+By [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps),
+the Bastion reads a fourth claim, `x`, which marks a Xet token and
 names nothing of the main installation; it decides only on which path the token is a credential.
 
 ### Q-BAS-340 · The Bastion's ui section holds the legal texts alone
@@ -16531,7 +16548,7 @@ reads must know both.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A kind `Files` of the address grammar: `200` while the catalogue holds the folder's listing or the file's description, indexed like a package's page, the root's one spelling the repository's address, every query dropped; a folder's text links its entries (the first 100), a file's text names it and leads back through its folders (chosen) | The page exists for the crawler as for the person | A shared link answers `200`; a search engine reaches a file through its folders; only `path` and `kind` of the listing are read, no format's metadata | Not in the sitemap and not linked from the start's text, so a crawler without script reaches it only through a link from elsewhere (closed by Q-BAS-498) |
+| (a) A kind `Files` of the address grammar: `200` while the catalogue holds the folder's listing or the file's description, indexed like a package's page, the root's one spelling the repository's address, every query dropped; a folder's text links its entries (the first 100), a file's text names it and leads back through its folders (chosen) | The page exists for the crawler as for the person | A shared link answers `200`; a search engine reaches a file through its folders; only `path` and `kind` of the listing are read, no format's metadata | Not in the sitemap and not linked from the start's text, so a crawler without script reaches it only through a link from elsewhere; the start, the projects' lists and the sitemap lead to it (Q-BAS-498) |
 | (b) Found and never indexed, as Set up client (Q-BAS-401) | — | Nothing new in an index | A public file is the content a visitor looks for; its page holds no commands per client that would make it empty for an index |
 | (c) Left to the grammar's `404` | No change | — | A link answers `404`; a crawler drops a page that exists |
 
@@ -17660,16 +17677,15 @@ URL> is not in config.server.additional_base_urls of the Helm configuration." or
 Status: **Decided by the development agent on 2026-11-27** — selected from the
 options below; it stands until the owner objects.
 
-Context: R-BAS-121, R-BAS-122, Q-BAS-483. A public generic repository's files had pages a crawler could index, but no page of the text
-and no address of the sitemap led to them: the application's project page links its repositories with files (Q-BAS-400), the text of
-that page did not, the start's text left out a project with files and no package, and that project's list answered `404` to a crawler
-while the application showed it.
+Context: R-BAS-121, R-BAS-122, Q-BAS-483. A public generic repository's files have pages a crawler may index, and the application's project
+page links its repositories with files (Q-BAS-400). The question is how a reader without script gets there: which texts link the files,
+whether the sitemap names them, and what the list of a project with files and no package answers.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The start's text links the projects the application offers (with a package or with files) and a section **Files** with every repository whose files the catalogue holds, by its qualified name; a project's list links its own by their keys above its packages and is `200` with files alone; the sitemap lists each repository's root and each such project's list, without `lastmod` (chosen) | The text and the sitemap follow the application | A crawler reaches every public file from the start in two links and from the sitemap in one; a project with files alone is no longer a `404` the application contradicts; reads only the reader's `Files()`, which the application's `/ui/data/v1/files` answers already | The sitemap's revision now covers the repositories with files besides the packages' |
 | (b) The sitemap lists every folder and file | Every page in the sitemap | No link to follow | The size grows with the files, not the repositories; the folder pages already link their entries |
-| (c) The repositories in the sitemap only | One place | Smallest change | A reader without script finds no way from the start; the project's list stays a `404` |
+| (c) The repositories in the sitemap only | One place | Smallest change | A reader without script finds no way from the start; the project's list is a `404` |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-121, R-BAS-122; code: `fileRepositories`, `startPage`, `listPage` of
 [seo.go](../../internal/bastion/gui/seo.go), `sitemaps` and `sitemapURLs` of [crawl.go](../../internal/bastion/gui/crawl.go).

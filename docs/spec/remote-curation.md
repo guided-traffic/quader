@@ -1,6 +1,13 @@
 # Curating a remote repository
 
-Status: built. The places where the delivery rules decide are named in [Q-CUR-42](#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit).
+Status: built. A remote repository has delivery rules, whose places of decision
+[Q-CUR-42](#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit) names; a catalogue of its upstream that
+a person searches; downloads ahead of a client with their queue; and requests, whose examination and retention
+[Q-CUR-140](#q-cur-140--an-examination-row-names-the-files-its-runs-stored-a-discard-removes-what-belongs-to-the-version-alone) to
+[Q-CUR-148](#q-cur-148--every-persons-ask-is-recorded-the-last-asker-who-withdraws-ends-an-entry-no-client-was-refused) decide. Its page
+shows them in the tabs **Upstream** and **Downloads** and in the settings' section **Delivery**
+([Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself) to
+[Q-CUR-155](#q-cur-155--the-catalogues-own-states-are-sentences-of-the-screen-the-upstreams-own-sentences-stand-as-the-upstream-wrote-them)).
 The owner asked for it on 2026-11-23, at 12:38:
 
 > In Repositories, die Remote sind, fehlt mir dafür ein Reiter um das Remote zu durchsuchen. Manche Varianten von
@@ -38,9 +45,9 @@ At 13:01:
 > sein, für ein Maintainer, eine Version und alle Versionen einer Lib herunterladen zu können, ob diese auf vulns und malware
 > untersuchen zu können, ohne direkt den Download dieser lib zu ermöglichen. Eine Art pre-cache für untersuchungen.
 
-His word of 08:09 the same day stands: no new format is built. PyPI, his example, is not specified here; this page shows that its
-design carries PyPI and three other formats by one table (R-CUR-023), and the five formats with a remote class today (npm, NuGet, OCI,
-Debian, Ansible Galaxy) are specified in full, each on its own page.
+Every format with package names and a remote class declares its catalogue and its version canon (R-CUR-007, R-CUR-023); what each format's
+catalogue reads is on the format's own page. The generic format has no package names, so its remotes have the rules of kind `section` and no
+catalogue (R-CUR-001, R-CUR-007).
 
 This page specifies, for every remote repository of every format:
 
@@ -72,7 +79,7 @@ This page specifies, for every remote repository of every format:
 | What each format's catalogue reads and how it filters its documents | [formats/npm.md](formats/npm.md) R-NPM-049, [formats/nuget.md](formats/nuget.md) R-NUGET-035, [formats/oci.md](formats/oci.md) R-OCI-038, [formats/debian.md](formats/debian.md) R-DEB-036, [formats/ansible.md](formats/ansible.md) R-ANS-047 |
 | The revocation feed of a Bastion | [bastion.md](bastion.md) R-BAS-015 |
 | The security view of this page | [../security/remote-curation.md](../security/remote-curation.md) |
-| The work packages, their files and their tests | [../developer/remote-curation.md](../developer/remote-curation.md) |
+| The code, its files and its tests | [../developer/remote-curation.md](../developer/remote-curation.md) |
 
 ## Terms
 
