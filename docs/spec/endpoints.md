@@ -530,7 +530,7 @@ This section is normative for every format page.
 Priority: **MVP** · Covers: quader-only
 
 Status: **Built** (the binding in the MVP; the declared bound paths, the dispatch per format and their route-table check in package TF-1
-of the Terraform registry). R-EP-007 lists its consumers; Terraform's discovery document is its format's (package TF-3).
+of the Terraform registry). R-EP-007 lists its consumers; Terraform's discovery document is its format's.
 
 ```mermaid
 flowchart LR
@@ -629,7 +629,7 @@ Built (2026-12-12, package OL-P1 of the Ollama plan): the fact and its rules in 
 `checkBoundRegistry` of [formats.go](../../internal/formats/formats.go), `Dispatcher.RegistryBinding` and the match in
 [registry_target.go](../../internal/api/dispatch/registry_target.go), the fixture `testformat.Registry`
 ([registry.go](../../internal/formats/formattest/testformat/registry.go)); the links in `protocolBase` of
-[formathost/host.go](../../internal/formathost/host.go) (package OL-2). The Ollama format declares it ([formats/ollama.md](formats/ollama.md)
+[formathost/host.go](../../internal/formathost/host.go). The Ollama format declares it ([formats/ollama.md](formats/ollama.md)
 R-OLL-001, whose client writes `<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`).
 
 ```mermaid
@@ -983,7 +983,7 @@ Acceptance criteria:
 ### R-EP-021 · Download grant: a token's short-lived URL for a client that sends no credential
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-10, package TF-2): the form in [downloadgrant](../../internal/auth/downloadgrant/grant.go), the stage's source in
+Built: the form in [downloadgrant](../../internal/auth/downloadgrant/grant.go), the stage's source in
 [grant.go](../../internal/auth/grant.go) with `token.Service.CheckID`, `formats.Route.DownloadGrant` and its check in `Register`,
 `Host.DownloadGrants()` ([formathost/grants.go](../../internal/formathost/grants.go)), `Dispatcher.DownloadGrantRoute` and the scrubber's
 fixed rule (ADR-340). No format declares it yet; the Terraform format's file routes will (R-TF-005, R-TF-007).
@@ -1058,7 +1058,7 @@ Built (2026-12-12, package OL-P3 of the Ollama plan): the two fields and their r
 [formathost/grants.go](../../internal/formathost/grants.go), the route's life in `Signer.Mint`
 ([downloadgrant](../../internal/auth/downloadgrant/grant.go)), an Ollama key's grant in [grant.go](../../internal/auth/grant.go) and the
 stage's match below the bound `/v2/` in `Dispatcher.DownloadGrantRoute`. The fixture `testformat.Registry` declares both on its blob, and
-the Ollama format's blob does (package OL-2). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates a blob's `GET` with a registry token
+the Ollama format's blob does. Needed by [formats/ollama.md](formats/ollama.md) R-OLL-007: Ollama authenticates a blob's `GET` with a registry token
 and reads the blob's parts from the answer's `Location` without a credential, for as long as the download runs.
 
 - **A registry token's request** ([Q-EP-109](#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows)).
@@ -2507,11 +2507,11 @@ which the format boundary drops on an endpoint with rules (Q-EP-60).
 in each format. The development agent would revisit this if customers need to tell an upstream failure from a Quader failure on a
 rules endpoint, which the code still does, or if the code itself becomes sensitive (then (b)).
 
-**Amended 2026-12-30** (package SRF-FILESRULENAME-1): the wording is one function, `errs.AsAddressed`, which the engine, the walks of OCI,
+**Amended 2026-12-30**: the wording is one function, `errs.AsAddressed`, which the engine, the walks of OCI,
 Hex, Hugging Face and Ollama and the files address ask, for a member's refusal by its delivery rules as for its failure. The refusal is
 recorded for the member as before.
 
-**Amended 2026-12-30** (SRF-MEMBERNAMES-1): the rule is applied by `formats.ServeRoute`, as Q-EP-60's. Formats that walk their members
+**Amended 2026-12-30**: the rule is applied by `formats.ServeRoute`, as Q-EP-60's. Formats that walk their members
 themselves had to ask for the wording one by one, and most did not. The engine and the files address, which does not pass the boundary,
 keep their call; asked twice, the wording is the same. The wording keeps the extension members a caller of a Bastion reads
 ([bastion.md](bastion.md) R-BAS-114), and `403 endpoint_read_only` keeps its sentence: it is said of every write and names no
@@ -3162,7 +3162,7 @@ Context: Terraform and OpenTofu send the registry's credential to the API and no
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use (chosen) | R-EP-021 | About 2 builder-days (package TF-2) | No row per answer; revocation and permission changes act at once; every replica verifies with the key ring it has | The URL is a bearer credential for its lifetime (formats/terraform.md H-2961) |
+| (a) A stateless HMAC grant in the query, bound to the token, re-authorized at use (chosen) | R-EP-021 | About 2 builder-days | No row per answer; revocation and permission changes act at once; every replica verifies with the key ring it has | The URL is a bearer credential for its lifetime (formats/terraform.md H-2961) |
 | (b) A link of R-STOR-113 minted per answer | A stored `lnk` per download answer | A row per `terraform init` and its cleanup | Built | Rows pile up with every pipeline run; a link is made for people to share, its refusal is a `404` |
 | (c) The object store's signed link (R-STOR-070) | `307` to the bucket | None | Built | Needs the installation's switch and a bucket the client can reach; the owner's object gateway is not public |
 | (d) netrc on the runner | The job writes `~/.netrc` | A snippet | Nothing to build | Only Terraform's go-getter reads it, OpenTofu's provider download does not; the token sits in a file |
@@ -3187,7 +3187,7 @@ root and nothing for the others), and the dispatcher's `BoundRepository` reads a
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check (chosen) | One mechanism for OCI and Terraform | About 1.5 builder-days (package TF-1), an ADR for the contract change | A binding to a Terraform repository leaves `/v2/` in path mode, so the main host can be bound | A contract change |
+| (a) A fact of the format lists its bound-host paths; `BoundPrefixes` returns them (the registry root's `/v2/` stays derived); the dispatcher resolves a binding per format and routes a path only to the format that declared it; the application passes the declared paths to the route-table check (chosen) | One mechanism for OCI and Terraform | About 1.5 builder-days, an ADR for the contract change | A binding to a Terraform repository leaves `/v2/` in path mode, so the main host can be bound | A contract change |
 | (b) A special case for Terraform in the dispatcher | A second hard-coded path | Less | Smaller | The next format with a discovery document repeats it; the Bastion's facts would not know it |
 
 **Choice:** (a).
@@ -3200,7 +3200,7 @@ bound paths of [dispatch/bound.go](../../internal/api/dispatch/bound.go), the ca
 
 ### Q-EP-102 · A declared bound path is a route of its format, and every other binding answers 404
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until
 the owner objects. Its entry in the decision log:
 [ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host).
 
@@ -3228,7 +3228,7 @@ R-TF-002. Code: `checkBoundPaths` of [catalog/bound.go](../../internal/formats/c
 [wire_doors.go](../../internal/app/wire_doors.go).
 ### Q-EP-105 · A grant is bound to the host name of the response base URL
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-EP-021 says the MAC covers "the URL's host". The format builds the URL on the request's response base URL (`Host.Links`,
@@ -3243,7 +3243,7 @@ R-EP-003), and the client fetches it from that host; a forwarded host and a port
 
 ### Q-EP-106 · The token of a grant is read by its ID and checked by its secret's hash
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the
 owner objects.
 
 Context: a grant names its token by `qdr_tid`; the token cache and its freshness gate (R-AUTH-023) are keyed by the SHA-256 of the
@@ -3260,7 +3260,7 @@ MAC before it, so the read costs only a grant signed with a key of the ring.
 
 ### Q-EP-107 · A request a grant or a registry token authenticated gets no grant
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the
 owner objects.
 
 Context: `Host.DownloadGrants().URL` mints for the token of the request. A route that declares the grant may itself render URLs, and a
@@ -3325,7 +3325,7 @@ owner objects.
 
 ### Q-EP-111 · Every link to a screen is built on the web interface's origin, below `/ui/`
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. It extends ADR-642 from NuGet's licence link to every link to a screen.
 
 Context: npm's search, Hugging Face's model URL and the delivery rules' refusal built their page links by hand on the response base
@@ -3359,7 +3359,7 @@ each).
 
 ### Q-EP-112 · A further endpoint's `ui_base_url` names the web interface its links name, or none
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. It closes the gap Q-EP-111 left: every link to a screen on a further endpoint named the host of `server.base_url`, and an
 operator whose main host must stay inside the network had no way to keep it out of a customer's answers.
 
@@ -3392,7 +3392,7 @@ server:
 
 ### Q-EP-113 · An endpoint that names no page answers without the link and offers no browser login
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. **Amended on 2026-12-26 by [Q-AUTH-3980](identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
 a browser login also needs that the endpoint takes the token it mints, and starts without a credential wherever it is offered.
 
@@ -3435,7 +3435,7 @@ microseconds); the endpoints `proxied`, `closed`, `sealed`, `bound` and `custome
 
 ### Q-EP-114 · The list of endpoints names the web interface an endpoint's links name
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-141) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects. Built: `configurationOf` of [endpoints_api.go](../../internal/api/v1/endpoints_api.go), `EndpointConfiguration` of
 [openapi.yaml](../../api/openapi.yaml), the field **Links to the web interface** of the endpoint's page. Tests:
 `TestR_EP_016_AnEndpointsConfigurationNamesTheWebInterfaceItsLinksName` (unit, microseconds), the subtest
@@ -3456,7 +3456,7 @@ administrator could not see where a customer's answers send people, or that they
 
 ### Q-EP-115 · A format declares the classes an endpoint exposes whole and the documents it cuts
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `ExposureDimensions.Whole` and `Documents` of [exposure.go](../../internal/formats/exposure.go), `checkWhole` of
 [formats.go](../../internal/formats/formats.go), `validateWhole` of [exposure_service.go](../../internal/authz/exposure_service.go) and
 its replay in [journal_replay_exposure.go](../../internal/authz/journal_replay_exposure.go), `itemOf` of
@@ -3483,7 +3483,7 @@ could expose them, while the format cuts them to the view itself.
 
 ### Q-EP-117 · A rule of a format without the versions dimension refuses no version
 
-Status: **Decided by the development agent** on 2026-12-18 (package EP-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `ruleFormat` and `compileRule` of [exposure.go](../../internal/authz/exposure.go), whose compiled rule the row
 compiler of [rows_compiled.go](../../internal/authz/rows_compiled.go) reads unchanged. Tests: the subtest
 `R-EP-012 a rule of a format without the versions dimension refuses no version` of `TestR_EP_012_RuleMatching`, the apk-like and
@@ -3511,7 +3511,7 @@ R-APK-025; [formats/clamav.md](formats/clamav.md) R-CLAMAV-008.
 
 ### Q-EP-118 · A path that names nothing the repository holds is decided on the repository
 
-Status: **Decided by the development agent** on 2026-12-18 (package EP-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `ExposureDimensions.RepositoryPaths` of [exposure.go](../../internal/formats/exposure.go), carried into
 `catalog.Exposure`; `itemOf` of [exposure.go](../../internal/authz/exposure.go); Go's `ofRepository` of
 [relay.go](../../internal/formats/go/relay.go)
@@ -3545,7 +3545,7 @@ R-EP-013, R-EP-018; [formats/go.md](formats/go.md) R-GO-014.
 
 ### Q-EP-119 · A file stored under a digest is exposed as the format exposes the digest
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-013) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `keptFrom` of [kept.go](../../internal/files/kept.go), `ExposureOf` of
 [edge/exposure.go](../../internal/api/edge/exposure.go), `Unexposed` of [oci/exposure.go](../../internal/formats/oci/exposure.go)
 ([Q-ARCH-1577](architecture.md#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose)).
@@ -3580,7 +3580,7 @@ rules over paths, which decide every file; its members' formats are not asked. *
 
 ### Q-EP-3280 · The link builder reads the repository a registry's address names, on every endpoint
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects.
 
 Context: a client can name a repository by its URL inside a file it publishes, on another endpoint than the request's; Cargo does
@@ -3603,7 +3603,7 @@ Code: `RepositoryAt` of [links.go](../../internal/formathost/links.go), `Answers
 
 ### Q-EP-6670 · A further endpoint's class has the request figures of Standard by default and follows the token service's caller
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: the class `external` had a proposed default of 50 requests a second and a burst of 200 for one token, set without a measurement.
@@ -3644,7 +3644,7 @@ default in [server.go](../../internal/config/server.go).
 
 ### Q-EP-11780 · A grant carries two MACs, one checked without a lookup, one over the token's stored hash
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: a grant named its token by the ID alone, which is no secret, so a copied key file of the ring sufficed to mint a grant for any
@@ -3668,7 +3668,7 @@ live token. A registry token is bound to its token's stored hash
 
 ### Q-EP-18010 · SCIM is a route family of its own
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: an identity provider in the cloud calls SCIM from its own network. The SCIM routes belonged to the family `api`, so the endpoint
@@ -3693,7 +3693,7 @@ of [scim_api.go](../../internal/api/v1/scim_api.go).
 
 ### Q-EP-25990 · An upload is offered only on a host that takes it, and the page names the host that does
 
-Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `screenUpload` of
+Status: **Decided by the development agent** on 2026-12-28; it stands until the owner objects. **Built:** `screenUpload` of
 [screen_upload.go](../../internal/api/v1/screen_upload.go), `uploadElsewhere` of
 [upload-elsewhere.ts](../../web/src/app/features/repositories/content/upload-elsewhere.ts). Tests:
 `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed` (unit), cases of `repository-content.spec.ts` and `namespace-page.spec.ts`; the
@@ -3723,7 +3723,7 @@ repository's **Upload files** goes through the management API and is not affecte
 
 ### Q-EP-34700 · A validator follows what the caller is shown, or the state of its source, by where the document is made
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-VALIDATORRULE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `openIndex` of [index.go](../../internal/formats/conda/index.go), `callerFilter` of
 [filter.go](../../internal/formats/conda/filter.go), `shardIndex` and `serveMerged` of
 [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go), `undated` of [kept.go](../../internal/formats/conda/kept.go);
@@ -3753,7 +3753,7 @@ Q-CONDA-37, Q-CONDA-47, Q-CONDA-60750; [formats/cran.md](formats/cran.md) R-CRAN
 
 ### Q-EP-44200 · The management API names the addressed repository by the subject, and one test holds every operation to it
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-MEMBERNAMESAPI-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `Subject.ExposureRules` and `Subject.Shown` of [authz.go](../../internal/authz/authz.go), filled by
 `edge.SubjectFrom` ([subject.go](../../internal/api/edge/subject.go)); `endpointFacts` of
 [endpoints_api.go](../../internal/api/v1/endpoints_api.go); the answers of the items, the search, the signatures, the attestation, npm's lookup and the
@@ -3793,7 +3793,7 @@ An endpoint in mode `all` answers as before.
 
 ### Q-EP-44290 · An answer names a member of a virtual repository by a tag of its row ID
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-RPMMEMBERPATH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until
 the owner objects. Built: `formats.MemberTag` and `formats.MemberByTag` of [member_tag.go](../../internal/formats/member_tag.go), the hash in
 [membertag](../../internal/formats/membertag/membertag.go), which the index jobs import too. Tests:
 `TestR_EP_018_AMembersTagIsSixteenHexDigitsOfItsRowID`, `TestR_EP_018_AMemberIsFoundByItsTagWhileItIsActive`; kit check 41 holds
@@ -3823,7 +3823,7 @@ that header is sent. What the tag gives away is
 
 ### Q-EP-53990 · Quader's receipt of a member's file is served through a virtual repository where a rule is on the member
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-OCIREFMEMBER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. Built: the predicate `ExposureView.TellsHolder` and `Engine.TellsHolder` of `internal/authz`, the mark
 `oci_manifests.receipt`, `tellsHolder` and `reachOf` of [exposure.go](../../internal/formats/oci/exposure.go), `getAttestation` and the two signature reports
 of the API. Tests: `TestR_EP_018_AVirtualRepositoryServesNoReceiptOfAMemberWithoutARule`,
@@ -3859,7 +3859,7 @@ referrer or an attestation of a publisher is never held back by it. What the cho
 
 ### Q-EP-64020 · Where the page's host serves no packages, the client setup names the first endpoint that does
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-SETUPHOST-1); it stands until the owner objects. **Built:** `clientsHost` of
+Status: **Decided by the development agent** on 2026-12-31; it stands until the owner objects. **Built:** `clientsHost` of
 [clients_host.go](../../internal/api/v1/clients_host.go), the member `host` of the client setup and the guide, the sentences of
 [clients-elsewhere.ts](../../web/src/app/views/setup/clients-elsewhere.ts). Tests: `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`
 (unit), the endpoint `pages` of `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds` (integration), cases of `client-setup.spec.ts` and
@@ -3900,7 +3900,7 @@ not change.
 
 ### Q-EP-65420 · Every address an answer gives a client names a host that serves it, by the rule of the client setup
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-CLIENTADDRESSHOST-1, SRF-LINKHOST-1); it stands until the owner objects. **Built:** `hostOf` and
+Status: **Decided by the development agent** on 2026-12-31; it stands until the owner objects. **Built:** `hostOf` and
 `addressBases` of [clients_host.go](../../internal/api/v1/clients_host.go), `snippetHosts` of
 [ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go), `SnippetHosts` of [services.go](../../internal/ci/services.go), `Links` of
 [links.go](../../internal/api/edge/links.go). Tests: `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt` (unit, and integration area
@@ -3946,7 +3946,7 @@ R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, R-R
 
 ### Q-EP-78360 · A stored file whose path names no version is not exposed
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-FILESDOCS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `FilesSeam.Unexposed` and `hiddenPaths` of [hooks.go](../../internal/formathost/hooks.go), `Classify` of
 [composer/routes.go](../../internal/formats/composer/routes.go), `readRows` of [kept.go](../../internal/files/kept.go). Tests:
 `TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed` (unit, over the registered formats),
@@ -3987,7 +3987,7 @@ Composer's `Classify` names the version of a remote's archive; where the address
 
 ### Q-EP-79180 · An endpoint's details name the client certificates it admits to an administrator
 
-Status: **Decided by the development agent** on 2026-12-29 (SRF-ENDPOINTNAMES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the
 owner objects. Built: `clientCertificates` of `EndpointConfiguration` in [openapi.yaml](../../api/openapi.yaml), `configurationOf` of
 [endpoints_api.go](../../internal/api/v1/endpoints_api.go), three read-only fields of the endpoint's page. Tests:
 `TestR_EP_016_TheClientCertificatesAnEndpointAdmitsAreTheAdministratorsToRead` (unit, under a millisecond) and the screen's spec
@@ -4079,7 +4079,7 @@ together with broad grants.
 ### H-3116 · A blob's grant is a bearer URL for 24 hours
 
 Component: the download grant of a route with a life of its own (R-EP-023). Subject: the blobs of a private Ollama repository. Live:
-the Ollama format's blob declares it (package OL-2). The `Location` of a blob carries a grant for 24 hours: whoever obtains the URL reads
+the Ollama format's blob declares it. The `Location` of a blob carries a grant for 24 hours: whoever obtains the URL reads
 that one blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
 R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
 proxy log shared beyond the people who may read the model.

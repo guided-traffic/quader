@@ -1124,7 +1124,7 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
 ### R-REPO-014 · Batch operations
 Priority: **P1** · Covers: REPO-059, REPO-061, REPO-062, REPO-064, API-053, API-055, API-059, API-064
 
-Built: the four operations (package RS-7). Code: [internal/repository/batch.go](../../internal/repository/batch.go),
+Built: the four operations. Code: [internal/repository/batch.go](../../internal/repository/batch.go),
 [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go).
 
 | Request | Semantics | Success | Permission |
@@ -1201,7 +1201,7 @@ Acceptance criteria:
 ### R-REPO-015 · Quick setup of a repository set
 Priority: **P1** · Covers: REPO-008
 
-Built (package RS-8). Code: [internal/repository/quicksetup.go](../../internal/repository/quicksetup.go),
+Built. Code: [internal/repository/quicksetup.go](../../internal/repository/quicksetup.go),
 [repositories_quick_setup_api.go](../../internal/api/v1/repositories_quick_setup_api.go).
 
 | | |
@@ -1393,11 +1393,11 @@ Acceptance criteria:
 ### R-REPO-018 · Nested virtual repositories
 Priority: **P1** · Covers: REPO-034
 
-Built: the model (package RS-10): a virtual member of the own format, `virtual.effectiveMembers` with each chain, the refusals
+Built: the model: a virtual member of the own format, `virtual.effectiveMembers` with each chain, the refusals
 `virtual_cycle` and `virtual_too_deep`, `repositories.max_virtual_depth` and the lock; the member picker offers virtual repositories
 (R-UI-022). Code: [effective.go](../../internal/repository/effective.go), `checkMember` of
 [members.go](../../internal/repository/members.go), the queries `ListVirtualEdgesBelow` and `ListVirtualEdgesAbove` of
-[virtual.sql](../../internal/meta/postgres/queries/virtual.sql). The resolution (package RS-11): a request goes through a nested
+[virtual.sql](../../internal/meta/postgres/queries/virtual.sql). The resolution: a request goes through a nested
 virtual repository under the rules of each one on the way
 ([Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)), the deploy target stays a direct local
 member ([Q-REPO-587](#q-repo-587--a-deploy-target-stays-a-direct-local-member)), and every reader of `virtual_members` reads the
@@ -1704,15 +1704,14 @@ Priority: **MVP** · Covers: REPO-038
   dist-tag changes or NuGet delete, unlist and relist are routed to the target as the format pages
   define.
 - A raw `DELETE /files/<projectKey>/<virtual>/<path>` answers 405 ([storage.md](storage.md)).
-- Built through `/files/` for every format (package GN-P3,
-  [Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)):
+- Built through `/files/` for every format ([Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)):
   `Deploy` of [deploy.go](../../internal/files/deploy.go) writes to `Repository.WriteTarget`
   ([virtual.go](../../internal/repository/virtual.go)), and a target whose format publishes the file itself gets it through
   `ServeDeploy` of [dispatch/files.go](../../internal/api/dispatch/files.go) (`writeFormat`).
 - Without a target every write, through `/files/` and every format's own routes, answers 405 `no_deploy_target` with `Allow: GET,
   HEAD`, in the format's error shape, to a caller with a credential the gate lets through; every other caller keeps the 401 or 403 of
   [R-AUTHZ-016](authorization.md) ([Q-REPO-549](#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
-  Built (package GN-P7): `Decision.Err` of [errors.go](../../internal/authz/errors.go) answers a decision that `NoDeployTarget`
+  Built: `Decision.Err` of [errors.go](../../internal/authz/errors.go) answers a decision that `NoDeployTarget`
   marks; a registry token carries `push` for such a caller, so the push reaches the 405 (`Grantor.allowed` of
   [grantor.go](../../internal/api/registry/grantor.go)).
 - An update that removes the target from the members without changing the target answers 422
@@ -4791,7 +4790,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: RMT-031
 
 Built: the configuration key, and the runtime switch with its table, its API and the section **Offline** of Settings › Storage
-(package RS-2, [api-and-ui.md](api-and-ui.md) R-UI-034); the cut of the fetches already running (package LO-81). Code:
+([api-and-ui.md](api-and-ui.md) R-UI-034); the cut of the fetches already running. Code:
 [internal/proxy/offline](../../internal/proxy/offline/), [system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go),
 `globalOffline` and `offlineCut` of [wire_keys.go](../../internal/app/wire_keys.go), which the proxy engine, the mirror engine and the
 upstream test ask ([Q-REPO-577](#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state),
@@ -5116,9 +5115,8 @@ Acceptance criteria:
 ### R-REPO-034 · Client TLS certificates for upstreams
 Priority: **P1** · Covers: RMT-007
 
-Built: the table, the API, the handshake of the outbound factory, the expiry gauge and the screen **Client certificates** (package
-RS-3); a certificate's hosts, the two connection pools of a client and the alert `QuaderClientCertificateExpiring` (package RS-26); the
-one host rule of `extraHosts` and a certificate's hosts and the field that offers what fits the upstream's host (package RS-23). Code:
+Built: the table, the API, the handshake of the outbound factory, the expiry gauge and the screen **Client certificates**; a certificate's hosts, the two connection pools of a client and the alert `QuaderClientCertificateExpiring`; the
+one host rule of `extraHosts` and a certificate's hosts and the field that offers what fits the upstream's host. Code:
 [internal/clientcerts](../../internal/clientcerts/), [client_certificates_api.go](../../internal/api/v1/client_certificates_api.go),
 `WithNamedClientCertificate` and `certChoice` of [internal/outbound/certificates.go](../../internal/outbound/certificates.go),
 `checkClientCertificate` of [internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go)
@@ -5251,7 +5249,7 @@ Acceptance criteria:
 ### R-REPO-036 · Custom upstream request headers
 Priority: **P1** · Covers: RMT-009
 
-Built: the member `headers`, its validation and sealing, and the client that sends them (package RS-3). Code: `checkHeaders` of
+Built: the member `headers`, its validation and sealing, and the client that sends them. Code: `checkHeaders` of
 [validate_headers.go](../../internal/repository/validate_headers.go), `Header` of
 [remote.go](../../internal/repository/remote.go), the header round tripper of
 [internal/proxy/upstream/secret.go](../../internal/proxy/upstream/secret.go). A sensitive value's row is keyed by the header's name in
@@ -5278,7 +5276,7 @@ Acceptance criteria:
 ### R-REPO-037 · Outbound HTTP proxies
 Priority: **P1** · Covers: RMT-016, RMT-048, RMT-049
 
-Built: the table, the API, the per-request choice in the outbound factory and the screen **Outbound proxies** (package RS-1). Code:
+Built: the table, the API, the per-request choice in the outbound factory and the screen **Outbound proxies**. Code:
 [internal/outboundproxies](../../internal/outboundproxies/), `selector` of
 [internal/outbound/proxies.go](../../internal/outbound/proxies.go),
 [outbound_proxies_api.go](../../internal/api/v1/outbound_proxies_api.go), `checkOutboundProxy` of
@@ -5678,7 +5676,7 @@ Acceptance criteria:
 ### R-REPO-3270 · The pace of a remote's upstream requests
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (SRF-UPSTREAMPACE-1, 2026-12-25): the turns in [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), who waits and
+Status: **Built**: the turns in [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), who waits and
 who is refused in [pace.go](../../internal/proxy/pace.go). The preset of Chocolatey's community repository carries a pace, 15
 ([formats/nuget.md](formats/nuget.md) R-NUGET-046); no other does.
 
@@ -5757,7 +5755,7 @@ Acceptance criteria:
 ### R-REPO-11280 · The installation's contact address for registries that ask for one
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GAP-79a, 2026-12-28): the setting in [upstream_contact.go](../../internal/sysstate/upstream_contact.go), its API in
+Status: **Built**: the setting in [upstream_contact.go](../../internal/sysstate/upstream_contact.go), its API in
 [upstream_contact_api.go](../../internal/api/v1/upstream_contact_api.go), the header in
 [roundtripper.go](../../internal/outbound/roundtripper.go), which requests carry it in `Clients.contact` of
 [clients.go](../../internal/proxy/upstream/clients.go).
@@ -6126,7 +6124,7 @@ Priority: **MVP** · Covers: quader-only
   answers `404` without an upstream request. The address the format derives from `url` is never asked for such a path, so its row is
   kept even where it equals that address. A later document that leaves the path out removes no row: whether the path is still asked is the
   format's gate (`BeforeArtifact`; Helm asks the `.prov` of an archive it holds, [formats/helm.md](formats/helm.md) Q-HELM-15280).
-  Built (packages PY-P1, HELM-P1): `documentFirst` of [engine.go](../../internal/proxy/engine.go) fills the document `NamingDocument`
+  Built: `documentFirst` of [engine.go](../../internal/proxy/engine.go) fills the document `NamingDocument`
   names before a client's fetch, a lost item's refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go)
   refuses such a path without a row before the format derives a request; `recordsRow` of [metadata.go](../../internal/proxy/metadata.go)
   takes such a row from its naming document alone and keeps it where it equals the derived address.
@@ -6167,7 +6165,7 @@ Acceptance criteria:
 ### R-REPO-044 · Pass-through mode
 Priority: **P1** · Covers: RMT-017
 
-Built (package RS-4) for every format with the class remote: the format's facet `catalog.Facts.PassThrough` (each
+Built for every format with the class remote: the format's facet `catalog.Facts.PassThrough` (each
 format's answer in [Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), the
 save's refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
 ([passthrough.go](../../internal/proxy/passthrough.go)), the kit's check 32 and the setting **Keep a copy of every downloaded artifact**
@@ -7680,7 +7678,7 @@ R-DEB-010 to R-DEB-018, [formats/rpm.md](formats/rpm.md) R-RPM-006 to R-RPM-012)
 ### R-REPO-080 · Signing keys of a repository whose format signs its index
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-1) with the kind `openpgp` and Debian as the one declaring format; RPM declares its keys with its own
+Built with the kind `openpgp` and Debian as the one declaring format; RPM declares its keys with its own
 packages, and the integration acceptance's RPM half comes with them. Built: [internal/repokeys](../../internal/repokeys), the migration
 [00296_repo_signing_keys.sql](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql), the wiring
 [wire_repokeys.go](../../internal/app/wire_repokeys.go). Tests: the unit tests `TestR_REPO_080_*` and `TestR_RPM_008_*` of
@@ -7688,18 +7686,18 @@ packages, and the integration acceptance's RPM half comes with them. Built: [int
 [repokeys](../../test/integration/repokeys) with Debian's moved cases; `TestRepoSigningKeysMigration` and
 `TestRepoSigningKeysAreResealed` of the area `postgres`. Debian's keys of R-DEB-015 to R-DEB-018 are what it generalizes.
 
-Built (2026-12-17, package APK-3): the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go), the check's branch in migration
+Built: the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go), the check's branch in migration
 [00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql), [Q-REPO-658](#q-repo-658--the-kind-rsa-names-its-keys-by-their-repository-and-fingerprints-them-by-the-public-key)),
 declared by Alpine (`{kind: rsa, rotation: co-sign}`, [formats/alpine.md](formats/alpine.md) R-APK-010). A kind is handed the repository
 it makes a key for (`Owner`), which an RSA key's file name starts with. Tests: `TestR_APK_010_*` of
 [rsa_test.go](../../internal/repokeys/rsa_test.go) (about 1 s with a key of 4096 bits).
 
-Built (2026-12-21, package HEX-1): keys for a remote of a format that declares them (`SigningKeys.Remotes`,
+Built: keys for a remote of a format that declares them (`SigningKeys.Remotes`,
 [formats/hex.md](formats/hex.md) Q-HEX-4, [ADR-835](../decisions.md#adr-835--a-remote-of-a-format-that-declares-it-has-signing-keys)); no
 format declares it before Hex. Tests: `TestR_HEX_006_*` of [remote_test.go](../../internal/repokeys/remote_test.go) and
 [signing_keys_test.go](../../internal/formats/signing_keys_test.go) (unit, milliseconds).
 
-Built (2026-12-21, package SIGN-PORT): a format's code never holds an opened key; its data port signs, or hands apk's writers signers
+Built: a format's code never holds an opened key; its data port signs, or hands apk's writers signers
 that are no key type ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key),
 [signer.go](../../internal/repokeys/signer.go)). Tests: `TestR_REPO_080_NoFormatHoldsAPrivateKey` of
 [formatkeys_test.go](../../internal/archtest/formatkeys_test.go), `TestR_REPO_080_AnOpenedKeyIsHandedOutAsASignerThatIsNoKeyType` and
@@ -7786,16 +7784,16 @@ Acceptance criteria:
 ### R-REPO-081 · Index builds of a format that builds its index
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, packages RPM-2 and APK-3): the time rule, the retention rule and the outcomes in the leaf
+Built: the time rule, the retention rule and the outcomes in the leaf
 [internal/formats/indexbuild](../../internal/formats/indexbuild); the job's frame, the raise of the units' sequences, their states, the
 wait and the publication in [internal/formatdata/indexjob](../../internal/formatdata/indexjob) (Q-REPO-657); the index state of R-API-090
 with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal/app/wire_index.go)). Debian and Alpine
-([formats/alpine.md](formats/alpine.md) R-APK-009) and RPM ([formats/rpm.md](formats/rpm.md) R-RPM-012, package RPM-5) build on them. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
+([formats/alpine.md](formats/alpine.md) R-APK-009) and RPM ([formats/rpm.md](formats/rpm.md) R-RPM-012) build on them. Tests: `TestR_REPO_081_PickDate`, `TestR_REPO_081_Retain` of
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) and the raise's cases of
 [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
 `deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`; RPM's of `rpmlocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
-Built (2026-12-22, package INDEX-WAIT): the withheld index after a restore ([architecture.md](architecture.md) Q-ARCH-1534), for Debian, RPM
-and Alpine; `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit). Built (2026-12-22, package INDEX-WAIT-2): the same for a unit whose build was
+Built: the withheld index after a restore ([architecture.md](architecture.md) Q-ARCH-1534), for Debian, RPM
+and Alpine; `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit). Built: the same for a unit whose build was
 outstanding in the backup (Q-ARCH-1535).
 
 ```mermaid
@@ -8427,11 +8425,11 @@ address in the NAT64 prefix can stand for an internal IPv4 address that the deny
 **Choice:** (a). The deny list adds `::/96`, `100.100.100.200/32` and `168.63.129.16/32`, the deprecated IPv4-compatible range and
 two metadata addresses of other clouds. *Amended on 2026-11-29:* the prefixes are a setting with the well-known one as its default,
 `proxy.outbound.address_policy.nat64_prefixes` (`/96` only), so (c)'s exactness comes without (c)'s unprotected default.
-*Amended on 2026-12-25* (package SRI-OUTBOUND-1, SR-274): the deny list adds 6to4 `2002::/16`, Teredo `2001::/32` and
+*Amended on 2026-12-25*: the deny list adds 6to4 `2002::/16`, Teredo `2001::/32` and
 IPv4-translated `::ffff:0:0:0/96`, on which no package registry lives, as `::/96` before. The local-use NAT64 range `64:ff9b:1::/48` is
 refused by a fixed rule where no listed prefix holds the address, not by a deny entry: the deny list is matched first and would refuse
 the listed `/96` too. Reading the embedded address of each form in code was not taken: more code for forms no known installation uses.
-*Amended on 2026-12-26* (package GAP-10): `nat64_prefixes` takes every prefix length RFC 6052 defines and reads the IPv4 address at that
+*Amended on 2026-12-26*: `nat64_prefixes` takes every prefix length RFC 6052 defines and reads the IPv4 address at that
 length's place. A gateway may use any of them, and a table of six places costs less than a prefix that cannot be covered.
 
 **Rationale:** A zoned address is a local-host address and no remote repository needs one, so refusing it costs nothing. The NAT64
@@ -12012,7 +12010,7 @@ format that registers one: Debian and Hex.
 
 **Rationale:** It is Q-REPO-273 for an update.
 
-**Extended on 2027-01-01** (SRF-PRESETKEYHOOK-1): `quader migrate` binds Debian's hook over its session before the reconcile
+**Extended on 2027-01-01**: `quader migrate` binds Debian's hook over its session before the reconcile
 (`bindMigrationDebHooks`), and a Debian key leaves only where the hook is bound: an update in a process without it fails.
 
 **Applied in the spec:** R-REPO-061, R-DEB-020. Code: [keys_hooks.go](../../internal/repository/keys_hooks.go).
@@ -12456,7 +12454,7 @@ growth of a repository as a whole.
 a bound of running rows (`proxy.downloads.per_repository`, 4) and of waiting rows (`proxy.downloads.max_waiting_per_repository`, 10,000);
 a probe beyond the running bound waits instead of being refused `queue_full`. The bounds of one download stay.
 
-**Revised on 2026-12-20** (package OLL-FACTS, [Q-OLL-71](formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)):
+**Revised on 2026-12-20** ([Q-OLL-71](formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)):
 10,000 files per version instead of 1,000. The formats cut what they listed at the bound, so a run never saw that more was there: an
 Ollama model of 1,531 layers, an image of more than 1,000 layers and a Hugging Face commit of more than 1,000 named files were stored
 in part and reported as whole. A format now lists one file more than a run stores (`formats.ProbeFilesListed`), and the run that meets
@@ -13487,7 +13485,7 @@ a client reads one code for one meaning.
 ### Q-REPO-488 · The upstream test's answer carries its verdict
 
 Status: **Decided by the development agent** — selected from the options below; **superseded on 2026-12-17 by
-[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)** (package CT-2): the answer is the test's stages, and each stage
+[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)**: the answer is the test's stages, and each stage
 passes or fails where the verdict concluded once. Its point stands: the server judges, and no reader derives a judgement from a
 status. `verdict.go` is gone.
 
@@ -13520,7 +13518,7 @@ millisecond), the verdicts asserted in `TestR_REPO_064_TheUpstreamTestRunsTheReg
 ### Q-REPO-489 · The upstream test's answer names what it asked and what came back
 
 Status: **Decided by the development agent** — selected from the options below; **carried into the stages on 2026-12-17 by
-[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)** (package CT-2): every fact below is a fact of a stage, and `body`
+[Q-REPO-628](#q-repo-628--the-upstream-tests-answer-is-its-stages)**: every fact below is a fact of a stage, and `body`
 is the failed stage's `exchange` (its first KiB, with the head). What is never in the answer stays as chosen here.
 
 Context: the owner, 2026-11-25, on a test that said one sentence: "eine Fehlermeldung ohne technische Details, was mich und dich
@@ -13916,7 +13914,7 @@ in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShado
 
 ### Q-REPO-45760 · The asking of a configuration change ends at one bound, and what is late is confirmed unchecked
 
-Status: **Decided by the development agent** on 2026-12-27 (package SRF-MEMBERPROBEWAIT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands
 until the owner objects.
 
 Context: the check of Q-REPO-502 bounded how many questions a change asks and not how long the asking takes. R-REPO-048 calls a name
@@ -13951,7 +13949,7 @@ An index set that a format whose indexes stand beside the packages has asked of 
 
 ### Q-REPO-53370 · A confirmation covers the names its sender was shown, in whichever list and answer
 
-Status: **Decided by the development agent** on 2026-12-28 (package SRF-SHADOWTOKENRETRY-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands
 until the owner objects.
 
 Context: the confirmation of Q-REPO-502 was the digest of the lists `shadowed` and `unchecked`. Every send asks the remote members again,
@@ -13999,7 +13997,7 @@ confirmed was asked for again.
 
 ### Q-REPO-61150 · A setting tightened after the backup disables its repository after a restore until an administrator has looked at it
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Supersedes the rows `remote`, `storage` and format members of
 [Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
 The row of `/apk/directories`: packages SRF-APKSHADOWDIR-2, SRF-SHADOWHELDMEMBER-1 and SRF-APKDIRSETTING-1, 2026-12-29
@@ -14063,7 +14061,7 @@ the offline mode, the upload limit and the formats' own switches as they were at
 
 ### Q-REPO-61180 · The upstream keys of every format are one part, and a remote left with weaker keys is disabled
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Supersedes [Q-REPO-302](#q-repo-302--the-replay-of-removed-upstream-keys-is-the-eighth-step-and-fails-closed) in part.
 
 Context: only Debian's removed keys were journaled. A key taken out of the keys of an RPM, Alpine, VS Code or Hex remote was trusted again
@@ -14318,7 +14316,7 @@ repositories whose claims its check read FOR KEY SHARE, together with the remote
 of a repository being deleted is no longer held; a delete that comes after waits for the publish's commit and asks. The auto claim
 of a first publish during the job does not count such a claim either, so the name it publishes stays claimed when the row goes.
 
-**Amended on 2026-12-25 (package SRF-VIRTDELETE-1): a virtual repository that others list asks too.** Its delete failed on the member
+**Amended on 2026-12-25: a virtual repository that others list asks too.** Its delete failed on the member
 rows that name it; it now detaches as every other delete does, and takes its members, and the claims they hold, out of the
 repositories that listed it. It is compared as the save of their member lists would be (`deleteVirtualBaseline`).
 **Applied in the spec:** R-REPO-013 "The names its claims kept", R-REPO-023 (the auto claim), R-REPO-048 "Configuration changes" and
@@ -14372,8 +14370,7 @@ the first publishes of the integration area `terraformvirtual`.
 
 ### Q-REPO-543 · A virtual repository of a format whose protocol is `/files/` takes members of every format, each decided by its own
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(package GN-P2).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built.
 
 Context: [formats/generic.md](formats/generic.md) Q-GENERIC-5 lets a generic virtual repository list members of every format.
 `checkMember` of [members.go](../../internal/repository/members.go) refuses another format [V]; the tiers of
@@ -14398,7 +14395,7 @@ R-REPO-019, R-REPO-048; [formats/generic.md](formats/generic.md) R-GENERIC-010, 
 ### Q-REPO-544 · A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address
 
 Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and [storage.md](storage.md) R-STOR-007 require the write;
-the choices here are how it answers. Built (package GN-P3).
+the choices here are how it answers. Built.
 
 | Option | For | Against |
 |---|---|---|
@@ -14465,8 +14462,7 @@ the `Release` of a suite ([formats/debian.md](formats/debian.md) Q-DEB-76160). *
 
 ### Q-REPO-549 · Every format's write to a virtual repository without a deploy target answers 405
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(package GN-P7).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-REPO-021 says a virtual repository without a deploy target answers a write with 405 `no_deploy_target`. The decision point
 refuses such a write before any format runs (R-AUTHZ-009 rule 5), and its error was a 403, so only `/files/` answered 405 (Q-REPO-544);
@@ -14503,8 +14499,7 @@ Q-OCI-166, and the 403 of Q-NPM-36 and Q-DEB-67. Code: `evaluateWith` of [decide
 
 ### Q-REPO-552 · An artifact whose upstream address only its package's document names is fetched after that document
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(package PY-P1).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built.
 
 ```mermaid
 flowchart LR
@@ -14534,8 +14529,7 @@ package marked gone (`goneGate` of [engine.go](../../internal/proxy/engine.go)) 
 
 ### Q-REPO-570 · The document that names an artifact may be the repository's one document
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(package HELM-P1): `NamingDocument` of `DocumentNamedArtifacts` ([remote.go](../../internal/formats/remote.go)), `documentFirst` and
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built: `NamingDocument` of `DocumentNamedArtifacts` ([remote.go](../../internal/formats/remote.go)), `documentFirst` and
 `recordsRow` of the engine; the proxy's test adapter names every artifact by one repository document (`RepoDocument`).
 
 Context: Q-REPO-552's rule fills a package's document (`PackageDocumentPath`) before an artifact the URL map does not name
@@ -14559,7 +14553,7 @@ it carries. **Applied in the spec:** R-REPO-043; [architecture.md](architecture.
 
 ### Q-REPO-571 · A proxy's references are read from the repository documents
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `checkOutboundProxy` of [outbound_proxy.go](../../internal/repository/outbound_proxy.go), `Delete` of
 [store.go](../../internal/outboundproxies/store.go).
 
@@ -14578,7 +14572,7 @@ Q-ARCH-191.
 
 ### Q-REPO-572 · A proxy's kept password does not follow a change of its address
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1), amended 2026-12-24 (package SRL-CREDHOST-1, SR-127: the scheme and
+Status: **Decided by the development agent** on 2026-12-14, amended 2026-12-24 (SR-127: the scheme and
 the port count, not the host alone) — selected from the options below; it stands until the owner objects. **Built:** `checkPassword`
 of [proxies.go](../../internal/outboundproxies/proxies.go). Tests: `TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored`,
 `outbound-proxies.spec.ts`.
@@ -14597,7 +14591,7 @@ one without encryption. Q-REPO-503 rules the same for an upstream's secret.
 
 ### Q-REPO-573 · The scope `system` is every outbound client but the remotes' and the object store's
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `scopeOf` of [proxies.go](../../internal/outbound/proxies.go).
 
 Context: R-REPO-037 names `system` "every other service that uses the system outbound proxy". The factory's clients are named by a
@@ -14945,7 +14939,7 @@ Through nesting, an outer virtual repository loses it as well.
 
 ### Q-REPO-593 · A client certificate stores the hosts it may be presented to
 
-Status: **Decided by the owner** on 2026-12-14, option (a). Built (package RS-26): `checkHosts` of
+Status: **Decided by the owner** on 2026-12-14, option (a). Built: `checkHosts` of
 [parse.go](../../internal/clientcerts/parse.go), `checkClientCertificate` of [outbound_proxy.go](../../internal/repository/outbound_proxy.go)
 (at save and in `UpstreamTestUnsaved` of [upstream.go](../../internal/repository/upstream.go)), `certChoice` of
 [certificates.go](../../internal/outbound/certificates.go).
@@ -15014,7 +15008,7 @@ answers it pending before its first byte unless its digest already has a clean v
 with the reason for a mirror, the repository's own malware and signature gates, the installation's switch and the image gate of an OCI
 remote ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 
-Which formats declare it (package LO-10, 2026-12-16): each route of a format that answers an artifact was read for a stored copy read
+Which formats declare it (2026-12-16): each route of a format that answers an artifact was read for a stored copy read
 back after the engine answered, and each background job that fetches an artifact for one that a remote passing through refuses; kit
 check 32 runs in every format's conformance test. A format with the class remote that cannot pass through: none. A format declares
 pass-through or the reason why it cannot (`catalog.Facts.NoPassThrough`), which the save's refusal repeats; kit check 32 fails one that does
@@ -15129,7 +15123,7 @@ scanning's tag of `upstream/scanner-trivy`. All of them go through the remote en
 
 ### Q-REPO-598 · A write that turns pass-through on is refused under the installation's switch
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects. Built: `checkPassThroughSwitch` of [pass_through_switch.go](../../internal/repository/pass_through_switch.go), called in
 the transaction of a create and an update; `Options.MalwareEnabled`.
 
@@ -15148,7 +15142,7 @@ stored, never checked, and never served. The settings page already holds the box
 
 ### Q-REPO-602 · A background fill refuses a path that breaks the rules of a client's path as `invalid_path`
 
-Status: **Decided by the development agent** on 2026-12-14 (package FC-50) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `mirror.RefusedInvalidPath`, `fillPath` of [mirror_host.go](../../internal/formathost/mirror_host.go). Test:
 `TestR_ARCH_005_AMirrorPathKeepsTheRulesOfAClientsPath` (unit).
 
@@ -15167,7 +15161,7 @@ Q-DEB-162). No metric carries a refusal's reason (Q-REPO-185); the job's error a
 
 ### Q-REPO-603 · R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed
 
-Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects ([ADR-584](../decisions.md#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own)). Built:
 `reindexerOf` and `OwnIndexer` of [reindex.go](../../internal/api/v1/reindex.go) (Q-REPO-681). Test:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
@@ -15189,7 +15183,7 @@ offer ([Q-API-575](api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-a
 
 ### Q-REPO-604 · A client's take-over of a background fetch opens no yield window
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-51) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects ([ADR-618](../decisions.md#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)). Built:
 `preemptFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), the signal area
 `flight_takeover` of [areas.go](../../internal/cluster/areas.go). Tests: `TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow`
@@ -15215,7 +15209,7 @@ the signal area `flight_takeover`; [signatures.md](signatures.md) R-SIG-067.
 
 ### Q-REPO-605 · A body a remote delivers without storing it is a download of the audit trail
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-42) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. Built: `deliveredUnstored` of [artifact.go](../../internal/proxy/artifact.go) (called by `passThrough` and by
 `passStreamed`, `passSpooled` of [passthrough.go](../../internal/proxy/passthrough.go)), `proxy.Delivered`, `deliveredEvent` of
 [remote.go](../../internal/formathost/remote.go). Tests: `TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload` (unit `proxy`),
@@ -15238,7 +15232,7 @@ events, [bastion.md](bastion.md) R-BAS-059.
 
 ### Q-REPO-606 · The switch cuts the fetches running on a replica at its epoch there
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-81) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. Closes H-3573 of [remote-repositories.md](../security/remote-repositories.md). Built: `Switch.Cut` of
 [offline.go](../../internal/proxy/offline/offline.go), `Options.OfflineCut` of [engine.go](../../internal/proxy/engine.go), `epoch`,
 `cutOff` and `uncut` of [fetch.go](../../internal/proxy/fetch.go), the refusal in the fill's transactions (`entryWriter`, `fillLink`,
@@ -15262,7 +15256,7 @@ epoch (`Switch.Hold`, [Q-OPS-495](operations-and-observability.md#q-ops-495--rea
 
 ### Q-REPO-616 · A remote that passes artifacts through fetches no signature in the background
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects. Built: `SignatureFetchRemote` of [signature_fetch.sql](../../internal/meta/postgres/queries/signature_fetch.sql). Test:
 `TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground` (integration `ociremote`).
 
@@ -15283,7 +15277,7 @@ again by each run.
 
 ### Q-REPO-617 · An image a remote passes through is not scanned, and a missing-data block refuses pass-through
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects. Built: `VulnImageDiscover` of [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql), `passThrough` of
 [validate_remote.go](../../internal/repository/validate_remote.go), `storeArtifactsFixedBy` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) (the box **Keep a copy** read-only with the reason
@@ -15424,7 +15418,7 @@ upstream offers it, and the entry keeps the per-remote fact visible on Details. 
 **Applied in the spec:** R-REPO-079, [api-and-ui.md](api-and-ui.md) Q-UI-2196.
 ### Q-REPO-624 · The first publishes into one repository share their checks and raise the claims version last
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-145) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects. Built: `meta.Stage` and `Tx.BeforeAt` of [meta.go](../../internal/meta/meta.go), the stages of
 [txstate.go](../../internal/meta/txstate.go); `lockFirstPublish`, `writeAutoClaim`, `raiseAutoClaims`, `raiseAtCommit` and
 `confirmExposure` of [routing.go](../../internal/repository/routing.go); `LockConfigObjectShared` of
@@ -15515,7 +15509,7 @@ Q-DEB-157.
 
 ### Q-REPO-625 · A screen's read renews a remote's stale page of the package in the background
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's answer of 2026-12-15 to
+Status: **Decided by the development agent** on 2026-12-16, building the owner's answer of 2026-12-15 to
 [formats/pypi.md](formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) — selected from
 the options below; it stands until the owner objects. Built: `RefreshView` and `viewRefresh` of
 [view_refresh.go](../../internal/formathost/view_refresh.go), `PageState` of [metadata.go](../../internal/proxy/metadata.go),
@@ -15587,7 +15581,7 @@ Q-NPM-128; [formats/nuget.md](formats/nuget.md) Q-NUGET-215; the other formats b
 
 ### Q-REPO-626 · A screen's refresh asks the remote's populate check without the session cookie's refusal
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-63) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Built: `MayPopulateOnView` of [access.go](../../internal/api/edge/access.go), asked by `refreshUpstream` of
 [packages_refresh.go](../../internal/api/v1/packages_refresh.go). Tests:
 `TestR_REPO_027_AScreensReadRenewsTheRemotesTheReaderMayMakeFill` (unit, `internal/api/v1`); the last subtest of
@@ -15631,7 +15625,7 @@ What a request of another site that a person's browser sends with the session co
 
 ### Q-REPO-627 · Every remote format names the pages its screens show the upstream's state from
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-63), applying the owner's "(b) Ansicht lädt nach" of 2026-12-15
+Status: **Decided by the development agent** on 2026-12-16, applying the owner's "(b) Ansicht lädt nach" of 2026-12-15
 to the screens of every remote, not PyPI's alone — selected from the options below; it stands until the owner objects. Built: each
 format's `view_refresh.go` under [internal/formats](../../internal/formats); `ViewPages` gained the version of a version's screen.
 Tests: one row per format of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`; Terraform
@@ -15671,7 +15665,7 @@ their own. Each comes from stored documents that only the format can name; some 
 [formats/ollama.md](formats/ollama.md), [formats/terraform.md](formats/terraform.md), [formats/debian.md](formats/debian.md),
 [formats/generic.md](formats/generic.md).
 
-**Revised on 2026-12-16 (package LO-145, after review): repository locks instead of `(4, 1)` and the exclusive `(4, 5)`, and the
+**Revised on 2026-12-16 (after review): repository locks instead of `(4, 1)` and the exclusive `(4, 5)`, and the
 replay takes the locks of the writes it replays.** Under (a) a save of a virtual repository took `(4, 1)` exclusively and waited for
 the step of every first publish in flight on the instance, and PostgreSQL queues a lock request behind a waiting one it conflicts
 with, so every step that came after waited for the save as well, wherever it published; an auto claim into a member took `(4, 5)`
@@ -15739,7 +15733,7 @@ into it disables the virtual repository, red without the locks of a save); the e
 each red when the save leaves out the lock it guards (the members it adds: `FirstPublishMeetsAMembershipChange`; its own:
 `FirstPublishMeetsAConfigurationChange`; the auto claim's exclusive mode: `TestAutoClaimConcurrentPublishes`).
 
-**Amended on 2026-12-16 (package LO-145): the deletes take the locks of a save.** The delete of a virtual repository removed it
+**Amended on 2026-12-16: the deletes take the locks of a save.** The delete of a virtual repository removed it
 under its row lock alone, and the delete with `detach=true` of a repository that virtual repositories list rewrote their member
 lists, pin rules and deploy targets the same way: neither took `(4, 1)` or a repository lock, so neither waited for a first publish
 in its step below what it changed. Both now take, before the repository's row, the locks of the saves they stand for
@@ -15755,7 +15749,7 @@ the publish (red without the locks: both deletes ended while the publish was hel
 
 ### Q-REPO-628 · The upstream test's answer is its stages
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule of R-UI-288 to the upstream tests
+Status: **Decided by the development agent on 2026-12-17**, applying the owner's rule of R-UI-288 to the upstream tests
 — it stands until the owner objects. Built: `TestSaved`, `TestUnsaved` and `probe` of [probe.go](../../internal/proxy/upstream/probe.go)
 on the recorder of [conntest.go](../../internal/outbound/conntest.go), `UpstreamTestRun` of
 [upstream.go](../../internal/repository/upstream.go), both operations through `streamConnectionTest` of
@@ -15785,7 +15779,7 @@ cannot be asked) fails Address: nothing left the replica.
 
 ### Q-REPO-640 · The custody's errors: 422 for a refused import, 409 for a state or a known key
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [errs/codes.go](../../internal/errs/codes.go) (`CodeSigningKeyUnsupported`, `CodeSigningKeyState`,
 `CodeSigningKeyKnown`), [custody.go](../../internal/repokeys/custody.go). Tests: `TestR_REPO_080_RetireTakesTheNextKeyAndANewKeyMustBeUnknown`
 (unit), `TestR_API_089_ImportRules` (integration, `repokeys`).
@@ -15806,7 +15800,7 @@ R-DEB-015, R-DEB-017.
 
 ### Q-REPO-641 · The migration takes Debian's keys as retired
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [00296_repo_signing_keys.sql](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql). Tests:
 `TestRepoSigningKeysMigration` (integration, `postgres`).
 
@@ -15825,7 +15819,7 @@ under `repo_signing_keys`. Quader is pre-alpha and keeps no data path ([architec
 
 ### Q-REPO-642 · The replay's withholding writes no audit event
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [journal.go](../../internal/repokeys/journal.go). Tests: `TestR_REPO_080_TheReplayWithholdsAndNeverErases` (unit),
 `TestR_DEB_032_ReplayOfARetirement` (integration, `repokeys`).
 
@@ -15843,7 +15837,7 @@ whose audit log is the snapshot's, and every other journal handler records its o
 
 ### Q-REPO-649 · A stored document is read as a stream beside its bytes
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `RemoteDocument.Open` ([remote.go](../../internal/formats/remote.go)), `openOf` and `storedDocument` of
 [metadata.go](../../internal/proxy/metadata.go), `refill` of [lost.go](../../internal/proxy/lost.go). Test:
 `TestR_CONDA_013_AStoredDocumentIsReadAsAStream` (unit, `internal/proxy`).
@@ -15862,7 +15856,7 @@ retries.
 
 ### Q-REPO-650 · A key a format's clients read as part of its protocol is refused at the create, as a reserved name
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `RefusedKeys`, `RefusedKeysReason` and `RefusesKey` of [catalog.go](../../internal/formats/catalog/catalog.go) and
 [refused.go](../../internal/formats/catalog/refused.go), `checkFormatKey` of [key.go](../../internal/repository/key.go). Tests:
 `TestR_REPO_002_AFormatRefusesTheKeysItsClientsRead` (unit, `internal/formats/catalog`), `TestR_REPO_002_AKeyItsFormatRefusesIsNotCreated`
@@ -15882,7 +15876,7 @@ create is the one place the check runs.
 
 ### Q-REPO-645 · The index state names each unit and puts what only a format has in a member named after it
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [index_state.go](../../internal/api/v1/index_state.go), `ParseWaitFor` of
 [waitfor.go](../../internal/formats/indexbuild/waitfor.go), the schemas `IndexState`, `IndexUnit` and `DebIndexUnit` of
 [openapi.yaml](../../api/openapi.yaml). Tests: `TestR_API_090_ParseWaitFor` (unit), the state cases of the integration areas `deblocal`
@@ -15904,7 +15898,7 @@ local Debian repository, R-DEB-009; 256 roots in a virtual RPM repository), so t
 
 ### Q-REPO-646 · The shared index metrics keep the class beside the format
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [wire_index.go](../../internal/app/wire_index.go). Tests: the delay case of the integration area `deblocal`
 (`TestR_DEB_010_*` of [delay_test.go](../../test/integration/deblocal/delay_test.go)), which reads the series with `format="deb"`.
 
@@ -15922,7 +15916,7 @@ Context: R-REPO-081 named `quader_index_delay_seconds{format}` and `quader_index
 
 ### Q-REPO-647 · A remote and a format without an index answer 400 not_applicable
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `indexStateOf` of [index_state.go](../../internal/api/v1/index_state.go). Tests:
 `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit).
 
@@ -15943,7 +15937,7 @@ every other remote keeps this answer.
 
 ### Q-REPO-648 · The catalog's indexState comes from the composition root, not from the format's contract
 
-Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `ListFormats` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `indexStates` of
 [wire_deb_api.go](../../internal/app/wire_deb_api.go). Tests: the catalog's cases of the API's unit tests; the panel's of
 `repository-detail.spec.ts` (web unit).
@@ -15962,7 +15956,7 @@ Context: the screen needs to know which formats have an index state. The signing
 
 ### Q-REPO-657 · The shared index frame is code in one package; each format keeps its units in a table of its own
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [internal/formatdata/indexjob](../../internal/formatdata/indexjob), Debian's
 [build.go](../../internal/formatdata/deb/build.go), [changes.go](../../internal/formatdata/deb/changes.go) and
 [enqueue.go](../../internal/formatdata/deb/enqueue.go) on it, Alpine's [build.go](../../internal/formatdata/apk/build.go) and
@@ -15987,7 +15981,7 @@ cannot live there. Debian's `deb_suites` holds Debian's own columns (`release_da
 
 ### Q-REPO-658 · The kind rsa names its keys by their repository and fingerprints them by the public key
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [rsa.go](../../internal/repokeys/rsa.go), the branch `rsa` of `repo_signing_keys_kind` in
 [00300_apk_index.sql](../../internal/meta/postgres/migrations/00300_apk_index.sql). Tests: `TestR_APK_010_*` of
 [rsa_test.go](../../internal/repokeys/rsa_test.go) (unit).
@@ -16009,7 +16003,7 @@ encrypted with `Proc-Type` headers (OpenSSL's legacy form) is refused with the h
 
 ### Q-REPO-659 · A format's own stage of the upstream test reads the whole answer with the format's settings
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `signature` of [probe.go](../../internal/proxy/upstream/probe.go); the format's side is
 [architecture.md](architecture.md) Q-ARCH-1335. Tests: `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer` (unit,
 `proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (integration, `apkremote`).
@@ -16033,7 +16027,7 @@ flowchart LR
 
 ### Q-REPO-678 · The stage Signature asks the key file beside the signature and may offer its key
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until
 the owner objects. Built: `ProbeKeyFile`, `RemoteCaps.KeyFile` of [remote.go](../../internal/formats/remote.go), `Entry.VerifyKeySuffix`,
 `Entry.VerifyWantsKey`, `ProbeAnswer.Key`, `ProbeVerdict.Offer` and `ProbeOffer` of [catalog.go](../../internal/formats/catalog/catalog.go),
 `beside` of [probe.go](../../internal/proxy/upstream/probe.go), `Stage.Offer` of [conntest.go](../../internal/outbound/conntest.go), the
@@ -16064,7 +16058,7 @@ its table of optional interfaces; [api-and-ui.md](api-and-ui.md) R-UI-288.
 
 ### Q-REPO-651 · A preset's terms bind every remote on its host, of any format
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `termsOf` and `termsPreset` of [terms.go](../../internal/repository/terms.go), `checkTerms` of
 [catalog.go](../../internal/formats/catalog/catalog.go). Tests: `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit,
 `internal/repository`), `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules` (unit, `internal/formats/catalog`).
@@ -16081,7 +16075,7 @@ Context: R-REPO-062 has a typed `repo.anaconda.com` URL confirmed as the preset'
 
 ### Q-REPO-652 · A write asks for the terms when it makes a remote use them; `termsAccepted` names their version
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `checkTerms` and `recordTerms` of [terms.go](../../internal/repository/terms.go), called in `createTx` and `updateTx` of
 [service.go](../../internal/repository/service.go); `accepted` of [repositories_api.go](../../internal/api/v1/repositories_api.go). Tests:
 `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), integration `upstream`.
@@ -16102,7 +16096,7 @@ server writes (Q-REPO-121420).
 
 ### Q-REPO-121420 · The latest confirmation of a provider's terms is kept with the remote
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-TERMSEVENTKEEP-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** the table `repository_terms` (migration 00408), `recordTerms` of
 [terms.go](../../internal/repository/terms.go), the member `termsConfirmation` of
 [repositories_api.go](../../internal/api/v1/repositories_api.go), the line of
@@ -16125,7 +16119,7 @@ Q-API-652 tells who changed a signing key.
 
 ### Q-REPO-121430 · A project holds at most 1,000 repositories
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-REPOCOUNT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. **Built:** `CheckProjectLimit` of [project.go](../../internal/repository/project.go), called by every create (`createTx`)
 and by the move ([move.go](../../internal/project/move.go)). Tests: `TestR_REPO_009_AProjectHoldsAtMost1000Repositories` (integration
 `repository`), the last case of `TestR_REPO_060_MoveARepository` (integration `projects`),
@@ -16157,7 +16151,7 @@ moment may pass the bound by their number, as the accounts. A project that holds
 
 ### Q-REPO-653 · Switch all on leaves a repository with terms off; a batch confirms by key
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `inBulk` of [terms.go](../../internal/repository/terms.go) in `SwitchOnAllUpstreamTx`; `BatchConfirm` of
 [batch.go](../../internal/repository/batch.go). Tests: the case of R-REPO-068 in integration `upstream`.
 
@@ -16174,7 +16168,7 @@ single write, which now asks for terms.
 
 ### Q-REPO-660 · The shadowing check reads every spelling of the package document the format names
 
-Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `serves` of [shadow.go](../../internal/virtual/shadow.go), `ShadowSpellings` of
 [virtual.go](../../internal/formathost/virtual.go), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint).
 Tests: `TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed` (unit), integration `cargoremote`.
@@ -16192,7 +16186,7 @@ spelling it was published with, and the canonical spelling writes `-` as `_` ([f
 
 ### Q-REPO-661 · A stored document's 404 is asked of the format apart
 
-Status: **Decided by the development agent** on 2026-12-17 (package CARGO-6, by the owner's order of 2026-12-17 to close Cargo's gap of a
+Status: **Decided by the development agent** on 2026-12-17 (by the owner's order of 2026-12-17 to close Cargo's gap of a
 crate with `-` or `_` deleted upstream) — selected from the options below; it stands until the owner objects. Built: `versionsDeleted` of
 [fetch.go](../../internal/proxy/fetch.go) and `DeletionHook` of [types.go](../../internal/proxy/types.go) (the argument `stored`),
 `deleted` of [upstream_versions.go](../../internal/formathost/upstream_versions.go), `formats.StoredDeletion`,
@@ -16213,7 +16207,7 @@ a 404 of another spelling says nothing, so Cargo marked no crate with `-` or `_`
 
 ### Q-REPO-668 · A Conda repository is reindexed by the job that builds its classic index
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `Reindex` and `KeepsIndex` of [build.go](../../internal/formatdata/conda/build.go), `RunIndex` of
 [build.go](../../internal/formats/conda/build.go). Tests: `TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository`,
 `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain` (unit).
@@ -16231,7 +16225,7 @@ R-REPO-016 reindexes ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-
 **Choice:** (a). A remote Conda repository keeps `400`: its own build under delivery rules follows its upstream by itself.
 ### Q-REPO-673 · An apk directory's unit names its package count
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `ApkDirStates` of [apk_index.sql](../../internal/meta/postgres/queries/apk_index.sql), `ApkUnitFacts` of
 [index_state.go](../../internal/api/v1/index_state.go), `ApkIndexUnit` of [openapi.yaml](../../api/openapi.yaml). Tests: the index case of
 `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (integration, `apklocal`),
@@ -16250,7 +16244,7 @@ only a format has goes into a member named after it (Q-REPO-645).
 
 ### Q-REPO-680 · The system roots are the platform's own trust store
 
-Status: **Decided by the development agent** on 2026-12-19 (package GITLAB-TLS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Built: the `godebug` line of [go.mod](../../go.mod). Tests: `TestR_REPO_035_TheSystemRootsAreThePlatformsTrustStore`
 (unit, [systemroots_test.go](../../internal/outbound/systemroots_test.go)).
 
@@ -16271,7 +16265,7 @@ in the spec:** R-REPO-035; [ADR-753](../decisions.md#adr-753--the-system-roots-a
 
 ### Q-REPO-681 · A format says which of its repositories keep an index of their own
 
-Status: **Decided by the development agent** on 2026-12-19 (package GEMS-REINDEX) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects ([ADR-775](../decisions.md#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)). Built:
 `OwnIndexer` and `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go), `KeepsIndex` of the Debian, Conda, RubyGems and RPM
 data ports (RPM's since package RPM-REINDEX). Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit), `TestR_GEMS_020_AReindexRewritesTheBuildWhole`
@@ -16292,7 +16286,7 @@ index ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) that nothing rebui
 
 ### Q-REPO-682 · The index state is read where the reindex rebuilds
 
-Status: **Decided by the development agent** on 2026-12-19 (package INDEX-PANEL) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Built: `indexStateOf` of [index_state.go](../../internal/api/v1/index_state.go) over `keepsIndex` of
 [reindex.go](../../internal/api/v1/reindex.go). Tests: `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit).
 
@@ -16312,7 +16306,7 @@ states are true.
 
 ### Q-REPO-689 · The explanation reads a client's path as the path the format stores
 
-Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-PATH) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects ([ADR-797](../decisions.md#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses)). Built:
 `resolutionDescriptor` of [resolution_api.go](../../internal/api/v1/resolution_api.go) over `formats.StoredPather`, implemented by
 NuGet, OCI, Ollama, Terraform and Ansible; the examples of the screen's hint are
@@ -16336,7 +16330,7 @@ NuGet's service index and search, OCI's referrers, Ansible's API root, role look
 
 ### Q-REPO-690 · The kit holds every virtual format to the package its handler plans
 
-Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Built: `storedPlans` of [checks_stored.go](../../internal/formats/formattest/checks_stored.go), `StoredPath` of npm
 ([paths.go](../../internal/formats/npm/paths.go), [Q-NPM-129](formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document))
 and Hugging Face ([stored.go](../../internal/formats/huggingface/stored.go),
@@ -16361,7 +16355,7 @@ the fixture (`Fixture.Canonical`), beside the format.
 
 ### Q-REPO-691 · The explanation's answer names the stored path, with its package and version
 
-Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Built:
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Built:
 `Descriptor.Explained` of [explain.go](../../internal/virtual/explain.go); the screen's line "Reads …"
 ([api-and-ui.md](api-and-ui.md) Q-UI-2410). Tests: `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`, `TestResolutionAPI`
 (unit).
@@ -16399,7 +16393,7 @@ configuration can derive from the remote's address. **Applied in the spec:** R-R
 
 ### Q-REPO-697 · A mirror's package whose failure every attempt repeats is not retried in the pass
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `failPackage` and `retryOf` of [fill.go](../../internal/mirror/fill.go). Tests:
 `TestR_REPO_086_AFailedPackageKeepsItsFailure` (unit).
 
@@ -16418,7 +16412,7 @@ R-REPO-086.
 
 ### Q-REPO-698 · A mirror's failure is ordered by a column of its time, and stays until the package is filled
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: [00329_mirror_pending_failure.sql](../../internal/meta/postgres/migrations/00329_mirror_pending_failure.sql),
 `MirrorPackageFailed` and `MirrorFailuresList` of [mirror.sql](../../internal/meta/postgres/queries/mirror.sql) and
 [mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql). Tests: `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`
@@ -16438,7 +16432,7 @@ failure. **Applied in the spec:** R-REPO-053 (the data model), R-REPO-086.
 
 ### Q-REPO-699 · A mirror's failure is answered without stages
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `mirrorFailureView` of [mirror_api.go](../../internal/api/v1/mirror_api.go).
 
 Context: a row of the download queue answers its failure with stages composed from the row's counters (R-CUR-035, Q-CUR-316: files
@@ -16474,7 +16468,7 @@ fence names a live job. **Applied in the spec:** R-REPO-053 (stops), Q-REPO-162;
 
 ### Q-REPO-701 · A lost item's answer names the damage and whose the failed fetch was
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY, by the owner's "Option A" of the same day) — selected
+Status: **Decided by the development agent on 2026-12-21** (by the owner's "Option A" of the same day) — selected
 from the options below; it stands until the owner objects. Its entry in the decision log:
 [ADR-885](../decisions.md#adr-885--a-file-whose-every-stored-copy-is-damaged-says-why-and-a-remote-fetches-it-again). Built:
 `lostContent`, `refetchFailed` and `damageWords` of [lost.go](../../internal/proxy/lost.go), `refetchCause` of
@@ -16500,7 +16494,7 @@ reason after the damage. A local repository does not fetch (R-STOR-012). **Appli
 
 ### Q-REPO-702 · A background refetch names its cause, and the backoff's answer the request ID
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `refetchError`, `refetching` and `Describe` of [failure.go](../../internal/proxy/failure.go), `Fill` of
 [fill.go](../../internal/proxy/fill.go), `refetchOr` of [metadata.go](../../internal/proxy/metadata.go), `unrepairedError`
 of [lost.go](../../internal/proxy/lost.go), `ForRequest` of [errs/content.go](../../internal/errs/content.go), `RefetchCause` of [sentence.go](../../internal/remotecuration/sentence.go),
@@ -16522,7 +16516,7 @@ content"), R-REPO-086.
 
 ### Q-REPO-720 · A format declares the settings its remote's documents are checked with; their change drops the documents
 
-Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. It carries the owner's decision for Hex ([formats/hex.md](formats/hex.md) Q-HEX-110) to every format. Built:
 `Facts.UpstreamEvidence` of [catalog.go](../../internal/formats/catalog/catalog.go), `upstreamEvidenceChanged` of
 [remote.go](../../internal/repository/remote.go), `DropDocuments` of [drop.go](../../internal/remotecache/drop.go),
@@ -16546,7 +16540,7 @@ another `remote.url` drops the documents of a format with a `NameServer` the sam
 
 ### Q-REPO-721 · Only Hex declares settings its documents are checked with
 
-Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: the descriptor of [hex/remote.go](../../internal/formats/hex/remote.go).
 
 Context: the formats with a key or trust setting for their upstream, read in the code: Debian (`deb.upstreamKeys`), RPM
@@ -16563,7 +16557,7 @@ R-REPO-011.
 
 ### Q-REPO-722 · The fill of such a format takes the repository's row before the entry
 
-Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `SettingsChecked` of [types.go](../../internal/proxy/types.go), `fillLink` of
 [metadata.go](../../internal/proxy/metadata.go), `ProxyRepositoryKeyShare` of [proxy.sql](../../internal/meta/postgres/queries/proxy.sql).
 
@@ -16585,7 +16579,7 @@ the fills and renewals of a format with a `NameServer` share the lock of the set
 
 ### Q-REPO-723 · A constant answer reads no credential
 
-Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `Dispatcher.ConstantRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), handed to the
 stage's `CredentialsIgnored` in [wire_identity.go](../../internal/app/wire_identity.go)
 ([ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Tests:
@@ -16605,7 +16599,7 @@ under the rule R-LIM-013 resolves for the key the path names, as every anonymous
 
 ### Q-REPO-724 · An endpoint that admits no anonymous request refuses the constant answer too
 
-Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: the stage's `noCredential` of [stage.go](../../internal/auth/stage.go), reached through
 `CredentialsIgnored` as for a status badge.
 
@@ -16623,7 +16617,7 @@ request becomes anonymous.
 
 ### Q-REPO-725 · Hex alone declares a constant answer
 
-Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `hex.installs.get` in [routes.go](../../internal/formats/hex/routes.go); no other format's route declares
 `Constant`.
 
@@ -16654,7 +16648,7 @@ Q-ARCH-1602: Cargo's `me`, which a person opens in a browser.
 
 ### Q-REPO-726 · The streamed first answer of a miss passes the gate of its digest before its tail
 
-Status: **Decided by the development agent** on 2026-12-22 in building package FILL-TRUTH — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go) asks `Request.BodyGate` (named
 `Unstored` before, for its outage road only) of every streamed body; `bodyGate` of [formathost/malware.go](../../internal/formathost/malware.go)
 asks the malware gate for a route of the kind `Download`, as the serve point does. Tests: `TestR_MAL_013_AStreamedFillPassesTheGateOfItsDigestBeforeItsTail`
@@ -16681,7 +16675,7 @@ whole, he chose (a). What each real client prints at such a cut is not tested.
 
 ### Q-REPO-728 · The bounds count a plan's flag only where the format declares one
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CAT-PRE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `Bounds.LeavesOut` of [discover.go](../../internal/mirror/discover/discover.go), which asks the format's
 `discover.PrereleaseRule` ([architecture.md](architecture.md) Q-ARCH-1508); `passUpstream.VersionBounds` of
 [mirror_host.go](../../internal/formathost/mirror_host.go) hands it in. Test: `TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer`.
@@ -16700,7 +16694,7 @@ leave out changes. **Applied in the spec:** R-REPO-051; [architecture.md](archit
 
 ### Q-REPO-729 · A plan's own pre-release flag counts only where the format declares one
 
-Status: **Decided by the development agent** on 2026-12-22 in building package MIRROR-PRE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `MarkPrereleases` of [policy.go](../../internal/mirror/policy.go), which reads
 `catalog.Facts.PrereleaseFlag` through `Engine.markPrereleases` ([architecture.md](architecture.md) Q-ARCH-1509). Test:
 `TestR_REPO_051_APassLeavesOutThePreReleasesTheEngineMarks`.
@@ -16718,7 +16712,7 @@ that is the upstream's `preRelease`, for any other format a rule of its own.
 
 ### Q-REPO-730 · A plan that leaves versions out asks the bounds which is a pre-release
 
-Status: **Decided by the development agent** on 2026-12-22 in building package MIRROR-PRE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `discover.Bounds` and `LeavesOut` of [discover.go](../../internal/mirror/discover/discover.go),
 `passUpstream.VersionBounds` of [mirror_host.go](../../internal/formathost/mirror_host.go), the plans of Ansible, Conan, Maven, OCI and
 Open VSX. Tests: `TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer`, `TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform`,
@@ -16813,7 +16807,7 @@ rule 1; [architecture.md](architecture.md) R-ARCH-033.
 
 ### Q-REPO-733 · A client that gets no byte early waits as long as the background fetch moves
 
-Status: **Decided by the development agent** on 2026-12-22 (package HELD-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until the
 owner objects. It amends [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) and
 closes H-4743. Built: `client`, `takeOver`, `watch` and `moving` of [takeover.go](../../internal/proxy/takeover.go). Tests:
 `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`, `TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams`,
@@ -16847,7 +16841,7 @@ reading while the object store takes a part.
 
 ### Q-REPO-734 · The signal says that its client is held, and the lock that its holder knows
 
-Status: **Decided by the development agent** on 2026-12-22 (package HELD-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until the
 owner objects. Built: `takeoverPayload`, `onTakeover` of [background.go](../../internal/proxy/background.go), `Marks` of
 [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: `TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld` (unit,
 `internal/proxy`), `TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath`,
@@ -16884,7 +16878,7 @@ a waiter reads it there to fetch earlier, never to wait on, for which a client's
 
 ### Q-REPO-727 · A format marks the single revisions a deleted document took with it
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `formats.RevisionDeletion`, `RemoteCaps.Revisions`, `DocumentDeleted` and `deletesRevisions` of
 [formathost/upstream_versions.go](../../internal/formathost/upstream_versions.go),
 [ADR-915](../decisions.md#adr-915--the-format-contract-gains-the-deletion-of-single-revisions). Tests:
@@ -16905,7 +16899,7 @@ R-REPO-079, [architecture.md](architecture.md) R-ARCH-008.
 
 ### Q-REPO-735 · A whole number of a format's settings is stored as a plain integer
 
-Status: **Decided by the development agent** on 2026-12-23 in building package SRF-NUM-1 (SR-048) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it
 stands until the owner objects. Built: `plainInteger` of [document.go](../../internal/repository/document.go), the five casts of
 [oci_untagged.sql](../../internal/meta/postgres/queries/oci_untagged.sql),
 [oci_tag_history.sql](../../internal/meta/postgres/queries/oci_tag_history.sql),
@@ -16931,7 +16925,7 @@ R-REPO-008, [formats/oci.md](formats/oci.md) R-OCI-018, [formats/maven.md](forma
 
 ### Q-REPO-738 · The routing of a virtual repository of any format drops a remote that refuses a claimed name
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-206) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `routeAnyFormat` and `DropRefusedClaimed` of [routing.go](../../internal/repository/routing.go). Test:
 `TestR_REPO_023_AVirtualRepositoryOfAnyFormatDropsARefusedRemote` (unit, microseconds).
 
@@ -16949,7 +16943,7 @@ which the remote itself refuses. The resolution explanation already said `refuse
 
 ### Q-REPO-739 · The stored files of a globally claimed name are served to nobody and shown to who manages the remote
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands
 until the owner objects. Built: `keptFrom` of [kept.go](../../internal/files/kept.go), `RefusesSome` of
 [routing.go](../../internal/repository/routing.go). Tests: `TestR_EP_014_EveryRoadHidesWhatIsKept`,
 `TestR_REPO_023_APinRuleServesAClaimedNameThroughItsVirtualRepository`,
@@ -16986,7 +16980,7 @@ member, which would ask for each name of a page. Code: `KeptByClaim` of [kept.go
 
 ### Q-REPO-18850 · The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-CLAIMVIEW-1, SR-206) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands
 until the owner objects. **Built:** `RefusedNames` of [refused_names.go](../../internal/repository/refused_names.go), `refusedOf` of
 [claimed.go](../../internal/packages/view/claimed.go). Tests: `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses` (unit),
 `TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (integration, area `search`),
@@ -17017,7 +17011,7 @@ before.
 
 ### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-028) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `sizeLimit` and `refusal` of [limit.go](../../internal/proxy/limit.go). Tests:
 `TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed`, `TestR_REPO_025_ADocumentAboveTheCachesShareIsNotReadForIt`,
 `TestR_ARCH_028_RegisterRefusesARemoteFormatWithoutADocumentBound` (unit, milliseconds).
@@ -17043,7 +17037,7 @@ R-REPO-025, R-REPO-040, [architecture.md](architecture.md) R-ARCH-028, [remote-c
 
 ### Q-REPO-743 · What is kept of an upstream's head is bounded in the engine
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-029, SR-277) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. Built: `keepHead` and `keptAddress` of [head.go](../../internal/proxy/head.go). Tests:
 `TestR_REPO_025_WhatIsKeptOfAnUpstreamsHeadIsBounded`, `TestR_REPO_042_AMalformedParameterDoesNotHideTheMediaType`,
 `TestR_STOR_118_AStageIsNotContinuedPastATagThatWasDropped`, `TestR_GENERIC_013_TheAnswerPastAnotherOriginIsBoundedAsAnyOther` (unit,
@@ -17063,7 +17057,7 @@ R-REPO-042.
 
 ### Q-REPO-740 · A changed address asks for the keys of the module sources again
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-027, SR-329) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it
 stands until the owner objects. Extends [Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new).
 Built: `movesOf` of [delegated.go](../../internal/repository/delegated.go). Test:
 `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain` (unit, 0.2 s, most of it an RSA key).
@@ -17084,7 +17078,7 @@ stored section that does not load compares with nothing and asks for every kept 
 
 ### Q-REPO-741 · The marker of the stored password is no new account for another address
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-257) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `keptAccountMoves` of [upstream_ops.go](../../internal/repository/upstream_ops.go). Tests:
 `TestR_REPO_069_AnAddressThatMovesTheAccountsHostsKeepsNoStoredPassword` (unit, milliseconds), a case of
 `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories` (integration `upstream`).
@@ -17104,7 +17098,7 @@ stored password: it then went to the new hosts.
 
 ### Q-REPO-744 · A replica remembers for five minutes that it refused a file
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-REFETCH-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: [refused.go](../../internal/proxy/refused.go), asked by `Artifact`, `beforeFetch`, `refillArtifact` and `recheck`.
 Tests: `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`, `TestR_REPO_040_WhatEndsARememberedRefusal`,
 `TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce`, `TestR_REPO_040_TheRememberedAnswerSaysWhatItIs`,
@@ -17173,7 +17167,7 @@ What remains: [H-5013](../security/remote-repositories.md#h-5013--a-refused-file
 
 ### Q-REPO-745 · A client's fetch that Quader refuses is a failed download
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-REFETCH-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. It revises [Q-CUR-84](remote-curation.md#q-cur-84--a-clients-failed-fetch-is-recorded-on-the-fetchs-own-failure-once-per-flight).
 Built: `fetcher.refuse` of [refused.go](../../internal/proxy/refused.go), `admitBody` of [fetch.go](../../internal/proxy/fetch.go).
 Tests: `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`, whose rows count the failed downloads.
@@ -17194,7 +17188,7 @@ there. A background download, which does not, ends with `upstream_moved`. **Appl
 
 ### Q-API-629 · For whom a prefix is reserved is configuration
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-CLAIMOWNERS-1, SR-086) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. Built: `readsRepositoryConfiguration` and `toClaimsRep` of [claims_api.go](../../internal/api/v1/claims_api.go).
 Tests: `TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem`, `TestR_REPO_023_WhoReadsTheOwnersOfAReservation` (unit,
 milliseconds), one case of `TestClaimsAPI` (integration `repository`).
@@ -17222,7 +17216,7 @@ question is no refusal and is not audited. **Applied in the spec:** R-REPO-023.
 
 ### Q-REPO-746 · Every name a local repository takes fits a claim, whose pattern has up to 1,024 bytes
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-CLAIMLEN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `MaxClaimPatternLength`, `ParseClaimPattern` and `ClaimPattern.Match` of
 [claims.go](../../internal/repository/claims.go), `claimable` in `Routing.AutoClaim` of [routing.go](../../internal/repository/routing.go),
 `patSet` of [pins.go](../../internal/repository/pins.go), migration
@@ -17274,7 +17268,7 @@ repository at its limit alone.
 
 ### Q-REPO-747 · Automatic claims have a bound of their own, and reaching it is shown where claims are edited
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-AUTOCLAIM-1, SR-130) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `MaxClaims`, `MaxAutoClaims` and `validateClaimWrite` of [claims.go](../../internal/repository/claims.go);
 `decideAutoClaim`, `writeAutoClaim` and `raiseAtCommit` of [routing.go](../../internal/repository/routing.go); `aboveClaimLimit` of
 [journal_replay.go](../../internal/repository/journal_replay.go); queries `AutoClaimState`, `CountAutoClaims`, `ListOtherClaimsOfName`
@@ -17310,7 +17304,7 @@ R-REPO-061, Q-REPO-106, H-10; [api-and-ui.md](api-and-ui.md) R-UI-087, Q-UI-1730
 
 ### Q-REPO-5220 · A change of claims is recorded whatever its size, in as many events as it needs
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CLAIMAUDIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Built: `recordClaims` and `cutClaims` of [claims_record.go](../../internal/repository/claims_record.go),
 `parseClaimInput` of [claims.go](../../internal/repository/claims.go), `readReservationsEntry` of
 [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go), `MaxDocument` and `MaxArrayItems` of
@@ -17358,7 +17352,7 @@ follows the change and does not bound it. **Applied in the spec:** R-REPO-023, R
 
 ### Q-REPO-8570 · A read refused until its image is scanned downloads the image
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-MISSINGDATAPROBE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands
 until the owner objects. Narrows [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off). Built: `bringHeldTag`,
 `bringHeldDigest` of [oci/probe.go](../../internal/formats/oci/probe.go), `admitStart` of
 [formathost/probe.go](../../internal/formathost/probe.go), `AdmitHeld` of [limits/background.go](../../internal/limits/background.go).
@@ -17397,7 +17391,7 @@ flowchart LR
 
 ### Q-REPO-810 · A mounted secret is sent over https only
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-SECRETREF-1, SR-258) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `Confidential` of [secret_ref.go](../../internal/repository/secret_ref.go), asked by
 `remoteResolver.bound` ([validate_remote.go](../../internal/repository/validate_remote.go)) at the save and the unsaved test and by
 `credential.binding` ([upstream/secret.go](../../internal/proxy/upstream/secret.go)) at every hop. Tests: `TestRemoteSecrets`,
@@ -17420,7 +17414,7 @@ address. A declared account of the project `upstream` (R-REPO-077) is no referen
 
 ### Q-REPO-811 · A route decides on one spelling of the name
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTHZ-1, SR-267) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `routeOf` of [routing.go](../../internal/repository/routing.go). Test:
 `TestR_ARCH_008_AnUnfoldableNameFailsClosedInRouting` (unit).
 
@@ -17436,7 +17430,7 @@ against the name as the caller wrote it. Every caller found passes a folded name
 
 ### Q-REPO-2270 · Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-OUTBOUND-1, SR-275, SR-276) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. **Built:** `route` and `dialProxyTLS` of [route.go](../../internal/outbound/route.go), `checkedProxy` and
 the dial of [factory.go](../../internal/outbound/factory.go). Tests (unit): `TestR_REPO_034_AnHTTPSProxyReceivesNoClientCertificate`,
 `TestR_REPO_037_OnlyTheProxysOwnDialIsExemptFromThePrivateRefusal`, `TestR_REPO_037_AnHTTPSProxyThatNeverEndsItsHandshakeFailsInTime`.
@@ -17459,7 +17453,7 @@ owner's rule by structure. **Applied in the spec:** R-REPO-034, R-REPO-037; [sec
 
 ### Q-REPO-2271 · A remote member's delivery rules answer before its cache is read
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-RESOLUTION-1, SR-309) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `Cached` and `memberUndelivered` of [virtual_remotes.go](../../internal/formathost/virtual_remotes.go),
 `tiers.RemoteCached` of [virtual.go](../../internal/formathost/virtual.go), `decide` of [explain.go](../../internal/virtual/explain.go).
 Tests (unit): `TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead`, `TestR_CUR_004_ARefusedFileAnswersTheSameStoredOrNot`,
@@ -17488,7 +17482,7 @@ A member of a format without package names is decided by the path (R-CUR-001). *
 
 ### Q-REPO-1440 · A name a remote's rules do not deliver is not served, and its upstream is not asked
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-PUBLISHPROBE-1, SR-131) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Built: `vremotes.Probe` of [virtual_remotes.go](../../internal/formathost/virtual_remotes.go). Test:
 `TestR_CUR_002_TheShadowingProbeAsksNoUpstreamForANameTheRulesBlock` (unit).
 
@@ -17509,7 +17503,7 @@ it is on, and a change of delivery rules asked no shadowing question before eith
 
 ### Q-REPO-1400 · A field an Owner may not set is refused without a look at what it names
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-077) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. **Built:** `restricted` of [validate.go](../../internal/repository/validate.go), asked by
 `checkClientCertificate` and `checkOutboundProxy`. Test: `TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules` (integration,
 `projects`).
@@ -17528,7 +17522,7 @@ R-REPO-034, R-REPO-037.
 
 ### Q-REPO-1401 · A pattern that receives the credential stays below one domain
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-CREDHOST-1, SR-126) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. **Built:** `Confined` of [hostpattern.go](../../internal/hostpattern/hostpattern.go), asked by the
 remote section and by the installation's registry presets. Tests: `TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain`, a row each in
 `TestRemoteEnumerations` and `TestR_REPO_076_TheListIsRefusedAtThePointerOfEachProblem`.
@@ -17547,7 +17541,7 @@ Quader asks. `*` or `*.com` handed the credential to any host the upstream names
 
 ### Q-REPO-5380 · A copy of a fetched version claims no name
 
-Status: **Decided by the owner** (2026-12-25): "A". **Built** (package SRF-COPYCLAIM-1): `AutoClaim` of [routing.go](../../internal/repository/routing.go) with the name's `NameOrigin`,
+Status: **Decided by the owner** (2026-12-25): "A". **Built**: `AutoClaim` of [routing.go](../../internal/repository/routing.go) with the name's `NameOrigin`,
 `fetchedUnderItsName` of [copy.go](../../internal/formathost/copy.go), `CopyVersionByID` of
 [copy.sql](../../internal/meta/postgres/queries/copy.sql). Tests: `TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName` (unit);
 integration, a subtest each in `repository` (`TestAutoClaim`, `TestR_REPO_048_FirstPublishMeetsAMembershipChange`), `govirtual`
@@ -17575,15 +17569,14 @@ What each name does afterwards:
 
 **Choice:** (A). **Rationale:** the claim keeps a public registry from answering a name that is the repository's own. A version a
 remote fetched is that registry's own answer. The second half, what the name's first own version does and how the host knows an
-upstream's version, is [Q-REPO-8610](#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)
-(package SRF-COPYFIRSTPUBLISH-1).
+upstream's version, is [Q-REPO-8610](#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish).
 
 **Applied in the spec:** R-REPO-023, R-REPO-048, H-10; [storage.md](storage.md) R-STOR-019; [formats/go.md](formats/go.md) R-GO-009,
 R-GO-014, R-GO-015; [vulnerability-scanning.md](vulnerability-scanning.md) H-313.
 
 ### Q-REPO-8610 · The first version that is no upstream's is a name's first publish
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-COPYFIRSTPUBLISH-1), as the second half of the owner's choice in
+Status: **Decided by the development agent on 2026-12-25**, as the second half of the owner's choice in
 [Q-REPO-5380](#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) — selected from the options below; it stands until the owner
 objects. **Built:** the column `package_versions.upstream`, written and ended by
 [packages/writer.go](../../internal/packages/writer.go); `IsUpstreams` of [items/copy.go](../../internal/items/copy.go); `OwnVersions` of
@@ -17634,7 +17627,7 @@ R-STOR-023, Q-STOR-762, Q-STOR-810, Q-STOR-861; [architecture.md](architecture.m
 
 ### Q-REPO-8410 · A remote's upstream requests are held to a pace per minute, before they are sent
 
-Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects. **Built:** [pace.go](../../internal/proxy/pace.go), [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go).
 
 Context: some registries limit the requests of one address per minute and refuse the address for a while beyond it. Everything Quader had
@@ -17658,7 +17651,7 @@ spent no quota of its own. The format contract keeps version 35: a preset's pace
 
 ### Q-REPO-8411 · The pace counts the exchanges with the upstream's host, and its remotes share it
 
-Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects. **Built:** `Engine.turn` and `hostPort` of [pace.go](../../internal/proxy/pace.go).
 
 Context: an upstream's limit counts the installation's address, not the repository that asks.
@@ -17675,7 +17668,7 @@ and a full queue together cost one wait, not two. **Applied in the spec:** R-REP
 
 ### Q-REPO-8412 · A third of a pace may start at once, and the rest is spread over the minute
 
-Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects. **Built:** `bucketOf` of [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go).
 
 Context: the window of the limiters (R-ARCH-034) is an estimate. That is right for Quader's own limits and not for keeping another party's.
@@ -17732,7 +17725,7 @@ page says "about". **Not measured:** which requests the community repository cou
 
 ### Q-REPO-13400 · A file is read while it arrives by every request of the replica that fetches it
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `Arrival` of [blob/arrival.go](../../internal/blob/arrival.go), `arriving`, `awaitReading` and
 `arrivingReader` of [proxy/arriving.go](../../internal/proxy/arriving.go), `ServeArriving` of
 [edge/arriving.go](../../internal/api/edge/arriving.go), `Host.arriving` of
@@ -17757,7 +17750,7 @@ waited for the whole transfer, the checks and the commit, though the bytes lay o
 
 ### Q-REPO-13410 · Everything but a file's last 64 KiB may leave before the checks, to a part as to the whole
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `arrivingReader.next` and `passTail` of [proxy/arriving.go](../../internal/proxy/arriving.go). Tests:
 `TestR_REPO_041_ARefusedFileIsCompletedByNoReader`, `TestR_MAL_013_AReaderOfAnArrivingFilePassesTheGateOfItsBody`.
 
@@ -17778,7 +17771,7 @@ which a client keeps parts of one file together (`If-Range`).
 
 ### Q-REPO-13420 · A reader holds the spooled file until it ends, each write within a minute
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `Arrival.Retain` and `Release`, `Spooled.Close` of [blob/spool.go](../../internal/blob/spool.go),
 `arrivingChunk` of `internal/proxy`, the server's stall timeout ([architecture.md](architecture.md) R-ARCH-005). Tests: `TestR_STOR_004_ABodyIsReadWhileItArrives`,
 `TestR_REPO_026_AReaderThatStallsLetsTheFileGo`.
@@ -17802,7 +17795,7 @@ default) is dropped, the first client as every reader. How much one caller holds
 
 ### Q-REPO-24640 · A member whose check of a stored item fails is passed over as one whose fetch fails
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-VIRTUALCACHE502-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands
 until the owner objects. **Built:** `walkMisses.passes` and `Stored` of [virtual/artifact.go](../../internal/virtual/artifact.go). Tests:
 `TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn`, `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt`; integration
 `TestR_REPO_019_ATarballWhoseMemberCannotCheckItIsServedByTheNextMember` (npm),
@@ -17834,7 +17827,7 @@ download would ask. A `/files/` read passes such a member too ([storage.md](stor
 
 ### Q-REPO-31350 · A spooled file is fetched at the upstream's pace, and every client reads it from the spool
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FIRSTCLIENTPACE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. Follows
 [Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it), whose choice kept the
 leader's stream. **Built:** `flight.hold`, `claimOrJoin` and `arrivingReader` of [proxy/arriving.go](../../internal/proxy/arriving.go),
@@ -17862,7 +17855,7 @@ client that leaves ends it.
 
 ### Q-REPO-31360 · A spooled fill writes to no client, whatever its first client asked with
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FIRSTCLIENTPACE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `fetcher.tees` of [proxy/artifact.go](../../internal/proxy/artifact.go). Test:
 `TestR_REPO_026_AFirstClientThatOnlyTheStoredFileAnswersWaitsForIt`.
 
@@ -17880,7 +17873,7 @@ it (R-REPO-026); the leader's stream did, by ignoring the condition until the fe
 
 ### Q-REPO-31370 · A transfer its own client slowed does not count toward the circuit
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FIRSTCLIENTPACE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `stream.slowed` of [proxy/integrity.go](../../internal/proxy/integrity.go), read by `bodyFailure` and
 `fetcher.failed`. Test: `TestR_REPO_025_ATransferItsOwnClientSlowedIsNoFailureOfTheUpstream`.
 
@@ -17900,7 +17893,7 @@ upstream left unanswered for `readTimeoutMs` still counts: no client was waited 
 
 ### Q-REPO-31380 · The first client of a staged fill keeps pacing it, as an open gap
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FIRSTCLIENTPACE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. Superseded in part by
 [Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone) on 2026-12-30: the client paces the
 fetch only beyond the window. **Built:** nothing; the state is [H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it).
@@ -17923,7 +17916,7 @@ fetch that waits for the first client instead of silencing it, is
 
 ### Q-REPO-38290 · The client fetches of one caller hold a part of a repository's fetches and of the replica's slots
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `slots.callerShort` and `Engine.clientSlot` of
 [proxy/caller_slots.go](../../internal/proxy/caller_slots.go), `slots.acquireFor` of [proxy/slots.go](../../internal/proxy/slots.go).
 Tests: the acceptance criteria of R-REPO-040 on one caller's part.
@@ -17946,7 +17939,7 @@ spool needs no part of it: its fetch gives the slot back before its client reads
 
 ### Q-REPO-38300 · One caller's part is three quarters, and a setting
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `proxy.max_caller_fetch_percent` of [config/outbound.go](../../internal/config/outbound.go),
 `slots.callerPart`. Test: `TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots`.
 
@@ -17973,7 +17966,7 @@ stands until the owner objects. **Built:** `proxy.max_caller_fetch_percent` of [
 
 ### Q-REPO-38310 · A caller's part counts under the key of its spool share
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `CallerFacts.SpoolKey` of [proxy/types.go](../../internal/proxy/types.go), `queryCaller` of
 [formathost/query.go](../../internal/formathost/query.go). Tests: `TestR_STOR_004_ACallersFetchesCountUnderTheKeyOfItsUploads`.
 
@@ -17988,7 +17981,7 @@ stands until the owner objects. **Built:** `CallerFacts.SpoolKey` of [proxy/type
 
 ### Q-REPO-38320 · A fetch beyond its caller's part ends as `503 fetch_queue_timeout` with its own sentence
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `slotRefusal.answer` of [proxy/caller_slots.go](../../internal/proxy/caller_slots.go), the code's
 description in [errs/codes.go](../../internal/errs/codes.go). Tests: those of Q-REPO-38290.
 
@@ -18005,7 +17998,7 @@ has waited as long for the same part and gets the same answer; another caller's 
 
 ### Q-REPO-38330 · A fetch that waits for its caller's part gives way to another caller
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `contest` of [proxy/caller_slots.go](../../internal/proxy/caller_slots.go), joined in `collapse` and
 `queryOnce`. Tests: `TestR_REPO_040_ACallerAtItsPartDelaysNoOtherCallersFile`,
 `TestR_REPO_040_AQueryRefusedForItsCallersPartIsNoAnswerForAnother`.
@@ -18026,7 +18019,7 @@ another replica is not seen (H-5150).
 
 ### Q-REPO-131340 · A freed fetch slot goes to the first waiter that can run
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-SLOTQUEUEORDER-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `slots.walk` and `slots.acquireFor` of [proxy/slots.go](../../internal/proxy/slots.go). Test:
 `TestR_REPO_040_WaitersGetSlotsInTheOrderTheyCame`.
 
@@ -18052,7 +18045,7 @@ third of a millisecond at 1,024, one to two milliseconds at 16,384 (measured onc
 
 ### Q-REPO-131350 · Another upstream address resets the mirror's state in the save
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-PASSROWHELD-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `Readdress` of [mirror/store_pg.go](../../internal/mirror/store_pg.go), called by `upstreamChanged` of
 [app/upstream_evidence.go](../../internal/app/upstream_evidence.go); `confirm` and `moved` of [mirror/pass.go](../../internal/mirror/pass.go),
 `movedEnd` of [mirror/end.go](../../internal/mirror/end.go). Tests: `TestR_REPO_053_AnotherAddressStartsTheMirrorFromNothing` (unit),
@@ -18080,7 +18073,7 @@ the attempt ends before it asks or writes anything, and the next one is due at o
 
 ### Q-REPO-38640 · A mirror pass leaves the last tenth of its upstream's limit to the clients
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: a pass went on until the upstream refused it. The refusal then met the clients of the same address or account too: their requests
@@ -18105,7 +18098,7 @@ requests are not paced by it, and neither are the download queue and the metadat
 
 ### Q-REPO-45790 · A second counter says which changes of a repository a built index must follow
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GEMSBUILDTRIGGER-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. **Built:** `repositories.serving_version`
 ([00387](../../internal/meta/postgres/migrations/00387_repository_serving_version.sql)), `changesServing` and `ServingChanged` of
 [serving.go](../../internal/repository/serving.go), the fingerprints and hooks of the four builds
@@ -18132,7 +18125,7 @@ fetches the index it does not have yet. What is rendered at a request takes the 
 
 ### Q-REPO-53350 · A request Quader ended itself counts toward no circuit
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-CANCELCAUSECIRCUIT-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it
 stands until the owner objects. **Built:** `Engine.ownEnd` of [proxy/classify.go](../../internal/proxy/classify.go), asked by
 `classifyError` before the error is read. Tests: `TestR_REPO_029_ARequestItsCallerEndedCountsTowardNoCircuit`,
 `TestR_REPO_029_WhoEndedARequestIsAskedInOnePlace` (unit), `TestProbe` (integration `proxy`).
@@ -18153,7 +18146,7 @@ answered. An exchange outside the cache has a time of its own for the service it
 
 ### Q-REPO-53360 · Whose end a request met is asked of the caller's context, not of the error
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-CANCELCAUSECIRCUIT-1) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it
 stands until the owner objects. **Built:** as Q-REPO-53350.
 
 Context: the error of an ended request is whatever cause its caller gave, so the error alone does not say who ended it.
@@ -18171,7 +18164,7 @@ Context: the error of an ended request is whatever cause its caller gave, so the
 
 ### Q-REPO-61160 · A next key is made before the transaction that stores it
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-KEYGENLOCK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. **Built:** `nextMaterial` and `CreateNext` of [custody.go](../../internal/repokeys/custody.go). Tests:
 `TestR_REPO_080_ANextKeyIsGeneratedWithNoTransactionOpen`, `TestR_REPO_080_ARefusedRequestGeneratesNoKey`,
 `TestR_REPO_080_AKeyMadeForNothingIsCleared` (unit).
@@ -18194,7 +18187,7 @@ the repository service.
 
 ### Q-REPO-61170 · A test of what a next key does asks for the key as a setup does
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-KEYGENLOCK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. **Built:** the case "a next key co-signs both indexes" of
 [apklocal](../../test/integration/apklocal/index_test.go).
 
@@ -18213,7 +18206,7 @@ co-signing.
 
 ### Q-REPO-69030 · The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-CLAIMREPLAY-1, with SRF-CLAIMESCAPE-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-28** — selected from the options
 below; it stands until the owner objects. Built: `claimReplay` of [journal_replay.go](../../internal/repository/journal_replay.go),
 `autoClaimCovered` of [routing.go](../../internal/repository/routing.go), the queries `JournalClaimsNamed`
 ([journal_repository.sql](../../internal/meta/postgres/queries/journal_repository.sql)) and `ListOtherClaimsOfName`
@@ -18248,7 +18241,7 @@ replay prints none.
 
 ### Q-REPO-69060 · What a connection test holds is charged to the replica's memory guard
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-55) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. **Built:** `readProbe`, `noRoom` and `signature` of [probe.go](../../internal/proxy/upstream/probe.go), `own` of
 [probe_own.go](../../internal/proxy/upstream/probe_own.go),
 `ProbeAnswer.Charge` of [catalog.go](../../internal/formats/catalog/catalog.go)
@@ -18273,7 +18266,7 @@ request asks for it (R-ARCH-005): a test alone on its replica is never refused, 
 
 ### Q-REPO-69110 · The versions a mirror left out are rows of their own, replaced by the package's next plan
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-71a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** migration 00398 (`mirror_skipped`), `keptSkips` of [fill.go](../../internal/mirror/fill.go), `replaceSkipped` of
 [store_pg.go](../../internal/mirror/store_pg.go), `ListRepositoryMirrorSkipped` of
 [mirror_api.go](../../internal/api/v1/mirror_api.go), [mirror-skipped.ts](../../web/src/app/features/repositories/mirror-skipped.ts).
@@ -18303,7 +18296,7 @@ Q-OCI-182.
 
 ### Q-REPO-77070 · The contact address is a setting of the installation, and goes only to a registry that asks
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-79a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** R-REPO-11280, the preset's mark by
 [ADR-943](../decisions.md#adr-943--a-formats-preset-says-that-its-provider-asks-every-client-for-a-contact).
 
@@ -18348,7 +18341,7 @@ Which requests carry it:
 
 ### Q-REPO-77140 · A staged file is read from a window of the spool, and from the stored file where the fetch passed the reader
 
-Status: **Decided by the development agent on 2026-12-28** (packages SRF-RANGESTAGED-1, SRF-WINDOWSHARE-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-28** — selected from the options
 below; it stands until the owner objects. **Built:** `Window` of [blob/window.go](../../internal/blob/window.go), `offerWindow` of
 [proxy/staged.go](../../internal/proxy/staged.go), `arrivingReader.goOn` of [proxy/arriving.go](../../internal/proxy/arriving.go). Tests:
 the acceptance criteria of [storage.md](storage.md) R-STOR-118.
@@ -18383,7 +18376,7 @@ H-4632.
 
 ### Q-REPO-77150 · The window of a staged file holds its newest 256 MiB, and gives way where the spool is short
 
-Status: **Decided by the development agent on 2026-12-28** (packages SRF-RANGESTAGED-1, SRF-WINDOWSHARE-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-28** — selected from the options
 below; it stands until the owner objects. **Built:** `proxy.staged_fills.read_window` of [outbound.go](../../internal/config/outbound.go),
 `Spool.Window` and `Spool.yield` of [spool.go](../../internal/blob/spool.go), `Window.End` and `Window.leave` of
 [window.go](../../internal/blob/window.go). Tests: the acceptance criteria of [storage.md](storage.md) R-STOR-118.
@@ -18426,8 +18419,8 @@ larger spool; a reader that was in the window when its file was stored counts `r
 
 ### Q-REPO-85320 · The holder of a flight says when its fetch outlasts the wait, and a whole download on another replica fetches beside it
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-RANGEOTHERREPLICA-1) — selected from the options below; it stands
-until the owner objects. Narrowed the same day (package SRF-HOLDERPACE-1): a request that is not a whole download keeps the bound.
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
+until the owner objects. Narrowed the same day: a request that is not a whole download keeps the bound.
 **Built:** `announceLong` and `lookBeside` of [beside.go](../../internal/proxy/beside.go), `lead` and `waitOnce` of
 [flight.go](../../internal/proxy/flight.go), `resume` of [resume.go](../../internal/proxy/resume.go), `Marks` of
 [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: the acceptance criteria of R-REPO-026.
@@ -18491,7 +18484,7 @@ How the waiter learns it:
 
 ### Q-REPO-142110 · A part far into a file follows a fetch on another replica that moves unpaced
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-PARTFOLLOWS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `firstByte`, `farPart`, `waitsOn`, `unfollowed` and `follow` of
 [farpart.go](../../internal/proxy/farpart.go), `lead` and `waitOnce` of [flight.go](../../internal/proxy/flight.go), `askLater` and
 `lookBeside` of [beside.go](../../internal/proxy/beside.go), `Follow` and `Marks` of
@@ -18532,7 +18525,7 @@ What the holder says:
 
 ### Q-REPO-153550 · An answer is forwarded only where its own request asked the upstream
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-COLLAPSEDSTATUS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `storedStatus` of [artifact.go](../../internal/proxy/artifact.go), for a miss and for a lost file that is
 filled again. **Tests:** `TestR_REPO_047_OnlyARequestThatAskedTheUpstreamAnswersForwarded` (unit),
 `TestR_REPO_047_ARequestThatFindsTheFileStoredWhenItsTurnComesIsAHit` (integration, `proxy`).
@@ -18551,7 +18544,7 @@ another request since its first look. It sends nothing.
 
 ### Q-REPO-8170 · The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks
 
-Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the owner
 objects. **Built:** [name_indexes.go](../../internal/formathost/name_indexes.go). Tests: `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`,
 `TestR_REPO_048_AnAbsenceIsKeptFileByFile` (unit).
 
@@ -18575,7 +18568,7 @@ of the configuration: a note made with the account before it stands until its en
 
 ### Q-REPO-8240 · A directory the check could not settle is not asked for again for the time its answer named
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWDOUBT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the
 owner objects. **Built:** `noted` and `inDoubt` of [name_indexes.go](../../internal/formathost/name_indexes.go). Test:
 `TestR_REPO_048_ASetThatWasNotSettledIsHeld` (unit).
 
@@ -18602,7 +18595,7 @@ R-CONDA-016.
 
 ### Q-REPO-8300 · A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `closes` of `settingRules` in [tightened.go](../../internal/repository/tightened.go),
 `settingsTightened` of [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go), `finish` of
 [journal_replay.go](../../internal/repository/journal_replay.go). Tests: `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`,
@@ -18632,7 +18625,7 @@ note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the 
 
 ### Q-REPO-8360 · A configuration change has the directories of the held names read, with the remote's stored settings
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. That the index the check fetched is stored, also where the change is then not confirmed, was **decided by the
 owner** on 2026-12-29 ("Option a"). **Built:** `ShadowAnswers` of [shadow_config.go](../../internal/virtual/shadow_config.go), `Held` of
 [name_servers.go](../../internal/formathost/name_servers.go), `asStored` of [shadowing.go](../../internal/repository/shadowing.go). Tests:
@@ -18679,7 +18672,7 @@ asked about.
 
 ### Q-REPO-8370 · A configuration change asks a remote member as it is stored, or not at all
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCONFIGSTORED-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `shadowQuestions` of [shadow_config.go](../../internal/virtual/shadow_config.go), `asStored` of
 [shadowing.go](../../internal/repository/shadowing.go). Tests:
 `TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll`, `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`,
@@ -18711,7 +18704,7 @@ also where the change is then not confirmed.
 
 ### Q-REPO-8380 · Another upstream address of a remote member asks first, and the new upstream is not asked before the address is stored
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWADDRESSCHANGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `shadowBaseline` and `ShadowKey` of [shadowing.go](../../internal/repository/shadowing.go), the dialog
 of [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests:
 `TestR_REPO_048_AnotherAddressOfARemoteMemberAsksForTheNamesInFrontOfIt`, `TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked`,
@@ -18760,7 +18753,7 @@ H-1026; the API's `uncheckedUnsaved`.
 
 ### Q-REPO-131470 · The question of a change that shadows has one wording for every configuration change
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWADDRESSUPSTREAM-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it
 stands until the owner objects. **Built:** `shadowSentence` of [shadowing.go](../../internal/repository/shadowing.go), the texts of
 [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests: `shadowing-dialog.spec.ts`; the dialog states
 `shadowing-dialog`, `shadowing-dialog-claims` and `upstream-address-shadowing`.
@@ -18782,7 +18775,7 @@ the claims kept, as after the delete of a repository, and switching a registry o
 
 ### Q-REPO-8390 · A virtual repository that is switched on is asked about as one created with its members
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `routedBefore` of [shadowing.go](../../internal/repository/shadowing.go). Tests:
 `TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated` and
 `TestR_REPO_048_TheBasisOfAFirstPublishHoldsADisabledVirtualRepository` (unit), the subtest of a virtual repository switched on in
@@ -18805,7 +18798,7 @@ in the spec:** R-REPO-048 "Exposure set" and "Configuration changes", H-10.
 
 ### Q-REPO-93830 · The reconcile plans again under the locks of the rows it writes
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RECONCILEPLANLOCK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `Reconcile` of [reconcile.go](../../internal/wellknown/reconcile.go), `lockUpstreamRows` of
 [upstream_ops.go](../../internal/repository/upstream_ops.go), `ApplyUpstreamAccounts` of
 [upstream_accounts.go](../../internal/repository/upstream_accounts.go). Tests: the acceptance criteria of R-REPO-067.
@@ -18834,7 +18827,7 @@ repositories. The plan names the rows to lock, so one plan has to come before th
 
 ### Q-REPO-102450 · The first client of a staged file reads the window, which waits for it alone
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-STAGEDPACE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until
 the owner objects. Follows [Q-REPO-31380](#q-repo-31380--the-first-client-of-a-staged-fill-keeps-pacing-it-as-an-open-gap). **Built:**
 `Leader` and `Spool.LedWindow` of [blob/window_lead.go](../../internal/blob/window_lead.go), `offerWindow` and `ledWindow` of
 [proxy/staged.go](../../internal/proxy/staged.go). Tests: the acceptance criteria of [storage.md](storage.md) R-STOR-118.
@@ -18867,7 +18860,7 @@ client without a name, and one only the stored file answers, has no such window.
 
 ### Q-REPO-111790 · A failed full build is the state of a unit without changes too
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-VIRTKEYSLATE-1, SRF-DEBNOKEYSTATE-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects. **Built:** `FailedSeq` of [units.go](../../internal/formatdata/indexjob/units.go), used by the builds of Debian,
 RPM and Alpine. Tests: the acceptance criteria of R-REPO-081.
 
@@ -18890,7 +18883,7 @@ a newer one's state. A full build of a unit without changes reads the number tha
 
 ### Q-REPO-8400 · A client of a remote repository is built only for the configuration version that is stored
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-CLIENTCREDVERSION-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `buildSaved` and `keep` of [clients.go](../../internal/proxy/upstream/clients.go), `SecretStore.Secrets` of
 [secrets_store.go](../../internal/repository/secrets_store.go), `ReadStored` of [reader.go](../../internal/repository/reader.go), the pass's
 `reread` of [pass.go](../../internal/mirror/pass.go), `backgroundUpstream` of
@@ -18927,7 +18920,7 @@ background run that reads addresses and then asks for them starts again; what a 
 
 ### Q-REPO-102370 · A batch takes the locks of all its entries before the first one runs
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-BATCHLOCKORDER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `lockBatch` and `heldLocks` of [batch_locks.go](../../internal/repository/batch_locks.go), called by
 `BatchUpdateTx` and `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go). Tests: `TestR_REPO_014_TheLockPassOfABatch` (unit),
 `TestR_REPO_014_ABatchTakesItsLocksBeforeItsFirstEntry`, `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle` and
@@ -18968,7 +18961,7 @@ flowchart LR
 
 ### Q-REPO-131440 · A failure of the outbound proxy's TLS has a code of its own
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-TLSALERT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `ProxyTLSError` and `RemoteAlert` of [alert.go](../../internal/outbound/alert.go), `dialProxyTLS` of
 [route.go](../../internal/outbound/route.go), `certificateReason` of [conntest.go](../../internal/outbound/conntest.go),
 `classifyTransport` of [classify.go](../../internal/proxy/classify.go), `reachSentence` of
@@ -18999,7 +18992,7 @@ not answer in time, keeps the codes of the connection.
 
 ### Q-REPO-85600 · What a name server reads is of the address the remote has now
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWOLDEVIDENCE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `UpstreamChange.Address` of [secrets_store.go](../../internal/repository/secrets_store.go),
 `dropsDocuments` of [upstream_evidence.go](../../internal/app/upstream_evidence.go), `AddressBound` of
 [types.go](../../internal/proxy/types.go) and its `Remote.flightKey`, `holdRepository` of
@@ -19052,7 +19045,7 @@ Q-DEB-45090; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-70.
 
 ### Q-REPO-142090 · The check of a change that enables a remote has its index read while it is disabled
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFILLDISABLED-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `allowCheckFills` and `ForCheckFill` of [check_fill.go](../../internal/repository/check_fill.go), called by
 `asStored` of [shadowing.go](../../internal/repository/shadowing.go) and by `Host.CheckFillUpstream` of
 [background_upstream.go](../../internal/formathost/background_upstream.go); the table `remote_check_fills` (migration 00411); `checkFills` of
@@ -19085,7 +19078,7 @@ change is then not confirmed.
 
 ### Q-REPO-153590 · A folder the upstream refuses counts as missing only with a later read of the same upstream
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `askSet`, `refusedSets`, `control` and `refusedAgain` of [name_indexes.go](../../internal/formathost/name_indexes.go);
 `StoredIndex` of [store.go](../../internal/proxy/store.go). Tests: `TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof` (unit), a subtest in
 `condavirtual` (integration).
@@ -19117,7 +19110,7 @@ every probe does. What stays is H-5277. **Applied in the spec:** R-REPO-048, Q-R
 
 ### Q-REPO-153600 · A name that is not checked says whether its remote member was late or failed
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `WhyOf` and `whyOfAnswer` of [probe.go](../../internal/proxy/probe.go), `undeterminedBecause` of
 [shadow.go](../../internal/virtual/shadow.go), `shadowingUnconfirmed` of [shadowing.go](../../internal/repository/shadowing.go), the dialog
 [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests: `TestR_REPO_048_AProbeThatDecidesNothingSaysWhy`,
@@ -19146,7 +19139,7 @@ the reason, and neither does what a confirmation covers. **Applied in the spec:*
 
 ### Q-REPO-166360 · Changes that move the routing run one after the other
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWTWOCHANGES-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `shadowSerial` and `runSerial` of [shadowing.go](../../internal/repository/shadowing.go), `lockSerial` and
 `heldSerial` of [effective.go](../../internal/repository/effective.go), the lock pass of
 [batch_locks.go](../../internal/repository/batch_locks.go). Tests: `TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock`,
@@ -19195,7 +19188,7 @@ R-ARCH-017 and Q-ARCH-97070.
 
 ### Q-REPO-179180 · A batch is evaluated whole before it asks a remote member, and asks once
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWBATCHROUNDS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `shadowBatch`, `askedAs` and `withCreated` of [shadowing.go](../../internal/repository/shadowing.go),
 `batchFailure.end` and `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go), `shadowQuestions` of
 [shadow_config.go](../../internal/virtual/shadow_config.go). Tests: `TestR_REPO_014_TheEndOfABatchsRun`,
@@ -19250,7 +19243,7 @@ flowchart TB
 
 ### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-DELISTMARK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `NewVersion.Unlisted` of [hooks.go](../../internal/formats/hooks.go), `InsertPackageVersion`
 ([packages.sql](../../internal/meta/postgres/queries/packages.sql)), the fill hooks of
 [RubyGems](../../internal/formats/rubygems/hooks_remote.go) and [Conan](../../internal/formats/conan/fill.go). Tests:
@@ -19282,7 +19275,7 @@ out:
 
 ### Q-REPO-166280 · A part behind what is staged takes a background fetch over
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-RANGEBACKGROUND-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `client`, `clientOf` and `transfer.holdsClient` of [takeover.go](../../internal/proxy/takeover.go),
 `takeoverPayload`, `readTakeover` and `tellsMore` of [background.go](../../internal/proxy/background.go), `mayTakeOver` of
 [caller_slots.go](../../internal/proxy/caller_slots.go), `takenOver` of [takeover.go](../../internal/proxy/takeover.go), `Spool.PartFits` of [spool_part.go](../../internal/blob/spool_part.go). Tests: the
@@ -19316,7 +19309,7 @@ Context: a client's own fetch continues what a background fetch has staged and g
 
 ### Q-REPO-192010 · The check renews a stored index before it answers "not served"
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWINDEXAGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `rowsQuestion` of [name_renewals.go](../../internal/formathost/name_renewals.go), `need` of
 [name_servers.go](../../internal/formathost/name_servers.go), `renew` of [name_indexes.go](../../internal/formathost/name_indexes.go),
 `askPair` of [shadow_config.go](../../internal/virtual/shadow_config.go), `DocumentStates` of
@@ -19366,7 +19359,7 @@ R-HELM-015, [formats/cran.md](formats/cran.md) Q-CRAN-77, [formats/debian.md](fo
 
 ### Q-REPO-192540 · An answer to the settings before a change is not stored for the shadowing check
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-FETCHACROSSCHANGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `holdRepository` and `stillAsked` of [metadata.go](../../internal/proxy/metadata.go), the statement
 `ProxyRepositoryKeyShare` of [proxy.sql](../../internal/meta/postgres/queries/proxy.sql). Test:
 `TestR_REPO_011_AnAnswerToTheSettingsBeforeAChangeIsNotStored` (integration, `proxy`).
@@ -19394,7 +19387,7 @@ value is replaced where it lies: neither changes a configuration version.
 
 ### Q-REPO-205360 · A virtual repository that serves more of its remote members asks first
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHADOWSCOPEWIDEN-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `NameScope` and `Scope` of [catalog.go](../../internal/formats/catalog/catalog.go) and
 [settings.go](../../internal/formats/catalog/settings.go), `widerScope`, `scopeOf` and `formerScope` of
 [shadowing.go](../../internal/repository/shadowing.go), `dropFormer` of [shadow_config.go](../../internal/virtual/shadow_config.go),
@@ -19430,7 +19423,7 @@ member in that scope (Q-REPO-270). A further suite can hold a package whose name
 
 ### Q-REPO-190590 · An index build without temporary room waits for it, one at a time
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BUILDSPOOLSHARE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built.** R-REPO-081.
 
 Context: the index files of a Debian or an RPM build go into the replica's spool on no caller's share, and the spool can be full.
@@ -19458,7 +19451,7 @@ repositories, `failureReasonText` of [repository-index-state.ts](../../web/src/a
 
 ### Q-REPO-205630 · A rendered document is keyed by what the repository serves
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-RENDITIONKEY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: a document rendered at a request is kept under a key, and most carry an `ETag` made from it. The key names the repository's
@@ -19485,7 +19478,7 @@ cases of npm, NuGet, Conda, CRAN and Helm.
 
 ### Q-REPO-206130 · RSA keys are made behind one gate per process
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYGENBOUND-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: an RSA key of 4,096 bits costs processor time, and the search for its primes cannot be interrupted. Alpine and Hex repositories
@@ -19518,7 +19511,7 @@ flowchart LR
 
 ### Q-REPO-206350 · A suite or a root recorded as missing carries the time its `404` was asked
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-ABSENTASKTIME-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `Document.AskedAt` of [types.go](../../internal/proxy/types.go), `AskDocument` of
 [discover.go](../../internal/mirror/discover/discover.go), the statements `DebRemoteUpsertAbsent`, `DebRemoteReleasesOfDirs`,
 `RpmRemoteAbsent` and `RpmRemoteRootsParsed`. Tests: `TestNegativeCache` (integration, `proxy`), the subtests "the record of a missing suite
@@ -19547,7 +19540,7 @@ Q-RPM-70; H-5204.
 
 ### Q-REPO-206360 · What an invalidation covers of a document the upstream deleted is the mark
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-GONEVOIDED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built:** `voided` and `pageState` of [metadata.go](../../internal/proxy/metadata.go), `notFound` of
 [fetch.go](../../internal/proxy/fetch.go), the statements `ProxyMetadataMarkGone` and `ProxyDocumentStates`. Tests:
 `TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit), `TestR_REPO_045_AnInvalidationCoversADeletedDocumentsMark` (integration,
@@ -19571,7 +19564,7 @@ stored copy. The mark is written before the negative entry, so that an entry nev
 
 ### Q-REPO-206370 · A cached document carries the address it was asked at
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-ADDRREVALIDATE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** the columns `remote_url` of `remote_cache_entries`, `remote_url_map` and `ansible_roles` and
 `gone_remote_url` of `remote_cache_entries`, `asked` and `upstreamURL` of [store.go](../../internal/proxy/store.go), `notModified`,
 `standing` and `fillLink` of [metadata.go](../../internal/proxy/metadata.go), `documentFirst` and `goneDocument` of
@@ -19633,7 +19626,7 @@ A change of the account, the headers or the certificate is no other address: the
 
 ### Q-REPO-219730 · A circuit a `429` opened says that the upstream asked for a pause
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BUSYTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. Code: `circuitHold` of [state.go](../../internal/proxy/state.go). Tests: `TestR_REPO_029_AfterA429TheUpstreamIsNotCalledOffline`,
 `TestR_REPO_029_AFileDuringThePauseIsAnsweredWithItsReason`, and the circuit's case in the integration area `proxy`.
 
@@ -19652,7 +19645,7 @@ circuit again under its own failure, and the code follows. The circuit of the pa
 
 ### Q-REPO-233810 · A `HEAD` of a file is answered where the upstream takes none
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-HEADREFUSEDFILE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `fetcher.ask` of [question.go](../../internal/proxy/question.go), called by `Engine.head` of
 [artifact.go](../../internal/proxy/artifact.go).
 
@@ -19676,7 +19669,7 @@ other status to a `HEAD`, `403` and `404` among them, says something of the file
 
 ### Q-REPO-234540 · A creation has the place of its first key before its transaction opens
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYPLACE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. **Built:** `ReservePlace` of [place.go](../../internal/repokeys/place.go), `RegisterCreatePlace` and the `Hold` functions of
 [create_places.go](../../internal/repository/create_places.go), `IdempotentOp.Hold` of
 [idempotency.go](../../internal/api/v1/idempotency.go). Tests: `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate`,
@@ -19725,7 +19718,7 @@ sequenceDiagram
 
 ### Q-REPO-219780 · Who puts a version in front of a remote's package is told after the act
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYFETCHDETAILS-1) — it stands until the owner objects. R-REPO-048.
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-REPO-048.
 Built: [in_front.go](../../internal/repository/in_front.go), `ShadowOutcome.InFront` of [shadow.go](../../internal/virtual/shadow.go),
 `tellInFront` of [state.go](../../internal/formathost/state.go), of [copy.go](../../internal/files/copy.go) and of
 [restore.go](../../internal/items/restore.go), [in-front.ts](../../web/src/app/shared/in-front.ts). Tests: `TestR_REPO_048_*` of these packages, of `internal/formats` and of the
@@ -19764,7 +19757,7 @@ R-STOR-023, [api-and-ui.md](api-and-ui.md) R-UI-012, R-UI-013, R-UI-014.
 
 ### Q-REPO-234560 · A page names a virtual repository where its route asks a member that holds the package
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-SERVEDTHROUGH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. R-REPO-019, R-REPO-023. Built: `RoutedMembers`, `decideMember` and `decideAnyFormat` of
 [routing.go](../../internal/repository/routing.go), `Through` of [claimed.go](../../internal/packages/view/claimed.go), `liftsThrough` of
 [refused_names.go](../../internal/repository/refused_names.go). Tests: `TestR_REPO_019_AMemberIsAskedWhereTheRouteKeepsIt`,
@@ -19793,7 +19786,7 @@ delivery rules are not part of it: the entry's marks say them.
 
 ### Q-REPO-233980 · A copy out of a remote is not checked against that remote where it hides nothing of it
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYDEPLOY-1) — it stands until the owner objects. R-REPO-048.
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-REPO-048.
 Built: `besideSource` of [shadow.go](../../internal/virtual/shadow.go), `CopyHidesNothing` and `withoutCopied` of
 [shadowing.go](../../internal/repository/shadowing.go), `CopyOutShadowCheck` of [copy.go](../../internal/formathost/copy.go),
 `catalog.Facts.VersionsFixed` of [catalog.go](../../internal/formats/catalog/catalog.go), `AuthorizeMark` of
@@ -19841,7 +19834,7 @@ R-STOR-019, [authorization.md](authorization.md) R-AUTHZ-007, [api-and-ui.md](ap
 
 ### Q-REPO-249560 · A preset gets its first key from the act that switches it on
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-HEXPMKEY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: `quader migrate` creates the preset repositories of the project `upstream` switched off (R-REPO-066), and it reads the
@@ -19878,7 +19871,7 @@ configuration's accounts (R-REPO-077) leave the switch alone.
 
 ### Q-REPO-249710 · A member switched to priority is asked about the names it newly hides
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PRIORITYSWITCH-1) — it stands until the owner objects. R-REPO-022,
+Status: **Decided by the development agent on 2027-01-02** — it stands until the owner objects. R-REPO-022,
 R-REPO-048. Built: `shadowRelevant` and `undecided` of [shadowing.go](../../internal/repository/shadowing.go), `besideSource` of
 [shadow.go](../../internal/virtual/shadow.go). Tests: `TestR_REPO_048_AMemberSwitchedToPriorityAsksForTheNamesItNewlyHides`,
 `TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource`, `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` (area `npm`).
@@ -19906,7 +19899,7 @@ target that commits between the start of a copy and its check counts as it stand
 
 ### Q-REPO-249700 · The reconcile queues the builds over a changed preset for every format that builds an index
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-RECONCILEHOOKS-1) — it stands until the owner objects. R-REPO-067.
+Status: **Decided by the development agent on 2027-01-02** — it stands until the owner objects. R-REPO-067.
 Built: `servingHooks` of [wire_repository.go](../../internal/app/wire_repository.go), `reconcileHooks` and the bindings of
 [migrate_declared.go](../../internal/app/migrate_declared.go). Tests: `TestR_REPO_067_Reconcile` (integration, `upstream`),
 `TestR_REPO_067_TheReconcileRunsEveryHookThatBuildsWhatClientsRead` (`internal/app`).
@@ -19927,7 +19920,7 @@ upstream is contacted and no file is written. A hook that fails fails the reconc
 
 ### Q-REPO-249730 · The list of formats names a preset's settings, and one read gives them
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-FORMATSKEYS-1) — it stands until the owner objects. R-REPO-062,
+Status: **Decided by the development agent on 2027-01-02** — it stands until the owner objects. R-REPO-062,
 [Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys). Built: `presetsOf` and
 `GetUpstreamPresetSettings` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `RepositoriesApi.presetSettings` and
 `presetRead` of [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts). Tests:
@@ -19952,7 +19945,7 @@ settings they omit from the catalog. The form of a repository set shows none of 
 
 ### Q-REPO-248680 · The kit checks a passed-through artifact as the engine does
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. R-REPO-044. Built: `passRemote` of [checks_passthrough.go](../../internal/formats/formattest/checks_passthrough.go),
 `DeliveryFixture.PassSeed` of [checks_delivery.go](../../internal/formats/formattest/checks_delivery.go). Tests:
 `TestR_REPO_044_KitCheck32`, check 32 in each format's conformance test, `TestR_CONDA_014_APassedFileIsHeldToItsShardsRecord` (unit).
@@ -19976,7 +19969,7 @@ R-PUB-016, [formats/hex.md](formats/hex.md) R-HEX-017, [formats/rubygems.md](for
 
 ### Q-REPO-248690 · A format with the class remote passes artifacts through or says why it cannot
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. R-REPO-044. Built: `catalog.Facts.NoPassThrough` and `checkRemoteFacts` of
 [catalog.go](../../internal/formats/catalog/catalog.go), check 32 of
 [checks_passthrough.go](../../internal/formats/formattest/checks_passthrough.go), `passThrough` of
@@ -20001,7 +19994,7 @@ Conan file brings its revision's manifest with its request ([formats/conan.md](f
 
 ### Q-REPO-15340 · A miss a full object store does not take reaches its client whole
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-FULLSTOREMISS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects. **Built:** `blob.NotTaken` of [staged.go](../../internal/blob/staged.go), `notTaken`, `fetchedDocument` and
 `unstoredAnswer` of [unstored.go](../../internal/proxy/unstored.go); `readOn`, `Fill.Unstored` and `Fill.Keep` of
 [unstored.go](../../internal/uploads/unstored.go), asked for by `FillOptions.ReadOn`.
@@ -20043,7 +20036,7 @@ file is known only when it is written: by then the file is fetched and its clien
 
 ### Q-REPO-15350 · A refused shadowing check names a package to who reads it or administers its repository
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-SHADOWNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects. R-REPO-048. **Built:** `confirmsShadowing` and `withhold` of [shadowing.go](../../internal/repository/shadowing.go),
 `shadowNames` of [shadow_names.go](../../internal/api/v1/shadow_names.go),
 [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts), `withheld` of

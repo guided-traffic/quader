@@ -5538,7 +5538,7 @@ guard's answer never says the upstream lacks a name: a lookup nothing holds is t
 R-CUR-009. Code: `pkg`, `stored` and `Readme` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), `hidden` and
 `hiddenPackage` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go).
 
-**Amended on 2026-12-19** (package LOOKUP-POLISH): a lookup the format answers under another name than the one typed (a Galaxy role
+**Amended on 2026-12-19**: a lookup the format answers under another name than the one typed (a Galaxy role
 typed as `geerlingguy.docker`, stored as `role/10923`, Q-CUR-293) is checked again under the name the answer stores, so a reader in
 `onlyAllowed` sees no version of a package the rules do not deliver by that name
 (`TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`, unit, milliseconds). The check before the lookup
@@ -5647,7 +5647,7 @@ German page (R-UI-214).
 
 ### Q-CUR-285 · The refusal names the page to ask on at the web interface's origin
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15** — it stands until the owner objects.
 
 Context: the text's "Ask for it at" link was built on the response base URL, which on a further endpoint (a format's protocol or
 `/files/`) names a host that serves no web interface ([endpoints.md](endpoints.md) Q-EP-13).
@@ -5663,7 +5663,7 @@ Context: the text's "Ask for it at" link was built on the response base URL, whi
 
 ### Q-CUR-286 · A lookup reads what a person copies as the name it holds
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `LookupReader`, `Typed`, `Copied` of [typed.go](../../internal/mirror/discover/typed.go), `Read` and `Package` of the engine
 ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)), `catalogue_read.go` of every format with package names but
 Ollama, kit check 22 ([checks_catalogue.go](../../internal/formats/formattest/checks_catalogue.go)).
@@ -5696,7 +5696,7 @@ spec:** R-CUR-007, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2390. ADR-751.
 
 ### Q-CUR-287 · Where the upstream looks no name up, a miss says what Quader read
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `PackageInfo.Indexed`, `IndexesRead` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), `notIndexed` of the engine,
 `CodeCatalogueNotIndexed` ([codes.go](../../internal/errs/codes.go)), `Package` of Debian, RPM and apk.
 
@@ -5718,7 +5718,7 @@ from the tab, by its path (Q-UI-20610).
 
 ### Q-CUR-288 · The version a lookup's text names filters its first page
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `PackagePage.Asked` and `Package` of the engine, `askedVersion` of `GET …/upstream/package`
 ([upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)).
 
@@ -5736,7 +5736,7 @@ the lookup dropped it and showed the newest 50 of up to 1,465 tags.
 
 ### Q-CUR-289 · Helm reads a chart's part of an index no client has read
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT); **replaced on 2026-12-19** by
+Status: **Decided by the development agent on 2026-12-18**; **replaced on 2026-12-19** by
 [Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed), which keeps the whole
 index parsed for the lookup and the search alike; the text cut (`ReadChart`) is gone.
 
@@ -5755,7 +5755,7 @@ took 268 ms and allocated 124 MB, measured on 2026-12-18.
 
 ### Q-CUR-290 · An XML document declared US-ASCII is read when its bytes are ASCII
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `newXMLDecoder` of [xml.go](../../internal/formats/untrusted/xml.go).
 
 Context: the Gradle Plugin Portal serves `maven-metadata.xml` with `<?xml version="1.0" encoding="US-ASCII"?>`; the hardened XML reader
@@ -5770,7 +5770,7 @@ refused every encoding but UTF-8, so `com.gradleup.shadow` and every other plugi
 
 ### Q-CUR-291 · A Go package's path finds its module
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `Package` and `maxEnclosing` of [catalogue.go](../../internal/formats/go/catalogue.go).
 
 Context: `go get github.com/spf13/cobra/doc` and pkg.go.dev's page of a package name a package's import path; the module proxy knows
@@ -5785,7 +5785,7 @@ only the module `github.com/spf13/cobra`.
 
 ### Q-CUR-292 · A Terraform provider type alone is HashiCorp's
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `impliedNamespace` of [catalogue_read.go](../../internal/formats/terraform/catalogue_read.go).
 
 Context: a configuration that names a provider without a `source` (`aws`) is read by Terraform and OpenTofu as `hashicorp/aws`.
@@ -5799,7 +5799,7 @@ Context: a configuration that names a provider without a `source` (`aws`) is rea
 
 ### Q-CUR-293 · A Galaxy role is found by its name
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `roleByName` of [catalogue_roles.go](../../internal/formats/ansible/catalogue_roles.go), `Package` of
 [catalogue.go](../../internal/formats/ansible/catalogue.go).
 
@@ -5817,7 +5817,7 @@ the answer carries `owner.name` as its display name and the Galaxy's description
 
 ### Q-CUR-294 · A gated model is shown by its head where its refs are refused
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `ErrDocumentRefused` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), wrapped by
 [catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go); `Package` of
 [catalogue.go](../../internal/formats/huggingface/catalogue.go).
@@ -5834,7 +5834,7 @@ that has not accepted its terms.
 
 ### Q-CUR-295 · A name typed in another case finds the package of the case the ecosystem uses
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built: `Package` of
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built: `Package` of
 npm ([catalogue.go](../../internal/formats/npm/catalogue.go)), `catalogueRows` of Helm, `Package` of Hugging Face.
 
 Context: `React` and `Prometheus` answered `404`; `qwen/qwen2.5-0.5b-instruct` was found and named in the case typed.
@@ -5848,7 +5848,7 @@ Context: `React` and `Prometheus` answered `404`; `qwen/qwen2.5-0.5b-instruct` w
 
 ### Q-CUR-296 · A Helm remote that stores no index reads the upstream's index once and keeps it parsed
 
-Status: **Decided by the development agent on 2026-12-19** (package HELM-INDEX) — it stands until the owner objects. Built: the keeper of
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built: the keeper of
 [kept.go](../../internal/remotecuration/catalogue/kept.go), `Kept` of [catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)
 with the validators of `proxy.Get`, `discover.Keeping` of [kept.go](../../internal/mirror/discover/kept.go), Helm's `source` and
 `keptIndex` of [catalogue_index.go](../../internal/formats/helm/catalogue_index.go).
@@ -5873,7 +5873,7 @@ spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
 
 ### Q-CUR-297 · A first lookup on a remote whose indexes Quader reads reads the index it needs
 
-Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built:
 `PackageInfo.UnreadIndexes` ([catalogue.go](../../internal/mirror/discover/catalogue.go); one level until Q-CUR-9860), the extension `index` of `notIndexed` and the
 miss that is never kept (`readsSoon`) in the engine ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)),
 `formats.IndexReader` of RPM ([read_index.go](../../internal/formats/rpm/read_index.go), `ReadRemoteRoot` of
@@ -5920,7 +5920,7 @@ also once an index is read, and a failed read answers `409` within the hour.
 
 ### Q-CUR-298 · A first read takes the level the remote names first
 
-Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built:
 `firstIndex` of Debian ([read_index.go](../../internal/formats/deb/read_index.go)), RPM
 ([read_index.go](../../internal/formats/rpm/read_index.go)) and apk ([read_index.go](../../internal/formats/apk/read_index.go)).
 
@@ -5948,7 +5948,7 @@ a level the remote does not name: Q-UI-20610 of [api-and-ui.md](api-and-ui.md).
 
 ### Q-CUR-301 · A lookup reads the remote's levels one after the other until one lists the name
 
-Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built:
 `PackageInfo.UnreadIndexes` ([catalogue.go](../../internal/mirror/discover/catalogue.go)); `unreadIndexes`, `indexRoots` and `presetIndexRoots` of
 RPM ([read_index.go](../../internal/formats/rpm/read_index.go)), `unreadIndexes` and `indexDirs` of apk
 ([read_index.go](../../internal/formats/apk/read_index.go)); `IndexFailureHold` and `IndexFailedError` of the queue
@@ -6013,7 +6013,7 @@ R-APK-017; [api-and-ui.md](api-and-ui.md) Q-UI-2394; [decisions.md](../decisions
 
 ### Q-CUR-302 · A URL of no preset names its top as a root
 
-Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built: `namedRoots`
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built: `namedRoots`
 of [read_index.go](../../internal/formats/rpm/read_index.go), `namedDirs` of [read_index.go](../../internal/formats/apk/read_index.go).
 
 Context: an RPM remote's URL is a root or the top of a tree above its roots (`…/pub/rocky/` above `10/BaseOS/x86_64/os`); the
@@ -6082,7 +6082,7 @@ version and which offers no box. **Applied in the spec:** R-CUR-010, R-CUR-027. 
 
 ### Q-CUR-305 · A version's size is a column, and its download a button at the row's end
 
-Status: **Decided by the owner on 2026-12-20** (package OLL-FACTS), his words about the tags of `library/muse-glimmer-1.5`: "'In den Cache
+Status: **Decided by the owner on 2026-12-20**, his words about the tags of `library/muse-glimmer-1.5`: "'In den Cache
 laden' ist für mich nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem
 tooltip 'In den Cache laden'." and "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte. Obwohl, das hast du ja unter den
 Artefaktnamen geschrieben, ich glaube das ist nicht der richtige Ort dafür." Revises
@@ -6115,7 +6115,7 @@ npm, 673 px of room: 773 needed with 16 px, a reader's list with a range 689 wit
 
 ### Q-CUR-306 · A failed download shows in its version's row for a day
 
-Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. **Built:** `RemoteDownloadFailed` of
 [remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql), `Service.Failed` of
 [service.go](../../internal/remotecuration/queue/service.go), `failed` of `UpstreamVersion` in [openapi.yaml](../../api/openapi.yaml).
@@ -6136,7 +6136,7 @@ a subtest of `TestR_CUR_011_AFailure…` (integration, area `npm`) and `remote-u
 
 ### Q-CUR-299 · A list the budget stops is answered in part and read on where it stopped
 
-Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `Gathered`, `GatherStep`, `Gathering` and `Keeper.Gather` of [kept.go](../../internal/mirror/discover/kept.go),
 `Gather` of the keeper ([kept.go](../../internal/remotecuration/catalogue/kept.go)), `Gathered` of
 [catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go), `PackageInfo.Partial` and its page never cached (`readsSoon`),
@@ -6621,7 +6621,7 @@ a cached document), and its manifests and layers are named by digest and shared 
 **Choice:** (a). **Rationale:** the development agent would revisit it when R-STOR-045 removes unused files, which takes the shared layers
 no tag needs any more.
 
-**Revised on 2026-12-20** (OLL-FACTS): at most 20,000 paths, two whole downloads of the bound of
+**Revised on 2026-12-20**: at most 20,000 paths, two whole downloads of the bound of
 [Q-REPO-363](repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download) (migration 00326).
 
 **Revisited on 2026-12-05 (W-82, H-1842):** what was fetched for an examination and never delivered was never cache a process consumed, so
@@ -7031,7 +7031,7 @@ broke ("Test connection" in the remote's settings). **Applied in the spec:** R-C
 
 ### Q-CUR-317 · A bound's value is the count where it is known, and where the reader stopped where it is not
 
-Status: **Decided by the development agent on 2026-12-21** (building package DL-WHY-4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-CUR-034 says a bound carries `{"name", "limit", "value"}`, and Quader's sentence shows the value ("12,000 layers, more than
@@ -7048,7 +7048,7 @@ others stop reading at the bound, so the true count is never seen (a body read t
 
 ### Q-CUR-319 · The earlier attempts are the counted ones, and a client's row carries its own
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-CUR-035 carries the attempts before a failure in `earlier`. An attempt the upstream's rate limit ends is not counted
@@ -7065,7 +7065,7 @@ Context: R-CUR-035 carries the attempts before a failure in `earlier`. An attemp
 
 ### Q-CUR-320 · A failure still above its bound has its free texts cut
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-CUR-035 bounds a failure at 8 KiB and drops the excerpt, then the earlier attempts. An address, a file and the exchanges'
@@ -7081,7 +7081,7 @@ addresses have no bound of their own: a path of kilobytes keeps a failure above 
 
 ### Q-CUR-321 · A client's earlier attempts are answered as kept, with their times
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a client's row counts one attempt and its `occurrences` (Q-CUR-19), so every entry of its `earlier` names attempt 1
@@ -7097,7 +7097,7 @@ of `api/openapi.yaml`.
 
 ### Q-CUR-322 · A preview's failure draws the limit's line
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-CUR-036 gives a preview's refusal the extension `failure`, drawn by Q-CUR-268's line, which names a row's starter. A preview
@@ -7113,7 +7113,7 @@ refusal of the request keep their problem. **Applied in the spec:** R-CUR-036.
 
 ### Q-CUR-323 · A cancel keeps the row's failure and its earlier attempts
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a run cancelled while it ran wrote the row's failure `NULL` and lost its earlier attempts (R-CUR-035), while a waiting row's
@@ -7130,7 +7130,7 @@ R-CUR-035.
 
 ### Q-CUR-324 · A failure breaks the stage of its step, and a failure of no file is the plan's
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-CUR-316 composes the stages from the step and the counters. A step of an exchange (`resolve` to `body`, `parse`) names no
@@ -7173,7 +7173,7 @@ and in its receipt follows the same rule by [Q-CUR-344](#q-cur-344--the-address-
 
 ### Q-CUR-330 · A bound is named by a key of a closed list, and worded by the screen
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a bound carried its English words (`"name": "layers of a model's manifest"`), which the German sentence showed as they were, and
@@ -7194,7 +7194,7 @@ Quader's limit of 10,000." **Applied in the spec:** R-CUR-034, R-CUR-036. Tested
 
 ### Q-CUR-331 · The version row and the top bar answer a failure as the queue's list does
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the tab **Upstream**'s version row and the top bar's downloads panel answered a failure's class and code alone (the panel also
@@ -7214,7 +7214,7 @@ who started the queue row the download ran for what its starter reads. **Applied
 
 ### Q-CUR-332 · The tab Upstream names an upstream that is no preset as a failure does
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the page of a level the upstream does not have named the upstream by its host to every reader of the catalogue (H-4583), while
@@ -7231,7 +7231,7 @@ a failure withholds that host from the same reader (Q-CUR-325).
 
 ### Q-CUR-334 · The preview's timeout is a 504 the document declares
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the preview of a download answers `504` with the extension `failure` where the upstream's versions timed out (DL-WHY-3), and
@@ -7246,7 +7246,7 @@ Context: the preview of a download answers `504` with the extension `failure` wh
 
 ### Q-CUR-337 · A running row's progress is read from its run
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner saw a model download on the installation only in the top bar's panel; the tab **Downloads** showed its row without any
@@ -7267,7 +7267,7 @@ without a running row reads nothing. **Applied in the spec:** R-CUR-012, R-CUR-0
 
 ### Q-CUR-338 · A probe's content names every file's size
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a queue run's total is the sum of the sizes its content named (R-OPS-049); while one named file has no size and has not begun,
@@ -7285,7 +7285,7 @@ R-UI-211. Tested by `TestR_REPO_065_WhatAProbeOfOllamaIs` and `TestR_REPO_065_Th
 
 ### Q-CUR-339 · A running row's kept failure is an earlier attempt's
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner's running model read "attempt 1 of 5" with a failure's sentence. A row keeps its last failure when it starts again and
@@ -7304,7 +7304,7 @@ the spec:** R-CUR-012, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-299. Teste
 
 ### Q-CUR-343 · A reader of some names sees the queue and the catalogue of those names
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-QUEUE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
 Context: every list of packages is decided name by name (R-AUTHZ-034), but the queue, its bulks and syncs and the upstream catalogue asked
@@ -7339,7 +7339,7 @@ R-CUR-012 name.
 
 ### Q-CUR-344 · The address a file was fetched from follows the configuration's consumer view
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-UPSTREAMADDR-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects.
 
 Context: a remote's settings and a failed download name an internal upstream only to who manages the repository or reads its
@@ -7396,7 +7396,7 @@ and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` (unit) and by t
 
 ### Q-CUR-440 · The digest of a stored file is told only where the rules deliver the file
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-CHECKSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects.
 
 Context: a remote can store a version its rules do not deliver (R-CUR-014). The file is refused, but its checksum file was answered from
@@ -7427,7 +7427,7 @@ R-GENERIC-030; [formats/maven.md](formats/maven.md) R-MVN-012, R-MVN-014, R-MVN-
 
 ### Q-CUR-1350 · A query names no package the remote keeps from its upstream, and a search text is read word by word
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-CUR-002 promised the search guard for every forwarded search, and each format had to ask it. Conan, Go, VS Code, Cargo and
@@ -7474,7 +7474,7 @@ Code: `withheld` of [query.go](../../internal/formathost/query.go), [searchguard
 
 ### Q-CUR-2660 · An exact name is kept from a member only where it is protected itself
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-STEMNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Amended by [Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words): the patterns are
 asked before `KeepsAway`'s shortcut.
 
@@ -7539,7 +7539,7 @@ the remote serves.
 
 ### Q-CUR-9860 · A lookup passes over a level whose read failed lately and names it
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-44) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: a miss named the first level whose index is not read (Q-CUR-301). While that level's read had failed within the hour, every
@@ -7578,7 +7578,7 @@ Code: `passOver` of [catalogue.go](../../internal/remotecuration/catalogue/catal
 
 ### Q-CUR-18550 · The catalogue remembers a folder the upstream refuses or does not have
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-REFUSEDFOLDERNOTE-1), selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30, selected from the options below; it stands
 until the owner objects.
 
 Context: a search or a lookup of a Conda or an Alpine remote reads an index of each of its folders (a channel's subdirs, the directories the
@@ -7621,7 +7621,7 @@ flowchart LR
 
 ### Q-CUR-18710 · A virtual repository's own patterns decide its lists and its search words
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-VIRTEXCLUDETERM-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. Amends [Q-CUR-2660](#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself).
 
 Context: the search guard read the exclude patterns of a nested virtual repository and not those of the addressed one, so a word the
@@ -7665,7 +7665,7 @@ subtest of the area `cranvirtual` (integration).
 
 ### Q-CUR-27530 · A failed download names a remedy only where its bound says who raises it
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BOUNDSENTENCE-1), selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30, selected from the options below; it stands until
 the owner objects.
 
 Context: every refusal with the code `upstream_item_too_large` read "A Maintainer or Owner can raise the limit in the repository's
@@ -7716,7 +7716,7 @@ rate limit, as [Q-CUR-172](#q-cur-172--the-limits-time-is-the-upstreams-else-the
 
 ### Q-CUR-27540 · A call of the catalogue names the bound that was crossed
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-CATWORDING-1), selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30, selected from the options below; it stands until
 the owner objects.
 
 Context: the engine answered every answer past a bound with the name of `proxy.catalogue.max_document_bytes`. A format reads some answers
@@ -7736,7 +7736,7 @@ not read either is `upstream_error`. **Applied in the spec:** R-CUR-008. Tested 
 
 ### Q-CUR-36950 · An ask needs read of the artifact it asks for
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-REQUESTFETCH-1), selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30, selected from the options below; it stands until
 the owner objects.
 
 Context: an ask writes an entry and starts the examination, a fetch from the upstream (R-CUR-015). The read of the repository, which every
@@ -7756,7 +7756,7 @@ the repository. **Applied in the spec:** R-CUR-005, R-CUR-015. Tested by `TestR_
 
 ### Q-CUR-46530 · A lookup says whether the caller may download the package
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-REQUESTBUTTON-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: an ask and a download into the cache need `read` of the artifact (R-CUR-005), and the read of the repository, which opens the tab,
@@ -7820,7 +7820,7 @@ does; a parser's error without a type stays what Q-CUR-311 makes of it. A bound 
 
 ### Q-CUR-56420 · A reader names the bound it means, and the last word of a key is its unit
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BOUNDKEYS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects.
 
 Context: every bound of a shared reader carries a key. A format that words a refusal itself ("the document has more than 100,000 lines")
@@ -7849,7 +7849,7 @@ of any bound (the engine's class, a wrapper that passes the reader's words on); 
 
 ### Q-CUR-66930 · A renamed package is said once, and its waiting rows are not tried
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-HFMOVEDSHOWN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Code: `skipRenamed` of [service.go](../../internal/remotecuration/queue/service.go), `RemoteDownloadSkipWaiting` and
 `RemoteDownloadBulkNote` of [remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql). Tests:
 `TestR_CUR_011_OneRowSaysThatThePackageHasAnotherName`, web units `download-words.spec.ts` and `remote-downloads.spec.ts`.
@@ -7867,7 +7867,7 @@ by itself. **Applied in the spec:** R-CUR-011, R-CUR-034; [formats/huggingface.m
 
 ### Q-CUR-79730 · A row says whether the caller may act on it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-RETRYBUTTON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: a retry or a cancel of a row a probe or a client caused needs the right to download that row's version (R-CUR-005), and the list
@@ -7888,7 +7888,7 @@ of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/
 
 ### Q-CUR-92810 · A version counts as stored in whatever spelling the repository holds it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-CATALOGUECANON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: the catalogue names a version by the format's canonical form (R-CUR-006), while a remote of some formats stores the text its
@@ -7911,7 +7911,7 @@ R-CUR-009,
 
 ### Q-CUR-93310 · Whether every reader may be told a file's address is decided at the fetch and stored with the file
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ADDRSTORED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: every reader is told the address of a file a remote fetched from a preset of its format without a credential of its own
@@ -7964,7 +7964,7 @@ case of the area `conanremote`.
 
 ### Q-CUR-94100 · A download Quader held back itself says so
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BUSYTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. Code: `describeWait` of [failure.go](../../internal/proxy/failure.go), `serviceSentence` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). Tests:
 `TestR_CUR_034_APreemptionIsQuadersAndNamesNoUpstream`, web unit `download-words.spec.ts`.
@@ -7988,7 +7988,7 @@ The class beside a row's failure is worded by its code (`failureLabel`): "Pause 
 
 ### Q-CUR-94110 · A run that waited for its turn is no attempt, and a running one says until when it waits
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-PACEWAITSHOWN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. Code: `Failure.AwaitsTurn` of [contracts.go](../../internal/remotecuration/contracts.go), `settle` of
 [decide.go](../../internal/remotecuration/queue/decide.go), `turnWaits` of
 [background_download.go](../../internal/formathost/background_download.go), `Tracker.Waits` of
@@ -8016,7 +8016,7 @@ a minute it sends its upstream, and none was free."
 
 ### Q-CUR-108150 · Of an image with a request, what no delivered tag holds is withheld
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-IMAGEWITHHELD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. Code: `SetContent`, `Content` and `ContentOf` of [withheld.go](../../internal/remotecuration/withheld.go), `withContent` of
 [list.go](../../internal/remotecuration/requests/list.go), `WithheldContent` of [oci](../../internal/formatdata/oci/withheld.go) and
 [ollama](../../internal/formatdata/ollama/withheld.go). Tests: `TestR_CUR_015_WhatNamesNoVersionIsWithheldUnlessADeliveredVersionHoldsIt`,
@@ -8055,7 +8055,7 @@ their version. The repository's used bytes count what waits, for every reader:
 
 ### Q-CUR-123680 · A package withheld whole is answered like a missing one
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-WITHHELDNAME-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects.
 
 Context: a package none of whose stored versions is delivered is the deciders' alone while its request waits

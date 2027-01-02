@@ -1711,7 +1711,7 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   second caller of a running fill follows it on its own permission (R-BAS-054). A `HEAD` miss is
   forwarded as `HEAD`; of an artifact it keeps answers only (*superseded in place on 2026-11-26: a `HEAD` miss of a document kept answers
   only as well, so a client that only `HEAD`s a tag cost the main installation one request per pull*). *Revised on 2026-11-26 by
-  [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps), built the same day (package W34-E18):* a `HEAD`
+  [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps), built the same day:* a `HEAD`
   of a document is answered from what the Bastion keeps, for every format. A `HEAD` miss is still forwarded as `HEAD`, since only the
   marking of the answer tells the Bastion what the path is; when it answers `200` marked `shared` or `private` with a `Content-Length`
   within the memory bound of the document's class (the smaller of 64 MiB and `documents_max_bytes`, or of `private_documents_max_bytes`
@@ -1723,8 +1723,7 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   refuses it, the caller receives the `HEAD`'s answer the Bastion holds ([Q-BAS-478](#q-bas-478--a-refused-get-of-a-head-passes-the-heads-answer-on)).
   The conditional request of a `HEAD` for a kept document within that bound, or for the caller's copy, is a conditional `GET`, so a
   `304` renews what is kept and a `200` replaces it, as for a `GET`. A `HEAD` of an artifact is never sent as a `GET`: answered from a
-  kept artifact, else forwarded as `HEAD`, as before. *Revised on 2026-11-26 by [Q-BAS-479](#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request) (package
-  W34-E19, [interface version 9](#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)):* the `GET` of a `HEAD` and the conditional `GET` of a
+  kept artifact, else forwarded as `HEAD`, as before. *Revised on 2026-11-26 by [Q-BAS-479](#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request) ([interface version 9](#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)):* the `GET` of a `HEAD` and the conditional `GET` of a
   `HEAD` carry `Quader-Bastion-For-Head: true`, and the main installation answers them as the `GET`s they are, marking included, but
   records no download for them, as for the `HEAD` they stand for (R-BAS-059); *until then it counted that `GET` as the document's download
   where it counts the `GET` of that document*.
@@ -4475,7 +4474,7 @@ Acceptance criteria:
 ### R-BAS-141 · RPM through a Bastion
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-5) as the format's facts the Bastion reads: `Classify` and the route kinds of
+Built as the format's facts the Bastion reads: `Classify` and the route kinds of
 [routes.go](../../internal/formats/rpm/routes.go) ([formats/rpm.md](formats/rpm.md) R-RPM-014, R-RPM-031); unit
 `TestR_BAS_141_RPMThroughABastion`. No run of `dnf` through a Bastion exists: R-BAS-060's measurement has no RPM client.
 
@@ -6684,9 +6683,9 @@ Acceptance criteria:
   credential, reachable and unreachable; none of the body read; 0.03 s), `TestR_BAS_095_EachShapeRenders` (five shapes, five answers,
   `GET` and `HEAD`, read back with `errs.ReadShape`; under 0.01 s), `TestR_BAS_095_ARouteThatTakesABodyIsForwardedWithTheCallersCredential`;
   `POST /v2/_token` in `TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`, its anonymous form in
-  `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself`. The sixth shape, `pub` (PUB-1): `TestR_PUB_023_TheBastionAnswersInThePubShape`
+  `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself`. The sixth shape, `pub`: `TestR_PUB_023_TheBastionAnswersInThePubShape`
   and `TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString` in [shape_test.go](../../internal/bastion/engine/shape_test.go)
-  (formats/pub.md R-PUB-023; under 0.01 s). The seventh, `erlang-term` (GAP-57): `TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms`
+  (formats/pub.md R-PUB-023; under 0.01 s). The seventh, `erlang-term`: `TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms`
   there, byte for byte what the format's own encoder writes, and `TestR_BAS_095_TheShapeErlangTermIsReadAsMixReadsIt` (`internal/errs`).
 - Kit (every format, about 20 ms each): the two duties; a `testformat` defect each. *As built:* the shape duty takes well under a
   millisecond per format; its defect is `DeclaresAnotherErrorShape` in `TestR_BAS_058_KitCheck19`, the read routes' are E7's.
@@ -7566,7 +7565,7 @@ and the four operations of the OpenAPI tag `bastion`. *Built on 2026-11-26 (W-35
 SHA-256 of its raw bytes as its `ETag`, the batch's frames up to the bound, and the public set of the last build, without what a
 running one found gone (R-BAS-105). *Built on 2026-11-26 (W-35's P7):* the reads of the change list, the public set and the batch at the Bastion, paced in the throughput's class `catalogue`
 ([catalogue.go](../../internal/bastion/mainclient/catalogue.go), R-BAS-109), and what a Bastion does with an entry of the kind `catalogue`
-(R-BAS-112). *Built on 2026-12-23 (SRF-BASTION-3):* the batch read's cut in the database (`BastionCatalogueBatch` of
+(R-BAS-112). *Built on 2026-12-23:* the batch read's cut in the database (`BastionCatalogueBatch` of
 [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql)) and the charges. *Not built:* the writer of the feed
 kind `catalogue` at the main installation
 ([Q-BAS-369](#q-bas-369--the-builder-writes-no-feed-entry-yet-a-bastion-learns-a-change-at-its-poll), kept by
@@ -7693,7 +7692,7 @@ above: every time member goes into the version's state by JSON pointer (R-BAS-10
 *Built on 2026-12-19 (BASTION-CATALOGUE):* the document `formats`, interface version 30 (`FormatsDocument` of
 [formats.go](../../internal/bastionmain/catalogue/formats.go), written with the registration's other documents by `wholeRegistration`;
 the Bastion's reader serves it whatever the public set holds).
-*Built on 2026-12-24 (SRF-LONGPATH-2):* the key by the hash (migration `00355_bastion_catalogue_key`), and `keep` of
+*Built on 2026-12-24:* the key by the hash (migration `00355_bastion_catalogue_key`), and `keep` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), which leaves out what has no path for every kind of document.
 
 Acceptance criteria:
@@ -9824,14 +9823,13 @@ sequenceDiagram
 | What the replica shows | A log line `a replica ended without its drain` with the replica's name and when it was last seen; `quader_bastion_served_downloads_total{outcome}` (`sent`, `spooled`, `lost`), `quader_bastion_served_contents`, `quader_bastion_served_reported_timestamp_seconds` (R-BAS-040), and the reported check `servedDownloads`, which fails at the age at which the main installation stops judging (since its start before the first report) and never makes the replica unready (R-BAS-043) |
 
 Interface version 24 carries the member. No setting: the minute, the fifteen minutes and the bounds are constants of the interface
-(`iface.ServedEvery`, `iface.ServedOverdue`, `iface.MaxServedRows`, `iface.MaxServedCount`), each justified in Q-BAS-561. *Built on
-2026-12-05 (package W82-E):* the count in [served.go](../../internal/bastion/downloads/served.go) and its flush and spool in
+(`iface.ServedEvery`, `iface.ServedOverdue`, `iface.MaxServedRows`, `iface.MaxServedCount`), each justified in Q-BAS-561. *Built:* the count in [served.go](../../internal/bastion/downloads/served.go) and its flush and spool in
 [reporter.go](../../internal/bastion/downloads/reporter.go); the check in [server.go](../../internal/bastion/server/server.go)
 `addServedCheck`; the wire in [served.go](../../internal/bastion/iface/served.go); the intake in
 [served.go](../../internal/bastionmain/served.go) and `Accept` of [downloads.go](../../internal/bastionmain/downloads.go); the statements
 `BastionServedStamp`, `BastionServedNote` and `BastionServedUnknown` in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql); the table in migration `00205_bastion_served`; the
-condition in [served.go](../../internal/cleanup/served.go). *Added on 2026-12-27 (package GAP-5):* the marker, in
+condition in [served.go](../../internal/cleanup/served.go). *Added on 2026-12-27:* the marker, in
 [runs.go](../../internal/bastion/downloads/runs.go) and the backend's `RunMark`, `RunList` and `RunUnmark`
 ([core.go](../../internal/bastion/cache/core.go)).
 
@@ -11549,7 +11547,7 @@ recently (`TestR_BAS_008_ABastionTokenAsksTheThrottleOnlyOnACacheMiss`). The add
 Bastion's forwarded headers count ([Q-BAS-116](#q-bas-116--the-bastions-forwarded-headers-count-only-for-a-recognized-request-from-an-address-of-bastionstrusted_proxies)).
 H-440 is narrowed accordingly.
 
-**Amended on 2026-12-29 (package SRF-THROTTLEREPEAT-1):** the token service counts, by the rules of every other token: a token refused by
+**Amended on 2026-12-29:** the token service counts, by the rules of every other token: a token refused by
 its form counts nothing, and a rejected one is read and counted once per replica and minute
 ([identity-and-authentication.md](identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) Q-AUTH-36551).
 The bucket stays the Bastion's own (`TestR_BAS_008_ARejectedBastionTokenIsReadAndCountedOnceAWindow`).
@@ -13834,7 +13832,7 @@ the code: the dispatcher reads the registry root's binding from `catalog.Facts.R
 
 ### Q-BAS-562 · A format declares its bound paths, and a Bastion serves none of them yet
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-1 of the Terraform registry — selected from the options
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options
 below; it stands until the owner objects. Its entry in the decision log:
 [ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host). It revisits
 Q-BAS-183 and Q-BAS-188. *Revisited on 2026-12-14 by [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on), which takes (b) with the Terraform format's
@@ -15858,7 +15856,7 @@ bytes cost.
 
 ### Q-BAS-597 · A read of documents takes from the database what it answers and is charged to the memory guard
 
-Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 Context: R-BAS-101, R-ARCH-005 step 4. A batch names up to 5,000 paths, and every document it named was read before the answer was cut at
@@ -15880,7 +15878,7 @@ registration's reads may hold together is [Q-BAS-37540](#q-bas-37540--what-the-c
 
 ### Q-BAS-37540 · What the catalogue reads of one registration hold is a share of the replica's work memory
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-CATSLOW-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. It adds to [Q-BAS-597](#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard).
 
 Context: a read holds its charge until its answer is written, and an answer lasts as long as its reader takes. A Bastion behind a slow link
@@ -17813,7 +17811,7 @@ the main installation.
 
 ### Q-BAS-476 · A HEAD miss learns from its marking that it addresses a document, and then sends the GET
 
-Status: **Decided by the development agent on 2026-11-26** (package W34-E18) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-BAS-475 fills a `HEAD` miss of a document as a `GET` and leaves a `HEAD` of an artifact a `HEAD`. A Bastion does not know a
@@ -17832,7 +17830,7 @@ noted at its status line (R-BAS-059), so a `GET` sent first and dropped once its
 
 ### Q-BAS-477 · The GET of a HEAD is sent only for a document the Bastion keeps in memory
 
-Status: **Decided by the development agent on 2026-11-26** (package W34-E18) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: the `GET` a `HEAD` sends transfers the whole document from the main installation to the Bastion, while the caller of the `HEAD`
@@ -17853,7 +17851,7 @@ the period, and a caller that `HEAD`s distinct documents pays one miss of its ad
 
 ### Q-BAS-478 · A refused GET of a HEAD passes the HEAD's answer on
 
-Status: **Decided by the development agent on 2026-11-26** (package W34-E18) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-BAS-475 charges the `GET` a `HEAD` sends as a forward: a miss of the caller's address (R-BAS-035), an upstream request of its
@@ -17909,7 +17907,7 @@ the member stays; the card names the fullest of the replicas' own caches and add
 
 ### Q-BAS-481 · The GET of a HEAD records nothing a HEAD does not and is charged at the main installation as the HEAD
 
-Status: **Decided by the development agent on 2026-11-26** (package W34-E19) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-BAS-479. The main installation records a download in four places, all through `items.Store.Served` (the statistics, the
@@ -17929,7 +17927,7 @@ For a `HEAD` it records none of them and charges its request figures. The brief:
 
 ### Q-BAS-482 · The main installation honours the statement of a HEAD on a document's route only
 
-Status: **Decided by the development agent on 2026-11-26** (package W34-E19) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-BAS-479 lets a recognized forward say that its `GET` is no download. A Bastion sends it only for a document (the marking
@@ -19493,7 +19491,7 @@ R-STOR-038, R-STOR-042; [security/bastion.md](../security/bastion.md) H-2582. In
 
 ### Q-BAS-563 · A Bastion serves a bound host of every format and reads a signed token request and a download grant as credentials it passes on
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-21 of the rest plan — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it
 stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation). It revisits
 [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) (takes its (b)) and
 [Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding) (takes its (c)), and closes H-3000 and H-3118.
@@ -19544,7 +19542,7 @@ R-AUTH-050; [endpoints.md](endpoints.md) R-EP-022; [formats/ollama.md](formats/o
 
 ### Q-BAS-564 · The Bastion's own registry challenge names the scope of the path's name
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-21 of the rest plan — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it
 stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation). It supersedes
 [Q-BAS-196](#q-bas-196--the-bastions-own-registry-challenge-names-no-scope).
 
@@ -19566,7 +19564,7 @@ read cleanly gets no scope rather than a wrong one. The main installation still 
 
 ### Q-BAS-565 · A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-22 of the rest plan — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it
 stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation).
 
 Context: R-BAS-099 row 14 and R-BAS-094 row 3 move the anonymous `/v2/_catalog` from a forward under the ceiling to W-35's public catalogue.
@@ -19601,7 +19599,7 @@ here). A list with a credential is still the main installation's, forwarded per 
 
 ### Q-BAS-566 · A Hugging Face model's stored documents that name its commits are part of its fingerprint
 
-Status: **Decided by the development agent** on 2026-12-14, building package FC-23 of the formats completion plan — selected from the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the
 options below; it stands until the owner objects.
 
 Context: a model's list of commits names each commit by its branches and tags ([formats/huggingface.md](formats/huggingface.md) R-HF-014,
@@ -19625,7 +19623,7 @@ validated later decides (R-HF-014); a validation alone that turns that order ren
 
 ### Q-BAS-568 · A model card's image is its file at the Bastion's package route
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: a model card's relative image is the file of the card's commit (formats/huggingface.md R-HF-018), which the README answer names by
@@ -19643,7 +19641,7 @@ no Bastion serves: every picture of a card was a broken image (FC-23's render `b
 
 ### Q-BAS-569 · The crawler text names a model's commit as the application does
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-283 ([api-and-ui.md](api-and-ui.md)) names a model's commit by its branches and tags, its former ref or its date, never by
@@ -19662,7 +19660,7 @@ minute with its zone named. **Applied in the spec:** R-BAS-121. Code: `versionNa
 
 ### Q-BAS-570 · A Bastion serves a Xet read: the main installation answers the token and the reconstruction, the Bastion synthesizes the xorbs from the file it keeps
 
-Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects. Its entry in the decision log: [ADR-554](../decisions.md#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from).
 It takes option (b) of [formats/huggingface.md](formats/huggingface.md) Q-HF-114 and closes H-3626 there.
 
@@ -19702,7 +19700,7 @@ Q-HF-114, H-3626; [architecture.md](architecture.md) R-ARCH-007, R-ARCH-010 chec
 
 ### Q-BAS-571 · A Xet upload through a Bastion is refused at its first request, the write token's
 
-Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects. It closes [formats/huggingface.md](formats/huggingface.md) H-3635: what stays is this refusal, by design.
 
 Context: hf_xet asks for its write token by a `GET` of `api/models/{id}/xet-write-token/{rev}` and uploads to `api/xet/write/…`. The
@@ -19721,7 +19719,7 @@ status. The refusal's detail is `errs.ReadOnlyDetail` and names no main installa
 
 ### Q-BAS-572 · A xorb leaves the Bastion unverified and without a withheld tail
 
-Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of its range held back until the whole transfer is verified
@@ -19736,7 +19734,7 @@ Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of it
 
 ### Q-BAS-573 · The request to the main installation is the fill's from the moment its answer is in
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-37 — selected from the options below. The instant it leaves, between the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below. The instant it leaves, between the
 transport's answer and the engine's keep, the owner kept on 2026-12-15 ("(a) So lassen").
 
 Context: R-BAS-021, R-BAS-025, [Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter).
@@ -19770,7 +19768,7 @@ the fill at every step (R-BAS-133). **Applied in the spec:** R-BAS-021; code: `e
 
 ### Q-BAS-574 · The builder asks for a version's documentation tree only where the version announces it
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-35 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-124. The builder asked `GET …/docs` of every version of a format whose catalogue fact `wiki` is true, but only Ansible has
@@ -19814,7 +19812,7 @@ H-3649 narrowed to what stays with the defaults.
 
 ### Q-BAS-577 · A replica without a stored format table starts with the one built into its binary
 
-Status: **Decided by the development agent** on 2026-12-14, building package SW-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-095, R-BAS-043. The format table arrives with the handshake; a replica that has applied one keeps it with its configuration
@@ -19836,7 +19834,7 @@ code: `internal/tools/bastionformats` writes `internal/bastion/settings/builtin_
 
 ### Q-BAS-576 · An answer the main installation does not store is not marked counted where that is known before its status line
 
-Status: **Decided by the development agent** on 2026-12-14, building package SW-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-059, [Q-BAS-186](#q-bas-186--a-counted-download-is-noted-at-the-status-line-of-the-serve-that-counts-it). The counted note
@@ -19856,7 +19854,7 @@ streamed before that refusal.
 
 ### Q-BAS-578 · A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it
 
-Status: **Decided by the development agent** on 2026-12-15, building package SW-25 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-059,
@@ -19891,7 +19889,7 @@ failure, (c) latency at all times, (d) and (e) records of real deliveries. The o
 
 ### Q-BAS-579 · A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-84 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-057, R-BAS-015. The handshake names the repository the default endpoint's `host_roots` bind a Bastion's host to.
@@ -19911,7 +19909,7 @@ mapping of [feed.go](../../internal/bastionmain/feed.go).
 
 ### Q-BAS-580 · What a Bastion kept under a key serves only the repository it was kept for
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-84 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-057, R-BAS-022, R-BAS-094. A cache key is the path as received; on a bound host the path names no repository, so after
@@ -19952,7 +19950,7 @@ follow a running fill, or serves from an entry it does not renew, is reported as
 
 ### Q-BAS-581 · A find names the repositories whose trash holds the blob too
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-135 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-015, Q-BAS-164. A file that goes to the trash yields no feed entry (`artifact.deleted`), so a Bastion keeps its answer of
@@ -19970,7 +19968,7 @@ its `malware.found` named no repository, so it reached no Bastion: a restore wit
 
 ### Q-BAS-583 · A handover whose request ended before its read counts abandoned and tells no connection
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-50 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-075, [Q-BAS-290](#q-bas-290--a-handover-counts-one-outcome-by-the-path-it-took),
@@ -19992,7 +19990,7 @@ figures are used up ends the same way ([Q-BAS-182330](#q-bas-182330--the-caller-
 
 ### Q-BAS-584 · A Terraform version's documentation travels in the catalogue as an Ansible collection's does
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-124. The builder built a Terraform version's README (the generic `…/readme`, so a module's README travelled) but neither a
@@ -20014,7 +20012,7 @@ renders that set and not the package. **Applied in the spec:** R-BAS-103, R-BAS-
 
 ### Q-BAS-585 · The package search at a Bastion finds a provider by a resource's name in its newest version's index
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-125. The main installation's package search finds a Terraform provider by the whole name of a resource or a data source its
@@ -20032,7 +20030,7 @@ Bastion's search matched the name, the description and the keywords alone.
 
 ### Q-BAS-586 · A Terraform version's documentation is a unit of its own
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-105, R-BAS-124, Q-BAS-584. A provider version's documentation set holds up to 5,000 pages (R-TF-023's bound) and a
@@ -20058,7 +20056,7 @@ reads 1,513 documents and 9,438,320 bytes in 80 ms, where before a change of the
 
 ### Q-BAS-587 · A synthetic cursor names the newest event it returned behind it
 
-Status: **Decided by the development agent** on 2026-12-16, building package LO-97 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-015, R-BAS-026, Q-BAS-76, Q-BAS-152. A reset sees a vanished event only through the event the cursor names, and a synthetic
@@ -20085,7 +20083,7 @@ restore resets every replica once anyway, and naming an event before it made
 
 ### Q-BAS-588 · The first answer of a miss carries the content address its verification binds
 
-Status: **Decided by the development agent** on 2026-12-16, building package LO-61 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-021 keeps an artifact only under the content address of its `ETag`. A remote's first answer of a miss, which the engine
@@ -20170,7 +20168,7 @@ Context: R-BAS-117. The owner's order ends in "die standard-sprache der Installa
 
 ### Q-BAS-592 · A Bastion forwards a list of request headers and nothing else
 
-Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 Context: R-BAS-021, R-BAS-058. A Bastion forwarded every request header but those of two lists. The main installation read some of the
@@ -20190,7 +20188,7 @@ R-BAS-058.
 
 ### Q-BAS-593 · A Bastion passes loop marks on, and an answer to the installation's own mark is pass
 
-Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 Context: R-BAS-013, R-REPO-025. A request that carries the installation's own mark makes a remote answer from what it has stored, without
@@ -20210,7 +20208,7 @@ callers' kept copy, since it says nothing about either. **Applied in the spec:**
 
 ### Q-BAS-595 · A replica holds the hash of a key and counts kept values in bytes
 
-Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 Context: R-BAS-018, R-BAS-020, R-BAS-024. The key of an answer, a negative entry or a mark is the request target with the values of the
@@ -20227,7 +20225,7 @@ failed handovers that ran out, which stayed until newer ones pushed them out. **
 
 ### Q-BAS-596 · The bound in bytes follows from the bound in entries
 
-Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -20254,7 +20252,7 @@ At the defaults the answers hold at most about 400 MiB and the negative entries 
 
 ### Q-BAS-598 · A read with a body takes the steps of a GET
 
-Status: **Decided by the development agent** on 2026-12-24 (SRL-BASTIONBODY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-036, R-BAS-095, R-BAS-096. A read route that takes a body (an audit, an advisory query, the registry's token form) was
@@ -20280,7 +20278,7 @@ because a refusal's status may differ between a `POST` and a `GET`. Two details 
 
 ### Q-BAS-599 · A rejected credential is refused on the registry's core routes too
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCORE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-013, R-BAS-020, R-BAS-036, R-BAS-051; it follows [Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get).
@@ -20336,7 +20334,7 @@ What this left, first uses of one rejected token at the same time that each coun
 
 ### Q-BAS-600 · One rejected credential is one failed authentication per answer period
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCOUNT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-020, R-BAS-025, R-BAS-034, R-BAS-036; it closes what
@@ -20394,7 +20392,7 @@ defaults (2026-12-24) [V]:
 
 ### Q-BAS-601 · A token presented as a password is keyed apart from the token as Bearer
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCOUNT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-019, R-BAS-020, R-BAS-051. Basic, the token form's password and Bearer shared the credential key. A main installation with
@@ -20428,7 +20426,7 @@ Measured once with real clients, a main installation with `auth.clients.basic.en
 
 ### Q-BAS-602 · A catalogue row is keyed by the SHA-256 of its path, and a path stays at most 4 KiB
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-103. A path is percent-escaped, so a file's path grows up to threefold in it, to 4,096 bytes. The row was keyed by the
@@ -20454,7 +20452,7 @@ builder now leaves out each such document alone. **Applied in the spec:** R-BAS-
 
 ### Q-BAS-603 · A credential refused by its form is no failed authentication
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-019, R-BAS-036; it revises [Q-BAS-530](#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401)
@@ -20495,7 +20493,7 @@ Tests: [malformed_test.go](../../internal/bastion/engine/malformed_test.go), uni
 
 ### Q-BAS-604 · A handler's `401` to an accepted token states the token
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-013, R-BAS-020, R-BAS-036, [Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage),
@@ -20533,7 +20531,7 @@ Measured once with a real Conan client, a main installation and one Bastion repl
 
 ### Q-BAS-605 · A rejection is usable from the start of the feed history
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: rule 4 of R-BAS-020, R-BAS-026, R-BAS-036, [Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period).
@@ -20566,7 +20564,7 @@ Shown on the harness's clock with the guard at its defaults (2026-12-24) [V]; no
 
 ### Q-BAS-850 · A feed cursor is checked by the installation that wrote it
 
-Status: **Decided by the development agent** on 2026-12-24 (SRI-BASTIONINTAKE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-015, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it). A
@@ -20587,7 +20585,7 @@ what a caller sent.
 
 ### Q-BAS-851 · A report's block names one of the three known reasons, and a xorb's number is digits alone
 
-Status: **Decided by the development agent** on 2026-12-24 (SRI-BASTIONINTAKE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-016, [Q-BAS-474](#q-bas-474--a-replica-reports-its-usage-as-deltas-with-every-flush-and-its-state-says-of-each-figure-whose-it-is),
@@ -20609,7 +20607,7 @@ which the main installation's route refuses; no such request was answered.
 
 ### Q-BAS-1480 · The permission of a registration's patch is decided on what the patch writes
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-BASTIONREG-1, SR-149) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Built: `ChangesLimits` and `ChangesBeyondLimits` of [registrations.go](../../internal/bastionmain/registrations.go),
 `bastionPatchAllowed` of [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go).
 
@@ -20628,7 +20626,7 @@ caller with `limits:write` alone cleared a Bastion's description beside a change
 
 ### Q-BAS-5950 · A Bastion passes no start of a login on
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-BASTIONLOGIN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-003, R-AUTH-034 to R-AUTH-036. Whether a command-line login works through a Bastion stood on no page a person reads. The
@@ -20646,7 +20644,7 @@ Bastion decides it alone, before any credential, so the main installation's anon
 
 ### Q-BAS-5951 · A refused login gets the sentence of every refused write
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-BASTIONLOGIN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-095, [Q-BAS-5950](#q-bas-5950--a-bastion-passes-no-start-of-a-login-on). A refused `npm login` reads "This address is
@@ -20664,7 +20662,7 @@ read-only: it serves downloads and accepts no uploads."
 
 ### Q-BAS-10460 · An answer that names its caller is Volatile, and the kit asks two signed-in callers
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-WHOAMISHARED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. It closes a gap of [Q-BAS-72](#q-bas-72--the-conformance-kit-compares-documents-between-callers-as-check-12).
 
 Context: R-BAS-013, R-BAS-023. Two routes had a kind whose answers a Bastion shares between the readers of a whole repository, and answered
@@ -20727,7 +20725,7 @@ changes stops working without saying so.
 
 ### Q-BAS-15530 · An answer that names another caller is passed on and not kept
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. It closes a gap of R-BAS-020.
 
 Context: the shape, the URL answer and the document of a marked answer were kept under the caller the Bastion had read from the request,
@@ -20748,7 +20746,7 @@ rules. A background refresh asks the check instead, which names the credential i
 
 ### Q-BAS-15531 · A contact counts as a deployment only from the networks its registration lists
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. It narrows [H-2480](../security/bastion.md#h-2480--a-stolen-bastion-token-counts-as-one-more-deployment-through-another-base-url-of-the-main-installation).
 
 Context: R-BAS-138 divides a registration's figures by the base URLs its contacts name. A contact was counted from any address, so whoever
@@ -20774,7 +20772,7 @@ listed one alone while it is heard; the main installation's log names the replic
 
 ### Q-BAS-15532 · The feed's empty answer carries the main installation's time
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. It supersedes [Q-BAS-76](#q-bas-76--the-synthetic-feed-cursor-moves-to-the-send-time-of-an-empty-read).
 
 Context: after a read without entries the Bastion set its cursor to its own clock, and the main installation measured the lookback from
@@ -20796,7 +20794,7 @@ Bastion's clock; it reaches back 20 minutes at the defaults, and the lookback li
 
 ### Q-BAS-15533 · The tokens of a deleted registration stay known as revoked in a table of their own
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. It closes a gap of R-BAS-004.
 
 Context: the rows of a registration's tokens go with the registration, so the use of a leaked token after the deletion was refused but
@@ -20819,7 +20817,7 @@ row with the same retention.
 
 ### Q-BAS-22830 · The marking of a link names its creator
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-34) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It adds to [Q-BAS-542](#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire).
 
 Context: a link opens only while its creator may read and deploy there (Q-STOR-645). The disable of a person, a changed group and an unbound role
@@ -20838,7 +20836,7 @@ reach a Bastion as a `principal` entry, which matched no answer of a link: the B
 
 ### Q-BAS-30160 · A running replica keeps a marker in the cache backend, and one nobody renews reports a loss
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-5) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It adds to [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports).
 
 Context: the count of the cache hits is in memory. A replica that crashed lost it without a trace, and after an outage of the main
@@ -20876,8 +20874,8 @@ stateDiagram-v2
 
 ### Q-BAS-30161 · A batch of a Bastion's report is numbered, and the main installation takes each number once
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-5) and extended from the usage to the whole batch on 2027-01-01
-(SRF-BASEVENTID-1) — selected from the options below; it stands until the owner objects. It replaces what [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) said of a part not taken.
+Status: **Decided by the development agent on 2026-12-27** and extended from the usage to the whole batch on 2027-01-01
+— selected from the options below; it stands until the owner objects. It replaces what [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) said of a part not taken.
 
 Context: an answer can be lost after the main installation took a batch. The replica cannot tell that from a batch that never arrived, so
 it sends the batch again, and the download events, the count of dropped events, a link's count and the usage must not count twice.
@@ -20904,7 +20902,7 @@ it sends the batch again, and the download events, the count of dropped events, 
 
 ### Q-BAS-22810 · Check 21 reads every format through a virtual repository over a host of its own
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-63) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It closes a gap of R-BAS-086.
 
 Context: a virtual read that plans its members (`Resolver.Plan`) and reads each itself was not served by the check. 16 formats have such a
@@ -20926,7 +20924,7 @@ format's conformance test.
 
 ### Q-BAS-37520 · An outage keeps the refusal of a credential that was rejected before it
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GRACEINVALID-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. It states what [Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too) left to its last
 sentence.
 
@@ -20951,7 +20949,7 @@ The failed-authentication timeout of an address stands before the outage: a cred
 
 ### Q-BAS-37530 · Check 12 asks for a document again with other values of the forwarded headers
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-BASKIT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. It adds to [Q-BAS-72](#q-bas-72--the-conformance-kit-compares-documents-between-callers-as-check-12).
 
 Context: a Bastion keeps one copy of a document per value of the headers its `Vary` names ([Q-BAS-86](#q-bas-86--the-cache-key-learns-vary-per-replica-and-results-that-cannot-be-shared-are-not-collapsed)).
@@ -20983,7 +20981,7 @@ first run unchanged.
 
 ### Q-BAS-44950 · A newer check for vulnerabilities writes the versions' states, once an hour, after everything else
 
-Status: **Decided by the development agent on 2026-12-27** (package BASTION-CATALOGUE) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. It adds to [Q-BAS-359](#q-bas-359--the-times-of-a-check-go-into-the-versions-state-by-json-pointer) and
 [Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed).
 
@@ -21014,7 +21012,7 @@ worker about 50 s and each Bastion about 2.8 MB an hour, before compression.
 
 ### Q-BAS-44960 · The documentation index is bounded by its memory and leaves out the packages with the largest documentation
 
-Status: **Decided by the development agent on 2026-12-27** (package BASTION-CATALOGUE) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. It adds to [Q-BAS-421](#q-bas-421--the-search-across-packages-is-a-data-address-over-the-newest-versions-trees).
 
 Context: the index of the newest versions' documentation is held in each replica's memory and grew with the public packages.
@@ -21037,7 +21035,7 @@ tree's index is built, the replica holds the old one beside it.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -21050,7 +21048,7 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 
 ### Q-BAS-45060 · A Bastion keeps a document and its signature as one pair
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-57) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects.
 
 Context: `repomd.xml` and `repomd.xml.asc` were two documents, each kept for the metadata period from the time it was filled. A Bastion that
@@ -21084,7 +21082,7 @@ The requests for the other half take the caller's credential, the miss limit and
 
 ### Q-BAS-52670 · An audit event is written in the last step before its commit and carries the time of that step
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FEEDLOOKBACK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects.
 
 Context: the feed (R-BAS-015) asks what became true since the cursor and orders by `occurred_at`, which was the start of the event's
@@ -21129,7 +21127,7 @@ R-OPS-015, Q-OPS-43; [architecture.md](architecture.md) R-ARCH-018. Code: `meta.
 
 ### Q-BAS-60700 · A ranged read of a kept object is checked against segment digests taken from one verified read
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-4b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects.
 
 Context: a xorb of a kept file is the one range the engine reads from the store by itself (Q-BAS-570). The object's SHA-256 says nothing
@@ -21153,7 +21151,7 @@ for a second read of it. With a cache key the segments are authenticated already
 
 ### Q-BAS-69350 · An update that can end a full read shape drops every permission answer
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-MEMBERADDEDFEED-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-012, R-BAS-015, Q-BAS-521. A kept `full` hands its caller shared documents and artifacts without a question. A member
@@ -21183,7 +21181,7 @@ repository events. Code: `mapRepositoryUpdated` and `mapDistributionChanged` of 
 
 ### Q-BAS-69360 · A narrowed configuration of the default endpoint is recorded at a replica's start and at an old replica's stop
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-CONFIGSHAPEFEED-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-012, R-BAS-015, Q-BAS-579. A part of what decides whom the default endpoint answers is configuration: a rollout changes it,
@@ -21231,7 +21229,7 @@ Tests: `TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion` (`bastion`),
 
 ### Q-BAS-69370 · A file takes its whole size from the temporary storage before its first byte
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-SPOOLRESERVE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-021, R-BAS-030, Q-BAS-131. The fills in progress share `bastion.cache.spool_max_bytes`, and the main installation announces
@@ -21261,7 +21259,7 @@ Q-BAS-570, H-450, H-471, H-1244. Code: `Cache.NewFill` of [fill.go](../../intern
 
 ### Q-BAS-78240 · The main installation says which replica runs, is silent or is an earlier one
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a contact's row belongs to a pod's name, and every rollout brings new names. The card counted every row, up to 256, and took
@@ -21316,7 +21314,7 @@ A time of the first contact that is not known never counts as an arrival, so a r
 
 ### Q-BAS-78241 · An unconfirmed disable does not end by age
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a status is kept for an hour. A disabled Bastion whose pods were replaced turned to **Disable not confirmed** an hour later,
@@ -21345,7 +21343,7 @@ confirmation.
 
 ### Q-BAS-78242 · A registration's read is always answered in full
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: the read of one registration answered `304` when `If-None-Match` named its revision. Its state, its replicas' contacts and
@@ -21366,7 +21364,7 @@ an old state as the current one.
 
 ### Q-BAS-78243 · A change accepts the disable as a read answers it
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a read answers `disabled` as `{mode, at}`, a change took `soft`, `hard` or `null`. A disabled registration's document sent back
@@ -21386,7 +21384,7 @@ as it was read answered `400`, against [api-and-ui.md](api-and-ui.md) R-API-003.
 
 ### Q-BAS-78250 · The replicas that share their state count its blocks and refused callers in two sorted sets
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: with Valkey a block holds at every replica, but each replica counted the blocks it had set or met. After a rollout the new
@@ -21409,7 +21407,7 @@ refused, and while an entry is still owed. The counts decide no request.
 
 ### Q-BAS-78260 · A replica is behind when it reports a lower revision three minutes after the change
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a replica that keeps an older configuration limits and blocks by old figures, and nothing said so.
@@ -21431,7 +21429,7 @@ measured at the time the status came. Of a silent or an earlier replica nothing 
 
 ### Q-BAS-78270 · A deployment below its smallest number of replicas is named ten minutes after its last movement
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a silent replica's row goes 7 days after it was last heard. The card would then count one replica fewer and say nothing, though the
@@ -21453,7 +21451,7 @@ there, because it has its own warning. Without a running replica nothing is name
 
 ### Q-BAS-87320 · The main installation refuses a forward with the Bastion's own classification
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: the Bastion and the main installation each had a reading of their own of the paths a Bastion forwards, and the main
@@ -21483,7 +21481,7 @@ the main installation fail every test of the Bastion whose forward it would refu
 
 ### Q-BAS-87330 · A Bastion reads the catalogue's documents in batches only
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: the interface had a route for one document of the catalogue beside the batch, and the Bastion's sync never called it.
@@ -21502,7 +21500,7 @@ Context: the interface had a route for one document of the catalogue beside the 
 
 ### Q-BAS-87340 · A check names one repository
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a Bastion asks the check for the repository of one caller's request (R-BAS-022) and has always sent one name. The body was
@@ -21525,7 +21523,7 @@ written as a list, with a bound of its own in the main installation's configurat
 
 ### Q-BAS-87350 · What the main installation refuses of a Bastion is counted by its reason
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: an interface call was counted by its outcome, `refused` for every reason, and a refused forward was not counted at all. A Bastion of
@@ -21552,7 +21550,7 @@ its method and its credentials, but for a path that the host's binding decides. 
 
 ### Q-BAS-96630 · A handshake without an answer counts like a missed feed poll
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: one handshake that met a slow moment of the main installation cut the replica off: a new token and every file not cached got `503`
@@ -21585,7 +21583,7 @@ lowered and the handshake that brings them gets no answer, forwards run under th
 
 ### Q-BAS-96560 · A certain sign disables nothing by itself
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNS-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: a sign of the kind `certain` (R-BAS-9350) says that no healthy Bastion causes what was seen. The main installation could answer it with
@@ -21604,7 +21602,7 @@ that is worth an outage for every client is judged by who knows if somebody was 
 
 ### Q-BAS-96570 · The Bastion token at an ordinary route is looked up after the refusal
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNS-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: every route but the interface refuses a Bastion token by its type, before any lookup (R-BAS-005). So nobody learns which
@@ -21626,7 +21624,7 @@ Bastion's call, does not count as a use of the token, and is bounded.
 
 ### Q-BAS-96610 · A stored file is the download it is, whatever a Bastion states
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-2) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects.
 
 Context: Q-BAS-482 lets the statement of a `HEAD` hold on a metadata or a computed route. Such a route can serve a stored file, which the
@@ -21650,7 +21648,7 @@ The note stays for one that does.
 
 ### Q-BAS-106140 · A stored file a document's route answers is a transfer and stays a document
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-BASTIONTRANSFER-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects.
 
 Context: a document's route can answer with a stored file, as Maven's does for a snapshot's file by its base-version name. Such an answer
@@ -21684,7 +21682,7 @@ and asks it wherever it writes a body. It sends no `GET` for the `HEAD` of a mar
 
 ### Q-BAS-106170 · A key taken out of the key ring is a narrowing of the default endpoint
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-KEYRINGFEED-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-012, R-BAS-015, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop).
@@ -21707,7 +21705,7 @@ endpoint events. Code: `EndpointAccess` of [access.go](../../internal/bastionmai
 
 ### Q-BAS-106180 · A membership event names its members by ID, and the feed looks no name up
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-FEEDSCRUB-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-015. A `principal` entry carries IDs. `group.members.changed` is written for people, who know a member by its name, and for
@@ -21729,7 +21727,7 @@ IDs for the replay after a restore from the start; both now share one form (`mem
 
 ### Q-BAS-115890 · A Bastion is told whether a token is accepted as a password, and refuses one by its form
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BASCHECKFORM-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-019, R-BAS-036, R-BAS-093. `auth.clients.basic.enabled` off refuses a password at the main installation by its form, before
@@ -21759,7 +21757,7 @@ is global at the main installation, no endpoint has one of its own, so the membe
 
 ### Q-BAS-115910 · The card says which replicas use which token while two are valid
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TOKENREPLICA-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-006, R-BAS-007. The old token may go once every replica uses the new one. **Last used** is one value per token and **Last
@@ -21778,7 +21776,7 @@ spec:** R-BAS-006, R-BAS-007, R-BAS-010; [api-and-ui.md](api-and-ui.md) R-UI-240
 
 ### Q-BAS-115920 · A script is shown as the package carries it, with the main installation's address masked
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONSCRIPTTEXT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-107, Q-BAS-365. A reader judges by the text what will run on a machine. The catalogue's rewrite of links is for links.
@@ -21797,7 +21795,7 @@ variable show the mark in place. A README, a documentation page and a descriptio
 
 ### Q-BAS-115930 · A deployment that runs more replicas than its limits are divided by is named
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONOVERNUMBER-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-025, R-BAS-137. Without Valkey a replica divides each figure by the chart's number of replicas, which it reads at its start.
@@ -21814,7 +21812,7 @@ mixed state speaks already. **Applied in the spec:** R-BAS-025, R-BAS-137; [api-
 
 ### Q-BAS-126250 · The chart names the trace trust of a Bastion and never fills it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TRACEPEERS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-042, R-OPS-018. One trace ID in both logs needs the Bastion's TCP address in `tracing.trusted_peers` of the main
@@ -21831,7 +21829,7 @@ installation. The chart knows the addresses of a declared Bastion (`bastions.dec
 
 ### Q-BAS-137430 · A Bastion finds a misspelled name by the words of the names it holds
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONSIMILAR-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-113, R-BAS-125. The main installation finds a name with a slip through the vocabulary of its database
@@ -21855,7 +21853,7 @@ name alone. **Applied in the spec:** R-BAS-113, R-BAS-125; [formats/ansible.md](
 
 ### Q-BAS-137440 · An address of the main installation is part of what every document is rendered from
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-CATALOGSALT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-105, R-BAS-107. No document but a signature object, which is kept as its bytes are,
@@ -21874,7 +21872,7 @@ address is replaced only where it stands whole: where a longer address begins wi
 
 ### Q-BAS-136530 · Kept bytes that cannot be opened are fetched as a miss is, once for all who wait
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONREFETCH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-025, R-BAS-032. The main installation confirms a kept file with `304`, and its bytes are gone from the store or fail their
@@ -21895,7 +21893,7 @@ file the spool has no room for is passed through as before. **Applied in the spe
 
 ### Q-BAS-151980 · A format's constant routes travel in the handshake's format table, and a Bastion answers them itself
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BASROUTES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-018, R-BAS-019, R-BAS-057. A route with a constant answer ([architecture.md](architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route)
@@ -21927,7 +21925,7 @@ of [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `
 
 ### Q-BAS-152060 · A contact from outside the listed networks is shown as unlisted and counts as no replica
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BASTIONOUTSIDECARD-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-010, R-BAS-133, R-UI-240. A registration can list the networks its Bastion connects from, and only contacts from them count
@@ -21956,7 +21954,7 @@ as deployments (Q-BAS-15531). Its state, its warnings and its number of replicas
 
 ### Q-BAS-167130 · The limits of a Bastion are watched at the main installation and not enforced there
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BASTIONWATCH-W4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-025, R-BAS-094, R-BAS-097. A Bastion holds its slots, its anonymous ceiling and its throughput itself, before a call leaves.
@@ -21988,7 +21986,7 @@ main installation.
 
 ### Q-BAS-182390 · A Bastion at an address its registration does not list is served, and a sign says so
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-BASTIONWATCH-W5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-017, R-BAS-9350. A registration can list the networks its Bastion connects from. They decide whether the client addresses it
@@ -22012,7 +22010,7 @@ names count. The token itself is accepted from any address.
 
 ### Q-BAS-182400 · An attack that passes through a Bastion is a kind of its own
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-BASTIONWATCH-W5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands
 until the owner objects.
 
 Context: R-BAS-9350. The main installation sees a forward and not who caused it. Clients can search for repositories through a Bastion
@@ -22688,7 +22686,7 @@ Bastion by many clients. What closes it: a feed entry for a build, which ends th
 
 ### Q-BAS-151200 · The edge's default holds a signed-in restore of 1,000 packages: 5,000 requests a second
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-EDGEDEFAULT-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-038, R-BAS-092, Q-BAS-16, Q-BAS-315, H-2276. The edge counts the HTTP requests of an address in the last second, with or
@@ -22716,7 +22714,7 @@ to load a replica, or when the edge counts across its replicas.
 
 ### Q-BAS-151330 · A Bastion holds the whole list of a Debian package's files, and the browser narrows it
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-104, R-BAS-106, R-BAS-118. A version's page filters the files of a Debian package and continues the list. The main
@@ -22734,7 +22732,7 @@ answers. **Applied in the spec:** R-BAS-104, R-BAS-106, R-BAS-118, [formats/debi
 
 ### Q-BAS-151331 · A Bastion holds the files of one architecture and names the others
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-106. A Debian version may have a package file per architecture, each with its own list.
@@ -22749,7 +22747,7 @@ Context: R-BAS-106. A Debian version may have a package file per architecture, e
 
 ### Q-BAS-166510 · Scripts left out of a catalogue are named as the scripts, and the scripts held by their file
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONSCRIPTLABEL-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-104, R-BAS-106. A version's contents hold the scripts of one package file beside its file list, and a document has a
@@ -22767,7 +22765,7 @@ R-BAS-106, [api-and-ui.md](api-and-ui.md) R-UI-221. Code: `contents` of [builder
 
 ### Q-BAS-166520 · The builder writes a unit in pieces, and the catalogue has no bound over all
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-CATALOGUETOTAL-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-104, R-BAS-105. A page, a batch and a document of the catalogue have bounds; the number of documents follows the public
@@ -22794,7 +22792,7 @@ spec:** R-BAS-104, R-BAS-105, Q-HA-584, Q-HA-8270. Code: [pieces.go](../../inter
 
 ### Q-BAS-166521 · What the builder loses is counted per registration
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-CATALOGUETOTAL-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-104, R-BAS-105. The job of the builder succeeds when a unit fails, since the others are built, and a list may be above
@@ -22812,7 +22810,7 @@ the bound of a document.
 
 ### Q-BAS-167100 · A package's fingerprint reads the delivery rules that name it
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONRULELATE-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-105, [remote-curation.md](remote-curation.md) R-CUR-001, R-CUR-014, R-CUR-015. A version's document says through which
@@ -22829,7 +22827,7 @@ Code: `BastionCataloguePackageFacts` of [bastion_catalogue.sql](../../internal/m
 
 ### Q-BAS-167280 · What the public set lost is stored at the start of a run, what it gained at its end
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-PUBLICSETFIRST-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-101, R-BAS-105. The public set names the projects and repositories a Bastion shows. A change of it changes the salt of every
@@ -22849,7 +22847,7 @@ are gone. **Applied in the spec:** R-BAS-105. Code: `narrowed` and `leftTheSet` 
 
 ### Q-BAS-167140 · A request the Bastion answers with its own challenge counts in a class of its own and in no budget
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SIGNEDINBURST-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-035, R-BAS-092, R-BAS-096, Q-BAS-314, R-LIM-005. NuGet sends each request first without its credential and again with it after
@@ -22875,7 +22873,7 @@ and `chargeLate` of [budget.go](../../internal/bastion/engine/budget.go).
 
 ### Q-BAS-182330 · The caller that leads a fill pays every byte it reads, and none starts for a caller whose byte figure is used up
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-FILLPAYER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-BAS-096, R-BAS-021, [H-472](#h-472--a-fill-goes-on-after-its-client-has-left). A fill reads its file to the end whatever its
@@ -22913,7 +22911,7 @@ Q-BAS-473, Q-BAS-549, Q-BAS-583, H-472. Code: `Charge.Bytes`, `Charge.Served` an
 
 ### Q-BAS-182335 · A package whose render fails is shown without what failed, for at most an hour as it was, and then not at all
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-CATALOGUEFAILED-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-103, R-BAS-104, R-BAS-105. The builder reads some dozen answers for a package, and any of them can fail. Downloads are
@@ -22967,7 +22965,7 @@ says so before the first build is done too. **Applied in the spec:** R-BAS-103, 
 
 ### Q-BAS-182340 · A unit that ended a worker is left out by the next attempt and tried again alone
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-CATALOGUELISTREAD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it
 stands until the owner objects.
 
 Context: R-BAS-105, [Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all).
