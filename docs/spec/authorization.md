@@ -1,7 +1,6 @@
 # Authorization
 
-Status: built, except R-AUTHZ-027 (build resources), P1. Q-AUTHZ-445 to Q-AUTHZ-450, the rights of a provisioning pipeline's token
-([ci-federation.md](ci-federation.md) R-CI-040), are built on 2026-12-10.
+Status: built, except R-AUTHZ-027 (build resources), P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -155,7 +154,7 @@ Principal kinds and their reference syntax in this page's API:
   policy entry, a role binding, a project membership or an owner record can name: such a reference answers 422
   `principal_not_allowed` with a detail that names the visibility levels of R-AUTHZ-033, the one way to give everyone or
   every internal subject `read` ([Q-AUTHZ-279](#q-authz-279--a-policy-entry-a-binding-a-membership-or-an-owner-record-that-names-anonymous-or-authenticated-is-refused)).
-  The principal kind `authenticated` and its built-in row no longer exist; the built-in row of `anonymous` stays as the actor
+  There is no principal kind `authenticated`; the built-in row of `anonymous` stays as the actor
   of a request without a credential and is refused by every table that grants
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016).
 
@@ -524,7 +523,7 @@ check 15 holds the format's protocol answers to it.
   | The UI | The README tab and the documentation tabs are not shown (R-UI-057) |
   | A search over wiki text (T-19's documentation search, the package search's wiki match of [api-and-ui.md](api-and-ui.md) R-API-029 and [Q-API-568](api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match)) | Hits only from packages whose wiki the caller may read; a search over names and descriptions is an artifacts read |
 
-- **A Bastion's public catalogue is a wiki surface** (*amended on 2026-11-26 by W-35's P11*, [bastion.md](bastion.md) R-BAS-124): the
+- **A Bastion's public catalogue is a wiki surface** ([bastion.md](bastion.md) R-BAS-124): the
   catalogue a Bastion's web interface shows holds a version's README and documentation only while the registration's switch `docs` is on
   and a repository of its public set that holds the version has a public wiki, and a version without them carries the answer of the
   table below (`hasReadme` false, no `metadata.docs`). A Debian package's changelog and copyright, which are no wiki, follow the switch
@@ -681,7 +680,7 @@ Acceptance criteria:
 ### R-AUTHZ-037 · Restricted visibility levels
 Priority: **MVP** · Covers: quader-only
 
-The owner's requirement W-11 (2026-11-18), with the general settings of his GitLab as the reference: "in the administration area
+The owner's requirement of 2026-11-18, with the general settings of his GitLab as the reference: "in the administration area
 I must be able to set these parameters through a setting: default project visibility, restricted visibility levels". A restricted
 level can be chosen by an administrator only; whoever else sets the level of a project or a repository cannot choose it.
 
@@ -1440,7 +1439,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
 | `security-settings:write`: the authorization settings of this page | yes | yes | — | — | — |
 | `audit:read` | yes | yes | yes | — | — |
 | `endpoints:read`, `endpoints:write`: endpoints and their exposure rules ([endpoints.md](endpoints.md) R-EP-016), and Bastion registrations with their tokens ([bastion.md](bastion.md) R-BAS-004) | yes, yes | yes, yes | yes, — | yes, — | — |
-| `vulnerabilities:triage`, from M4b: change the status of vulnerability findings, which sets, lifts or restores download blocks (a block on a confirmed finding, the dismissal of a malicious one); effective only together with `read` on the finding's repository or `content:metadata-read` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, Q-VULN-8, Q-VULN-20). Together with `content:metadata-read` only, also grant and withdraw the release of a blob the malware scanning refuses, which holds in every repository ([malware-scanning.md](malware-scanning.md) R-MAL-021, Q-MAL-21) | yes | yes | yes | — | — |
+| `vulnerabilities:triage`: change the status of vulnerability findings, which sets, lifts or restores download blocks (a block on a confirmed finding, the dismissal of a malicious one); effective only together with `read` on the finding's repository or `content:metadata-read` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, Q-VULN-8, Q-VULN-20). Together with `content:metadata-read` only, also grant and withdraw the release of a blob the malware scanning refuses, which holds in every repository ([malware-scanning.md](malware-scanning.md) R-MAL-021, Q-MAL-21) | yes | yes | yes | — | — |
 | `content:metadata-read`: read the metadata of every repository (package lists, versions, documents, search, package pages, vulnerability findings), never an artifact (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-every-repositorys-metadata-and-triages-but-downloads-nothing)). The kind of a request is what it reads: a request that reads a stored artifact, or a part of one, through a route of any kind is an artifact request | yes | — | yes | — | — |
 | `limits:read`, `limits:write`: download limits, their profiles, rules, ceilings, project maxima, the mode and blocks ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-AUTHZ-040); `limits:write` also a project's storage quota ([storage.md](storage.md) R-STOR-029) | yes, yes | yes, — | yes, — | — | — |
 | `usage:read`: the usage of every caller, with addresses ([usage-and-limits.md](usage-and-limits.md) R-LIM-029, R-AUTHZ-040) | yes | yes | yes | — | — |
@@ -1464,7 +1463,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
   authz:
     role_bindings:
       - role: admin                          # one of the system roles of this table that is built
-        group: gh-wds18-k8s-main-admins      # example; or user: <name> or service_account: <name>, exactly one
+        group: platform-admins               # example; or user: <name> or service_account: <name>, exactly one
   ```
 
   - `quader migrate` (the chart's pre-install and pre-upgrade Job) applies them in one transaction: each declared binding
@@ -1572,7 +1571,7 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
   `content:metadata-read`, the metadata of every repository: package lists, versions, the format's documents (an npm
   package document, a NuGet version list or registration), search and the package pages, and from M4b the
   vulnerability findings. It downloads no artifact (a tarball, a `.nupkg`, a raw file: `KindArtifact` is refused),
-  uploads, publishes, deletes and changes nothing, with one exception: from M4b it triages vulnerability findings
+  uploads, publishes, deletes and changes nothing, with one exception: it triages vulnerability findings
   instance-wide (`vulnerabilities:triage`), the security metadata of R-VULN-013. Exposure ceilings of an endpoint apply
   to it as to everyone. It can be bound to a group through `authz.role_bindings` (R-AUTHZ-010). Secrets are write-only
   for every caller anyway.
@@ -3244,8 +3243,7 @@ Priority: **MVP** · Covers: quader-only
 Every `web` and `worker` replica evaluates against an in-memory grant index. It keeps the index
 consistent with PostgreSQL through the change areas of [architecture.md](architecture.md)
 R-ARCH-018 (Q-AUTHZ-11). The change log in PostgreSQL carries correctness. A Valkey message only
-makes a change take effect sooner. Until 2026-10-28 this requirement had its own `authz_epoch`
-table and `LISTEN/NOTIFY` on a dedicated connection per replica; both are gone (Q-ARCH-15).
+makes a change take effect sooner; there is no `LISTEN/NOTIFY` (Q-ARCH-15).
 
 - **Index.** Built from:
   - policies, including entries that name CI mappings;
@@ -3562,9 +3560,8 @@ Priority: **MVP** · Covers: quader-only
 
 The Kubernetes Service distributes requests at random and without session affinity (INV-12), so
 the request that follows a permission change may reach a replica that has not applied it yet
-(INV-18). Until 2026-10-28 this page promised that a client could wait for propagation by watching
-a replica's epoch. Under random distribution a client cannot choose the replica that answers next,
-so it now names the epoch in its request instead (Q-AUTHZ-12).
+(INV-18). Under random distribution a client cannot choose the replica that answers next,
+so it names the epoch in its request (Q-AUTHZ-12).
 
 - **Epoch out.** The writes that notify the `authz` area (R-AUTHZ-028) answer with
   `Quader-Authz-Epoch: <n>`, the epoch their transaction produced:
@@ -3737,7 +3734,7 @@ Fields of `authz.decision`:
   `journal: revocation` in the event registry. A restore can then not undo them: neither a
   point-in-time restore nor the restore of a Quader backup
   (R-AUTHZ-031, [ha-and-helm.md](ha-and-helm.md) R-HA-054,
-  [backup-and-restore.md](backup-and-restore.md) R-BAK-024). The flag is MVP since 2026-10-28,
+  [backup-and-restore.md](backup-and-restore.md) R-BAK-024). The flag is MVP,
   because the backup job of INV-19 makes restores an MVP path (Q-HA-9).
 
 Configuration:
@@ -3893,7 +3890,7 @@ everything, write the own scope"; `team-web-publish` gives `group:team-web` `["a
 ### R-AUTHZ-039 · The actions of a repository's service account
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decision 13 of 2026-11-19 (W-26): an account for the rights, a token for the budget, and rights are given once, at the
+The owner's decision 13 of 2026-11-19: an account for the rights, a token for the budget, and rights are given once, at the
 account. A repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-046) holds its
 rights as a set of actions on its own repository, stored at the account
 ([Q-AUTHZ-296](#q-authz-296--a-repositorys-service-account-holds-its-actions-at-the-account-not-through-policies)).
@@ -3927,7 +3924,7 @@ Acceptance criteria:
 ### R-AUTHZ-040 · Capabilities for download limits and usage
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decisions 8 and 14 of 2026-11-19 (W-26) name the instance administrator, the auditor and a project Owner
+The owner's decisions 8 and 14 of 2026-11-19 name the instance administrator, the auditor and a project Owner
 ([Q-AUTHZ-298](#q-authz-298--download-limits-and-usage-are-three-capabilities-the-owner-of-a-project-holds-none-of-them)):
 
 | Capability | What it admits | Held by |
@@ -4082,7 +4079,7 @@ exposure ([endpoints.md](endpoints.md) R-EP-013,
   `client-setup?bastion=<name>` answers `409 repository_not_distributed` for a repository the registration does not distribute
   (R-BAS-007).
 
-*Built on 2026-11-27 (W-41's B2):* [distribution.go](../../internal/authz/distribution.go) (the index's part, the ceiling, the reason),
+*Built:* [distribution.go](../../internal/authz/distribution.go) (the index's part, the ceiling, the reason),
 [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go), [reach.go](../../internal/authz/reach.go),
 [ceiling.go](../../internal/authz/ceiling.go), the snapshot's rows of [source.go](../../internal/authz/source.go); the subject's Bastion in
 [subject.go](../../internal/api/edge/subject.go) and `caller.WithBastion`; the epoch raised by
@@ -4131,7 +4128,7 @@ external (R-AUTHZ-030), named by the link's public hint, decided by a fixed rule
 - **Shape**: rows on the link's repository, none elsewhere (R-BAS-012), so a Bastion keeps nothing of a link's answer for another
   caller of the repository.
 
-*Built on 2026-12-01 (package L2):* [link.go](../../internal/authz/link.go), [decide.go](../../internal/authz/decide.go),
+*Built:* [link.go](../../internal/authz/link.go), [decide.go](../../internal/authz/decide.go),
 [visible.go](../../internal/authz/visible.go); the subject's file in [subject.go](../../internal/api/edge/subject.go).
 
 Acceptance criteria:
@@ -4502,7 +4499,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** (c) fails the security bias outright: a `repository-admin`, who holds no content rights, could expose any repository by adding it as a member. (a) and (b) both decide content on the member, so the difference is only whether the endpoint itself is grantable. (a) makes it so at the cost of one selector, which the worked example's `npm-consumers` policy already carries. It gives the anonymous rule (rule 6) and the listing rule (rule 7) a clear basis, and it is the version that [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019 step 1 already implements, so no other page moves. Clients see only the virtual URL either way, and a missing gate answers 404 like a missing repository (R-AUTHZ-016). The development agent would revisit this if forgotten gates turn out to be a recurring configuration mistake. The remedy would then be a policy-API warning when a policy grants `read` on every member of a virtual repository but not on the repository itself, not a change of model.
 
-**Applied in the spec:** R-AUTHZ-009 already followed (a). Its closing paragraph now states that policies may name virtual repositories by key, pattern and class, restricted to `read` and `manage`, which settles the catalog's open point in IAM-024. It no longer calls the alternative open. New rule 8 in R-AUTHZ-009 and a new bullet and acceptance criterion in R-AUTHZ-017 fix that content in unreadable members is always answered as missing through a virtual repository, whatever `hideExistence` says; the setting changes only the answer to a refused gate.
+**Applied in the spec:** R-AUTHZ-009: policies may name virtual repositories by key, pattern and class, restricted to `read` and `manage` (IAM-024). Rule 8 in R-AUTHZ-009 and R-AUTHZ-017 fix that content in unreadable members is always answered as missing through a virtual repository, whatever `hideExistence` says; the setting changes only the answer to a refused gate.
 
 ### Q-AUTHZ-2 · Ownership enforcement default for new npm and NuGet local repositories
 
@@ -4542,7 +4539,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stands. The rationale claimed that the concurrency limits bound the rate of anonymous fetches. The load now needs several `web` replicas whose count autoscaling changes, so the per-replica limit `proxy.max_concurrent_fetches` grows with the replica count; the per-repository budget `limits.maxConcurrentFetches` is shared by the installation (R-REPO-040, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-8) and keeps its bound whatever the replica count. Cross-replica request collapsing (INV-11) merges concurrent fetches of the same path only, not fetches of different packages. The rationale and the security note now say so; the risk still needs the same two explicit administrator decisions.
+The concurrency limits alone do not bound the rate of anonymous fetches. The load needs several `web` replicas whose count autoscaling changes, so the per-replica limit `proxy.max_concurrent_fetches` grows with the replica count; the per-repository budget `limits.maxConcurrentFetches` is shared by the installation (R-REPO-040, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-8) and keeps its bound whatever the replica count. Cross-replica request collapsing (INV-11) merges concurrent fetches of the same path only, not fetches of different packages. The risk needs the same two explicit administrator decisions.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4560,7 +4557,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stands, and its grounds changed. The rationale relied on PostgreSQL being the only coordination store. Under INV-3, Valkey now holds shared ephemeral state, so the deduplication store that option (d) lacked exists. The options table and the rationale are updated. With the load spread over several `web` replicas, option (c) writes one audit row per download of the whole installation, which strengthens the case for (b). The aggregation of refused anonymous requests now has a bound that holds across n replicas without Valkey (R-AUTHZ-029).
+Under INV-3, Valkey holds shared ephemeral state, so the deduplication store of option (d) exists. With the load spread over several `web` replicas, option (c) writes one audit row per download of the whole installation, which strengthens the case for (b). The aggregation of refused anonymous requests has a bound that holds across n replicas without Valkey (R-AUTHZ-029).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4571,7 +4568,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 **Choice:** (b) — refused reads are audited by default, and allowed reads only with `authz.audit.reads: all`.
 
-**Rationale:** (b) keeps the security signal of refused reads while the audit store stays sized by refusals. That matters because PostgreSQL is the audit store and the system of record (INV-3, INV-16), every replica writes to it, and the load is spread over several `web` replicas by design (INV-12). (c) is one setting away for installations that must attribute every download, and H-23 says so. (d) is the attractive middle ground. With Valkey part of every installation, its deduplication no longer needs a database write per read, but it still puts a network round trip on every allowed read, and a key planted in Valkey would suppress an audit event, which R-OPS-015 rules out for every audit record. While Valkey is down, it degrades into either an event flood or that database write. Nothing the owner asked for needs it. The development agent would revisit this if a compliance requirement for download attribution appears. (d) would then deduplicate in each replica's memory, as R-OPS-015 does for denials, and accept up to one event per `web` replica, principal, version and day.
+**Rationale:** (b) keeps the security signal of refused reads while the audit store stays sized by refusals. That matters because PostgreSQL is the audit store and the system of record (INV-3, INV-16), every replica writes to it, and the load is spread over several `web` replicas by design (INV-12). (c) is one setting away for installations that must attribute every download, and H-23 says so. (d) is the attractive middle ground. With Valkey part of every installation, its deduplication needs no database write per read, but it puts a network round trip on every allowed read, and a key planted in Valkey would suppress an audit event, which R-OPS-015 rules out for every audit record. While Valkey is down, it degrades into either an event flood or that database write. Nothing the owner asked for needs it. The development agent would revisit this if a compliance requirement for download attribution appears. (d) would then deduplicate in each replica's memory, as R-OPS-015 does for denials, and accept up to one event per `web` replica, principal, version and day.
 
 **Applied in the spec:** No change to the setting; R-AUTHZ-029 already defaulted to `denied`. A new bullet there states the decision and points to H-23. After the revisit: option (d) and the rationale reflect Valkey. R-AUTHZ-029 aggregates anonymous 401 events with the per-replica deduplication of [operations-and-observability.md](operations-and-observability.md) R-OPS-015, keyed by client address, so the bound grows with the replica count only, never with the scan rate. A Valkey limiter was considered for this and rejected: R-OPS-015 keeps audit state out of Valkey, and a counter in Valkey would let whoever can write to Valkey suppress audit events. R-AUTHZ-029 also states that allowed populates are audited once per upstream fetch, not once per collapsed requester, and what a drain and a crash do to buffered events.
 
@@ -4660,9 +4657,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Until 2026-10-28, R-AUTHZ-028 kept the index current through its own `authz_epoch` row, `NOTIFY` in
-the writing transaction, a `LISTEN` connection per replica and a 5 s poll. The new constraints
-change the frame:
+R-AUTHZ-028 has to keep the index of every replica current within these constraints:
 - [architecture.md](architecture.md) Q-ARCH-15 removes `LISTEN/NOTIFY` everywhere, and Q-ARCH-14
   keeps `web` replicas free of session connections, so that PostgreSQL connections do not grow with
   the replica count (INV-12).
@@ -4786,8 +4781,7 @@ permission change and Quader's own e2e tests in the `scatter` profile
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Until 2026-10-28 a replica that had not confirmed the current epoch for 30 s answered `503` to every
-request that needed authorization and reported not ready. The revised frame sets four rules:
+What a replica does that has not confirmed the current epoch is bound by four rules:
 - Readiness depends on PostgreSQL only, through the `database` and `invalidation` checks
   ([architecture.md](architecture.md) R-ARCH-018).
 - No check may undercut the PostgreSQL readiness window of about 15 s
@@ -4890,10 +4884,9 @@ M0 ships `system.bootstrap_anonymous_read` (default `false`, refused with an `ht
 
 **Rationale:** The bridge exists to make a development profile work and must not become a path inside the production engine. The condition that matters (the endpoint) is edge knowledge. The development agent would revisit this when the dev profile can sign in, at which point the switch and `bridgeAccess` are removed together.
 
-**Applied in the spec:** none at first; Q-AUTHZ-71 narrowed the bridge to the system information and the replica list.
-**Superseded on 2026-11-28 by (c):** the dev profile and its load test read the registry with the administrator's token, so the switch,
-its configuration check and `bridgeAccess` are removed; the anonymous read of the installation facts (H-63 of
-[roles-and-trust-boundaries.md](../security/roles-and-trust-boundaries.md#installation-facts-need-settingsread)) is closed.
+**Superseded on 2026-11-28 by (c):** the dev profile and its load test read the registry with the administrator's token; there is no
+switch and no `bridgeAccess`, and the installation facts need `settings:read`
+([roles-and-trust-boundaries.md](../security/roles-and-trust-boundaries.md#installation-facts-need-settingsread)).
 
 ### Q-AUTHZ-17 · How `Quader-Authz-Min-Epoch` reaches the engine
 
@@ -4943,7 +4936,7 @@ R-OPS-015 deduplicates `authz.denied` per replica, principal, action, repository
 
 **Choice:** (b), at most 10,000 open keys per replica (past that a refusal is written without being collapsed). The window is `audit.denial_dedup_window`; zero turns it off. An anonymous refusal is keyed by repository and path, because the client address is not part of the subject.
 
-**Rationale:** Nothing in the audit contract says the recorder deduplicates, and R-AUTHZ-029 puts the obligation on authorization. The development agent would revisit this when the audit area exposes a deduplicating recorder: the producer then passes the key and deletes its own state. The two gaps that followed were H-101 (closed by Q-OPS-49) and the missing `repeat_of`. **Superseded by [Q-AUTHZ-24](#q-authz-24--the-denial-deduplication-lives-in-the-audit-writer-only):** the audit writer deduplicates alone, and both gaps are closed.
+**Rationale:** Nothing in the audit contract says the recorder deduplicates, and R-AUTHZ-029 puts the obligation on authorization. The development agent would revisit this when the audit area exposes a deduplicating recorder: the producer then passes the key and deletes its own state. **Superseded by [Q-AUTHZ-24](#q-authz-24--the-denial-deduplication-lives-in-the-audit-writer-only):** the audit writer deduplicates alone.
 
 **Applied in the spec:** none.
 
@@ -4996,7 +4989,7 @@ M0 declared `{permission: system.read}`. R-AUTHZ-010 says that pages calling it 
 
 **Rationale:** (b) makes the declaration language closed in both directions: every name that can be written is enforceable, every enforced form can be written. The development agent would revisit the source language when the first operation needs the request body (the target repository of a copy), which the spec leaves to the handler.
 
-**Applied in the spec:** none; [m1-contracts.md](../developer/m1-contracts.md) no longer announces the alias.
+**Applied in the spec:** none.
 
 ### Q-AUTHZ-23 · `authz.hide_existence` in M1
 
@@ -5031,13 +5024,13 @@ Q-AUTHZ-19 put the deduplication of `authz.denied` in the producer and said it w
 
 **Rationale:** one deduplication per type means one place where the sum of the counts can be wrong. The development agent would revisit this if a producer other than authorization needs a key the writer cannot derive from the event's columns and details.
 
-**Applied in the spec:** Q-AUTHZ-19 is superseded by this block; R-AUTHZ-029 already requires the key replica and client address, which now holds; H-101 is closed in [security/permissions.md](../security/permissions.md).
+**Applied in the spec:** Q-AUTHZ-19 is superseded by this block; R-AUTHZ-029 requires the key replica and client address ([security/permissions.md](../security/permissions.md)).
 
 ### Q-AUTHZ-25 · One pattern compiler
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-AUTHZ-005 and R-REPO-005 specify one syntax. Wave 1 built it twice: `repository.CompilePattern` (a segment matcher) and, in `internal/authz`, a translation to regular expressions.
+R-AUTHZ-005 and R-REPO-005 specify one syntax; the question is whether each package compiles it itself.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5078,9 +5071,9 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 | (a) Not built in M1 | The two operations arrive with R-AUTHZ-024 | The M1 scope as written; the trace of R-AUTHZ-024 includes ownership and CI template steps that do not exist yet | The editor has no "why" |
 | (b) A reduced explain | `POST /authz/explain` for a user, group or service account on a coordinate, from `Decision.Reason` and `Decision.Sources` | A visible "why" earlier | A second shape of an answer that R-AUTHZ-024 will replace; a trace without the steps its acceptance criteria name |
 
-**Choice:** (a). The policy editor of M1 gets its preview from `POST /authz/validate-policy` (errors, warnings and the repositories the selectors cover) and the caller's own view from `POST /authz/check`; the engine already returns the reason code and the granting policies of a decision, which is what the explainer will render. The sentence in the beta plan needs the owner's decision at the walkthrough: either the explainer moves to M1 (a contained addition on `Engine`, no schema change) or the plan line is split.
+**Choice:** (a). The policy editor of M1 gets its preview from `POST /authz/validate-policy` (errors, warnings and the repositories the selectors cover) and the caller's own view from `POST /authz/check`; the engine already returns the reason code and the granting policies of a decision, which is what the explainer will render.
 
-**Rationale:** building to a P1 requirement with a partial trace would be rewritten when ownership and CI templates arrive. The development agent would revisit this at the walkthrough.
+**Rationale:** building to a P1 requirement with a partial trace would be rewritten when ownership and CI templates arrive.
 
 **Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-361); the explainer
 stays not built.
@@ -5093,7 +5086,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Question | Choice |
 |---|---|
-| The code of 409 for a policy name that exists | `already_exists`, the code of every create (R-API-004); Wave 1 answered `conflict` |
+| The code of 409 for a policy name that exists | `already_exists`, the code of every create (R-API-004) |
 | `project` in a policy and as a list filter | `null` and absent in M1; present since the projects of R-AUTHZ-026 (Q-AUTHZ-174 to Q-AUTHZ-185) |
 | What `POST /authz/validate-policy` answers for a policy with problems | `200` with `valid: false`, `errors` (pointer, code, detail), `warnings` and `covers`; the editor shows the list. Malformed JSON is `400`. `create` answers `422` for the same problems |
 | The shape of `GET /roles` | The five fixed roles with their capabilities in the list envelope; `nextCursor` is always `null` and no `limit` or `cursor` is accepted |
@@ -5196,7 +5189,7 @@ key it holds, hidden or not, costs a map lookup.
 | (a) Lookup only for callers who could be allowed | Skip it when the subject holds no grant anywhere | No cost for a stranger | The creator on another replica is such a caller until the poll: R-API-052 is broken for exactly the caller it is for |
 | (b) The same cost for every key | A query for every request | No difference | A database round trip per request; the negative cache (`cache.unknown_repo_keys`) is the point of the design |
 | (c) Pad the answer | A delay for the cheap path | Narrows the gap | Not constant time, and a delay per request |
-| (d) Promise the bytes, record the time (chosen) | R-AUTHZ-016 amended; H-155 names the residual | Honest, and R-API-052 stays | A caller who measures the first answer for a fresh key can tell that the key is unknown to the replica |
+| (d) Promise the bytes, record the time (chosen) | R-AUTHZ-016 says so; H-155 names the residual | Honest, and R-API-052 stays | A caller who measures the first answer for a fresh key can tell that the key is unknown to the replica |
 
 **Choice:** (d). The difference exists for the first request for a key per `cache.unknown_repo_keys` lifetime (60 s) and replica;
 status, headers and body are identical in every case, which the hidden-existence test checks byte for byte.
@@ -5499,7 +5492,7 @@ whose one lookup before a decision is the repository's, is kept), [endpoints.md]
 
 ### Q-AUTHZ-161 · A removal of format content through `/files/` and the items API asks the ownership question
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [storage.md Q-STOR-190](storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the delete job asks the ownership question again for the files of every batch, on the caller as it stands then, so the window of H-154 for an insert in flight is closed.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [storage.md Q-STOR-190](storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the delete job asks the ownership question again for the files of every batch, on the caller as it stands then.
 
 Context: the npm routes that change a package ask the ownership question under the package row lock; a delete through
 `/files/` or the items API removed a tarball, a package folder or a whole scope (through the job `items-delete` above
@@ -5603,9 +5596,9 @@ Context: the lift of Q-AUTHZ-163 needs `Addressed` on the coordinate of every de
 
 **Rationale:** the decision needs the repository the client named, which only the request knows. The development agent revisits this if member requests are built at more than one place.
 
-**Amended 2026-11-01 (Q-ARCH-252):** the revisit condition was met (the tiers of the virtual engine, the npm audit forwarder and the re-target of a write-intent read each built a member request, and the read check of the forwarder's member carried no addressed repository, so a token scoped to the virtual repository by its exact key could not run `npm audit` through it). The field is now unexported (`via`); a member request is made only by `Request.Member(m)`, which keeps the outermost addressed key and refuses a repository that is no member; `Request.Addressed()` is the one reader, and both coordinate builders (`coordinate()` for `Host.Authorize`, `populateCoordinate`) put it into `Coordinate.Addressed`. A read that stands for a write (`GET {name}?write=true`, R-NPM-029) is derived with `Request.WriteTarget`, which carries no addressed key: the scope must name the deployment target itself. `virtual.RemoteCall.Via` is `RemoteCall.Addressed`.
+Member requests are built at several places (the tiers of the virtual engine, the npm audit forwarder, the re-target of a write-intent read), so the field is unexported (`via`, Q-ARCH-252); a member request is made only by `Request.Member(m)`, which keeps the outermost addressed key and refuses a repository that is no member; `Request.Addressed()` is the one reader, and both coordinate builders (`coordinate()` for `Host.Authorize`, `populateCoordinate`) put it into `Coordinate.Addressed`. A read that stands for a write (`GET {name}?write=true`, R-NPM-029) is derived with `Request.WriteTarget`, which carries no addressed key: the scope must name the deployment target itself. `virtual.RemoteCall.Via` is `RemoteCall.Addressed`.
 
-**Applied in the spec:** R-AUTHZ-009, R-AUTHZ-013. Code: `internal/formats/route.go` (`Request.Addressed`, `Member`, `WriteTarget`; was `Request.Via`), `internal/formathost/virtual.go` (`forMember`), `internal/formathost/host.go` (`coordinate`), `internal/formathost/remote.go` (`populateCoordinate`). Tests: `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`, `TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository`, `TestR_AUTHZ_013_ThePopulateCheckOfARemoteMemberFollowsTheAddressedVirtualRepository`.
+**Applied in the spec:** R-AUTHZ-009, R-AUTHZ-013. Code: `internal/formats/route.go` (`Request.Addressed`, `Member`, `WriteTarget`), `internal/formathost/virtual.go` (`forMember`), `internal/formathost/host.go` (`coordinate`), `internal/formathost/remote.go` (`populateCoordinate`). Tests: `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`, `TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository`, `TestR_AUTHZ_013_ThePopulateCheckOfARemoteMemberFollowsTheAddressedVirtualRepository`.
 
 ### Q-AUTHZ-166 · The path classifies a write to an npm package document
 
@@ -5622,7 +5615,7 @@ Context: R-AUTHZ-007 said a package document `PUT` is classified by comparing it
 
 **Rationale:** the comparison was never built and nothing needs it: npm unpublish, dist-tag and publish each have their own request shape. The development agent revisits this if deprecation is built on the revisioned route or a client is found that changes tags through the document.
 
-**Applied in the spec:** R-AUTHZ-007 (the paragraph on the package document `PUT`, the per-format notes). Tests: `TestR_AUTHZ_007_NPMActionMap` (the cases for unpublish, dist-tag add and remove, and the revisioned document `PUT`).
+**Applied in the spec:** R-AUTHZ-007 (the paragraph on the package document `PUT`, the per-format notes). Tests: `TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes` (the kit) with npm's fixture.
 
 ### Q-AUTHZ-167 · npm whoami and ping need a subject that can read the repository
 
@@ -5639,13 +5632,13 @@ Context: R-AUTHZ-007 and R-NPM-019 gave `npm whoami` (and `npm ping`) the requir
 
 **Rationale:** the only subjects that use the endpoint are npm clients configured for a repository they use, and those hold `read` at least (`npm publish` and `npm install` need it). The development agent revisits this if a client is found that calls `whoami` before it holds any grant.
 
-**Applied in the spec:** R-AUTHZ-007 (npm table), [formats/npm.md](formats/npm.md) R-NPM-019. Tests: `TestR_AUTHZ_007_NPMActionMap` (the `whoami` and `ping` cases).
+**Applied in the spec:** R-AUTHZ-007 (npm table), [formats/npm.md](formats/npm.md) R-NPM-019. Test: `TestR_NPM_019_WhoamiAndPing`.
 
 ### Q-AUTHZ-168 · A listing through a virtual repository decides its rows as reads through it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the read scope of a listing (`authz.ReadScoper.ReadScopeOn`, [api-and-ui.md](api-and-ui.md) R-API-029) classifies repositories and decides single rows with `MayRead`. It built each row's coordinate without `Addressed`. The package screens list across repositories, and there each repository is decided on its own. NuGet's merged search (R-NUGET-018) lists the rows of a virtual repository's members for the virtual repository: decided on the members, the exposure of the members applied instead of the virtual repository's (Q-EP-11), and a token scoped to the virtual key (Q-AUTHZ-163) found nothing, while the documents of the same repository were decided through it (the code review and the security audit of 2026-11-02).
+Context: the read scope of a listing (`authz.ReadScoper.ReadScopeOn`, [api-and-ui.md](api-and-ui.md) R-API-029) classifies repositories and decides single rows with `MayRead`. It built each row's coordinate without `Addressed`. The package screens list across repositories, and there each repository is decided on its own. NuGet's merged search (R-NUGET-018) lists the rows of a virtual repository's members for the virtual repository: decided on the members, the exposure of the members applied instead of the virtual repository's (Q-EP-11), and a token scoped to the virtual key (Q-AUTHZ-163) found nothing, while the documents of the same repository were decided through it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5686,7 +5679,7 @@ Q-AUTHZ-185); R-AUTH-020.
 
 Status: **Decided by the owner on 2026-11-02**.
 
-Context: the owner's IdP group `gh-wds18-k8s-main-admins` (a GitHub team behind Dex) is synchronized into Quader, and it
+Context: a group of the owner's identity provider is synchronized into Quader, and it
 should make its members administrators. Role bindings existed only as objects of the API, and the installation is
 provisioned from a GitOps repository; configuration documents (R-OPS-029, P1) are not built.
 
@@ -5716,8 +5709,8 @@ binding the API made that is declared later, and whether the guards of R-AUTHZ-0
 | (b) The configuration wins | `quader migrate` removes the last administrator, or turns auto-join off on a declared group | The declaration always applies | One commit locks administration out, or silently changes a group's membership rule |
 | (c) `PUT` answers 409 like `DELETE` | Every write of a configuration binding is refused | One rule for both methods | A client that ensures a binding fails although the binding exists as asked |
 
-**Choice:** (a). *Changed on 2026-12-06 by [Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner):* the removal of the last
-administrator no longer stops `quader migrate`; the declaration removes it like any other binding. The auto-join guard stays.
+**Choice:** (a). The removal of the last administrator does not stop `quader migrate`: the declaration removes it like any other binding
+([Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). The auto-join guard holds.
 
 **Rationale:** `PUT` asks for a state that holds, so 200 is the honest answer, and leaving the source keeps the binding
 the configuration's to remove. Taking a declared API binding over makes the declaration the one record of that binding
@@ -5751,7 +5744,7 @@ neither download, upload nor change artifacts; the role is bound to a group thro
 **Applied in the spec:** R-AUTHZ-010 (the capability `content:metadata-read`, the triage row), R-AUTHZ-011 (the auditor
 paragraph, its priority).
 
-**Amended 2026-12-30:** "Downloads nothing" holds by what a request names: a format's route that serves a package document decides as an
+"Downloads nothing" holds by what a request names: a format's route that serves a package document decides as an
 artifact as soon as its target is a stored artifact ([architecture.md](architecture.md) Q-ARCH-140600). It includes the count: the
 main installation records no read with this right alone as a download and starts none for it ([Q-AUTHZ-42960](#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
 
@@ -5884,8 +5877,8 @@ R-AUTH-027 (a token never carries more than its owner holds): the account holds 
 authentication is required of a session that issues a token (R-API-007). The development agent revisits the single
 switch when an installation wants to let a team issue tokens but not create accounts.
 
-**Applied in the spec:** R-AUTHZ-026 (project service accounts, the table of operations), R-AUTH-020, R-AUTH-027. Amended by
-[Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal): an external Owner issues no token.
+**Applied in the spec:** R-AUTHZ-026 (project service accounts, the table of operations), R-AUTH-020, R-AUTH-027. An external Owner
+issues no token ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)).
 
 ### Q-AUTHZ-178 · A virtual repository of a project administrator stays inside the project
 
@@ -6005,7 +5998,7 @@ not hold, and giving it would expose every identity, e-mail address and membersh
 **Choice:** (a). Besides it, a project administrator reads: the project, its administrators, its policies, the full
 configuration of its repositories, its service accounts and their tokens' metadata. Nothing else of the global data.
 
-**Revised on 2026-11-18** (the owner's W-12, [api-and-ui.md](api-and-ui.md) Q-API-336, R-API-077): the field that names a principal
+By the owner's decision of 2026-11-18 ([api-and-ui.md](api-and-ui.md) Q-API-336, R-API-077) the field that names a principal
 shows each match with its avatar, its display name and its username (R-UI-150), so the lookup answers a user's display name, its ID
 (the seed of the generated avatar) and the path of its uploaded avatar besides the kind and the name; a user is also matched by a
 word of its display name or of its username, a group by a word of its name. It offers the project's own service accounts, which the
@@ -6233,7 +6226,7 @@ accounts; two creates of `web` and `web-app` would each pass it against the stat
 
 **Rationale:** project creation is rare and administrator-only, so the queue costs nothing.
 
-**Applied in the spec:** R-AUTHZ-026 (the key rule). Its gap H-399 closed with the rule.
+**Applied in the spec:** R-AUTHZ-026 (the key rule).
 
 ### Q-AUTHZ-195 · What a project administrator gets for a request that names no project it may use
 
@@ -6322,7 +6315,7 @@ Context: [Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its
 
 **Rationale:** skipping only removes rights, as for every row that cannot be compiled. The development agent revisits the log line when an installation needs to alert on it; the remedy is a counter on the engine's install step.
 
-**Applied in the spec:** R-AUTHZ-026 (project service accounts). H-397 is closed by the trigger `AI005` ([Q-AUTHZ-203](#q-authz-203--the-migration-of-projects-is-expand-class-in-seven-steps-and-the-database-refuses-a-project-account-as-a-global-principal)), which refuses such a row from any writer, a replica of the previous release included. Code: `internal/authz/declared.go` (`resolveOne`, `declare`), `index.go`, `store.go` (`writeChildren`), `bindings.go`, `queries/authz.sql` (`AuthzBuildEntries`, `AuthzBuildBindings`).
+**Applied in the spec:** R-AUTHZ-026 (project service accounts). The trigger `AI005` ([Q-AUTHZ-203](#q-authz-203--the-migration-of-projects-is-expand-class-in-seven-steps-and-the-database-refuses-a-project-account-as-a-global-principal)) refuses such a row from any writer. Code: `internal/authz/declared.go` (`resolveOne`, `declare`), `index.go`, `store.go` (`writeChildren`), `bindings.go`, `queries/authz.sql` (`AuthzBuildEntries`, `AuthzBuildBindings`).
 
 ### Q-AUTHZ-199 · A delegate's policy write is checked under the policy lock, and its project lookups run in the write's transaction
 
@@ -6353,7 +6346,7 @@ Context: [Q-AUTHZ-176](#q-authz-176--names-of-a-project-are-prefixed-with-its-ke
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Reserve the prefix for new global policies; refuse auto-join groups in project policies, whatever the action (chosen) | A new global policy named `<key>-…` of an existing project is 422 `name_reserved_by_project` (create and validate; an update of a policy that already has such a name is left alone); an auto-join group in a project policy is 422 `principal_outside_project`, and the build skips such an entry should a group turn auto-join afterwards | One rule for the names of all three objects; `authenticated` and the auto-join group are treated alike | A global policy `web-…` that exists before the project `web` stays (superseded: Q-AUTHZ-209 names project policies `<projectKey>/<name>`, so no global name collides; H-405 closed) |
+| (a) Reserve the prefix for new global policies; refuse auto-join groups in project policies, whatever the action (chosen) | A new global policy named `<key>-…` of an existing project is 422 `name_reserved_by_project` (create and validate; an update of a policy that already has such a name is left alone); an auto-join group in a project policy is 422 `principal_outside_project`, and the build skips such an entry should a group turn auto-join afterwards | One rule for the names of all three objects; `authenticated` and the auto-join group are treated alike | A global policy `web-…` that exists before the project `web` stays (superseded: Q-AUTHZ-209 names project policies `<projectKey>/<name>`, so no global name collides) |
 | (b) Correct the text of Q-AUTHZ-176 | Say that global policies are exempt | No code | The 409 oracle stays |
 | (c) Refuse auto-join groups for write actions only | `read` stays open | Smaller change | `authenticated` is refused for read, so the group would be a way around it |
 
@@ -6378,7 +6371,7 @@ Context: a project administrator passes the shared step through the project decl
 **Choice:** (a).
 
 **Rationale:** the refusal is a denied request like the other; its details are those of the capability. The project is in the request log. The development agent revisits it when an installation asks to filter the denials by project.
-Revisited on 2026-11-28: the details also carry `project`, the project the operation names, so denials can be filtered per project;
+The details also carry `project`, the project the operation names, so denials can be filtered per project;
 the subject and the deduplication stay those of the capability, and the 404 of a hidden token records the same event.
 
 **Applied in the spec:** R-AUTHZ-029 (the denied events). Code: `internal/api/v1/project_scope.go` (`DelegatedScope.noteRefusal`, `refuseProject`), `authz_api.go`.
@@ -6438,22 +6431,22 @@ after the first read, and a global policy created under the freed name, would ha
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The deletion carries the version read (chosen) | `ProjectPolicyNames` returns name and version; a `412` from the policy store marks the round as changed and the delete reads again (three rounds at most); a `404` is skipped | Closes the window in every case where the versions differ; no change to the policy store | A global policy at the same version as the project policy it replaced is still removed (H-407) |
+| (a) The deletion carries the version read (chosen) | `ProjectPolicyNames` returns name and version; a `412` from the policy store marks the round as changed and the delete reads again (three rounds at most); a `404` is skipped | Closes the window in every case where the versions differ; no change to the policy store | A global policy at the same version as the project policy it replaced is still removed by the version alone |
 | (b) A store method that deletes by id or by project | `Delete(name, project)` | Closes it fully | A change in the policy store, which another work package owns |
 | (c) Keep the blind write | As before | Nothing | A global policy can be removed by a project delete |
 
 **Choice:** (a).
 
 **Rationale:** it removes the window for every policy that was edited and for every case where the global policy differs in
-version, without touching the store. Since [Q-AUTHZ-199](#q-authz-199--a-delegates-policy-write-is-checked-under-the-policy-lock-and-its-project-lookups-run-in-the-writes-transaction) the deletion also names the project
-(`authz.ExpectProject`), which closes the last case, a never-edited policy replaced at version 1 (formerly H-407).
+version, without touching the store. By [Q-AUTHZ-199](#q-authz-199--a-delegates-policy-write-is-checked-under-the-policy-lock-and-its-project-lookups-run-in-the-writes-transaction) the deletion also names the project
+(`authz.ExpectProject`), which closes the last case, a never-edited policy replaced at version 1.
 
 **Applied in the spec:** R-AUTHZ-026 (deleting a project). Code: `internal/project/crud.go` (`Delete`); test
 `TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere` (versions 1 and 2).
 
 ### Q-AUTHZ-205 · An assignment names the owner it expects, and the write compares it under its locks
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: assignment and unassignment are gone; a repository changes project only through the move, which names its source in the path and its target in the body.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it)**: there is no assignment and no unassignment; a repository changes project only through the move, which names its source in the path and its target in the body.
 
 Context: a move (`?move=true`) took the repository from whichever project held it. The project dialog reads the owners right
 before the assignments and asks when one changed, which leaves the window between that read and the request: another
@@ -6478,11 +6471,6 @@ that state, not about the document. An absent parameter keeps every existing cli
 owner it read for every assignment, and on 409 `project_owner_changed` (or `repository_assigned`) reads the owners again and
 asks about the owner that holds the repository now. Revisit when other repository writes (the document `PUT`, a delete) need
 the same expectation, or when a client cannot be changed and needs the check made mandatory.
-
-**Applied in the spec:** R-AUTHZ-026 (the assignment and the API table). Code: `internal/project/members.go` (`Assign`,
-`expectOwner`), `internal/api/v1/projects_api.go`, `api/openapi.yaml` (`from`, `currentProject`), `internal/errs/codes.go`
-(`project_owner_changed`), `web/src/app/features/projects/project-dialog.ts`; test
-`TestR_AUTHZ_026_AssignNamesTheExpectedOwner`.
 
 ### Q-AUTHZ-206 · Every repository belongs to exactly one project
 
@@ -6514,9 +6502,8 @@ project), R-AUTHZ-009; [repositories-and-proxy.md](repositories-and-proxy.md) R-
 R-REPO-009, R-REPO-013, R-REPO-017, R-REPO-021, R-REPO-060 (the move, [Q-REPO-217](repositories-and-proxy.md#q-repo-217--a-repository-moves-to-another-project-through-an-operation-of-its-own-and-only-while-nothing-of-its-project-names-it));
 [storage.md](storage.md) R-STOR-003 (`project_id` required); [README.md](README.md) INV-5; [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project).
 
-**Amended by the owner on 2026-11-20**, narrowly. Every repository still belongs to exactly one project, and no repository exists
-without one; what option (a) offered and the owner refused, a built-in project as the place for repositories without a project, stays
-refused. What is new is a built-in project of another kind: `upstream`, which holds only the repositories the product defines, one
+**By the owner's decision of 2026-11-20** there is a built-in project of another kind than the one of option (a), which the owner
+refused: `upstream`, which holds only the repositories the product defines, one
 remote repository per well-known public registry of the format catalog and the system repositories of the product's own work, and
 which a virtual repository of any project may list ("Ich bin gerne bei Option B"; "die well-known Repos werden von uns gepflegt und
 sind nicht löschbar"; the key: "Okay, lass uns upstream nehmen"). Nobody creates, moves, renames or deletes a repository in it, and
@@ -6889,7 +6876,7 @@ Status: Decided by the development agent — selected from the options below; it
 | Option | Behaviour | Cost |
 |---|---|---|
 | (a) Settings without an access order are left as they are and named in the output; the ordered ones are suspended; the outcome is `suspended` | A needed suspension is never turned into a skip | The unordered setting needs an administrator |
-| (b) Leave the recovered panic to report `skipped` | No code | An entry that should fail closed is skipped (audit finding L1) |
+| (b) Leave the recovered panic to report `skipped` | No code | An entry that should fail closed is skipped |
 
 **Choice:** (a).
 **Rationale:** The comparator already answers false for a setting without an order; the suspension now has no hole.
@@ -6972,16 +6959,9 @@ development agent would revisit (b) if publishing pipelines turn out to need to 
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: finding F-82 (a penetration tester's reading of 2026-11-08, reproduced the same day by
-`TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths` and `…NuGetProtocolOnCanonicalPaths` before the fix).
-Every npm and NuGet handler handed `Host.Authorize` a `Target` with the package and no path, the dispatcher's coarse check
-is repository-level, and the path dimension let a coordinate without a path pass a set without an include list. A grant or a
-token scope with `read` and `paths.exclude: ["acme.secret/**"]` therefore read the version list, the registrations, the
-`.nupkg` and the `.nuspec` of `acme.secret` through the protocol, found it in the search and pushed new versions of it,
-while `/files/` refused the same principal the same file; a set with `paths.include: ["acme.open/**"]` refused even
-`acme.open` through the protocol. The listing scope did the same: `unrestrictedPackages` read an exclude-only path set as no
-restriction, so the search counted the excluded ID. R-AUTHZ-005 says path patterns are matched against the paths the format
-reports, and R-AUTHZ-007 already named a path for the npm tarball download, which the handler did not pass.
+Context: R-AUTHZ-005 says path patterns are matched against the paths the format reports. A protocol request names a package, a
+version or a file in the protocol's own words, not by a canonical path: the decision needs to know which path each request stands for,
+and what a coordinate without a path means to a grant or a token scope whose path set holds a pattern.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7007,7 +6987,7 @@ core would hide the format that forgot it and cannot know a write's path; refusi
 repositories that do not exist yet. Deciding the core's package questions on the package document keeps a listing equal to
 the document a client would fetch. The development agent would revisit this if a format serves a document that spans
 packages under one path (then its rows need paths of their own), or if an operation that removes several files has to be
-decided per file (H-586, which Q-AUTHZ-256 decided that way).
+decided per file (Q-AUTHZ-256).
 
 **Applied:** R-AUTHZ-005 (the rule for a coordinate without a path, the paths a format reports, examples, acceptance),
 R-AUTHZ-007 (the path of every row), R-AUTHZ-023; [architecture.md](architecture.md) R-ARCH-010 check 13;
@@ -7015,7 +6995,7 @@ R-AUTHZ-007 (the path of every row), R-AUTHZ-023; [architecture.md](architecture
 `internal/authz/{pattern.go,package_path.go,visible.go,ci.go,ownership.go,decide.go}`, `internal/formats/catalog/catalog.go`,
 `internal/formats/formats.go` (`CatalogEntry`), the handlers of `internal/formats/npm` and `internal/formats/nuget`,
 `internal/formats/formattest/checks_authz.go`. Tests: `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath`,
-`TestR_AUTHZ_005_Patterns`, the two integration tests above, `TestR_ARCH_010_Defects` (the defects
+`TestR_AUTHZ_005_Patterns`, `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths` (integration), `TestR_ARCH_010_Defects` (the defects
 `authorizes-without-path`, `authorizes-repository-level`, `authorizes-document-for-file`,
 `authorizes-without-path-off-local`).
 
@@ -7025,16 +7005,13 @@ Status: Decided by the development agent — selected from the options below; it
 
 Its entry in the decision log: [ADR-169](../decisions.md#adr-169--the-catalog-carries-the-package-document-path-and-the-conformance-kit-holds-every-format-to-the-paths-it-authorizes).
 
-Context: the second penetration test of F-82 (2026-11-08). After Q-AUTHZ-250 the endpoint ceiling met the path of every
-protocol request, but the view a format filters its documents with (`ExposureView.Package`, `Version`, `Tag`) and
-`POST /api/v1/endpoints/{endpoint}/check-exposure` evaluated a package without a path. On an npm repository an exposure
-rule with `paths.include: ["open-pkg/**"]` therefore hid `open-pkg` entirely on the endpoint (the view refused the
-document and the tarball's version although the ceiling admitted them), and a rule with `paths.exclude:
-["secret-pkg/**"]` was enforced on the protocol while check-exposure reported `packageExposed: true` for `secret-pkg`.
+Context: the view a format filters its documents with (`ExposureView.Package`, `Version`, `Tag`) and
+`POST /api/v1/endpoints/{endpoint}/check-exposure` judge a package, not a file. A path pattern of an exposure rule needs a path to be
+matched against there too, and the view, the preview and the endpoint's ceiling (Q-AUTHZ-250) have to agree on it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The view and check-exposure decide a package, its versions and its tags on the package document's path, and a rule's path set fails a package item without one (chosen) | `ExposureView` carries the format's package-document path (`catalog.Entry.DocumentPath`, through the ceiling's catalog); check-exposure judges the package, the versions and the tags on it; `compiledRule.evaluate` uses `matchPath` | The view, the ceiling, a listing row and the preview agree on one path; a rule that names a package's folder exposes the package | A path rule finer than a package's folder hides files and leaves the document listing them (H-646, closed by Q-EP-85) |
+| (a) The view and check-exposure decide a package, its versions and its tags on the package document's path, and a rule's path set fails a package item without one (chosen) | `ExposureView` carries the format's package-document path (`catalog.Entry.DocumentPath`, through the ceiling's catalog); check-exposure judges the package, the versions and the tags on it; `compiledRule.evaluate` uses `matchPath` | The view, the ceiling, a listing row and the preview agree on one path; a rule that names a package's folder exposes the package | A path rule finer than a package's folder hides files and leaves the document listing them (Q-EP-85 refuses such a rule) |
 | (b) The view ignores path patterns | Only the ceiling applies them | No path needed | The preview and the documents disagree with what the ceiling serves |
 | (c) Refuse path patterns on package formats in exposure rules | 422 for a rule with paths on npm or NuGet | Nothing to decide | Breaks what R-EP-012 allows and the warning `path_patterns_on_package_format` already covers |
 
@@ -7052,11 +7029,8 @@ and check-exposure's judgement in its R-EP-016 case).
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: the second penetration test of F-82. `POST /api/v1/authz/check` handed the decision point the package and the
-path a caller sent as they were. A check of `{package: "@sec/x", path: "open/-/open-1.0.0.tgz"}` was decided on the path
-of another package and answered `allowed: true` for a package the caller's path exclude hides; a check that named a path
-alone was decided without the package its format gives it, which a name pattern refuses (Q-AUTHZ-160). The answer grants
-nothing, but the UI and scripts act on it.
+Context: `POST /api/v1/authz/check` takes a package and a path from the caller, and the two may not belong together: a check of
+`{package: "@sec/x", path: "open/-/open-1.0.0.tgz"}` asks about two packages. The answer grants nothing, but the UI and scripts act on it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7078,25 +7052,21 @@ would revisit (c) if callers need to tell a malformed check from a refused one.
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: the second penetration test of F-82. NuGet stores `{lower_id}/{lower_version}/…` (R-NUGET-005) and the path
-dimension is compared as written, so a grant with `paths.exclude: ["Acme.Secret/**"]` excluded nothing and the caller
-read `acme.secret`; the policy API took the pattern without a word. The warning `path_patterns_on_package_format` was given
-for an include only, although an exclude finer than a package's folder is the shape that hides files and leaves their
-contents in the documents (H-647, closed by Q-AUTHZ-255, which refuses such a pattern).
+Context: NuGet stores `{lower_id}/{lower_version}/…` (R-NUGET-005) and the path dimension of a grant is compared as written, so a
+pattern such as `Acme.Secret/**` names nothing there. The writer of the grant has to learn that.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse an upper-case path pattern where the resource set covers a repository of a format with lower-case paths; warn on every path pattern on a package format (chosen) | `catalog.Facts.LowerCasePaths` (NuGet); the policy validation refuses from the repositories it covers, an exposure rule from its repository, a token scope and a CI inline grant through the decision point on the installed index; `path_patterns_on_package_format` for include and exclude | The writer learns at once | A selector that comes to cover a NuGet repository later, and a CI template whose rendered value has upper-case letters, are not refused (closed by folding, Q-AUTHZ-254) |
+| (a) Refuse an upper-case path pattern where the resource set covers a repository of a format with lower-case paths; warn on every path pattern on a package format (chosen) | `catalog.Facts.LowerCasePaths` (NuGet); the policy validation refuses from the repositories it covers, an exposure rule from its repository, a token scope and a CI inline grant through the decision point on the installed index; `path_patterns_on_package_format` for include and exclude | The writer learns at once | A selector that comes to cover a NuGet repository later, and a CI template whose rendered value has upper-case letters, are not refused (they are folded, Q-AUTHZ-254) |
 | (b) Fold path patterns on such formats | Compare lower-cased | Also covers later repositories and templates | A different matching rule per format; the future `.symbols/<entry path>` keeps its file names' case (R-NUGET-021, P1): chosen in addition by Q-AUTHZ-254, which folds both sides |
 | (c) Warn only | A warning on upper case | No refusal | An exclude that does nothing is saved |
 
 **Choice:** (a). The refusal is 422 `invalid_pattern` at the pattern for a policy, an exposure rule and a CI inline grant,
 422 `invalid_scope` for a token scope; letters inside a template (`{{…}}`) are judged when it is rendered. The warning is
 given whatever the pattern's shape: telling a folder pattern from a finer one needs the format's layout of files, which
-the catalog does not carry. The third penetration test of F-82 reproduced what the refusal cannot see (a policy with the
-selector `it/later-*` saved before the NuGet repository existed, a token with that scope, then the repository: the
-excluding token read `acme.secret`); Q-AUTHZ-254 closes it by folding the dimension where it is compiled, and the refusal
-stays as feedback to whoever writes the pattern.
+the catalog does not carry. The refusal cannot see a repository that is created after the
+grant; Q-AUTHZ-254 folds the dimension where it is compiled, and the refusal
+is feedback to whoever writes the pattern.
 
 **Rationale:** a pattern written in a case the format does not store is a mistake its writer should see when writing it;
 how a stored pattern matches is Q-AUTHZ-254's. The development agent would revisit the refusal if `.symbols/<entry path>`
@@ -7104,24 +7074,20 @@ how a stored pattern matches is Q-AUTHZ-254's. The development agent would revis
 
 **Applied:** R-AUTHZ-005, R-AUTHZ-021, [endpoints.md](endpoints.md) R-EP-012; ADR-169 (the catalog fact); code
 `internal/authz/{validate.go,path_patterns.go,exposure_service.go}`, `internal/api/v1/{tokens_api.go,technical_tokens_api.go,ci_mappings_api.go,ci_project_api.go}`,
-`internal/formats/nuget/format.go`. Since 2026-12-23 a token scope and a CI inline grant are refused over the repositories their writer may
+`internal/formats/nuget/format.go`. A token scope and a CI inline grant are refused over the repositories their writer may
 read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), through `Engine.PathPatternProblems`. Tests: `TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused`,
 `TestR_AUTHZ_005_AnInlineGrantsUpperCasePathPatternOnNuGetIsRefused` (integration), the token-scope case of
 `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`, and the token API's step `refusePathPatterns` over a real
 decision point with a repository of each kind of format, `TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefused`
-(unit, `internal/api/v1`, milliseconds; added on 2026-11-24).
+(unit, `internal/api/v1`, milliseconds).
 
 ### Q-AUTHZ-254 · The path dimension of a format with lower-case paths is compared in lower case, pattern and path alike
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: the third penetration test of F-82 (2026-11-08) reproduced the residual of Q-AUTHZ-253. A global policy with the
-selector `it/later-*` and `paths.exclude: ["Acme.Secret/**"]` was saved while no repository matched the selector (201,
-only `selector_matches_nothing`), a token with that scope was created, and then the NuGet repository `later-ng`: the
-"excluding" token read `acme.secret/index.json` (200). A refusal can only see the repositories that exist when a grant is
-written; a CI template's rendered value is not seen at all. Q-AUTHZ-253 had rejected folding for one reason: the
-planned `{lower_id}/{lower_version}/.symbols/<entry path>` (R-NUGET-021, P1) keeps the case of the file names inside a
-symbol package.
+Context: the refusal of Q-AUTHZ-253 sees the repositories that exist when a grant is written. A selector such as `it/later-*` can come
+to cover a NuGet repository later, and a CI template's rendered value is not seen at all. Folding has one thing against it: the planned
+`{lower_id}/{lower_version}/.symbols/<entry path>` (R-NUGET-021, P1) keeps the case of the file names inside a symbol package.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7130,8 +7096,8 @@ symbol package.
 | (c) Keep the refusal alone | As Q-AUTHZ-253 | No change to matching | The reproduced residual stays: an exclude that a later repository makes useless |
 
 **Choice:** (a). The fold applies to the path dimension of a repository whose format declares `catalog.Facts.LowerCasePaths`
-(NuGet) and to nothing else: npm and generic paths keep their case. The write-time refusal of Q-AUTHZ-253 stays as feedback.
-The revisit condition of Q-AUTHZ-253 is answered: folding both sides keeps `.symbols/<entry path>` matchable, and a pattern
+(NuGet) and to nothing else: npm and generic paths keep their case. The write-time refusal of Q-AUTHZ-253 is feedback.
+Folding both sides keeps `.symbols/<entry path>` matchable, and a pattern
 names a symbol file in any case, which is how its clients name it.
 
 **Rationale:** a stored grant must mean the same whichever repository its selector meets; folding where the dimension is
@@ -7147,12 +7113,9 @@ code `internal/authz/{pattern.go,index.go,decide.go,ci.go,exposure.go,exposure_s
 
 Status: **Decided by the owner on 2026-11-29** ("Option d"), reversing the development agent's choice of (a) of 2026-11-08.
 
-Context: finding F-83 (the penetration test of the F-82 fix, 2026-11-08). Q-AUTHZ-250 decided a package, a listing row and a
-document on the package document's path, so a pattern finer than a package's folder hid the files it named and left what they
-hold everywhere the package is shown: with `paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]` the tarball answered 404 while the
-package document listed 2.0.0 with its manifest and README. The development agent chose (a) below and built it for local
-documents; remote and virtual documents and the other files of a hidden version through `/files/` stayed open (H-655, H-656 of
-[permissions.md](../security/permissions.md)). The owner was shown the options of D4 on 2026-11-29:
+Context: a package, a listing row and a document are decided on the package document's path (Q-AUTHZ-250). A pattern finer than a
+package's folder names files of one version, while the package's documents describe every version. The owner was shown the options on
+2026-11-29:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7203,22 +7166,20 @@ delivery rule of kind `version`, [remote-curation.md](remote-curation.md) R-CUR-
 [formats/npm.md](formats/npm.md) Q-NPM-82, Q-NPM-84, Q-NPM-85, [formats/nuget.md](formats/nuget.md) Q-NUGET-120,
 [formats/oci.md](formats/oci.md) Q-AUTHZ-258, [formats/debian.md](formats/debian.md) Q-DEB-47; ADR-174. Code:
 `internal/formats/inpackage.go` (`inPackage`), `internal/authz/path_inpackage.go`, `internal/authz/visible.go`,
-`internal/authz/exposure.go`. Since 2026-12-23 a token scope and a CI inline grant are refused over the repositories their writer may
+`internal/authz/exposure.go`. A token scope and a CI inline grant are refused over the repositories their writer may
 read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), through `Engine.PathPatternProblems`. Tests: `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
 `TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_AVersionIsDecidedAsItsPackage`,
 `TestR_EP_018_TheViewDecidesAVersionAsItsPackage`.
 
 ### Q-AUTHZ-256 · A write is decided on every file it writes or removes, whether or not the file is there
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. Revised by
-Q-AUTHZ-255 (owner, 2026-11-29): no version is hidden from a caller who may read its package, so the part on versions the caller
-may not read is gone; every path a write can write or remove is still decided.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+No version is hidden from a caller who may read its package (Q-AUTHZ-255, owner, 2026-11-29), so what (a) says of versions the caller
+may not read does not arise; every path a write can write or remove is decided.
 
-Context: finding F-83 part 2 (H-586, reproduced the same day by `TestR_AUTHZ_005_AnNPMWriteIsDecidedOnEveryFileItWritesOrRemoves`
-and `…ANuGetWriteIsDecidedOnEveryFileItWritesOrRemoves`). A protocol write was decided on one path and wrote or removed more:
-an npm revisioned `PUT` and a package unpublish removed a version's tarball the caller's grant excluded (`/files/` refused
-the same `DELETE`), a publish stored a provenance bundle under an excluded `**/*.sigstore`, a NuGet delete removed an excluded
-`.snupkg` and `.nuspec`, a push stored an excluded generated `.nuspec`.
+Context: a protocol write can write or remove more than one file: an npm revisioned `PUT` and a package unpublish remove tarballs, a
+publish can store a provenance bundle, a NuGet delete removes the `.snupkg` and the `.nuspec` beside the package, a push stores a
+generated `.nuspec`. A grant may hold some of these paths and not others.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7246,12 +7207,9 @@ Q-NUGET-121, [formats/huggingface.md](formats/huggingface.md) Q-HF-732, [archite
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: the code review of F-83. NuGet's hard delete removes the folder `{id}/{version}` through the package writer and decides
-three files of it (the `.nupkg`, the `.nuspec`, the `.snupkg`, Q-NUGET-121). A folder can hold more: the embedded files of
-R-NUGET-024 (`.embedded/*`) and symbol files (`.symbols/**`) are paths the classification places in the version, and no local
-route stores them today. A file of the folder that the route does not name was removed without a decision, a removal `/files/`
-refuses file by file. The items layer's `RemoveIn` decided nothing ("the caller decided every path before"). The remover of the
-OCI work package guards what a storage hook cascades to, not the files of a folder a route names.
+Context: NuGet's hard delete removes the folder `{id}/{version}` through the package writer and decides three files of it (the
+`.nupkg`, the `.nuspec`, the `.snupkg`, Q-NUGET-121). A folder can hold more: the embedded files of R-NUGET-024 (`.embedded/*`) and
+symbol files (`.symbols/**`) are paths the classification places in the version. `/files/` refuses a removal file by file.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7274,15 +7232,10 @@ existence signal if a format stores files under a version's folder that a caller
 ### Q-AUTHZ-258 · A format whose paths place files in versions names the file of a version, and the kit holds every such format to it
 
 Status: **Superseded by Q-AUTHZ-255** (owner, 2026-11-29): no format names the file of a version, kit check 13 has no fifth rule, and
-OCI's tag patterns are refused at the save. The text below is the record.
+OCI's tag patterns are refused at the save.
 
-Context: the code review of F-83 (M3). The fifth rule of kit check 13 ran only for a format that implements `VersionPather`, so
-a format without it passed. OCI had none: `catalog.Entry.VersionPath` was nil for it, so the package screens
-(`packages/view/service.go`) decided an image's versions, its tags, on the tags list `<name>/_taglist` alone (OCI has no
-vulnerability adapter, so no vulnerability report lists a tag), and a path pattern that hides one tag (`team/app/_tags/v2`) left the tag listed there while the tags list
-of `/v2/` left it out (Q-OCI-140). The OCI fixture also had no package document that named a stored version, so even with the
-interface the rule would have judged nothing (a tags list seeded in the data port's twin and not through a push has no package
-rows).
+Context: a format that names the file of a version implements `VersionPather`; the question was whether kit check 13 requires it of
+every format with package names, OCI's tags included.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7299,8 +7252,7 @@ the kit knows when the interface is missing. The development agent would revisit
 (the package version). Code: `internal/formats/formattest/checks_authz.go` (`versionsHaveAFile`, the count of judged versions),
 `internal/formats/formattest/testformat/format.go` (`WithoutVersionPath`), `internal/formats/oci/paths.go` (`VersionPath`), the
 OCI fixture. Tests: `TestR_ARCH_010_Defects` (the format without `VersionPather`, `versions-outside-rows` for a fixture that judges no version), `TestR_ARCH_010_Conformance` of OCI
-(red without OCI's `VersionPath`). The integration test that showed the tag hidden in OCI's package API was removed with the move of
-the formats' repeated integration tests into the kit: check 13 judges OCI's tag path, and the package API's side is the same for every
+(red without OCI's `VersionPath`). Check 13 judges OCI's tag path, and the package API's side is the same for every
 format.
 
 ### Q-AUTHZ-260 · A job carries who asked, and reads what that subject holds for every batch
@@ -7435,7 +7387,7 @@ test `TestStanding` (the chain).
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's task T-18 (2026-11-11) asks for the levels private, internal and public as in his GitLab, with one
-mechanism, not a second one beside the anonymous switch. Before it, three mechanisms opened content: the runtime switch
+mechanism, not a second one beside the anonymous switch. Three mechanisms opened content then: the runtime switch
 `anonymousAccess` with its ceiling `auth.anonymous.allowed` together with policy entries for `anonymous` (R-AUTH-037,
 R-AUTHZ-003), the built-in principal `authenticated` in policy entries (R-AUTHZ-030, Q-AUTHZ-3), and the repository field
 `requireAuthentication`, which closed again what the first opened.
@@ -7542,7 +7494,7 @@ Status: **Decided by the development agent** — selected from the options below
 default, and it matches what Quader decided for `authenticated` before (Q-AUTHZ-3: only `policies:write` opened content to
 everyone). The Owner keeps every narrowing and every opening up to the administrator's ceiling. The development agent would
 revisit this if projects are created mostly by their teams, which would call for a setting of restricted levels as in GitLab. The
-owner asked for that setting on 2026-11-18 (W-11): it is R-AUTHZ-037, beside this rule.
+owner asked for that setting on 2026-11-18: it is R-AUTHZ-037, beside this rule.
 
 **Applied in the spec:** R-AUTHZ-033 (the table, rule 4), R-AUTHZ-026 (the Owner's table); [api-and-ui.md](api-and-ui.md)
 R-API-007, R-API-056, R-API-057.
@@ -7561,18 +7513,17 @@ Service-Account hat."
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Users through a session or a PAT, without the flag, not through a Bastion (built until 2026-11-20) | Service accounts, project service accounts, CI tokens, Bastion registrations and the anonymous subject are never internal; a request through a Bastion never reads by `internal` | Every non-human credential reads only what names it or what is public, as `authenticated` did | Not the owner's meaning of `internal`: a technical caller of the organization needs a grant for what every person reads, and an employee's token reads less through the Bastion than at the main door |
+| (a) Users through a session or a PAT, without the flag, not through a Bastion | Service accounts, project service accounts, CI tokens, Bastion registrations and the anonymous subject are never internal; a request through a Bastion never reads by `internal` | Every non-human credential reads only what names it or what is public, as `authenticated` did | Not the owner's meaning of `internal`: a technical caller of the organization needs a grant for what every person reads, and an employee's token reads less through the Bastion than at the main door |
 | (b) Project service accounts external, other service accounts internal | Only the partners' accounts are external | Instance automation reads internal content without a grant | A project's service account is a direct access to its project with exactly its rights, not an external party's account (owner) |
 | (c) As (a), but a request through a Bastion is judged by its user | The Bastion is only a channel | Employees read internal content from outside | Leaves service accounts and CI tokens out |
 | (d) Every authenticated subject but a user flagged external and its tokens; the channel plays no part (chosen, owner) | Users, service accounts of every level, CI tokens; through every door, the Bastion included | The owner's definition: `internal` is a visibility of a project, "signed in and not external" | A leaked technical or CI token reads everything `internal`, and through every door that accepts it (H-1052 in [security/visibility.md](../security/visibility.md)) |
 
-**Choice:** (d), the owner's; since 2026-12-10 without the tokens of a public CI issuer. What was built went because it read
-`internal` as "the organization's people at their own doors", a reading the owner did not share: `internal` is a visibility of a
-project, not a class of credential, and a technical caller signs in as a person does. The Bastion part went with it: the Bastion
+**Choice:** (d), the owner's; since 2026-12-10 without the tokens of a public CI issuer. `internal` is a visibility of a
+project, not a class of credential, and a technical caller signs in as a person does. The Bastion
 carries a caller's request, it does not change who the caller is ([bastion.md](bastion.md) Q-BAS-148). The external flag stays a
 flag of a user (R-AUTH-044). The anonymous subject is not internal, and a Bastion registration is not internal either (Q-AUTHZ-320).
 
-**Changed by the owner on 2026-12-10.** On 2026-12-09 he classified CI systems: "CI-Issuer öffentlich: kommt auf die CI an. Ein
+**The tokens of a public CI** (owner, 2026-12-10). On 2026-12-09 he classified CI systems: "CI-Issuer öffentlich: kommt auf die CI an. Ein
 öffentliche CI ja eine private wie ein internes Gitlab natürlich nicht." Asked "H-1052 (a): Soll der Job-Token einer öffentlichen CI
 (gitlab.com, github.com) noch alles lesen, was `internal` ist? …", he chose "Nein, nur public + Mapping": "Der Token einer
 öffentlichen CI liest nur, was `public` ist und was sein Mapping ausdrücklich gewährt. Der Token einer privaten CI bleibt intern."
@@ -7583,7 +7534,7 @@ On a public CI the maintainers of a pinned namespace can invite any account of t
 Every other subject reads `internal` as (d) says.
 
 **Applied in the spec:** R-AUTHZ-030, R-AUTHZ-002, R-AUTHZ-035 (the worked rows); [bastion.md](bastion.md) R-BAS-004, R-BAS-008,
-R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-019, R-AUTH-044; the change of 2026-12-10:
+R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-019, R-AUTH-044;
 [ci-federation.md](ci-federation.md) R-CI-005, R-CI-017, R-CI-036; code: [visibility.go](../../internal/authz/visibility.go)
 (`Subject.Internal`, `ciInternal`).
 
@@ -7916,7 +7867,7 @@ project `FOR SHARE` first as a create and an update do.
 ### Q-AUTHZ-283 · An administrator is whoever holds `security-settings:write` for the request
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
-restriction itself is the owner's (W-11, 2026-11-18); who counts as an administrator was left to the development agent.
+restriction itself is the owner's (2026-11-18); who counts as an administrator was left to the development agent.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8047,7 +7998,7 @@ statement. The development agent records no revisit condition.
 
 ### Q-AUTHZ-295 · The security dashboard opens for the holder of `content:metadata-read`
 
-Status: **Decided by the owner, 2026-11-18** (W-17: "Sichtbar nur für Instanz-Auditoren und Instanz-Administratoren"); the
+Status: **Decided by the owner, 2026-11-18** ("Sichtbar nur für Instanz-Auditoren und Instanz-Administratoren"); the
 capability that carries the rule **decided by the development agent** — selected from the options below; it stands until the
 owner objects.
 
@@ -8077,7 +8028,7 @@ what the capability says. The development agent revisits it when the owner decid
 ### Q-AUTHZ-296 · A repository's service account holds its actions at the account, not through policies
 
 Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it.
-The rule "rights are given once, at the account" is the owner's (W-26 decision 13, 2026-11-19).
+The rule "rights are given once, at the account" is the owner's (2026-11-19).
 
 Context: a project's service account is granted through its project's policies (Q-AUTHZ-175). A repository has no policies of its
 own, and the owner proposed nothing for the rights of a repository's account beyond "at the account".
@@ -8216,7 +8167,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `repositories:read-config` reads, `repositories:write-config` writes; a restricted level needs `security-settings:write`; recent authentication to raise a level and to set an address or an account (chosen) | The capabilities that already administer every project's repositories | `admin` and `repository-admin` hold it; the auditor reads; the restricted-level rule of W-11 holds unchanged | — |
+| (a) `repositories:read-config` reads, `repositories:write-config` writes; a restricted level needs `security-settings:write`; recent authentication to raise a level and to set an address or an account (chosen) | The capabilities that already administer every project's repositories | `admin` and `repository-admin` hold it; the auditor reads; the restricted-level rule (R-AUTHZ-037) holds unchanged | — |
 | (b) A capability of its own (`upstream:write`) | A new system scope item | Delegable separately | A role holding `repositories:write-config` can already create a remote of any upstream in any project |
 | (c) `settings:write` | As an installation setting | It reads like a setting | The objects are repositories, with documents, items and audit as such |
 
@@ -8367,7 +8318,7 @@ Context: `system:image-scanner`'s rule is decided in the decision point by the r
 
 ### Q-AUTHZ-341 · A member a Bastion does not distribute takes no part in the resolution through it
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D14) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-AUTHZ-043, [bastion.md](bastion.md) R-BAS-134. A virtual repository of `platform` may hold members of `upstream` or of another
@@ -8385,7 +8336,7 @@ Owner chooses the virtual repository.
 
 ### Q-AUTHZ-342 · A Bastion's distribution is a ceiling in the decision point, carried by the subject
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D16) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects. It supersedes [Q-AUTHZ-321](#q-authz-321--the-subject-carries-no-mark-of-a-bastion), whose condition is met: a rule
 that needs the channel, the owner's of 2026-11-27 ([bastion.md](bastion.md) R-BAS-134).
 
@@ -8463,9 +8414,9 @@ repository of its own. Failing closed for the grants the save cannot see keeps t
 development agent would revisit (a) of the second table if such grants turn out common, by (c).
 
 **Applied:** R-AUTHZ-005, R-AUTHZ-021, Q-AUTHZ-255 (the table's Debian and ClamAV rows), [endpoints.md](endpoints.md) R-EP-012,
-[formats/debian.md](formats/debian.md) (H-720 closed), [formats/clamav.md](formats/clamav.md) R-CLAMAV-008,
+[formats/debian.md](formats/debian.md), [formats/clamav.md](formats/clamav.md) R-CLAMAV-008,
 [architecture.md](architecture.md) R-ARCH-010 check 10, ADR-174 (the catalog fact). Code:
-[path_nopackage.go](../../internal/authz/path_nopackage.go), since 2026-12-23
+[path_nopackage.go](../../internal/authz/path_nopackage.go),
 [path_patterns.go](../../internal/authz/path_patterns.go) for a token scope and a CI inline grant, over the repositories their writer may
 read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), `compileSet` in [pattern.go](../../internal/authz/pattern.go),
 [validate.go](../../internal/authz/validate.go), [exposure_service.go](../../internal/authz/exposure_service.go),
@@ -8957,9 +8908,8 @@ mapping. Recommended over (c) because the plain path takes one decision, the pip
 
 **Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, R-AUTHZ-010, R-AUTHZ-014.
 
-**Amended 2026-12-10** ([ci-federation.md](ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path)
-Q-CI-136): the projects stand in the screen's plain path beside "All configuration", which stays the value of the field; the bundle is
-unchanged.
+The projects stand in the screen's plain path beside "All configuration", which is the value of the field
+([ci-federation.md](ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path) Q-CI-136).
 
 ### Q-AUTHZ-446 · Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice
 
@@ -9166,7 +9116,7 @@ directly (measured 2026-12-18, integration `condavirtual` and `cargovirtual`).
 **Choice:** (a). A caller who reads every package of a member is decided as before; one who reads nothing of a member is refused at the
 repository level too, so the member takes no part and its upstream is not asked. Built for Conda (formats/conda.md
 [Q-CONDA-74](formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member))
-and Cargo's search (formats/cargo.md R-CARGO-014); *since 2026-12-18* for Helm's index
+and Cargo's search (formats/cargo.md R-CARGO-014); Helm's index
 ([formats/helm.md](formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) Q-HELM-43) and an Ansible
 remote's API root, role lookup and role search
 ([formats/ansible.md](formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168),
@@ -9275,8 +9225,8 @@ a repository whole in another element is still warned at the element that narrow
 a command-line login's page shows the warnings of the scope a device asks for, which its approver cannot narrow, only deny.
 Whose reads the warning counts is [Q-AUTHZ-461](#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read).
 **Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning`, `TokenScopeValidation` and `CiWarning`, H-4174 of
-[permissions.md](../security/permissions.md). Since 2026-12-23 the check reads the scope by the token service's own rules before the
-decision point sees it ([Q-AUTHZ-467](#q-authz-467--a-selector-that-does-not-parse-is-never-kept-and-a-scope-is-validated-before-it-is-judged)); the answers are the same.
+[permissions.md](../security/permissions.md). The check reads the scope by the token service's own rules before the
+decision point sees it ([Q-AUTHZ-467](#q-authz-467--a-selector-that-does-not-parse-is-never-kept-and-a-scope-is-validated-before-it-is-judged)).
 
 ### Q-AUTHZ-461 · The warning of a token scope or a CI mapping counts only what its owner or saver may read
 
@@ -10009,8 +9959,8 @@ for 30 days ([usage-and-limits.md](usage-and-limits.md) R-LIM-027, R-LIM-028); w
 ### H-392 · A project administrator can enumerate user and group names
 
 An Owner of a project looks up users, groups and the project's service accounts by the start of a name or of a word of it, two
-characters or more, 20 results per call (Q-AUTHZ-182), to name its members and the principals of its policies. Since 2026-11-18
-(W-12, R-API-077) a user's result carries its display name, its ID and the path of its uploaded avatar besides its username, so the
+characters or more, 20 results per call (Q-AUTHZ-182), to name its members and the principals of its policies. A user's result
+(R-API-077) carries its display name, its ID and the path of its uploaded avatar besides its username, so the
 field can show the person's row (R-UI-150). Repeated calls list every active user's username and display name and every active
 group's name of the installation, which is in part also what the reason `unknown` on a policy write reveals. The general rate
 limit (R-API-016) bounds the speed, the 2-character minimum and the limit of 20 the width of one call. No e-mail address, status,
