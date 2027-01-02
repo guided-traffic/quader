@@ -1230,7 +1230,7 @@ Context: FULL.md's F6 names "remote (proxy.golang.org)"; the catalog's upstream 
 | Option | For | Against |
 |---|---|---|
 | (a) Upstreams of the module proxy protocol only; the version control kinds deferred to the owner's question (chosen) | F6's scope; one fetch path whose zips the public log can check; no clone, no process, no host's API | A team's modules in GitLab reach Quader by a publish, not by themselves |
-| (b) GitLab too, now | The owner's own forge | The question of go-plan.md: about six builder-days and a zip Quader builds whose hashes no database can check |
+| (b) GitLab too, now | The owner's own forge | About six builder-days, and a zip Quader builds whose hashes no database can check |
 
 **Choice:** (a). **Applied in the spec:** R-GO-010; the Deferred table.
 

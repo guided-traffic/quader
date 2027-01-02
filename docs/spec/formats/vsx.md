@@ -1832,7 +1832,8 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. By the
 owner's rule of 2026-11-19 (R-SIG-044) a registry signature that a client checks with one command comes back to the owner as a decision
-of its own; `ovsx verify` is such a command, so the plan asks the owner (vsx-plan.md, question 4).
+of its own; `ovsx verify` is such a command. Asked on 2026-12-21, the owner
+answered "Option A": none for now.
 
 Context: Open VSX signs with pure Ed25519 over the whole `.vsix`, its key at `api/-/public-key` [V-doc]; Quader's signing identity is
 ECDSA or RSA and refuses Ed25519 (R-SIG-045) [V]; no editor of R-VSX-004 checks a registry signature (H-4432); `ovsx verify` checks Open
