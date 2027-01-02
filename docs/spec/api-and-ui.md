@@ -14536,13 +14536,15 @@ The owner's "als Hover über einem Button oder Text" for every reader: with a mo
 - **One directive** (`quaderDetailPopover`, [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts),
   [Q-UI-1512](#q-ui-1512--details-on-demand-are-a-buttons-card-that-opens-on-hover-focus-and-tap)) on a `<button>`: its card opens
   under it (above it where the window has no room below), in the overlay, on hover after 300 ms, at once on the keyboard's focus, and on
-  a tap or a click. It stays while the pointer is on the button or the card (WCAG 1.4.13: hoverable, persistent); a click or a tap keeps
-  it until the next; Escape closes it and gives the focus back, and so do a tap outside it and the focus leaving both. The button says
-  `aria-expanded` and, while open, `aria-controls` with the card's id.
+  a tap or a click. A card too tall for both stands beside its button, where the window has the width, and never over it; on a phone it
+  may cover it, and a tap outside closes it ([Q-UI-158580](#q-ui-158580--a-details-card-too-tall-for-under-and-above-stands-beside-its-button)).
+  It stays while the pointer is on the button or the card (WCAG 1.4.13: hoverable, persistent); a click or a tap keeps
+  it until the next, and a press inside the card keeps it open, as a press on the button does; Escape closes it and gives the focus back,
+  and so do a tap outside it and the focus leaving both. The button says `aria-expanded` and, while open, `aria-controls` with the card's id.
 - **The card** is the menu's surface, at most 28 rem wide and never wider or taller than the window less its gutters (a card that would
   be taller scrolls in itself, the one case of a second scrollbar), and it stands inside those gutters, 16 px from each edge of the
   window ([Q-UI-2192](#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does));
-  it is placed again when it grows; its content is a template
+  it is placed again when it grows, beside its button where under and above no longer hold it; its content is a template
   of the button's host, so its facts come with the host's data, it needs no request and shows no spinner (R-UI-217 does not apply).
 - `quaderTooltip` stays for a sentence of plain text; the details of a mark are lines of facts, a disclosure and a target the keyboard
   reaches.
@@ -14553,10 +14555,13 @@ The owner's "als Hover über einem Button oder Text" for every reader: with a mo
 
 Acceptance criteria:
 
-- Vitest ([detail-popover.spec.ts](../../web/src/app/shared/ui/detail-popover.spec.ts), four cases, about 1 s): hover opens after the
+- Vitest ([detail-popover.spec.ts](../../web/src/app/shared/ui/detail-popover.spec.ts), six cases, about 1 s): hover opens after the
   pause and not before, the card keeps it open and leaving both closes it, with `aria-expanded` and `aria-controls`; the keyboard's
   focus opens it at once and Escape closes it with the focus back; a pointer's focus does not open it, its tap does and keeps it after
-  the pointer leaves, a press inside the card keeps it, a second tap and a tap outside close it; the focus moving elsewhere closes it.
+  the pointer leaves, a press inside the card keeps it, a second tap and a tap outside close it; the focus moving elsewhere closes it; a
+  press inside a card that hover opened keeps it; a side is offered only with the card's width, and a phone's window offers none.
+- The render check `card-over-mark` of every picture ([web-ui.md](../developer/web-ui.md#renders-of-every-screen)), its fixture in
+  `make ui-layout-test`, and the card of `package-version-malware-limit` unfolded (state `details`).
 - Vitest ([overlay-gutters.spec.ts](../../web/src/app/shared/ui/overlay-gutters.spec.ts), three cases): a card as wide as the window
   less its gutters keeps 16 px on both sides, where the CDK's own push put it at 0 px; a card that overflows at an end is pushed to
   16 px from it; a place counts as inside the window only between the gutters. The layout fixture `R-UI-173 a detail card of 358 px at
@@ -51355,3 +51360,25 @@ sentence speaks of at least one claim; the number stands in the API's `detail`.
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), `repositoryWarningText` of
 [repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts). Tests: a case R-UI-087 of
 `settings-sections.spec.ts`, the case of **Resume** in `mirror-tab.spec.ts`.
+
+### Q-UI-158580 · A details card too tall for under and above stands beside its button
+
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the owner objects.
+R-UI-256.
+
+Context: a card grows when its Technical details open, past the room under and above its button.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Four more places, right and left of the button with the tops or the bottoms level, after those under and above it (chosen)** | The button stays in sight; a card that fits under or above stands where it did | – |
+| (b) The card never grows past the room on its side and scrolls in itself | It keeps its side | A second scrollbar on a wide screen with room to spare (R-UI-215) |
+| (c) The card opens where it would fit unfolded | It never moves | It stands away from its button for everyone who unfolds nothing |
+
+**Choice:** (a). A side is offered only where the window has the card's width, the gap of 4 px and the gutter of 16 px beside the button,
+asked again each time the card is placed. A phone's window has no such side: a card too tall there covers its button, a tap outside or
+Escape closes it, and it never stands past the window. A press inside the card keeps it open, since the card may move from under the
+pointer when it is placed again.
+
+**Applied in the spec:** R-UI-256. Code: `detailPlaces` of [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts), the render
+check `card-over-mark` of [layout.ts](../../web/e2e/renders/layout.ts). Tests: two cases R-UI-256 of `detail-popover.spec.ts`, one of
+`layout-checks.spec.ts`.

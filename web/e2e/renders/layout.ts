@@ -11,7 +11,7 @@ export interface LayoutFinding {
   /**
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
-   * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
+   * `inner-scroll`, `heading-broken`, `overlay-out`, `card-over-mark`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `box-apart`, `hash-primary`,
    * `direction-control`, `sidebar-scroll`, `header-word`, `picture` (render.spec.ts),
    * `contrast` (contrast.ts), `press-moved` and `load-moved` (presses.ts).
@@ -1952,6 +1952,27 @@ export function layoutFindings(): LayoutFinding[] {
         `${near.map(([side, px]) => `${Math.round(px)} px into the window's ${side} gutter of ${GUTTER} px`).join(', ')} (the window ${winWidth} x ${winHeight} px)`,
       );
     }
+  }
+  // ---- card-over-mark: a details card over the button it explains (R-UI-256) -------------------------------------------------------
+  // An open details card stands under, above or beside its button; where no side has its width with the gap of 4 px and the gutter, as
+  // in a phone's window, a card too tall for under and above may cover it.
+  for (const card of Array.from(document.querySelectorAll('quader-detail-popover-panel[id]'))) {
+    const button = document.querySelector(`[aria-controls="${CSS.escape(card.id)}"]`);
+    if (!button || !shown(card) || !shown(button)) continue;
+    const c = card.closest('.cdk-overlay-pane')?.getBoundingClientRect() ?? card.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    const wide = Math.min(c.right, b.right) - Math.max(c.left, b.left);
+    const high = Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top);
+    if (wide <= 1 || high <= 1) continue;
+    const needs = c.width + 4 + GUTTER;
+    const side = winWidth - b.right >= needs ? 'right' : b.left >= needs ? 'left' : null;
+    if (!side) continue;
+    add(
+      'card-over-mark',
+      button,
+      textOf(button),
+      `the card covers ${Math.round(wide)} x ${Math.round(high)} px of its button, with room for its ${Math.round(c.width)} px on the ${side} (the window ${winWidth} x ${winHeight} px)`,
+    );
   }
   const over = (el: Element): boolean =>
     overBoxes.has(el) || getComputedStyle(el).position === 'fixed';

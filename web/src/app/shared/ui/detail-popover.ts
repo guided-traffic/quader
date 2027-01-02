@@ -1,4 +1,4 @@
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ConnectedPosition, Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Directive, ElementRef, OnDestroy, TemplateRef, inject, input, signal } from '@angular/core';
@@ -8,6 +8,37 @@ import { OVERLAY_GUTTER, keepInsideGutters } from './overlay-gutters';
 export const DETAIL_POPOVER_DELAY_MS = 300;
 
 let nextId = 0;
+
+/** The room between the button and its card, px. */
+const GAP = 4;
+
+/**
+ * The places of a card, the best first: under the button, above it, then beside it with the tops or the bottoms level. A side is offered
+ * only where the card fits it in width inside the window's gutter: the push that keeps a card inside the window would move one that does
+ * not over the button. A phone's window has no such side, and a card too tall for under and above may cover its button there.
+ */
+export function detailPlaces(button: { left: number; right: number }, cardWidth: number, windowWidth: number): ConnectedPosition[] {
+  const places: ConnectedPosition[] = [
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: GAP },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -GAP },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: GAP },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -GAP },
+  ];
+  const needs = cardWidth + GAP + OVERLAY_GUTTER;
+  if (windowWidth - button.right >= needs) {
+    places.push(
+      { originX: 'end', originY: 'top', overlayX: 'start', overlayY: 'top', offsetX: GAP },
+      { originX: 'end', originY: 'bottom', overlayX: 'start', overlayY: 'bottom', offsetX: GAP },
+    );
+  }
+  if (button.left >= needs) {
+    places.push(
+      { originX: 'start', originY: 'top', overlayX: 'end', overlayY: 'top', offsetX: -GAP },
+      { originX: 'start', originY: 'bottom', overlayX: 'end', overlayY: 'bottom', offsetX: -GAP },
+    );
+  }
+  return places;
+}
 
 /**
  * The card of a popover's details (R-UI-256): the menu's surface, its border and its shadow, a width that holds a line of facts, never
@@ -50,10 +81,11 @@ export class DetailPopoverPanel {
 /**
  * Details on demand (R-UI-256, Q-UI-1512): a button whose details open in a card beside it, on hover after
  * `DETAIL_POPOVER_DELAY_MS`, on keyboard focus and on a tap or a click, the same for the pointer, the keyboard and the touch screen.
- * It stays open while the pointer is on the button or the card (WCAG 1.4.13: hoverable, persistent); a click or a tap keeps it open
- * until the next one; Escape closes it and gives the focus back, and so do a tap outside it and the focus leaving both. The button
- * says whether it is open (`aria-expanded`) and which card it opens (`aria-controls`). Its content is a template of the host's, so
- * every fact of it comes with the host's data and the card needs no request of its own (R-UI-217 does not apply).
+ * It stays open while the pointer is on the button or the card (WCAG 1.4.13: hoverable, persistent); a click or a tap, on the button or
+ * inside the card, keeps it open until the next one on the button; Escape closes it and gives the focus back, and so do a tap outside it
+ * and the focus leaving both. The button says whether it is open (`aria-expanded`) and which card it opens (`aria-controls`). Its
+ * content is a template of the host's, so every fact of it comes with the host's data and the card needs no request of its own
+ * (R-UI-217 does not apply).
  *
  * `quaderTooltip` stays for a sentence of plain text; this is for facts in lines, links and a disclosure, and a target a keyboard
  * reaches because it is a button.
@@ -82,7 +114,7 @@ export class DetailPopover implements OnDestroy {
   private ref: OverlayRef | null = null;
   private resized: ResizeObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** A click or a tap opened it, or kept it open: leaving with the pointer does not close it. */
+  /** A click or a tap opened it, or a press on the button or inside the card kept it open: leaving with the pointer does not close it. */
   private pinned = false;
   /** The focus that comes is a pointer's, not the keyboard's: a click decides, not the focus. */
   private byPointer = false;
@@ -143,26 +175,35 @@ export class DetailPopover implements OnDestroy {
     this.host.nativeElement.focus();
   }
 
-  /** Opens the card under the button, above it where the window has no room below, pushed inside the window's gutters. */
+  /** Opens the card under the button, above it or beside it where the window has no room (`detailPlaces`), inside the window's gutters. */
   show(): void {
     clearTimeout(this.timer);
     if (this.ref) return;
+    // No side is offered before the card is there to be measured (Infinity).
+    const places = (card?: HTMLElement): ConnectedPosition[] =>
+      detailPlaces(this.host.nativeElement.getBoundingClientRect(), card?.getBoundingClientRect().width ?? Infinity, document.documentElement.clientWidth);
     // The CDK's push keeps a card off the window's start only by the margin and off its end by twice it, and a card as wide as the
     // window less its gutters stood at 0 px (keepInsideGutters).
     const position = keepInsideGutters(this.overlay.position().flexibleConnectedTo(this.host))
-      .withPositions([
-        { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
-        { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
-        { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
-        { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
-      ])
+      .withPositions(places())
       .withViewportMargin(OVERLAY_GUTTER)
       .withPush(true);
     const ref = this.overlay.create({ positionStrategy: position, scrollStrategy: this.overlay.scrollStrategies.reposition() });
     this.ref = ref;
-    const panel = ref.attach(new ComponentPortal(DetailPopoverPanel)).instance;
+    const attached = ref.attach(new ComponentPortal(DetailPopoverPanel));
+    const panel = attached.instance;
     panel.id.set(this.panelId);
     panel.content.set(this.quaderDetailPopover());
+    // The sides are asked again at each placing: the card grows, and the window changes its size.
+    const place = position.apply.bind(position);
+    position.apply = () => {
+      position.withPositions(places(attached.location.nativeElement as HTMLElement));
+      place();
+    };
+    ref.overlayElement.addEventListener('pointerdown', () => {
+      clearTimeout(this.timer);
+      this.pinned = true;
+    });
     ref.overlayElement.addEventListener('mouseenter', () => clearTimeout(this.timer));
     ref.overlayElement.addEventListener('mouseleave', () => {
       if (!this.pinned) this.closeSoon();

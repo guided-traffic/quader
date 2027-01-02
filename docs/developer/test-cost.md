@@ -16116,3 +16116,15 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 
 With 25 formats the same: a format adds one entry to one list, the field `Mark` at its kit cases, and one unit case where it says something
 of a name as a whole.
+
+## 1092. What a details card beside its button adds (SRF-CARDOVERMARK-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | two cases of `detail-popover.spec.ts` | 0.05 s | none | none measurable |
+| Layout fixtures | one case, three pages, in three engines | 0.5 s together | pages under 2 KB | none: the job `ui-layout-fixtures` alone |
+| Render | the check `card-over-mark` in every picture, over its open details cards | not measurable | none | none measurable |
+
+With 25 formats the same: one card serves every format.

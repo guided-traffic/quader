@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { answerOf, renderScreen, settle, steppedClock, text } from '../../testing/screen';
-import { DETAIL_POPOVER_DELAY_MS, DetailPopover } from './detail-popover';
+import { DETAIL_POPOVER_DELAY_MS, DetailPopover, detailPlaces } from './detail-popover';
 
 /** A button with details, as a mark has them, and a link beside it to move the focus to. */
 @Component({
@@ -100,5 +100,40 @@ describe('Details on demand (R-UI-256)', () => {
     root.querySelector('a')!.focus();
     await settle(fixture);
     expect(card()).toBeNull();
+  });
+
+  it('R-UI-256 a press inside a card that hover opened keeps it after the pointer leaves, until a tap outside', async () => {
+    const { fixture, root, trigger } = await render();
+    const step = steppedClock(fixture);
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    await step(DETAIL_POPOVER_DELAY_MS);
+    const pane = panel()!.parentElement!;
+    trigger.dispatchEvent(new MouseEvent('mouseleave'));
+    pane.dispatchEvent(new MouseEvent('mouseenter'));
+    panel()!.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    // The card grows, is placed again and no longer lies under the pointer.
+    pane.dispatchEvent(new MouseEvent('mouseleave'));
+    await step(CLOSE_AFTER_MS);
+    expect(card()).not.toBeNull();
+    root.querySelector('a')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await step(0);
+    expect(card()).toBeNull();
+  });
+
+  it('R-UI-256 offers the places beside the button only on a side with the width of the card', () => {
+    /** The sides offered beside a button from `left` to `right`, for a card of `width` px in a window of `win` px. */
+    const sides = (left: number, right: number, width: number, win: number): string[] =>
+      detailPlaces({ left, right }, width, win)
+        .slice(4)
+        .map((p) => `${p.originX} ${p.originY}`);
+    // Under and above come first, whatever the room beside the button.
+    expect(detailPlaces({ left: 600, right: 700 }, 448, 1440).slice(0, 4).map((p) => p.originY)).toEqual(['bottom', 'top', 'bottom', 'top']);
+    expect(sides(600, 700, 448, 1440)).toEqual(['end top', 'end bottom', 'start top', 'start bottom']);
+    // 4 px from the button and 16 px from the window's edge belong to the width a side needs.
+    expect(sides(468, 972, 448, 1440)).toEqual(['end top', 'end bottom', 'start top', 'start bottom']);
+    expect(sides(467, 972, 448, 1440)).toEqual(['end top', 'end bottom']);
+    expect(sides(468, 973, 448, 1440)).toEqual(['start top', 'start bottom']);
+    // A phone's window has no side with the card's width.
+    expect(sides(16, 120, 358, 390)).toEqual([]);
   });
 });

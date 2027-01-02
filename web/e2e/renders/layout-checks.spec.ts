@@ -3202,6 +3202,28 @@ test.describe('an overlay inside the window, and its content inside the overlay 
     expect(only(kept, 'overlay-out'), describe(kept)).toEqual([]);
   });
 
+  /** A mark of 120 x 24 px at x `mark`, and its open details card of 358 x 640 px at x `left`. */
+  const markWithCard = (mark: number, left: number): string =>
+    `<button type="button" aria-expanded="true" aria-controls="details-1" style="position: absolute; top: 420px; left: ${mark}px; inline-size: 120px; block-size: 24px; padding: 0; border: 0">Not checked</button>` +
+    overlay(
+      `top: 16px; left: ${left}px; inline-size: 358px; block-size: 640px; box-sizing: border-box; padding: 12px 16px`,
+      '<quader-detail-popover-panel id="details-1" style="display: block">The scan stopped at its limit.</quader-detail-popover-panel>',
+    );
+
+  test('R-UI-256 a details card over its button is found where a side of the button has room for it, and passes beside it and on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const over = only(await check(page, markWithCard(300, 300)), 'card-over-mark');
+    expect(
+      over.map((f) => f.detail),
+      describe(over),
+    ).toEqual([expect.stringMatching(/^the card covers 120 x 24 px of its button, with room for its 358 px on the right \(the window 1024 x 768 px\)$/)]);
+    const beside = await check(page, markWithCard(300, 424));
+    expect(only(beside, 'card-over-mark'), describe(beside)).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await check(page, markWithCard(16, 16));
+    expect(only(phone, 'card-over-mark'), describe(phone)).toEqual([]);
+  });
+
   /** A dialog of 36 rem whose body scrolls and holds `body`. */
   const dialog = (body: string): string =>
     overlay(
