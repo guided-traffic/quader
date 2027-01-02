@@ -486,7 +486,7 @@ database, the object store or Valkey. What it serves and holds is [architecture.
 - **With the detection in the scanner and the analyser from its own image** (owner, 2026-11-21): the pod gains an init container `trivy`,
   a container `database`, and two volumes, `trivy-bin` and `trivy-db`, both read-only in the container `quader`; its analyser is
   `/opt/trivy/trivy` instead of the release image's `/usr/local/bin/trivy`. Everything else of this requirement stands; what changes is
-  [R-HA-070](#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod). Built on 2026-11-21: the container
+  [R-HA-070](#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod). Built: the container
   `database`, the volume `trivy-db` (and `database-tmp`, the loader's `/tmp`), then the init container `trivy`, the volume `trivy-bin` and the
   analyser's path, so the pod's volumes are the four above and those three.
 
@@ -577,7 +577,7 @@ Priority: **P1** · Covers: quader-only
 - **With the detection in the scanner and the analyser from its own image** (owner, 2026-11-21): the role `all` builds no image scanner,
   and its worker part calls `vulnerabilities.images.scanner.url` when one is set; without one the image scanning's job ends at once and
   touches no row ([architecture.md](architecture.md) Q-ARCH-563), so the UI development profile shows images `pending_scan` and the API
-  `replicas: "none"`; the renders keep seeding the scanners' rows by SQL. Built on 2026-11-21 (`TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner`
+  `replicas: "none"`; the renders keep seeding the scanners' rows by SQL. Built (`TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner`
   in `vulnimage`); the integration stack's loader replica too (`flow.startLoader`). The profiles' part below (the image scanning off in
   `values-dev.yaml` and `values-restore.yaml`, the analyser's image loaded in `vuln`) is built with R-HA-070 (Q-HA-386, Q-HA-387). The local profile on kind runs the
   image scanning only in the profile `vuln` (and the profiles layered on it) and in the platform matrix, and loads the analyser's image into
@@ -779,12 +779,11 @@ Priority: **P1** · Covers: HA-015
 The owner's decisions of 2026-11-21 ([ADR-229](../decisions.md#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image)):
 "Option B, nach der umbenennung. Trivy dann aus den anderen Images entfernen.", and, for where the scanner's analyser comes from, "Option
 b": the analyser's own image as an init container that copies the binary into a volume of the scanner pod, not a second image built with
-every release, in the pattern of the ClamAV image. It changes the pod of R-HA-065 and the release image of R-HA-033. **Built on
-2026-11-21:** the container `database`, the volume `trivy-db`, its check and the values `vulnScannerTrivy.database.sizeLimit` and
+every release, in the pattern of the ClamAV image. It changes the pod of R-HA-065 and the release image of R-HA-033. *Built:* the container `database`, the volume `trivy-db`, its check and the values `vulnScannerTrivy.database.sizeLimit` and
 `.resources` ([vuln-scanner.yaml](../../deploy/helm/quader/templates/vuln-scanner.yaml), `quader.validateVulnScannerTrivy` in
 [_vuln.tpl](../../deploy/helm/quader/templates/_vuln.tpl)); the loader's budget reaches it as
 `QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET` ([Q-VULN-209](vulnerability-scanning.md#q-vuln-209--the-loaders-room-is-a-key-of-the-configuration-that-the-chart-sets-to-the-volumes-size)).
-**Built on 2026-11-21, the next step:** the init container `trivy`, the volume `trivy-bin`, the values `trivy.image`, `trivy.pullPolicy`
+**Built, the next step:** the init container `trivy`, the volume `trivy-bin`, the values `trivy.image`, `trivy.pullPolicy`
 and `trivy.resources`, the 1,280 MiB request of `quader`, the default `/opt/trivy/trivy` of `vulnerabilities.images.binary`
 ([vulnerabilities.go](../../internal/config/vulnerabilities.go)), the pin `TRIVY_IMAGE` and its Renovate group, the Containerfile without the
 analyser (the image 246,494,610 bytes before and 83,309,810 after on arm64, the difference the binary's 163,184,800), `make trivy` and
@@ -9535,7 +9534,7 @@ red until (c) is built. Revisited when (c) is built: the cut test keeps (b) for 
 `upCmd.Skew` and `requireClean` in [upgrade_loops_test.go](../../test/e2e/upgrade_loops_test.go),
 [web/e2e/upgrade/16-upgrade.spec.ts](../../web/e2e/upgrade/16-upgrade.spec.ts).
 
-**Built (2026-11-06):** option (c) is the shared asset store of
+**Built:** option (c) is the shared asset store of
 [Q-HA-120](#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release) to
 [Q-HA-123](#q-ha-123--when-a-replica-publishes-its-build), between releases that both have it. As decided above, the cut test keeps
 (b) for v0.16.0 only, whose pods cannot be changed; every other upgrade test stays strict, the upgrade across two bundles of
@@ -12152,7 +12151,7 @@ placement (in 4 of the 8 pooler legs read). `TestHAPooler_Switchover` (set `ha-p
 run, under the npm load, and asserts the stall of the failure table: no `503` of the edge, `/readyz` `200` on every replica, and every pooler's
 failure window shorter than `health.database_outage_grace`, the time after which a replica's failing `database` check takes it out of its
 Service (Q-OPS-31). The bound is the configuration's, not a measured value. Every pooler leg keeps the rendered `pgbouncer.ini` and the log
-of every pooler instance in its artifacts. Two full nightlies showed what this decision did not see (F-165): PgBouncer tries the server again
+of every pooler instance in its artifacts. Two full nightlies showed what this decision did not see: PgBouncer tries the server again
 only when a client asks, which the reading of the window now accounts for
 ([Q-HA-370](#q-ha-370--a-pooler-instances-failure-window-ends-a-server_login_retry-after-its-last-failed-server-attempt)), and a connect
 that gets no answer adds `server_connect_timeout` to a switchover, which the poolers now bound at 5 s
@@ -13605,7 +13604,7 @@ the development agent's.
 the same version is not. The development agent would revisit this if the publisher moves to releases that never change the database schema
 within a minor line.
 
-**Applied in the spec:** R-HA-070. **Built on 2026-11-21:** `TRIVY_IMAGE` in [tools/versions.env](../../tools/versions.env), the chart's
+**Applied in the spec:** R-HA-070. *Built:* `TRIVY_IMAGE` in [tools/versions.env](../../tools/versions.env), the chart's
 `trivy.image` held to it by `TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly`, and the group `trivy` of
 [renovate.json](../../renovate.json): the image manager of `tools/versions.env` and the manager of the chart's tool images both find the
 image, a digest merges by itself through the rule of the Docker images, and a patch, minor or major version gets `automerge: false` and the
@@ -13626,7 +13625,7 @@ was told to the owner with his decision.
 **Choice:** (a). The selectors of `drain.sh` and the Valkey policy's test do not depend on the scanner Deployment; the platform matrix keeps
 `vuln-scanner-trivy` among the kinds it waits for. **Rationale:** the owner's rule that a test moves no more than its assertion needs.
 
-**Applied in the spec:** R-HA-067; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-046. **Built on 2026-11-21:**
+**Applied in the spec:** R-HA-067; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-046. *Built:*
 [values-dev.yaml](../../deploy/dev/values-dev.yaml) switches the image scanning off, [values-vuln.yaml](../../deploy/dev/values-vuln.yaml)
 switches it on with `trivy.image: quader-e2e-trivy:dev`, which [up.sh](../../deploy/dev/up.sh) pulls and loads from `TRIVY_IMAGE` in the
 profile `vuln` beside ClamAV's; the restore drill's installation is off too (Q-HA-387), and the platform matrix loads nothing and reads the
@@ -13645,7 +13644,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a), and (c) is named as a way an operator may take by configuration (R-HA-070). **Rationale:** the pin is the same everywhere;
 only the registry's name differs. The development agent would revisit this if an operator's registry rewrites digests on copy.
 
-**Applied in the spec:** R-HA-070. **Built on 2026-11-21:** the README (Helm values, "Images from a mirror of your own, or nodes without a
+**Applied in the spec:** R-HA-070. *Built:* the README (Helm values, "Images from a mirror of your own, or nodes without a
 registry") and the operations manual ([vulnerability-sources.md](../manual/security/vulnerability-sources.md#container-images)); the chart test renders a
 mirrored `trivy.image` with `global.imagePullSecrets`.
 
@@ -13690,7 +13689,7 @@ key fails the render or is refused by the worker.
 ### Q-HA-386 · The platform matrix loads no analyser image: its release with the image scanning on starts no pod, so it reads the init container back from the API server
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It settles how
-Q-HA-382's "the platform matrix switches it on and loads `TRIVY_IMAGE`" is built (2026-11-21).
+Q-HA-382's "the platform matrix switches it on and loads `TRIVY_IMAGE`" is built.
 
 Context: the matrix of R-HA-049 ([k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh)) installs the chart with its own value sets, in which the
 image scanning is on by the chart's defaults, and that release starts no pod: there is no database, Valkey, cert-manager controller or Quader
@@ -14104,7 +14103,7 @@ same time tagged over each other and each ran whichever was tagged last.
 **Choice:** (a). The tag also names the analyser's and ClamAV's images of the `vuln` profile (`trivy.image`, `clamav.image`) and the
 marked image of the upgrade set (`<tag>-marked`); `e2e.sh` hands `QUADER_IMAGE` and `QUADER_IMAGE_MARKED` to the tests. With the build
 switched off (`QUADER_E2E_CLIENTS_IMAGE_BUILD=0`), `e2e.sh` checks that the clients images are in the local Docker and names
-the missing one and the switch (F-078). What it does not separate: the kind cluster and its edge port (`QUADER_DEV_CLUSTER`,
+the missing one and the switch. What it does not separate: the kind cluster and its edge port (`QUADER_DEV_CLUSTER`,
 `QUADER_DEV_HTTP_PORT`), which a second checkout still sets itself. Verified on the development machine on 2026-11-23: a profile
 started from a worktree (`quader-w7`) without `QUADER_IMAGE` loaded `guidedtraffic/quader:dev-agent-…`, and its migration Job ran
 `docker.io/guidedtraffic/quader:dev-agent-…` (a two-day-old build retagged for the check, older than the tree's configuration, so

@@ -2059,7 +2059,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 What the backup and the restore do with the copies of an encrypted connection ([storage.md](storage.md) R-STOR-075 to R-STOR-091, stage 2 of
-the owner's topic of 2026-11-22). **Built** on 2026-11-23 (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)):
+the owner's topic of 2026-11-22). **Built** (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)):
 the copy of an encrypted copy into the pool ([copy.go](../../internal/backup/create/copy.go)), the backup's storage keys
 ([storagekeys.go](../../internal/backup/storagekeys.go)), the deep verification ([verify.go](../../internal/backup/verify/verify.go)), the
 restore's table and its drawing of keys ([sealed.go](../../internal/backup/restore/sealed.go)) and the fix-up's copy rows of an encrypted sink
@@ -2132,7 +2132,7 @@ Acceptance criteria (integration, `test/integration/backup`, one case, PostgreSQ
 ### R-BAK-032 · The pool's keys, their record and the re-pool
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-23 (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)): the pool names and the blob
+**Built** (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)): the pool names and the blob
 list's column ([format/](../../internal/backup/format)), the provisional and the final list, the pins with their pool and the re-pool
 ([diff.go](../../internal/backup/create/diff.go), [copy.go](../../internal/backup/create/copy.go),
 [finalize.go](../../internal/backup/create/finalize.go)), the migration `00111_backup_pin_pool`, the manifest's `storageKeys` and the
@@ -2179,7 +2179,7 @@ connection's key in every backup for as long as the blob lives, and the destruct
    `internal/backup/format/manifest.schema.json` gains the block, required in every manifest written.
 6. **The run's result:** every `retained[]` entry gains `poolKeyIds` and `sealedKeyIds`, copied from that backup's manifest; a retained
    manifest without `storageKeys` gives `null` (R-BAK-016). A manifest with `storageKeys` gives arrays, `[]` where it pools nothing under a
-   storage key or holds none sealed: the destruction's check (storage.md R-STOR-100, built with package 7 in
+   storage key or holds none sealed: the destruction's check (storage.md R-STOR-100, built in
    [backups.go](../../internal/blob/keys/backups.go)) reads `null` or a missing member as unknown and refuses.
 7. **Readers use the line's pool name:** the sweep's keep set is a set of pool names (R-BAK-017), `verify` checks each pool name
    (R-BAK-019), and the restore takes the key from the line (R-BAK-031).
@@ -2257,7 +2257,7 @@ Acceptance criteria:
 ### R-BAK-027 · Client-side encryption of the database files
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-29, optional by the owner's decision of the same day ([Q-BAK-6](#q-bak-6--encryption-of-backup-contents)):
+**Built**, optional by the owner's decision of the same day ([Q-BAK-6](#q-bak-6--encryption-of-backup-contents)):
 [clientside.go](../../internal/backup/format/clientside.go) (the recipients, the identities, age), the table export
 ([export.go](../../internal/backup/create/export.go)), the check of restore and verify
 ([clientside.go](../../internal/backup/clientside.go)), the chart's `backup.encryption` and `restore.identity`
@@ -2332,7 +2332,7 @@ Acceptance criteria:
 ### R-BAK-033 · A backup is signed with a key the target never holds
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-23 ([signing.go](../../internal/backup/format/signing.go), `sign` of
+**Built** ([signing.go](../../internal/backup/format/signing.go), `sign` of
 [finalize.go](../../internal/backup/create/finalize.go)): the answer to H-46.
 
 Whoever can write to the target could write a backup of their own, and a restore would load it: an administrator, a token, a trusted
@@ -2380,7 +2380,7 @@ Acceptance criteria:
 ### R-BAK-034 · No reader uses a manifest before its signature was judged
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-23. `format.OpenManifest` is the only way to a decoded manifest; every command reads through `Manifests` of
+**Built**. `format.OpenManifest` is the only way to a decoded manifest; every command reads through `Manifests` of
 [scan.go](../../internal/backup/listing/scan.go), the restore with the strictest requirement.
 
 | What the reader finds | `trusted_keys` empty | `trusted_keys` set |
@@ -2423,7 +2423,7 @@ Acceptance criteria:
 ### R-BAK-035 · Restoring a backup no trusted key signed
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-23 ([checks.go](../../internal/backup/restore/checks.go), [restore.go](../../internal/backup/restore/restore.go)).
+**Built** ([checks.go](../../internal/backup/restore/checks.go), [restore.go](../../internal/backup/restore/restore.go)).
 
 `quader backup restore <id> --accept-unauthenticated` restores a backup that is not `verified`, for this run only; the chart's value
 `restore.acceptUnauthenticated` takes the ID of the one backup it holds for, so a value left over accepts nothing. No configuration key
@@ -2452,7 +2452,7 @@ Acceptance criteria:
 ### R-BAK-036 · Quader makes the signing key
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-23 ([backup_keygen.go](../../cmd/quader/backup_keygen.go); chart: [ha-and-helm.md](ha-and-helm.md) R-HA-060).
+**Built** ([backup_keygen.go](../../cmd/quader/backup_keygen.go); chart: [ha-and-helm.md](ha-and-helm.md) R-HA-060).
 
 | Command | Does |
 |---|---|
@@ -2743,7 +2743,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a) at MVP; (b) at P1 as `--existing-blobs reuse` (R-BAK-025), explicit and `refuse` by default: the flag is the
 operator's statement that the old installation is stopped, which the restore cannot check, so a marker of this installation alone does
-not switch it on. Built on 2026-12-07 with Q-BAK-120 to Q-BAK-123; check 5's refusal names the flag.
+not switch it on. Built with Q-BAK-120 to Q-BAK-123; check 5's refusal names the flag.
 
 **Rationale:** INV-19 asks for restore into an empty installation, and (a) has no state that two
 installations could share by accident. (b) is valuable for the database-only disaster, but it

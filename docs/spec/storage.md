@@ -1702,7 +1702,7 @@ stateDiagram-v2
   the staging object is assembled. `Held` hands it to `Ingestor.Commit` as a spool whose object write is the server-side copy; the commit's
   transaction marks the session `done` with its item, and its staging objects are removed after it.
 - An assembled session no commit takes expires as every session (`session_ttl`, `session_max_age`); until then its bytes count toward
-  `max_staged_bytes`. Built by FC-13: [held.go](../../internal/uploads/held.go), the queries `UploadInsertSession` and
+  `max_staged_bytes`. Built: [held.go](../../internal/uploads/held.go), the queries `UploadInsertSession` and
   `UploadFindDeclared`; unit `TestR_STOR_011_AHeldSessionIsFoundByItsDigestAndEndedByAnotherCommit`.
 - **A group of held sessions**
   ([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)).
@@ -1712,7 +1712,7 @@ stateDiagram-v2
   `UploadInsertSession` decides it, the group before the count); each member counts toward the principal's live sessions. `FindBound` finds the session by its binding alone, whatever SHA-256 it declared; `Read`
   opens the bytes of an assembled session that no commit takes but a later request reads back (the staging object, its tails on an
   encrypted connection that never filled a part), as often as asked until `Abort` or expiry; each counts toward `max_staged_bytes` as
-  every session. Built by FC-15: [held.go](../../internal/uploads/held.go); unit
+  every session. Built: [held.go](../../internal/uploads/held.go); unit
   `TestR_STOR_011_AGroupedSessionIsFoundByItsBindingAndReadBack`, integration `TestR_STOR_011_TheSessionsOfAGroupCountOnceTowardTheCap`.
 
 Acceptance criteria:
@@ -1932,7 +1932,7 @@ owner left the open questions to it: a pace limit of the caller is no longer a c
 issue.* This block replaces the switch per repository it specified before
 ([ADR-045](../decisions.md#adr-045--presigned-download-redirects-as-a-per-repository-opt-in-p2), superseded). Built behind the API on
 2026-11-22 (package 2 of [developer/download-links.md](../developer/download-links.md#work-packages)); the operations below, the settings page
-and the repository's section on the screen on 2026-11-23 (package 3).
+and the repository's section on the screen on 2026-11-23.
 
 **As built** (2026-11-22, package 2): the row `download_link_settings` (migration 00108) with its store, its audit event and the replay
 of a switch turned off ([internal/downloadlinks/store.go](../../internal/downloadlinks/store.go)), the replica's snapshot and its change
@@ -2454,7 +2454,7 @@ Priority: **P1** · Covers: quader-only
 The owner's decision 12 (b) of 2026-11-22 ([bastion.md](bastion.md) R-BAS-070): for a forward of a Bastion, the main installation may
 answer a download with a link of the object store and, for a copy on an encrypted connection, the copy's data key, instead of the bytes;
 the Bastion reads the object itself. Built for plain copies (package 2 of
-[developer/bastion-handover.md](../developer/bastion-handover.md)) and for encrypted ones, steps 8 and 10 (package 4), as built below. The decision is made at the serve point of R-STOR-070 (`edge.ServeItem`, through
+[developer/bastion-handover.md](../developer/bastion-handover.md)) and for encrypted ones, steps 8 and 10, as built below. The decision is made at the serve point of R-STOR-070 (`edge.ServeItem`, through
 `itemStore.Serve` for a format's routes and through `/files/`), in `internal/downloadlinks` beside the links'
 ([Q-STOR-340](#q-stor-340--the-handover-is-decided-in-the-package-of-the-links-the-one-caller-of-copydatakey-besides-the-store));
 `edge.ServeItem` takes it as `ServeOptions.Handover`, which it calls after `Admit` and only for a `GET` that would carry the whole body.
@@ -2520,7 +2520,7 @@ Acceptance criteria:
   one `artifact.downloaded` with `delivery: "handover"` (`TestR_STOR_095_TheConditionsOfAHandover`).
 - Unit (`internal/api/rawfiles`): a file of `/files/` is handed over like a format's artifact (`TestR_STOR_095_AFileOfFilesIsHandedOver`).
 
-*As built on 2026-11-23 (package 2, plain copies):* [handover.go](../../internal/downloadlinks/handover.go) holds step 1 (the offer from
+*As built:* [handover.go](../../internal/downloadlinks/handover.go) holds step 1 (the offer from
 the `Recognition`, which the recognition stage alone fills, and the registration's switch from the replica's snapshot,
 `bastionmain.RegistrationSnapshot`), 5, 7 and 9, and what step 11 counts; `Links.HandoverOptions` gives the serve point
 `ServeOptions.Handover` and `HandedOver`, which `edge.ServeItem` calls after `Admit` for a `GET` whose answer is the whole file with `200`
@@ -2548,7 +2548,7 @@ integration cases `TestR_BAS_070_ALargeFileIsReadFromTheObjectStore` (area `bast
 the main installation's half, `TestR_STOR_095_AForwardThatOfferedIsHandedOverFromTheStacksStore`, on 2026-11-23,
 [bastion.md](bastion.md) R-BAS-070) and the query budget's handed-over OCI blob (area `querybudget`, one statement, R-ARCH-027).
 
-*As built on 2026-11-23 (package 4, data keys):* [handover.go](../../internal/downloadlinks/handover.go) holds steps 8 and 10 and the
+*As built:* [handover.go](../../internal/downloadlinks/handover.go) holds steps 8 and 10 and the
 encrypted half of 7. Step 7 is two passes over the copies `ServableOf` lists (`handoverCopy`): the first on a connection that can serve a
 handover and is not encrypted, and only without one the first such copy on an encrypted connection whose row names the stored size
 `S(size)` (a copy of another stored size is passed over, as a plain copy of another length is). Step 9 signs the link; then step 8 calls
@@ -2611,11 +2611,11 @@ Acceptance criteria:
 - Unit (`internal/downloadlinks`, the in-memory store with a plain and an encrypted connection): with a copy on each, the plain one is named
   and no key is handed; with the encrypted copy alone, the handed data key is the copy's (it opens the object), `bastion.data_key.handed` is
   written before the answer with its details and without the key, and a failing insert streams the download
-  (`TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey`). *As built on 2026-11-23 (package 2):* the plain copy first and an encrypted copy
-  alone streamed (`TestR_STOR_096_TheCopyOfAHandover`); the handed key and its trace are package 4's. *As built on 2026-11-23 (package 4):*
+  (`TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey`). *As built:* the plain copy first and an encrypted copy
+  alone streamed (`TestR_STOR_096_TheCopyOfAHandover`); the handed key and its trace are package 4's. *As built:*
   the test of that name replaces it and holds the criterion; besides, the trace is written after the key is destroyed and before the
   answer is noted, and a refused value, a panic of the trail and a key the replica does not hold leave no key held.
-- *As built on 2026-11-23 (package 4), the trace:* `bastion.data_key.handed` is registered in
+- *As built, the trace:* `bastion.data_key.handed` is registered in
   [events_bastion_datakey.go](../../internal/audit/events_bastion_datakey.go) (category `content`, transactional, no journal flag, no
   webhook) and written by `Links.trace`. Its row: `actor_*` the forward's caller (`anonymous` without a credential), `source_ip` the caller's
   address, `endpoint` the forward's, `resource_type` `bastion` and `resource_id` the registration's principal ID (so the audit query's
@@ -3316,9 +3316,9 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built**: the route on R-STOR-019's engine, the copiers of npm (M8-2), NuGet (M8-3), OCI with its
-closure (M8-4, OC-8), Maven (M8-5), PyPI with its closure (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform
-(M8-11) and Ollama with its closure (M8-12), the screen (M8-P4) and `Register`'s requirement (M8-P6). The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built**: the route on R-STOR-019's engine, the copiers of npm, NuGet, OCI with its
+closure (M8-4, OC-8), Maven, PyPI with its closure, Helm, Go, Debian, Ansible, Terraform
+and Ollama with its closure, the screen and `Register`'s requirement. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built: `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -5958,25 +5958,25 @@ this section is the specification. His answers that this section carries out
 **Status.** The format is built: the package `internal/blob/blobcrypt` holds the codec of R-STOR-076 to R-STOR-079, the tail segments of
 R-STOR-081 and the keyed name of R-STOR-086, with the vector files, their independent check and the fuzz targets of R-STOR-079 and the
 nightly job of R-STOR-091 (package 1 of the developer page). The Bastion's cache seals with it once its chart gives it a key
-([bastion.md](bastion.md) R-BAS-061, package 5, built). The keys are built (package 2, on 2026-11-22): the migration of R-STOR-083 with the
+([bastion.md](bastion.md) R-BAS-061, package 5, built). The keys are built: the migration of R-STOR-083 with the
 table `storage_keys` and its two sealed columns, the drawing at a connection's first sight with the refusal over a used location, the keys a
 replica holds with the change area `storage_keys` and the re-read for an unknown identifier, `quader admin storage keys export`, `import` and
 `new-generation` with their audit events (R-STOR-085), and `blob.Store.CopyDataKey` with its architecture rule (`internal/blob/keys`,
-[admin_storage_keys.go](../../cmd/quader/admin_storage_keys.go)). The encrypted connections are built (package 3, on 2026-11-22):
+[admin_storage_keys.go](../../cmd/quader/admin_storage_keys.go)). The encrypted connections are built:
 `encrypted: true` and `keyed_names` are accepted (R-STOR-075), the start check requires `metadata`, every write of a blob to an encrypted
 connection is the stored format with its record (R-STOR-080), the sessions seal their data keys and their staging (R-STOR-081), the reads
 open the record and authenticate every segment and mark as R-STOR-082 says, and the objects get keyed names (R-STOR-086). The connections'
 API shows `keyedNames` and `storageKeys[]` (R-STOR-088, built ahead with stage 1's package F). The jobs of R-STOR-087, the backup's pool with
-its keys and the restore (backup-and-restore.md R-BAK-031, R-BAK-032) are built (package 4, on 2026-11-23): every stage-1 job reads and
+its keys and the restore (backup-and-restore.md R-BAK-031, R-BAK-032) are built: every stage-1 job reads and
 writes an encrypted connection in the stored format, the backup and the restore handle its copies. The offline tool (R-STOR-089), the chart's
 acceptance of `encrypted` with its refusal of `keyed_names` alone ([ha-and-helm.md](ha-and-helm.md) R-HA-072), the alert
-`QuaderStorageUnknownKey`, the API's `state: destroyed` with `destroyedAt` and R-STOR-090's sentences are built (package 6, on 2026-11-23).
+`QuaderStorageUnknownKey`, the API's `state: destroyed` with `destroyedAt` and R-STOR-090's sentences are built.
 The order of the packages is on the developer page
 [stored-content-encryption.md](../developer/stored-content-encryption.md). The destruction of a retired connection's keys, so that what stays
 at a provider becomes unreadable (R-STOR-097 to R-STOR-103,
 [Q-STOR-309](#q-stor-309--a-storage-key-is-a-row-with-an-identifier-of-its-own-drawn-at-the-connections-first-start-never-deleted) (b),
 [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable)),
-is built (package 7, 2026-11-23); its part in the backup, the pool's keys of R-BAK-032, is built with package 4. Its security pages are [stored-content-format.md](../security/stored-content-format.md) (the format and what it withstands),
+is built; its part in the backup, the pool's keys of R-BAK-032, is built with package 4. Its security pages are [stored-content-format.md](../security/stored-content-format.md) (the format and what it withstands),
 [stored-content-keys.md](../security/stored-content-keys.md) (the keys and who holds them) and
 [stored-content-visibility.md](../security/stored-content-visibility.md) (what stays visible to a provider).
 
@@ -6002,7 +6002,7 @@ is built (package 7, 2026-11-23); its part in the backup, the pool's keys of R-B
 ### R-STOR-075 · An encrypted connection
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22 (package 3): [storage_connections.go](../../internal/config/storage_connections.go) (the rules),
+**Built**: [storage_connections.go](../../internal/config/storage_connections.go) (the rules),
 [startcheck.go](../../internal/blob/startcheck.go) (`metadata`), [sealedonly.go](../../internal/blob/sealedonly.go) (the client of an encrypted
 connection refuses a blob's object without a record, [Q-STOR-382](#q-stor-382--the-client-of-an-encrypted-connection-refuses-a-blobs-object-without-a-record)).
 
@@ -6266,7 +6266,7 @@ Acceptance criteria:
 ### R-STOR-080 · Writing to an encrypted connection: one request and Quader's multipart
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22 (package 3): [sealedwrite.go](../../internal/blob/sealedwrite.go) and the multipart of
+**Built**: [sealedwrite.go](../../internal/blob/sealedwrite.go) and the multipart of
 [transfer.go](../../internal/blob/transfer.go). The streams of the reconciliation, of the scrub's repair and of a restore into an encrypted
 connection (package 4, on 2026-11-23) go through `Connection.WriteSealedStream` ([sealedstream.go](../../internal/blob/sealedstream.go)),
 the same writes with one part in memory in place of the spool
@@ -6317,7 +6317,7 @@ A multi-request upload session (R-STOR-011) stays on its connection (R-STOR-054)
 and carries its data key between requests in its row
 ([Q-STOR-307](#q-stor-307--a-sessions-data-key-is-sealed-in-its-row-and-its-tails-are-sealed-under-a-key-of-their-own)).
 
-**Built** on 2026-11-22 (package 3): [internal/uploads](../../internal/uploads/sealed.go) and the commit of the staging object in
+**Built**: [internal/uploads](../../internal/uploads/sealed.go) and the commit of the staging object in
 [sealedwrite.go](../../internal/blob/sealedwrite.go), with the builder's decisions
 [Q-STOR-380](#q-stor-380--a-claim-reserves-one-part-and-the-records-count-what-was-sealed) (the counter) and
 [Q-STOR-381](#q-stor-381--a-final-segment-sent-alone-is-not-recorded-as-a-part) (a final segment alone). A session that moves to an encrypted
@@ -6376,7 +6376,7 @@ Priority: **P1** · Covers: STOR-022
 Every read of a copy on an encrypted connection goes through the connection's reader of R-STOR-062 (the identity on a plain connection),
 which decrypts and authenticates; no caller of `blob.Store.Open` sees ciphertext, and none needs a key.
 
-**Built** on 2026-11-22 (package 3): [sealedread.go](../../internal/blob/sealedread.go) and `Store.Open`
+**Built**: [sealedread.go](../../internal/blob/sealedread.go) and `Store.Open`
 ([download.go](../../internal/blob/download.go)), with the builder's decisions
 [Q-STOR-383](#q-stor-383--a-plain-connection-refuses-an-object-that-carries-a-record) (a plain connection refuses an object of the stored
 format) and [Q-STOR-385](#q-stor-385--an-encrypted-read-holds-back-its-last-segment) (the hold-back of an encrypted read).
@@ -6421,7 +6421,7 @@ Acceptance criteria (unit, `internal/blob`, the in-memory store):
 ### R-STOR-083 · The storage keys and the name keys
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22 (package 2 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-2-the-keys-as-built)):
+**Built** (package 2 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-2-the-keys-as-built)):
 [internal/blob/keys](../../internal/blob/keys/doc.go), the migration `00107_storage_keys`, `blob.Store.CopyDataKey` and its rule in
 `internal/archtest`; the writer that wraps under the active key and the reader that looks a key up are package 3's, built the same day.
 
@@ -6519,7 +6519,7 @@ Acceptance criteria:
 ### R-STOR-084 · A rotation of the root
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22: the walk over both sealed columns (package 2) and the case with objects
+**Built**: the walk over both sealed columns and the case with objects
 ([rotation_test.go](../../test/integration/blob/rotation_test.go), package 3).
 
 The rotation of the owner's instance key is the existing rotation of the key ring (decision 4 (a); [architecture.md](architecture.md)
@@ -6551,7 +6551,7 @@ Acceptance criteria (integration, `test/integration/blob`, PostgreSQL of the sta
 ### R-STOR-085 · Export, import, loss and leak of the keys
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22 (package 2): the export and the import in [internal/blob/keys](../../internal/blob/keys/export.go), the commands in
+**Built**: the export and the import in [internal/blob/keys](../../internal/blob/keys/export.go), the commands in
 [admin_storage_keys.go](../../cmd/quader/admin_storage_keys.go).
 
 - **Export** ([Q-STOR-312](#q-stor-312--the-export-is-one-document-of-sealed-rows-and-the-import-adds-missing-rows)):
@@ -6611,7 +6611,7 @@ Acceptance criteria (unit, `cmd/quader` with the fake database):
 ### R-STOR-086 · Keyed object names
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-22: the name in `internal/blob/blobcrypt` (package 1), the naming function `Connection.Name` and the writes under it
+**Built**: the name in `internal/blob/blobcrypt`, the naming function `Connection.Name` and the writes under it
 (package 3, [connections.go](../../internal/blob/connections.go)).
 
 The owner's decision 5 (a) with his note: on an encrypted connection an object's name is a keyed MAC of the digest, a detail that is on by
@@ -6641,8 +6641,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: STOR-015, STOR-022
 
 What stage 1's jobs do when a connection is encrypted (decision 7: switching encryption on or off is a new connection that the
-reconciliation fills; [Q-STOR-308](#q-stor-308--a-copy-into-an-encrypted-connection-always-gets-a-new-data-key)). **Built** on 2026-11-23
-(package 4): the reconciliation's copier ([copy.go](../../internal/blob/reconcile/copy.go)), the scrub's reader and repair
+reconciliation fills; [Q-STOR-308](#q-stor-308--a-copy-into-an-encrypted-connection-always-gets-a-new-data-key)). **Built**: the reconciliation's copier ([copy.go](../../internal/blob/reconcile/copy.go)), the scrub's reader and repair
 ([read.go](../../internal/blob/scrub/read.go), [repair.go](../../internal/blob/scrub/repair.go)), the orphan sweep's reading of the record
 ([sweep_sealed.go](../../internal/blob/sweep_sealed.go)), the operator check's record ([verify.go](../../internal/blob/verify/verify.go)) and
 the stream into an encrypted connection ([sealedstream.go](../../internal/blob/sealedstream.go)), with the decisions
@@ -6763,7 +6762,7 @@ Acceptance criteria:
 ### R-STOR-089 · The offline tool
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 6): [internal/blob/offline](../../internal/blob/offline/doc.go), the command in
+**Built**: [internal/blob/offline](../../internal/blob/offline/doc.go), the command in
 [admin_storage_offline.go](../../cmd/quader/admin_storage_offline.go), with the decisions
 [Q-STOR-450](#q-stor-450--a-pull-writes-a-directory-of-its-own-the-objects-their-record-files-and-the-connections-facts) to
 [Q-STOR-452](#q-stor-452--the-offline-tool-opens-every-key-of-the-export-before-it-reads-and-looks-a-record-up-across-the-export).
@@ -6860,7 +6859,7 @@ Acceptance criteria:
 ### R-STOR-097 · A destroyed key
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built):
+**Built** (package 7 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built):
 the migration step [00112_storage_keys_destroyed](../../internal/meta/postgres/migrations/00112_storage_keys_destroyed.sql), the
 destruction in [internal/blob/keys](../../internal/blob/keys/destroy.go)). The working paper promised that
 whoever leaves a provider destroys its storage key, so that what stays there becomes unreadable;
@@ -6912,7 +6911,7 @@ of `TestR_STOR_083_TheStorageKeysInPostgreSQL`, written in [storage_keys_destroy
 ### R-STOR-098 · When a connection's keys may be destroyed
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7; `keys.Destroy` and the holders' read `keys.PG.Holders`). Only a whole connection is destroyed, never one
+**Built** (`keys.Destroy` and the holders' read `keys.PG.Holders`). Only a whole connection is destroyed, never one
 generation: one run destroys every row of the connection
 that is not destroyed yet, every generation of its storage key and its name key
 ([Q-STOR-400](#q-stor-400--only-a-whole-retired-connection-is-destroyed-every-generation-and-the-name-key)). A retired generation of a live
@@ -6959,7 +6958,7 @@ Acceptance criteria (unit, `internal/blob/keys` with keystest; the exit code `5`
 ### R-STOR-099 · `quader admin storage keys destroy`
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7; [admin_storage_keys_destroy.go](../../cmd/quader/admin_storage_keys_destroy.go) over `keys.Destroy`).
+**Built** ([admin_storage_keys_destroy.go](../../cmd/quader/admin_storage_keys_destroy.go) over `keys.Destroy`).
 
 ```text
 quader admin storage keys destroy --connection <id> [--confirm <token>] [--dry-run] [--json] [--config <file>]
@@ -7050,7 +7049,7 @@ Acceptance criteria (unit, `cmd/quader` with keystest; `TestR_STOR_099_TheDestro
 ### R-STOR-100 · What the backups hold decides as well
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7, [backups.go](../../internal/blob/keys/backups.go); the record it reads is package 4's,
+**Built** ([backups.go](../../internal/blob/keys/backups.go); the record it reads is package 4's,
 backup-and-restore.md R-BAK-032, built the same day: every backup since writes `storageKeys` into its manifest and every retention listing
 `retained[].poolKeyIds` and `sealedKeyIds`, arrays, `[]` where empty; a retained backup older than that gives `null`, and the check refuses
 for it, which fails closed). The keys' integration case reads hand-written runs; the backup's encrypted case
@@ -7089,7 +7088,7 @@ PostgreSQL the refusal by a retained backup's pool in the keys' integration case
 ### R-STOR-101 · Replicas forget destroyed keys, and reads answer `destroyed_key`
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7: [holder.go](../../internal/blob/keys/holder.go), `ReasonDestroyedKey` in
+**Built** ([holder.go](../../internal/blob/keys/holder.go), `ReasonDestroyedKey` in
 [errors.go](../../internal/blob/blobcrypt/errors.go), the case of the scrub's whole read in
 [scrub/read.go](../../internal/blob/scrub/read.go)).
 
@@ -7115,7 +7114,7 @@ Priority: **P1** · Covers: STOR-022
   `QuaderStorageUnknownKey` does not fire (R-STOR-088). The scrub does the same (R-STOR-087), and the orphan sweep reports such an object as
   foreign and never deletes it (Q-STOR-314). *As built:* the lookup returns an error that wraps `blobcrypt.ErrDestroyedKey`, which
   `blobcrypt.Open` passes through and the store's reader counts and marks by its reason, with no change to the reader but a comment. The
-  scrub judges a refusal by `Reason.MarksCorrupt` (package 4), so `destroyed_key` marks the copy and queues its repair without a case of its
+  scrub judges a refusal by `Reason.MarksCorrupt`, so `destroyed_key` marks the copy and queues its repair without a case of its
   own; the orphan sweep's reading of a record (package 4, Q-STOR-441) treats any refusal, `destroyed_key` included, as a record that does not
   open: reported as foreign, never adopted, never deleted.
 - The offline tool's `list` prints `destroyed_key` when the export lists the key as destroyed (R-STOR-089, R-STOR-103); built with package 6, it
@@ -7132,7 +7131,7 @@ Acceptance criteria:
 ### R-STOR-102 · A connection id with destroyed keys is retired for good
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7: the start check in [record.go](../../internal/blob/record.go), `blob.RetiredForGood`, and the refusal in
+**Built** (the start check in [record.go](../../internal/blob/record.go), `blob.RetiredForGood`, and the refusal in
 `Holder.Ensure` and `NewGeneration`;
 [Q-STOR-411](#q-stor-411--a-connection-id-with-destroyed-keys-is-retired-for-good)).
 
@@ -7156,7 +7155,7 @@ integration case, `R-STOR-102 a start whose configuration names the id is refuse
 ### R-STOR-103 · Export and import know destroyed keys
 Priority: **P1** · Covers: STOR-022
 
-**Built** on 2026-11-23 (package 7, [export.go](../../internal/blob/keys/export.go);
+**Built** ([export.go](../../internal/blob/keys/export.go);
 [Q-STOR-408](#q-stor-408--every-export-is-a-row-of-storage_key_exports-and-names-its-keys),
 [Q-STOR-409](#q-stor-409--an-import-skips-a-destroyed-key-reports-it-and-inserts-the-destroyed-rows-the-database-lacks),
 [Q-STOR-460](#q-stor-460--an-import-changes-nothing-of-a-connection-whose-keys-the-file-and-the-database-disagree-on-destroyed)).
@@ -7364,7 +7363,7 @@ the storage overview, its period and the pages that read it are R-STOR-107 and R
 ### R-STOR-108 · A copy found damaged is a finding, resolved by what happens to its copy
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-26 (W-37 package P2: migration `00151_storage_history`, `Damage` and `markCopy` in
+**Built** (migration `00151_storage_history`, `Damage` and `markCopy` in
 [copies.go](../../internal/blob/copies.go), the marks of [download.go](../../internal/blob/download.go),
 [sealedread.go](../../internal/blob/sealedread.go), [sweep.go](../../internal/blob/sweep.go), the scrub
 ([scrub/read.go](../../internal/blob/scrub/read.go), [scrub/repair.go](../../internal/blob/scrub/repair.go)) and the reconciliation
@@ -7412,7 +7411,7 @@ Acceptance criteria:
 ### R-STOR-109 · A connection a replica cannot reach, and a start check that fails, are intervals
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-26 (W-37 package P2: [history/recorder.go](../../internal/blob/history/recorder.go), the hooks
+**Built** ([history/recorder.go](../../internal/blob/history/recorder.go), the hooks
 `WithGuardTransitions` of [guard.go](../../internal/blob/guard.go) and `StartCheckOptions.Checked` of
 [startcheck.go](../../internal/blob/startcheck.go), `FailureCode` of [failurecode.go](../../internal/blob/failurecode.go)).
 
@@ -7445,7 +7444,7 @@ Acceptance criteria:
 ### R-STOR-110 · What the reads and writes absorbed is counted per hour, and the history is kept bounded
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-26 (W-37 package P2: `HistorySink` and the counters of [metrics.go](../../internal/blob/metrics.go), the reconciliation's
+**Built** (`HistorySink` and the counters of [metrics.go](../../internal/blob/metrics.go), the reconciliation's
 [reconcile/metrics.go](../../internal/blob/reconcile/metrics.go), [history/recorder.go](../../internal/blob/history/recorder.go),
 [history/task.go](../../internal/blob/history/task.go), `storage.history.retention` in
 [storage_history.go](../../internal/config/storage_history.go), the wiring in [wire_blob.go](../../internal/app/wire_blob.go) and
@@ -7490,7 +7489,7 @@ Acceptance criteria:
 ### R-STOR-111 · The history in the API: the cells, the problems and the findings of a period, and the acknowledgement
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-11-27 (W-37 package P4: [storage_history_api.go](../../internal/api/v1/storage_history_api.go), the reads of
+**Built** ([storage_history_api.go](../../internal/api/v1/storage_history_api.go), the reads of
 [history/read.go](../../internal/blob/history/read.go) over [storage_history_read.sql](../../internal/meta/postgres/queries/storage_history_read.sql),
 the derivation of [history/derive.go](../../internal/blob/history/derive.go) and the periods of [history/period.go](../../internal/blob/history/period.go),
 the problems of the overview in [overview.go](../../internal/blob/summary/overview.go), the event in
@@ -7593,7 +7592,7 @@ sequenceDiagram
 ### R-STOR-112 · A link opens one stored file to whoever holds it
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-01 (package L1: [filelinks](../../internal/filelinks/filelinks.go) over the table of
+**Built** ([filelinks](../../internal/filelinks/filelinks.go) over the table of
 [00173_file_links.sql](../../internal/meta/postgres/migrations/00173_file_links.sql), its list's order by the indexes of
 [00393_file_link_order.sql](../../internal/meta/postgres/migrations/00393_file_link_order.sql), the decisions in
 [files/links.go](../../internal/files/links.go), the operations in [file_links_api.go](../../internal/api/v1/file_links_api.go), the
@@ -7684,7 +7683,7 @@ Acceptance criteria:
 ### R-STOR-113 · The link route answers its file, and every refusal alike
 Priority: **P1** · Covers: quader-only
 
-**Built** on 2026-12-01 (package L2: the stage's [link.go](../../internal/auth/link.go), the route's
+**Built** (the stage's [link.go](../../internal/auth/link.go), the route's
 [rawfiles/link.go](../../internal/api/rawfiles/link.go), the link subject of [authz/link.go](../../internal/authz/link.go)).
 
 - **The credential.** On `GET` and `HEAD` of `/files/-/<link>/<name>` the authentication stage reads the link from the path and nothing
@@ -7987,7 +7986,7 @@ Priority: **P1** · Covers: RET-009, RET-010
   | Attachments | the referrers and attachment tags of a removed manifest go with it | none; a tag `sha256-<hex>` is a tag |
   | Manifest rows | the storage hook drops them with the manifest's item | the removal drops them (the hook keeps a remote's); a row whose item the unused-cache expiry took holds nothing |
 
-  Built on 2026-12-15 (SW-19, OCI; SW-35, Ollama): [cachedtags.go](../../internal/cleanup/cachedtags.go),
+  Built (SW-19, OCI; SW-35, Ollama): [cachedtags.go](../../internal/cleanup/cachedtags.go),
   [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) `CleanupCached*`, migration 00278; unit
   `TestR_STOR_039_ARuleSelectsARemoteOCIRepositorysCachedTagsByItsConditions`,
   `TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches`,
@@ -8268,7 +8267,7 @@ Priority: **P1** · Covers: RET-036
   period loses nothing to the task. A file an examination row names is left to the examination's retention (R-CUR-016). Removal is
   permanent (no trash can), through the item store with the system actor `remote-cache-cleanup`, so the format's hook runs (an OCI
   manifest takes its rows and its attachments); the content is fetched again on the next request. Removed blobs are collected by
-  R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built on 2026-12-05 (W-82, the owner's O2 (b)):
+  R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built (W-82, the owner's O2 (b)):
   [cleanup.go](../../internal/remotecache/cleanup.go), [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql).
 - The same task removes the metadata entries of such a repository whose recorded use (R-REPO-046) is older than the period plus 61
   minutes, the lag of that record ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-600), in batches of 500 after its
@@ -8280,7 +8279,7 @@ Priority: **P1** · Covers: RET-036
   ([Q-STOR-788](#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows)), Ansible's flags, digests, documentation and role facts of
   what the remote holds no archive of ([formats/ansible.md](formats/ansible.md) Q-ANS-162); the next fill writes them again. A format that states
   `Descriptor.DocumentRows` without the hook, or has the hook without the statement, fails kit check 34
-  ([architecture.md](architecture.md) R-ARCH-010). Built on 2026-12-14 (RS-28): `OnDocumentsRemoved` of
+  ([architecture.md](architecture.md) R-ARCH-010). Built (RS-28): `OnDocumentsRemoved` of
   [formathost/hooks.go](../../internal/formathost/hooks.go), the formats' `DropDocumentRows`.
   The run's result counts the files as `removed` and the entries as `entries`.
 - The task never removes the item of the layer that is the image scanning's database in use: the item
@@ -12228,7 +12227,7 @@ missing name key get.
 | (b) In the start check's callback per connection, also after readiness | When the connection's check passes | An unreachable new store holds nothing back | A refusal after readiness cannot end the start; every reader and writer would need a state "without keys" |
 | (c) Lazily, at a connection's first write or read | No step at start | Nothing at start | The refusal over a used location would come as a failed upload |
 
-**Choice:** (a). Revisit when encrypted connections run (package 3): (b) if a new encrypted connection's store is often unreachable at its
+**Choice:** (a). Revisit when encrypted connections run: (b) if a new encrypted connection's store is often unreachable at its
 first start. **Applied in the spec:** R-STOR-083; code: `Ensure` of [draw.go](../../internal/blob/keys/draw.go), `ensureStorageKeys` of
 [wire_storage_keys.go](../../internal/app/wire_storage_keys.go).
 
@@ -12943,7 +12942,7 @@ beside that check on the same registry (bastion.md R-BAS-008), with the registra
 
 ### Q-STOR-440 · A stream into an encrypted connection holds one part in memory, not the spool
 
-Status: **Decided by the builder** (package 4) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring).
 
@@ -12962,7 +12961,7 @@ where a payload checksum is taken, and the SDK's retry seeks back in it (Q-STOR-
 
 ### Q-STOR-441 · The orphan sweep places every object without a copy row by its record, also below sha256/
 
-Status: **Decided by the builder** (package 4) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring).
 
@@ -12980,7 +12979,7 @@ the sweep never deletes an object without a readable record. Steps 4 and 5 compa
 
 ### Q-STOR-442 · The operator check opens a record's steps 1 to 6 and reports unknown_key as a finding record
 
-Status: **Decided by the builder** (package 4) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring).
 
@@ -12998,7 +12997,7 @@ of [admin_storage.go](../../cmd/quader/admin_storage.go).
 
 ### Q-STOR-450 · A pull writes a directory of its own: the objects, their record files and the connection's facts
 
-Status: **Decided by the builder** (package 6) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-089 says that `pull` copies the objects with each record as `<object name>.record.json` and that `list`, `get` and `verify`
 read such a directory with `--dir`. Those need the connection's id (its name key), its prefix and whether it is encrypted with keyed names,
@@ -13015,7 +13014,7 @@ which the element names and a directory of objects does not.
 
 ### Q-STOR-451 · Get writes a temporary file beside --out and links it only after the digest passed
 
-Status: **Decided by the builder** (package 6) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-089: "a failure writes nothing and exits `5`". The reader of `blobcrypt` hands out only authenticated segments and holds the
 last back until the final segment and the SHA-256 passed, but everything before the last segment has left by then.
@@ -13031,7 +13030,7 @@ last back until the final segment and the SHA-256 passed, but everything before 
 
 ### Q-STOR-452 · The offline tool opens every key of the export before it reads, and looks a record up across the export
 
-Status: **Decided by the builder** (package 6) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: an export may hold the keys of several connections (R-STOR-085). A connection's objects name its own storage keys; a backup's pool
 names the keys of the connections each object came from (R-BAK-032). Without the copy rows, the name stands in for the database: a keyed
@@ -14466,7 +14465,7 @@ and move. **Applied in the spec:** R-STOR-019, R-STOR-119.
 
 ### Q-STOR-743 · A move is a copy and a removal with the reason "move" in one transaction
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built; the removal deletes the source rows for good with the reason `move`, and the hooks' cascades follow it (M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built; the removal deletes the source rows for good with the reason `move`, and the hooks' cascades follow it.
 
 Context: R-STOR-019 said a move "updates repository and path" and makes no object-store request. But the format's rows, its tombstones, its
 claims, the download statistics, file links (Q-STOR-536) and signature attachments are keyed by repository and item; npm's removal hook
@@ -14485,7 +14484,7 @@ is journaled on `artifact.moved`.
 ### Q-STOR-744 · A cascade follows the reason of its removal
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
-host's part is built (M8-P1): `Cascade` joins the removal's trash operation, and removes for good with a permanent removal's reason
+host's part is built: `Cascade` joins the removal's trash operation, and removes for good with a permanent removal's reason
 ([formathost/hooks.go](../../internal/formathost/hooks.go)); a purge's cascade purges what the purged operation holds at the paths and
 never a live item (Q-STOR-760). The formats' part is built.
 
@@ -14506,7 +14505,7 @@ trashed item's references as live, so a restored manifest finds its blobs. **Rat
 is only worth having if it brings back a whole version. **Applied in the spec:** R-STOR-022; the gaps of Helm, Go and PyPI it named are
 closed.
 
-**Built (M8-1).** What a format's removal takes along, on every reason:
+**Built.** What a format's removal takes along, on every reason:
 
 | Format | Taken along | Hook |
 |---|---|---|
@@ -14529,7 +14528,7 @@ closed.
 ### Q-STOR-745 · A person's removal and a cleanup rule's go to the trash can, in a local repository
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
-**Built** (M8-P1): `DeleteSpec.Trash` from `/files/` and the items API, `RemoveSpec.Trash` from `PackageWriter.DeleteItems` and a cleanup
+**Built**: `DeleteSpec.Trash` from `/files/` and the items API, `RemoveSpec.Trash` from `PackageWriter.DeleteItems` and a cleanup
 rule (one operation per unit), decided against the repository's class and the setting in the removing transaction.
 
 Context: R-STOR-022 named "user deletes, overwrites of user-deployed files, retention policies unless they bypass it"; no cleanup rule has
@@ -14553,7 +14552,7 @@ rule it would only bring back to remove again. **Applied in the spec:** R-STOR-0
 ### Q-STOR-746 · An overwrite sends the replaced content to the trash as an entry of its own
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
-**Built** (M8-P1): `CommitSpec.TrashReplaced`, set by the deploy of `/files/`, copies the live row as a trashed entry with its properties
+**Built**: `CommitSpec.TrashReplaced`, set by the deploy of `/files/`, copies the live row as a trashed entry with its properties
 before `ReplaceFileContent` ([commit.go](../../internal/items/commit.go)).
 
 Context: Q-STOR-5 sends the previous content of an overwrite to the trash. The overwrite is built in place: `ReplaceFileContent` changes the
@@ -14592,9 +14591,9 @@ shadowing check where the version would be the repository's first of its name ou
 ### Q-STOR-748 · A deletion is one trash operation, listed, restored and removed as one
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
-operation is built (M8-P1): `trash_operations` with a `cause` (`delete`, `overwrite`, `cleanup`, and `unfinished` for an upload a format's sweep took, formats/conan.md Q-CONAN-10490), written with the first file it trashes, so
+operation is built: `trash_operations` with a `cause` (`delete`, `overwrite`, `cleanup`, and `unfinished` for an upload a format's sweep took, formats/conan.md Q-CONAN-10490), written with the first file it trashes, so
 a deletion that finds nothing leaves no row; `artifact.deleted` carries `trashed` and `operation`. The listing, the restore and the removal
-are built (M8-P2).
+are built.
 
 Context: R-STOR-023 lists the trash per item with an `operationId`. `items.trash_operation` is a uuid with no row of its own [V,
 [00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)]. A person deletes a version or a folder, not the
@@ -14621,7 +14620,7 @@ fourteen items of an image; and a hash is a detail ([api-and-ui.md](api-and-ui.m
 ### Q-STOR-749 · The trash's settings are a member of the storage settings, with the retention in days
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
-**Built** (M8-P1): the member, the revision of `storage_settings` and the `PUT` under `If-Match`, which writes the capacity levels and the
+**Built**: the member, the revision of `storage_settings` and the `PUT` under `If-Match`, which writes the capacity levels and the
 trash member in one transaction; `storage.trash.changed` records a change of the member.
 
 Context: R-STOR-022 wrote `{"trash": {"enabled": true, "retention": "336h"}}` into the storage settings, one document with a revision and
@@ -14640,7 +14639,7 @@ their unit (`untaggedManifestRetentionDays`, `unusedRetentionHours`, `linkLifeSe
 ### Q-STOR-750 · Every statement over items says whether it reads the trash
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
-**Built** (M8-P1): the rule R-STOR-022 of [sqlrules.go](../../internal/archtest/sqlrules.go) reads every `-- name:` statement of
+**Built**: the rule R-STOR-022 of [sqlrules.go](../../internal/archtest/sqlrules.go) reads every `-- name:` statement of
 `queries/` and every SQL string of Go; of the 48, 27 gained `trashed_at IS NULL` and 21 say with `-- trash:` why they read trashed rows (a
 blob's references, a scan's subject, the cleanup's marks). The Go strings held none.
 
@@ -14918,7 +14917,7 @@ copied, since it names the repository that received it
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a publish's commit runs the storage hooks of the vulnerability evaluation, the malware scan, the image scan and the grade in its
-transaction; a copy commits no item, it links them, and the hook wrappers only handed `OnItemsCopied` on (M8-2). A version copied from a
+transaction; a copy commits no item, it links them, and the hook wrappers only handed `OnItemsCopied` on. A version copied from a
 repository whose policy let it pass into one whose policy blocks it was served by the target unchecked. The target judges as well as the
 source, not in its place: what the source would not serve the caller is not copied (Q-STOR-865).
 
@@ -15360,7 +15359,7 @@ is ranked in.
 
 ### Q-STOR-795 · A `/files/` read of a virtual repository serves the file a member stores
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `servingItem` and `servingMember` of [files/properties.go](../../internal/files/properties.go), `Stat` and `serveOf` of
 [files/download.go](../../internal/files/download.go), `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers`, the
 integration area `virtual`; through a Bastion, with a remote member's rules and the virtual repository's malware switch,
@@ -15491,7 +15490,7 @@ entry takes its oldest member's arrival. **Applied in the spec:** api-and-ui.md 
 
 ### Q-STOR-798 · A mark's read is the row or the file it marks, each repository its own
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `MarksOfItems` of [cleanup/marks.go](../../internal/cleanup/marks.go), `versionCleanups`, `itemCleanup` and `childrenCleanup` of
 [cleanup_api.go](../../internal/api/v1/cleanup_api.go), `VersionIDs` of a holder and `ShownID` of a list's entry in
 [view/model.go](../../internal/packages/view/model.go); unit `TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark`,
@@ -15512,7 +15511,7 @@ version's mark ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version
 
 ### Q-STOR-799 · A remote image tag's properties are its manifest's
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-19) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `PackageViewFiles` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql) answers `lead` on the manifest's item
 of a remote tag; the version page reads and edits its properties as a local version's (`propertiesInputs` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts)); component test "a remote repository's cached tag
@@ -15613,7 +15612,7 @@ takes beside the moved files is in no target, so it is a deletion: an `artifact.
 
 ### Q-STOR-802 · The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-35) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `RepositoryScheduledBytes` of [quota.sql](../../internal/meta/postgres/queries/quota.sql); integration
 `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (area `ociremote`) and `TestR_STOR_039_ARuleCleansARemoteOllamaRepositorysCachedTags`
 (area `ollamaremote`) read `scheduledBytes` after the mark and after the execution.
@@ -15632,7 +15631,7 @@ repository page's quota line of a local repository shows the figure; a remote's 
 
 ### Q-STOR-803 · A file carries the mark of its version, and every mark names its repository
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-31) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `CleanupMarksOfItems` and `CleanupMarksOfVersions` of [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql), `MarksOfItems`
 of [cleanup/marks.go](../../internal/cleanup/marks.go), `itemCleanup` and `childrenCleanup` of
 [cleanup_api.go](../../internal/api/v1/cleanup_api.go); unit `TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark`, integration
@@ -15656,7 +15655,7 @@ of a repository that is gone is left out.
 
 ### Q-STOR-804 · The button and the texts of a scheduled deletion name the rule's unit
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-40) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `executeNowText`, `executeText`, `firstMarksText`, `deletionFinalText` and `executeCheckText` of
 [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit
 `R-UI-282 names the button that deletes what a rule scheduled, its line and its question by the rule's unit`
@@ -17916,8 +17915,7 @@ store regains.
 ### H-2820 · A checksum file read through a Bastion reaches the main installation every time
 
 Component: the checksum files of `/files/` (R-STOR-010) through a Bastion ([bastion.md](bastion.md) R-BAS-058). Subject: a build that
-fetches `<file>.sha1` after each download of a generic repository a Bastion distributes. Live since the checksum files are built
-(2026-12-06). The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
+fetches `<file>.sha1` after each download of a generic repository a Bastion distributes. Live since the checksum files are built. The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
 every such read; the file itself it serves from its cache. What makes it real: many builds behind a Bastion that fetch the checksum files
 of a large file set; each read is some 100 bytes and one decision on the main installation. Not measured.
 

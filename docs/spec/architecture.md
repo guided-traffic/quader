@@ -662,8 +662,7 @@ nothing worth taking.
   scan listener's database routes, the listing and the files of its directory on `GET /updater/v1/database` and
   `GET /updater/v1/database/{name}`, which admit the worker's name), reads `malware.updater` and `malware.scan_listener`, holds its TLS pair,
   the CA and the directory `freshclam` writes, and its readiness, the check `malwareUpdaterFreshclam`, waits for its seed. It serves no scan.
-  The chart renders it as a Deployment of its own with a container `freshclam` beside it ([ha-and-helm.md](ha-and-helm.md) R-HA-069). Built
-  (2026-11-21): [wire_malware_updater.go](../../internal/app/wire_malware_updater.go), [internal/malware/updater](../../internal/malware/updater/updater.go).
+  The chart renders it as a Deployment of its own with a container `freshclam` beside it ([ha-and-helm.md](ha-and-helm.md) R-HA-069). Built: [wire_malware_updater.go](../../internal/app/wire_malware_updater.go), [internal/malware/updater](../../internal/malware/updater/updater.go).
 - **Configuration that names the role's peers** is chart-managed ([ha-and-helm.md](ha-and-helm.md) R-HA-066): the worker's
   `vulnerabilities.images.scanner.url` and the scanner's `vulnerabilities.images.registry.url`. The role `all` builds no scanner; with the
   first empty its image scanning's job ends at once (Q-ARCH-563).
@@ -13520,7 +13519,7 @@ jobs). Elsewhere: [releasing.md](../developer/releasing.md#dispatching-one-leg).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to V-9) ran at the same time as the kind legs on the large class, which holds six pods, so each measured on a VM where the kind clusters of the same night were running. F-43 records V-4 (p99 bound 5 ms) and V-7b (300 ms) missed on some nights and met on others with the same code. Measured over the six nightly runs 41739280012 to 42126196109 (the table in [releasing.md](../developer/releasing.md#ci)): `latency` was green in six of six runs, `vuln-perf` red in six of six; V-1 did not finish in 41748522448 and 42002617340 (F-43).
+Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to V-9) ran at the same time as the kind legs on the large class, which holds six pods, so each measured on a VM where the kind clusters of the same night were running. F-43 records V-4 (p99 bound 5 ms) and V-7b (300 ms) missed on some nights and met on others with the same code. Measured over the six nightly runs 41739280012 to 42126196109 (the table in [releasing.md](../developer/releasing.md#ci)): `latency` was green in six of six runs, `vuln-perf` red in six of six; V-1 did not finish in 41748522448 and 42002617340.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14825,7 +14824,7 @@ ran on the development machine only; a defect the owner objected to more than on
 | (c) Nightly only | `performance.yml` | No load per push | Against the owner's "in der CI": a defect stands a day in `main` |
 
 **Choice:** (a). The workflow's own filter (a change of documentation alone starts no run) applies as to every job; the job has no
-filter of its own, because a leg that skips by path is green without having looked (F-148). A red run is worked on until its cause
+filter of its own, because a leg that skips by path is green without having looked. A red run is worked on until its cause
 is fixed, as every red leg is (Q-ARCH-457). **Rationale:** the owner wants the checks in CI, and the stage rule keeps releases free
 of a long leg. With the first stable release the job joins the `needs` of Semantic Release with the full gate; the test
 `TestTheUILayoutChecksRenderEveryScreenNightlyAndEachFormatsBudgetOnAPush` ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go))
@@ -15366,7 +15365,7 @@ the origin on 404 and 410 only; with `|` it falls back on any error, but a stall
 
 **Choice:** (a), GOPROXY unchanged. The step timeout lies below the shortest limit of a gating job with Go (15 minutes); the restore
 inside the step gives up a stalled segment after 3 minutes (`SEGMENT_DOWNLOAD_TIMEOUT_MINS`) and counts as a miss. **Rationale:** the
-bound is against a hang, as for the packages and the browser (F-150): an order above the measured download. The extended
+bound is against a hang, as for the packages and the browser: an order above the measured download. The extended
 `TestTheGatingJobsBoundTheirDownloads` holds the step bound in the gating jobs; the script's own tests are
 [gomoddownload_test.go](../../internal/tools/ciworkflows/gomoddownload_test.go).
 
@@ -17956,8 +17955,7 @@ flowchart LR
 **Choice:** (a). An addition to the frozen contract, so `ContractVersion` stays 23 (R-ARCH-025). **Applied in the spec:** R-ARCH-008's
 block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
 
-Revisited on 2026-12-15 by [Q-GENERIC-51](formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)
-(SW-21): the name is still read from the last hop within the origin, but the engine follows the redirect that leaves it once more,
+Revisited on 2026-12-15 by [Q-GENERIC-51](formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest): the name is still read from the last hop within the origin, but the engine follows the redirect that leaves it once more,
 without a credential, under the client's rules of a redirect (`outbound.FollowPastOrigin`), and hands the format that 2xx, so that the
 digest the other host states is read; a refused or failed hop leaves the redirect the answer. The asset host now receives one `HEAD` per
 question.

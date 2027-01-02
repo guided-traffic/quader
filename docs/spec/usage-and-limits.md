@@ -85,7 +85,7 @@ The owner decided five more questions on 2026-11-20, each for every format:
 | 18 | Larger default bursts, set from a measurement: the built-in profiles' request figures are set so that normal use never reaches them, because `docker pull` and `docker push` do not retry a 429; a caller that stays above a limit is still refused at once | R-LIM-010, [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients) |
 | 19 | A refused request is not counted in the request windows; the brake against a client that hammers is `refusedPerHour` with its block, which stays as it is | R-LIM-017, R-LIM-025, [Q-LIM-57](#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7) |
 | 20 | podman's long wait at a byte figure stays: `Retry-After` there is honest, and the manual says so and names the CI job's timeout | R-LIM-020, the manual's [table of the clients](../manual/use/usage-and-limits.md#what-your-client-shows) |
-| 21 | The downloads that wait for a parallel slot hold at most a fixed share of a replica's request slots; a further one is refused at once (F-163) | R-LIM-024, [Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots) |
+| 21 | The downloads that wait for a parallel slot hold at most a fixed share of a replica's request slots; a further one is refused at once | R-LIM-024, [Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots) |
 | 22 | "Option B: Ein 429 zählt nicht zur Sperre": a `429` of a request figure is not a refused request and does not count toward `refusedPerHour`; a caller that keeps sending past its figure is held to the figure's rate, and the block of decision 19 stays what it was, a brake on the refusals R-LIM-008 names | R-LIM-008, R-LIM-025, [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request) |
 
 The owner decided one more question on 2026-11-26, for every format, after his rule of the same morning that a download is the
@@ -188,7 +188,7 @@ place that counts.
 - *Revised on 2026-11-26 by the owner's decisions 24 and 26 (R-LIM-043, [Q-LIM-305](#q-lim-305--a-bastion-protects-per-address-and-budgets-per-subject-on-everything-it-serves)):*
   what a Bastion serves from its own cache is charged at the Bastion's place to the same subject the table names (the main installation
   names its key to the Bastion, `limits_subject`), and reported to the usage store (R-LIM-045); the Bastion row's "not counted here
-  (Later)" goes. *Built by E8:* the main installation names the key and stores what a Bastion reports. *Built by E9b:* the Bastion
+  (Later)" goes. Built: the main installation names the key and stores what a Bastion reports. Built: the Bastion
   charges what it serves, its hits included, to that key ([bastion.md](bastion.md) R-BAS-096).
 - A subject identifier never contains a token secret or a hash of one.
 - A request on a protocol path whose principal kind is none of the above (a future kind) is charged to the client address until
@@ -776,8 +776,8 @@ For a request with subject S on repository R of project P (owner, decision 16):
 *Revised on 2026-11-26 (R-LIM-043, [Q-LIM-302](#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)):*
 what a Bastion serves is resolved at the Bastion's place alone, its administrators included, and ends at the kind rules its preset wrote;
 the main installation resolves a signed-in caller's rule there and names it to the Bastion, which resolves address and kind rules itself.
-*Built by E8 (2026-11-26), the main installation's part:* `limits.Index.ResolveBastion`. *Built by E9b (2026-11-26), the Bastion's
-part:* the address rule of the longest prefix, else the kind rule (`settings.Place.Anonymous`, `budget.SubjectOf`).
+Built: `limits.Index.ResolveBastion`. Built:
+the address rule of the longest prefix, else the kind rule (`settings.Place.Anonymous`, `budget.SubjectOf`).
 
 The place at which resolution stopped is the request's **place**; the budget key is S at that place (R-LIM-014). Rules of a further
 place are not looked at: a repository rule replaces the instance's for that repository, also with higher figures (owner,
@@ -1043,7 +1043,7 @@ Priority: **MVP** · Covers: BEYOND-030
 - **What is not promised**: exact accounting of a window in which Valkey failed over or was unreachable (R-LIM-019), and
   any figure of a request that Quader never saw (a Bastion's cache hit). *Revised on 2026-11-26 (R-LIM-043):* a Bastion's hit is counted at
   the Bastion's place with the same windows, in the Bastion's memory or, with its Valkey, across its replicas; the main installation's
-  counters never see it. *Built by E9b (2026-11-26):* the Bastion counts it ([bastion.md](bastion.md) R-BAS-096).
+  counters never see it. Built: the Bastion counts it ([bastion.md](bastion.md) R-BAS-096).
 
 ### R-LIM-019 · Valkey or PostgreSQL unreachable
 Priority: **MVP** · Covers: BEYOND-030
@@ -1418,7 +1418,7 @@ publishes, *derived* one that follows from a measured count and the protocol or 
 | Generic | a download of a JDK, of a Go toolchain | 208 MB, 71 MB | none: no remote class | documented, the download lists of Adoptium and go.dev |
 | every format | an act refused because the token may not read, or has expired | none | none | derived: at most the requests the client holds open, 15 for npm (R-LIM-041); docker and a NuGet restore stop at their first refused request (the tag, the feed's service index) |
 
-**Counted through a remote, on 2026-12-04** (#102): each format's client, anonymous, against a remote of a main installation whose
+**Counted through a remote, on 2026-12-04**: each format's client, anonymous, against a remote of a main installation whose
 upstream was that format's counting stub of `test/` (`npmstub`, `nugetstub`, `ocistub`, `debstub`, `ansiblestub`, run as processes over
 TLS on loopback), every cache cold. Content of bytes, so the counts are the point and the bytes are the stubs'. *Upstream* is what the
 stub counted, every HTTP request; *charged* is the caller's `upstreamRequests` and `uncachedBytes` in `/api/v1/usage` (an exchange with its
@@ -1563,8 +1563,8 @@ Priority: **MVP** · Covers: BEYOND-030
   and hold. Switching to `audit` is therefore the step that removes protection, and its dialog says so (R-UI-182).
 - A new instance starts in `enforce` (decision 17).
 - *Revised on 2026-11-26 by the owner's decision 27 ([Q-LIM-301](#q-lim-301--audit-or-enforce-per-bastion)):* each Bastion has a mode of its
-  own (R-LIM-044), which decides its place; this setting decides the main installation's places, a forward of a Bastion included. *Built
-  by E8:* the registration's mode. *Built by E9b:* the Bastion applies it to the budgets of its place (R-LIM-044).
+  own (R-LIM-044), which decides its place; this setting decides the main installation's places, a forward of a Bastion included. Built:
+the registration's mode. Built: the Bastion applies it to the budgets of its place (R-LIM-044).
 - Switching from `audit` to `enforce` does not reset a counter: a subject over a limit is refused at its next request.
 
 Data model: `limit_settings` (one row): `mode text NOT NULL DEFAULT 'enforce' CHECK (mode IN ('audit','enforce'))`,
@@ -1715,7 +1715,7 @@ flowchart LR
   token (R-LIM-038, [Q-LIM-49](#q-lim-49--a-deleted-technical-tokens-rules-and-blocks-go-with-the-daily-task-its-usage-stays)).
   Each step is a transaction of its own, and a failed step holds none of the later ones (*added on 2026-11-30*). A fold the store
   refuses for its data is done again per day, repository and kind of caller; a group refused alone is not folded, its hourly rows
-  are deleted with the others, and `limits.usage.set_aside` names it. *Built on 2026-11-30:* [buffer.go](../../internal/limits/usage/buffer.go)
+  are deleted with the others, and `limits.usage.set_aside` names it. Built: [buffer.go](../../internal/limits/usage/buffer.go)
   `writePart`, [cleanup.go](../../internal/limits/usage/cleanup.go) `fold`; tests `TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss`
   (unit, microseconds) and `TestR_LIM_028_OneRowTheStoreRefusesHoldsNoOther` (area `limits`, rows only, about 1 s).
 - **Erasure.** A deleted user's rows are gone within one day of the deletion, with the daily task; the daily sums never held the
@@ -1840,12 +1840,12 @@ ALTER TABLE limit_assignment
 -- and the other three rows require bastion_id IS NULL; the unique index limit_assignment_who gains bastion_id.
 ```
 
-*Built on 2026-11-26 by E8:* migration 00147 as above, the administrator's kind rule admitted at a Bastion's place
+Built: migration 00147 as above, the administrator's kind rule admitted at a Bastion's place
 (`limit_assignment_administrator_check`), the triggers that raise the registration's revision with a rule of its place and with a profile
 such a rule names; `limits.PlaceBastion` with `BastionPlace`, its key `bastion:<id>` and log name `bastion:<name>`, its rules in the index
 and `Index.ResolveBastion` ([index.go](../../internal/limits/index.go), [model.go](../../internal/limits/model.go)); the five operations
 under `/api/v1/bastions/{name}/limits/assignments` (the instance's handlers over the place, [limits_api.go](../../internal/api/v1/limits_api.go));
-`limits.assignment.*` naming `place: bastion:<name>` and `bastion.configuration.changed` (Q-BAS-441). *Built on 2026-11-26 by E9b:* the
+`limits.assignment.*` naming `place: bastion:<name>` and `bastion.configuration.changed` (Q-BAS-441). Built: the
 resolution of address and kind rules at the Bastion and its counters ([bastion.md](bastion.md) R-BAS-096; the budget key is the subject key
 in the Bastion's own counters, which belong to one place only). The tests: `TestR_LIM_043_ABastionsPlaceResolvesAlone`
 ([bastion_place_test.go](../../internal/limits/bastion_place_test.go), milliseconds) and `TestR_LIM_043_TheRulesOfABastionsPlace` (area
@@ -1877,10 +1877,10 @@ Internet.
   that runs a partner endpoint expresses "off internally" with Unlimited kind rules rather than with Audit.
 - The Bastion exports `quader_bastion_limits_mode` (1 Enforce, 0 Audit).
 
-*Built on 2026-11-26 by E8, the main installation's part:* `limits.mode` of the registration, changed by `PATCH /api/v1/bastions/{name}`
+Built: `limits.mode` of the registration, changed by `PATCH /api/v1/bastions/{name}`
 with `limits:write` and, for a change of the mode, recent authentication; `bastion.configuration.changed` with the part `mode`. The
-registration's patch takes `If-Match` as every update of a registration does (required by the operation). *Built on 2026-11-26 by E9b,
-the Bastion's part:* `settings.Applied.Enforce` decides the budgets ([internal/bastion/budget](../../internal/bastion/budget/budget.go)
+registration's patch takes `If-Match` as every update of a registration does (required by the operation). Built:
+`settings.Applied.Enforce` decides the budgets ([internal/bastion/budget](../../internal/bastion/budget/budget.go)
 `Charge.decide`): in Audit every figure met is counted as `wouldLimit` in the usage and in `quader_bastion_budget_events_total{mode="would_limit"}`,
 nothing is refused, paced or blocked; `quader_bastion_limits_mode` exports the mode. The tests:
 `TestR_LIM_044_AuditRefusesNothingOfTheBudgetsAndCountsWhatItWouldHave` (`internal/bastion/budget`, milliseconds) and
@@ -1924,7 +1924,7 @@ a Bastion reports its usage and its state on the channel of its download events.
   consumption through a Bastion; the status is shown to the holders of `endpoints:read`.
 - No new route and no new background task at the Bastion.
 
-*Built on 2026-11-26 by E8:* the intake hands each usage row to the replica's usage buffer at the place `bastion:<id>` (the subject from its
+Built: the intake hands each usage row to the replica's usage buffer at the place `bastion:<id>` (the subject from its
 key; the repository by its name, a name that no longer exists recorded without one; the rule's effective figures from the snapshot of
 the registrations for the utilisation; the limit events per figure in their mode), and the overflow rows as the buffer's own overflow
 rows of their subject kind ([report.go](../../internal/bastionmain/report.go)); a row that does not read is dropped and counted
@@ -1932,8 +1932,8 @@ rows of their subject kind ([report.go](../../internal/bastionmain/report.go)); 
 the replica's row of `bastion_status` (migration 00147, transient, deleted with the replica's contact and an hour after its last report,
 Q-BAS-443); `GET /api/v1/bastions/{name}` shows it as `status`; the usage overview's place filter
 ([Q-LIM-313](#q-lim-313--the-usage-overviews-place-filter-is-installation-or-bastionname)); a subject's detail names a Bastion's place by
-the registration's name. *Built by E12 (2026-11-26):* the screens ([api-and-ui.md](api-and-ui.md) R-UI-240 to R-UI-242). *Built on
-2026-11-26 by E9b, the Bastion's part:* the replica's usage buffer
+the registration's name. Built: the screens ([api-and-ui.md](api-and-ui.md) R-UI-240 to R-UI-242). Built:
+the replica's usage buffer
 ([internal/bastion/usage](../../internal/bastion/usage/usage.go)): rows per subject key, credential, repository and rule in buckets of
 five minutes, at most 100,000 between two flushes and the rest folded into an overflow row per bucket, repository and subject kind that
 counts the subjects it folded (Q-LIM-308; past 100,000 remembered keys a fold of a new key counts as a subject); a request whose repository
@@ -2005,7 +2005,7 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
 - **A new registration** starts with Internet in Enforce, the slots of R-BAS-025, the anonymous ceiling E4 sets, and the throughput of
   [bastion.md](bastion.md) Q-BAS-455 (200 MB/s, a quarter for anonymous callers): the Bastion's built-in configuration (Q-BAS-448).
 
-*Built on 2026-11-26 by E8:* the two profiles and, for every registration, the Internet kind rules in migration 00147, a new registration's
+Built: the two profiles and, for every registration, the Internet kind rules in migration 00147, a new registration's
 kind rules from the service (`bastionmain.Presets`, [configuration.go](../../internal/bastionmain/configuration.go)), the presets in the
 registration's patch. Migration 00439 writes the requests an hour and the anonymous burst of the table; a figure an administrator changed
 keeps its value, and every registration that uses the profile takes the figures with its next handshake. The tests:
@@ -2469,7 +2469,7 @@ Priority: **MVP** · Covers: BEYOND-030
   whose rule refuses the client's next request (`requestsPerSecond` 1 with a burst of 1: a `429` with `Retry-After` 1) and, where it
   downloads, its next download (`cachedBytesPerHour` 1 after a document), in Enforce, with payloads of bytes; the case asserts what the
   client prints, whether it retries and how it exits, and its rows are the manual's table of the clients. The registry's handshake from
-  one address with a small anonymous budget is the OCI set's (F-161).
+  one address with a small anonymous budget is the OCI set's.
 
 ## Gaps of the protocols
 
@@ -2525,7 +2525,7 @@ Not part of this step, named by the owner on 2026-11-19 or by this page:
 
 - **Uploads** as figures (bytes and requests of writes); until then `package_write` of R-API-016 bounds publishes on protocol paths, and
   the request figures the steps of a registry's blob upload.
-- **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049). *Taken up by the owner on 2026-12-06 (#68) and built there; it is no figure of a profile here.*
+- **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049). *Taken up by the owner on 2026-12-06 and built there; it is no figure of a profile here.*
 - **The Bastion's own limits**: what a Bastion serves from its cache is not counted on the main installation; the Bastion keeps its
   blocking stages ([bastion.md](bastion.md)). *Taken up by the owner on 2026-11-26 (decisions 24 to 28) and specified in [A Bastion as a place](#a-bastion-as-a-place),
   built the same day.*
@@ -4211,7 +4211,7 @@ Context: his rule of the same morning (decision 23): enterprise software, genero
 **Choice:** (a), the owner's decision. The anonymous ceiling holds N cold anonymous commands at once, N from the same measurement.
 **Applied in the spec:** R-LIM-046, [bastion.md](bastion.md) R-BAS-092 (its flood figures, unchanged), R-BAS-093, R-BAS-094.
 
-*Applied again on 2026-12-04 (#102b), by the same rule:* the measurement of that day found an anonymous `dotnet restore` of 500
+*Applied again on 2026-12-04, by the same rule:* the measurement of that day found an anonymous `dotnet restore` of 500
 packages refused by the burst of 1,000 (bastion.md H-2276); the anonymous burst and misses a minute are 2,500, a cold restore of 1,000
 packages (R-BAS-092).
 
@@ -4290,8 +4290,8 @@ folds the rest (R-LIM-028).
 | (a) The same bound in the Bastion's buffer: 100,000 keys per batch window, the rest in an overflow row per repository and subject kind, with the number of subjects it folded (chosen) | One rule at both doors | Memory and the batch stay bounded whatever the flood | The overview cannot name the callers of the overflow |
 | (b) No bound | | Every subject named | A flood of addresses grows the Bastion's memory and the main installation's store without bound |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-045, [bastion.md](bastion.md) the wire of interface version 8. *Built on 2026-11-26 by
-E9b:* [internal/bastion/usage](../../internal/bastion/usage/usage.go).
+**Choice:** (a). **Applied in the spec:** R-LIM-045, [bastion.md](bastion.md) the wire of interface version 8. Built:
+[internal/bastion/usage](../../internal/bastion/usage/usage.go).
 
 ### Q-LIM-309 · In Audit a Bastion still holds its flood protection, ceiling, slots and throughput
 
@@ -4305,12 +4305,12 @@ inside the company. A Bastion faces the internet and bears its attacks alone (hi
 | (a) Audit at a Bastion concerns the budgets of its place; the flood protection per address, the anonymous ceiling, the slots and the throughput hold in both modes (chosen) | | A Bastion in Audit is still protected against a flood and still protects the main installation | Audit is not "nothing refused" at a Bastion, as it is at the instance |
 | (b) Audit at a Bastion refuses nothing at all | Q-LIM-4's rule | One meaning of Audit | A Bastion in Audit is open to any flood and passes it on to the main installation |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-044, [bastion.md](bastion.md) R-BAS-037, R-BAS-096. *Built on 2026-11-26 by E9b:*
+**Choice:** (a). **Applied in the spec:** R-LIM-044, [bastion.md](bastion.md) R-BAS-037, R-BAS-096. Built:
 the budgets decide by `settings.Applied.Enforce`; the guard, the ceiling, the slots and the throughput do not read it.
 
 ### Q-LIM-310 · The Bastion profiles take the measurement's proposal, with room for one anonymous restore of 200 packages at once
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: the measurement E4 proposed every figure of the two profiles (developer/bastion.md). Its own tables show one anonymous `dotnet
@@ -4329,7 +4329,7 @@ The requests an hour and the anonymous burst are those of
 
 ### Q-LIM-311 · A preset is applied by the registration's patch in one request, before the patch's other members
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-LIM-046 and the screen's Q-UI-1481 apply a preset after a confirmation, in one step.
@@ -4343,7 +4343,7 @@ Context: R-LIM-046 and the screen's Q-UI-1481 apply a preset after a confirmatio
 
 ### Q-LIM-312 · The preset a registration reads is derived, never stored as custom
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 | Option | What it means | For | Against |
@@ -4356,7 +4356,7 @@ R-LIM-046.
 
 ### Q-LIM-313 · The usage overview's place filter is installation or bastion:name
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-242's filter **Place**: All, This installation, one entry per Bastion.
@@ -4370,7 +4370,7 @@ Context: R-UI-242's filter **Place**: All, This installation, one entry per Bast
 
 ### Q-LIM-314 · A Bastion's usage row that does not read is dropped and counted, never refusing the batch
 
-Status: **Decided by the development agent on 2026-11-26** (package E8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 | Option | What it means | For | Against |
@@ -4383,7 +4383,7 @@ owner objects.
 ### Q-LIM-315 · A probe's background download is the system's work; the caller's step 9a only decides whether it starts
 
 Status: **Decided by the development agent on 2026-12-04; revised the same day by the owner's answer "b" (the download counts in the
-remote's ceiling of the caller's class)** (#102b) under the rule of #95 (Quader's own overhead must not drive a client into a limit) —
+remote's ceiling of the caller's class)** under the rule of #95 (Quader's own overhead must not drive a client into a limit) —
 selected from the options below.
 
 Context: R-LIM-037 charged a probe's background download to the probe's caller. #102 counted an OCI first pull of an image of two
@@ -4405,8 +4405,7 @@ R-REPO-065. Code: `limits.Charge.AdmitProbe`, `formathost.remote.decide`. Tests:
 *Revised on 2026-12-04 by the owner's answer "b":* (a)'s cost, a download that counts in no ceiling, went to the owner as a question of its
 own: does a probe's download ahead count in the remote's ceiling of the caller's class? Options: (a) as decided, in no ceiling, and an
 administrator divides the upstream's allowance by the platforms of `oci.platforms`; (b) in the ceiling of the caller's class at the remote,
-not in the caller's own budget: the ceiling counts what the remote spends at the upstream, and the caller still pays only for what it asked
-(#95); (c) a ceiling of the system's work per remote, a new figure. Recommended (b). **The owner's answer: "b".** The download's every
+not in the caller's own budget: the ceiling counts what the remote spends at the upstream, and the caller still pays only for what it asked; (c) a ceiling of the system's work per remote, a new figure. Recommended (b). **The owner's answer: "b".** The download's every
 upstream exchange and uncached byte counts in the remote's ceiling of the probe caller's class (through a virtual repository: the serving
 member's, as step 9a decides, Q-LIM-2, Q-REPO-367) and in no budget key; with no ceiling set, the default, nothing changes. A ceiling that
 fills while the download runs does not stop it (R-LIM-037). **Applied in the spec:** R-LIM-015, R-LIM-037, Q-LIM-54, R-LIM-042, H-2263;
