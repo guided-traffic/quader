@@ -8,8 +8,8 @@ what is open. An item here names a gap only where the plan tracks it as work. Th
 
 ## 1 · Next, in this order
 
-**No package of the run that closed the gaps is waiting to be built.** What is left of it are measurements and one run of the
-nightly workflow.
+**No package of the run that closed the gaps is waiting to be built.** The last of it came with v0.443.0 and v0.443.1.
+What is left are measurements and one run of the nightly workflow.
 
 1. **The nightly workflow runs once in full.** "HA and Performance (nightly)" (`performance.yml`) is switched off since 2026-12-31
    ([decisions.md](decisions.md#2026-12-31--no-performance-tests-until-the-fixes-of-the-run-have-landed)). It is switched on
@@ -32,12 +32,18 @@ nightly workflow.
    | An endpoint's cut of an RPM index | What its two statements cost where a remote holds very many packages |
    | SRF-RPMMOVEMEASURE-1 | What a change of an RPM repository's folder depth costs in a large repository: the check at the save, the move of the packages, and three cuts at once |
 
-3. **Three small finds.** None of them is begun.
+3. **Five small finds.** None of them is begun.
    - SRF-UISTATESCACHE-1: `make ui-states` fails now and then with a syntax error while it imports `web/init-compiler.js`, where
      the dependency cache is cold. The cause is to be found first.
    - SRF-DEADLOCKCOUNT-1: the test `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock` counts a deadlock that the
      transaction's own repetition resolves. Test code alone.
    - SRF-REFUSALAUDIT-2: the audit log.
+   - SRF-SIGKEYSPERIOD-1: npm's signing keys and the collection document of Galaxy are revalidated at each job, though the page
+     promises one fetch for each metadata period. They are to be asked for again only after the period, or where a stored
+     signature names a key id that is not known.
+   - The downloads screen says of a gated model that the upstream refused the repository's credentials, and names the missing
+     acceptance of its conditions only in the details
+     ([R-UI-299](../spec/api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand)).
 4. **The list of keys in a backup.** The list, and the restore's check of it, still name retired keys under which nothing is
    sealed any more; only the keys a restore needs are to be asked for ("KEY-LIST soll in der nächsten Session umgesetzt werden",
    2026-12-23; [R-BAK-003](../spec/backup-and-restore.md#r-bak-003--manifest),
