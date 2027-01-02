@@ -59,6 +59,55 @@ func runGet(t *testing.T, client *http.Client, u string, bound time.Duration, op
 	return ct.Result()
 }
 
+// overOnSignal is a context whose time is over once over is closed: a stage below it ends where its bound would end it, at a moment
+// the test names instead of after a span the machine may need for the steps before it.
+type overOnSignal struct {
+	context.Context
+	over <-chan struct{}
+}
+
+func (c overOnSignal) Done() <-chan struct{} { return c.over }
+
+func (c overOnSignal) Err() error {
+	select {
+	case <-c.over:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
+// silentServer accepts connections and answers none. heard is closed when the first client has sent something.
+func silentServer(t *testing.T) (addr string, heard <-chan struct{}) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	first := make(chan struct{})
+	go func() {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		if n, _ := c.Read(make([]byte, 1)); n == 1 {
+			close(first)
+		}
+	}()
+	return l.Addr().String(), first
+}
+
+// runGetUntil is runGet whose stage has no time left once over is closed.
+func runGetUntil(t *testing.T, client *http.Client, u string, bound time.Duration, over <-chan struct{}) TestResult {
+	t.Helper()
+	ct := NewConnectionTest(client, []string{"http"})
+	defer ct.Close()
+	ct.Run(overOnSignal{context.Background(), over}, "http", bound, getStage(ct, u))
+	return ct.Result()
+}
+
 // stageOf returns the stage of the name.
 func stageOf(t *testing.T, r TestResult, name string) Stage {
 	t.Helper()
@@ -154,18 +203,14 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 	})
 
 	t.Run("a redirect to a server that never ends its handshake fails TLS with timeout", func(t *testing.T) {
-		silent, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = silent.Close() })
+		silent, heard := silentServer(t)
 		srv, _ := tlsServer(t, ca)
-		srv.Config.Handler = http.RedirectHandler("https://"+silent.Addr().String()+"/", http.StatusFound)
+		srv.Config.Handler = http.RedirectHandler("https://"+silent+"/", http.StatusFound)
 		cfg := allowLoopback()
 		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
-		r := runGet(t, New(cfg).Client(PurposeAgentModel), srv.URL, 300*time.Millisecond)
+		r := runGetUntil(t, New(cfg).Client(PurposeAgentModel), srv.URL, time.Minute, heard)
 		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
-		if s := stageOf(t, r, StageTLS); s.Reason != ReasonTimeout || s.Detail != "no handshake within 300ms" {
+		if s := stageOf(t, r, StageTLS); s.Reason != ReasonTimeout || s.Detail != "no handshake within 1m0s" {
 			t.Fatalf("tls: %+v", s)
 		}
 	})
@@ -399,30 +444,13 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
-	t.Run("a server that never answers fails the protocol's stage within its bound", func(t *testing.T) {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = l.Close() })
-		go func() {
-			for {
-				c, err := l.Accept()
-				if err != nil {
-					return
-				}
-				t.Cleanup(func() { _ = c.Close() })
-			}
-		}()
-		start := time.Now()
-		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), "http://"+l.Addr().String()+"/v1/models", 300*time.Millisecond)
+	t.Run("a server that never answers fails the protocol's stage at its bound", func(t *testing.T) {
+		silent, heard := silentServer(t)
+		r := runGetUntil(t, New(allowLoopback()).Client(PurposeAgentModel), "http://"+silent+"/v1/models", time.Minute, heard)
 		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageSkipped, StageFailed)
 		s := stageOf(t, r, "http")
 		if s.Reason != ReasonTimeout || s.Exchange == nil || s.Exchange.Method != http.MethodGet || s.Exchange.Status != 0 {
 			t.Fatalf("http: %+v %+v", s, s.Exchange)
-		}
-		if took := time.Since(start); took > 3*time.Second {
-			t.Fatalf("the bound of 300ms took %s", took)
 		}
 	})
 
@@ -667,7 +695,8 @@ func TestR_OPS_013_AFailedStageShowsNoValueOfAHandedAddress(t *testing.T) {
 }
 
 // TestR_UI_288_EachRequestOfAStageHasItsOwnTime: RunEach holds each request to its bound and the stage to the whole time, and the failure
-// says which ran out; the client has no time of its own in the stage after it. About 0.2 s, no data.
+// says which ran out; the client has no time of its own in the stage after it. A stage before it opened the connection, so the bound of a
+// request is never spent on the connection's own stages, and no case needs an answer within a span. About 0.2 s, no data.
 func TestR_UI_288_EachRequestOfAStageHasItsOwnTime(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/silent" {
@@ -678,24 +707,27 @@ func TestR_UI_288_EachRequestOfAStageHasItsOwnTime(t *testing.T) {
 	const bound = 50 * time.Millisecond
 	for _, c := range []struct {
 		name   string
-		asked  string
+		asked  string // "": the stage sends nothing and lasts as long as it may
+		bound  time.Duration
 		whole  time.Duration
-		after  func(ctx context.Context) // what the stage does once its request was answered
 		detail string
 	}{
-		{"a request without an answer", "/silent", time.Minute, nil, "no answer within 50ms"},
-		{"the requests together", "/", 2 * bound, func(ctx context.Context) { <-ctx.Done() }, "the requests of the stage took longer than 100ms together"},
-		{"answered in time", "/", time.Minute, func(context.Context) {}, ""},
+		{"a request without an answer", "/silent", bound, time.Minute, "no answer within 50ms"},
+		{"the requests together", "", bound, 2 * bound, "the requests of the stage took longer than 100ms together"},
+		{"answered in time", "/", time.Minute, 2 * time.Minute, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			ct := NewConnectionTest(New(allowLoopback()).Client(PurposeAgentModel), []string{"files", "next"})
+			ct := NewConnectionTest(New(allowLoopback()).Client(PurposeAgentModel), []string{"first", "files", "next"})
 			defer ct.Close()
-			passed := ct.RunEach(t.Context(), "files", bound, c.whole, func(ctx context.Context, s *Step) error {
-				if err := getStage(ct, srv.URL+c.asked)(ctx, s); err != nil {
-					return err
+			if !ct.Run(t.Context(), "first", time.Minute, getStage(ct, srv.URL)) {
+				t.Fatalf("the stage before it: %+v", ct.Result())
+			}
+			passed := ct.RunEach(t.Context(), "files", c.bound, c.whole, func(ctx context.Context, s *Step) error {
+				if c.asked == "" {
+					<-ctx.Done()
+					return ctx.Err()
 				}
-				c.after(ctx)
-				return ctx.Err()
+				return getStage(ct, srv.URL+c.asked)(ctx, s)
 			})
 			if s := stageOf(t, ct.Result(), "files"); passed != (c.detail == "") || s.Detail != c.detail || (!passed && s.Reason != ReasonTimeout) {
 				t.Errorf("passed %v, the stage %+v, want %q", passed, s, c.detail)

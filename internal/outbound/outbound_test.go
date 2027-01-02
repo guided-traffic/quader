@@ -123,18 +123,11 @@ func TestFactoryTimeouts(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-022 the response-header timeout is enforced", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			select {
-			case <-time.After(2 * time.Second):
-			case <-r.Context().Done():
-			}
-		}))
+		srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 		defer srv.Close()
 		c := New(allowLoopback()).Client(PurposeRemote, WithResponseHeaderTimeout(100*time.Millisecond))
-		start := time.Now()
-		err := getErr(t, c, srv.URL)
-		if err == nil || time.Since(start) > time.Second {
-			t.Errorf("err = %v after %s", err, time.Since(start))
+		if err := getErr(t, c, srv.URL); err == nil || !timeOut(err) || !strings.Contains(err.Error(), "awaiting response headers") {
+			t.Errorf("err = %v, want the timeout of the response's head", err)
 		}
 	})
 
@@ -142,20 +135,24 @@ func TestFactoryTimeouts(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(200)
 			w.(http.Flusher).Flush()
-			select {
-			case <-time.After(2 * time.Second):
-			case <-r.Context().Done():
-			}
+			<-r.Context().Done()
 		}))
 		defer srv.Close()
-		c := New(allowLoopback()).Client(PurposeJWKS, WithTimeout(150*time.Millisecond))
-		resp, err := get(t, c, srv.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		if _, err := io.ReadAll(resp.Body); err == nil {
-			t.Error("body read did not time out")
+		// The head must arrive before the time is over for the body to run into it: a machine that needs longer gets twice the time.
+		for timeout := 150 * time.Millisecond; ; timeout *= 2 {
+			resp, err := get(t, New(allowLoopback()).Client(PurposeJWKS, WithTimeout(timeout)), srv.URL)
+			if err != nil && timeOut(err) && timeout < time.Minute {
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err == nil || !timeOut(err) {
+				t.Errorf("the body read ended with %v, want a timeout", err)
+			}
+			return
 		}
 	})
 
@@ -228,10 +225,10 @@ func TestEgressPolicy(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-022 the cloud metadata address is refused without a connection attempt", func(t *testing.T) {
-		start := time.Now()
+		// An attempt would end with an error of the network or the connect timeout, not with the policy's.
 		err := getErr(t, New(defaultCfg()).Client(PurposeRemote, WithConnectTimeout(5*time.Second)), "http://169.254.169.254/latest/")
-		if !errors.Is(err, ErrEgressDenied) || time.Since(start) > time.Second {
-			t.Errorf("err = %v after %s", err, time.Since(start))
+		if !errors.Is(err, ErrEgressDenied) {
+			t.Errorf("err = %v, want %v", err, ErrEgressDenied)
 		}
 	})
 

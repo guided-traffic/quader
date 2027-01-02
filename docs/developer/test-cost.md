@@ -16286,7 +16286,7 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 With 25 formats the same: a setting of the installation has no format.
 
-## 1106. What the audience of a triage adds (SRF-TRIAGENAMES-1, 2027-01-02)
+## 1106. What the audience of a triage adds, and tests without a span (SRF-TRIAGENAMES-1, 2027-01-02)
 
 Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
@@ -16294,5 +16294,7 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | `TestR_VULN_020_WhoTriagedIsToldToInternalCallersOnly`: one answer for four callers with four rights | 0.01 s | literals | none measurable |
 | Unit, web | One page with a triage whose account is withheld | 17 ms | literals | none measurable |
+| Unit, `internal/outbound` | No case added. `TestR_UI_288_EachRequestOfAStageHasItsOwnTime`, a silent server in `TestR_UI_288_TheStagesOfAConnection`, the timeouts of a client, a handshake and the reload of a bundle: none asserts an upper bound any more | 0.17 s, as before; the two silent servers 0.6 s less | none | none measurable |
+| Unit, `internal/malware/modelcheck` | No case added. `TestR_MAL_047_NoDictionaryIsOpenedWithoutAPlace` on the clock of a `synctest` bubble; `TestR_MAL_044_AWalkStopsWithItsCheck` counts the bytes the walk still reads | 0.01 s and 0.02 s, in the race run 0.02 s and 0.38 s | made as it is read | none measurable |
 
-With 25 formats the same: a finding's detail has no format.
+With 25 formats the same: a finding's detail has no format, and neither package grows with one.

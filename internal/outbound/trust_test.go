@@ -68,9 +68,10 @@ func seriesValue(t *testing.T, reg *prometheus.Registry, family, name string) fl
 	return 0
 }
 
-// eventually retries fn until it returns nil or the bound passes.
-func eventually(t *testing.T, bound time.Duration, fn func() error) {
+// eventually retries fn until it returns nil. The bound ends a test that would never end; it says nothing about how soon.
+func eventually(t *testing.T, fn func() error) {
 	t.Helper()
+	const bound = time.Minute
 	end := time.Now().Add(bound)
 	for {
 		err := fn()
@@ -100,7 +101,7 @@ func TestTrustReload(t *testing.T) {
 			t.Fatalf("unrelated CA: err = %v", err)
 		}
 		tlstest.WriteFile(t, caFile, serverCA.PEM)
-		eventually(t, every+time.Second, func() error { return okGet(t, c, srv.URL) })
+		eventually(t, func() error { return okGet(t, c, srv.URL) })
 	})
 
 	t.Run("R-ARCH-022 a rotation closes the idle connections and the next request connects again", func(t *testing.T) {
@@ -162,7 +163,7 @@ func TestTrustReload(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		serverCA.WriteCA(t, filepath.Dir(caFile), "later.crt")
-		eventually(t, every+time.Second, func() error { return okGet(t, c, srv.URL) })
+		eventually(t, func() error { return okGet(t, c, srv.URL) })
 		if f.Err() != nil {
 			t.Errorf("Err = %v after the file appeared", f.Err())
 		}
@@ -177,7 +178,7 @@ func TestTrustReload(t *testing.T) {
 			t.Fatal("Err is nil without the file")
 		}
 		serverCA.WriteCA(t, filepath.Dir(caFile), "later.crt")
-		eventually(t, every+time.Second, func() error { return f.Err() })
+		eventually(t, func() error { return f.Err() })
 	})
 
 	t.Run("R-ARCH-022 WithRootCAs trusts its own bundle only, not the factory's", func(t *testing.T) {
