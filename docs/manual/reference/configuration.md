@@ -210,7 +210,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.retention.keep_within` `QUADER_BACKUP_RETENTION_KEEP_WITHIN` | duration, at least 0; default `0s` | 0s means count only. |
 | `backup.retention.sweep_interval` `QUADER_BACKUP_RETENTION_SWEEP_INTERVAL` | duration, at least 1h; default `168h` | A full pool sweep at least this often. |
 | `backup.revocation_journal.enabled` `QUADER_BACKUP_REVOCATION_JOURNAL_ENABLED` | boolean; default `true` |  |
-| `backup.revocation_journal.replay_margin` `QUADER_BACKUP_REVOCATION_JOURNAL_REPLAY_MARGIN` | duration, at least 1s; default `5m` | Longer than any transaction (timeouts). |
+| `backup.revocation_journal.replay_margin` `QUADER_BACKUP_REVOCATION_JOURNAL_REPLAY_MARGIN` | duration, at least 1s; default `5m` | Longer than a change takes from writing its event, whose time the journal keeps, to its commit. |
 | `backup.revocation_journal.ship_interval` `QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL` | duration, at least 1s; default `5s` |  |
 | `backup.run_history` `QUADER_BACKUP_RUN_HISTORY` | duration, at least 1h; default `2160h` | backup\_run and backup\_verification rows older than this are deleted by the next run or verification. |
 | `backup.signing.key_file` `QUADER_BACKUP_SIGNING_KEY_FILE` | path of a secret file; default `""` | The private key quader backup create signs the manifest with, as quader backup keygen writes it, or exactly 64 random bytes. Only the pod of the backup needs it. Empty: the backup is not signed, and a restore takes it only with --accept-unauthenticated. |

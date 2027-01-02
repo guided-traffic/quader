@@ -187,7 +187,7 @@ type BackupManualRun struct {
 type BackupRevocationJournal struct {
 	Enabled      bool          `yaml:"enabled" default:"true"`
 	ShipInterval time.Duration `yaml:"ship_interval" default:"5s" validate:"min=1s"`
-	ReplayMargin time.Duration `yaml:"replay_margin" default:"5m" validate:"min=1s" doc:"Longer than any transaction (R-HA-015 timeouts)."`
+	ReplayMargin time.Duration `yaml:"replay_margin" default:"5m" validate:"min=1s" doc:"Longer than a change takes from writing its event, whose time the journal keeps, to its commit (R-HA-054)."`
 }
 
 // Validate applies the rules of R-BAK-011 that span the section's own keys.
