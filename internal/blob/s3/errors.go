@@ -44,6 +44,16 @@ func fullCode(code string, status int) bool {
 	return status == http.StatusInsufficientStorage
 }
 
+// noRoomText is the operating system's text for a full disk (ENOSPC), which a store written in Go puts into the message of its answer.
+const noRoomText = "no space left on device"
+
+// diskFull reports an InternalError whose message says that the store's disk is full: MinIO answers a write so while its own figure of
+// the free space is older than what the disk holds, and XMinioStorageFull afterwards (R-STOR-036).
+func diskFull(err error) bool {
+	var ae smithy.APIError
+	return errors.As(err, &ae) && ae.ErrorCode() == "InternalError" && strings.Contains(ae.ErrorMessage(), noRoomText)
+}
+
 // codeKind classifies a code that came without an HTTP status of its own: a key DeleteObjects did not delete. An empty code is
 // transient, since nothing says the store would answer it again.
 func codeKind(code string) object.ErrorKind {
@@ -81,7 +91,7 @@ func MapError(ctx context.Context, op, key string, err error) error {
 	switch {
 	case se.Code == "NoSuchKey" || se.Code == "NotFound" && op != "HeadBucket" || se.Status == http.StatusNotFound && se.Code != "NoSuchBucket" && se.Code != "NoSuchUpload":
 		return object.ErrNotFound
-	case fullCode(se.Code, se.Status):
+	case fullCode(se.Code, se.Status), diskFull(err):
 		// before the 403 and the 5xx below: a full store is an answer about the write, not a permission and not an outage
 		se.Kind = object.KindFull
 	case configCode(se.Code) || se.Status == http.StatusForbidden || se.Status == http.StatusUnauthorized:

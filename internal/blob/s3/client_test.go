@@ -287,6 +287,35 @@ func TestErrorMapping(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-STOR-036 a store whose disk is full under a write answers 500 InternalError with the disk's words: KindFull, not retried; another InternalError stays transient and is retried", func(t *testing.T) {
+		const noRoom = "We encountered an internal error, please try again.: cause(no space left on device)"
+		for _, c := range []struct {
+			message string
+			full    bool
+			calls   int
+		}{{noRoom, true, 1}, {"We encountered an internal error, please try again.", false, 5}} {
+			for _, multipart := range []bool{false, true} {
+				e := newEnv(t, nil)
+				calls := 0
+				e.fake.fail = func(w http.ResponseWriter, _ *http.Request) bool {
+					calls++
+					w.Header().Set("Content-Type", "application/xml")
+					w.WriteHeader(http.StatusInternalServerError)
+					_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>InternalError</Code><Message>` + c.message + `</Message><RequestId>1</RequestId></Error>`))
+					return true
+				}
+				var err error
+				if multipart {
+					_, err = e.client.CreateMultipart(context.Background(), "k", "", nil)
+				} else {
+					err = put(e.client, "k", []byte("x"), object.Checksum{})
+				}
+				if object.IsFull(err) != c.full || object.IsTransient(err) == c.full || calls != c.calls {
+					t.Errorf("%q, multipart %v: full %v, %d calls: %v", c.message, multipart, object.IsFull(err), calls, err)
+				}
+			}
+		}
+	})
 	t.Run("R-HA-007 R-STOR-031 the store's refusals of the credential are told from AccessDenied: a revoked key, a wrong secret and an expired token are credential rejections", func(t *testing.T) {
 		for _, c := range []struct {
 			status    int

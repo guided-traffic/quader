@@ -217,8 +217,9 @@ standard retryer (`retry.max_attempts`, `retry.max_backoff`). A transfer in whic
 `role_arn` with `default` or `static` assumes the role on top; that path is not tested. Errors are classified in
 `s3/errors.go`: a missing key is `ErrNotFound`; `AccessDenied`, `NoSuchBucket`, bad credentials are `KindConfig`;
 5xx, throttling, no answer and credential retrieval failures are `KindTransient`; other 4xx are `KindOther`. A store that refuses a
-write because it is full (`XMinioStorageFull`, `XMinioAdminBucketQuotaExceeded`, `QuotaExceeded`, any 507; `fullCode`) is `KindFull`,
-classified before the 403 and 5xx rules: the guard does not count it, names its connection in `StoreError.Connection`, counts
+write because it is full (`XMinioStorageFull`, `XMinioAdminBucketQuotaExceeded`, `QuotaExceeded`, any 507;
+`fullCode`), or an `InternalError` whose message says `no space left on device` (`diskFull`, which the retryer does not repeat either),
+is `KindFull`, classified before the 403 and 5xx rules: the guard does not count it, names its connection in `StoreError.Connection`, counts
 `quader_storage_upload_rejections_total{reason="store_full"}` and logs one `WARN` per minute; `fallsOver` does not move the write, and
 `mapStoreErr` answers it with `storeFull`, `507 quota_exceeded` with `scope`, `connection` and `storeCode` (R-STOR-036, Q-STOR-562).
 

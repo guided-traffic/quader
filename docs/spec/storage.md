@@ -4923,7 +4923,9 @@ With several connections the table holds when **every** connection is unreachabl
 
 **A full store is not an outage.** A connection whose store refuses a write because it is full or over a quota answers, it is not
 unreachable. Known answers: MinIO's `507 XMinioStorageFull` (a full disk) and `XMinioAdminBucketQuotaExceeded` (its bucket quota), Ceph
-RGW's `403 QuotaExceeded` (a bucket or user quota), and any other `507`; AWS S3 has none. Such an answer is not counted by the circuit
+RGW's `403 QuotaExceeded` (a bucket or user quota), and any other `507`; AWS S3 has none. MinIO judges the room by a figure it reads
+from time to time: a write that meets the full disk before the figure is renewed is answered `500 InternalError` with the system's words
+`no space left on device` in its message, which is the same refusal (`diskFull`). Such an answer is not counted by the circuit
 breaker (R-STOR-033), so reads, deletes and the other connections' writes go on; the SDK does not retry it; the write does not fall
 over to the next connection ([Q-STOR-562](#q-stor-562--a-full-store-answers-507-and-the-write-does-not-fall-over)). The upload
 answers `507` with the problem code `quota_exceeded`, no `Retry-After`, and the members `scope: "object-store"`, `connection` (the
@@ -4931,7 +4933,7 @@ connection's id) and `storeCode` (the store's code, `HTTP 507` when it sent none
 space or raise the store's quota. OCI answers it as every quota refusal, `413 SIZE_INVALID` with that detail as its message
 ([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, and
 the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
-[errors.go](../../internal/blob/s3/errors.go) `fullCode`, the Guard's `full`, `storeFull` of
+[errors.go](../../internal/blob/s3/errors.go) `fullCode` and `diskFull`, the Guard's `full`, `storeFull` of
 [errors.go](../../internal/blob/errors.go)); the codes come from MinIO's and Ceph's documentation and are tested against a fake store,
 not against either product.
 
