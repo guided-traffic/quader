@@ -7339,7 +7339,7 @@ default, the minimum size, the link's life and the public host behind a disclosu
 - The page is rendered and looked at before it lands (rule 11 of the plan): light and dark, wide and narrow, with the switch off, on, on
   with several connections of which one is encrypted and one failed its link check, with no connection that can serve a link, with a test
   link shown, an encrypted connection's included, with refused fields, and read-only.
-- **An encrypted connection's address** for a handover to a Bastion (R-STOR-096): *as built on 2026-11-23 (package 5 of the handover)*, its
+- **An encrypted connection's address** for a handover to a Bastion (R-STOR-096): its
   field and its test link stand with the others' (Q-UI-958); a save sends its address as any other's, and the API takes and tests it.
 
 Acceptance criteria:
@@ -30722,7 +30722,7 @@ its place outside the creation flow are this decision's.
 
 ### Q-UI-956 · The repository's section stands on every repository, disabled with its reason where it cannot act
 
-Status: **Decided by the development agent** (package 3 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 It changes Q-UI-955's place of the section. The checkbox stays enabled while the installation's switch is off, so that a project Owner
 opts a repository out before an administrator switches links on; the reason of a format names what is true, that not every client of it
 checks.
@@ -30744,7 +30744,7 @@ on demand", and no control that does nothing.
 
 ### Q-UI-957 · The plain path names the connections that serve links; their reasons and the routes are details
 
-Status: **Decided by the development agent** (package 3 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Context: R-UI-200 put the reasons of a connection under its field in **Details** and a notice above the switch when no connection can
 serve a link (Q-UI-954). With several connections (stage 1 of the storage topic), an administrator who switches links on needs to see at
@@ -30764,8 +30764,8 @@ line ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-i
 
 ### Q-UI-958 · An encrypted connection has its address and its test link for a Bastion, and says what it serves today
 
-Status: **Decided by the development agent** during the build of the handover's surface (package 5 of
-[developer/bastion-handover.md](../developer/bastion-handover.md)) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** during the build of the handover's surface
+([developer/bastion-handover.md](../developer/bastion-handover.md)) — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-250](../decisions.md#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward).
 
@@ -30844,8 +30844,8 @@ outside a row.
 
 ### Q-UI-990 · With the data keys handed, an encrypted connection's field says how a Bastion reads it and why it cannot
 
-Status: **Decided by the builder** in the join of the handover's data keys (package 4 of
-[developer/bastion-handover.md](../developer/bastion-handover.md)) with its surface (package 5) — selected from the options below; the owner
+Status: **Decided by the builder** in the join of the handover's data keys
+([developer/bastion-handover.md](../developer/bastion-handover.md)) with its surface — selected from the options below; the owner
 reviews it. It amends [Q-UI-958](#q-ui-958--an-encrypted-connection-has-its-address-and-its-test-link-for-a-bastion-and-says-what-it-serves-today),
 whose field said that "for now" a Bastion gets such files through the main installation and showed only the sentence `encrypted` under it.
 
@@ -31474,7 +31474,7 @@ storage key is the owner's (2026-11-22, decision 15 and the table of keys he ask
 | (b) Operations to draw a generation and to export | API and UI | No shell | An export over HTTP puts the sealed keys into a browser and its downloads; a key operation becomes reachable with a session |
 
 **Choice:** (a). `destroyedAt` (with the state `destroyed`) joined the fields with the destruction of a retired connection's keys
-([storage.md](storage.md) R-STOR-097), in the contract since package 6 of the encryption. **Applied in the spec:** [storage.md](storage.md)
+([storage.md](storage.md) R-STOR-097). **Applied in the spec:** [storage.md](storage.md)
 R-STOR-061, R-STOR-083, R-STOR-085, R-STOR-088.
 
 ### Q-UI-933 · What a connection asks for stands once over the table, and a state's words beside its badge

@@ -6019,7 +6019,7 @@ variable `QUADER_<SECTION>_<KEY>`; secrets are referenced from files or environm
 never written inline into a ConfigMap. Repositories, permissions and CI identity mappings live in
 PostgreSQL and are managed through the API and UI. Login providers, including their claim mapping
 and group rules, are file configuration only. Endpoints are file configuration and their exposure
-rules live in PostgreSQL 
+rules live in PostgreSQL
 ([ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling)). A declarative bootstrap file (configuration as code)
 is P1 ([ADR-081](#adr-081--configuration-as-code-documents-own-their-objects-plan-before-apply-p1)).
 
@@ -14074,7 +14074,7 @@ costs a migration and a few KiB per chart, which pre-alpha weighs nothing agains
   its commit; a layer stored later is read by the job `oci-describe`, which the layer's commit (`QueueBlobReads`) or the manifest's commit
   queues; a push takes the text over from a manifest of the same name with the same layer.
 - Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`, and so does a remote's fill, before
-  the last bytes reach its first client 
+  the last bytes reach its first client
   ([Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)).
 - A copy carries the column; OCI's queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
 - A view reads the row and never opens the archive; the hold of the blob and the reader's decision are still asked on every view. A row

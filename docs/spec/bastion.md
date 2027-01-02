@@ -4862,7 +4862,7 @@ with the switch off the main installation streams an offered forward within its 
 as bytes from the main installation; no log line of either side holds a usable link. The look at the hosts' check against what the main
 installation signs (the stack's endpoint without a public address is the front's host) found that a refused value fell back at every miss
 without the cooldown ([Q-BAS-293](#q-bas-293--a-value-the-bastion-refuses-starts-the-cooldown)). The two halves the sides were built with were removed
-with it, since it shows everything they showed ([the build plan](../developer/bastion-handover.md#tests-and-what-they-cost)).
+with it, since it shows everything they showed ([the developer page](../developer/bastion-handover.md#tests-and-what-they-cost)).
 
 *The same case on an encrypted connection:*
 `TestR_BAS_070_AnEncryptedFileIsReadFromTheObjectStoreWithItsDataKey` beside it runs the suite's main installation with its one connection
@@ -5369,7 +5369,7 @@ as-built note; the storage settings page offers every connection's public addres
 what such a connection serves today ([api-and-ui.md](api-and-ui.md) R-UI-200,
 [Q-UI-958](api-and-ui.md#q-ui-958--an-encrypted-connection-has-its-address-and-its-test-link-for-a-bastion-and-says-what-it-serves-today)).
 The manual's section [Direct reads from the object store](../manual/bastion/direct-reads.md) says what the
-handover is, when to switch it on (the measurement of [the build plan](../developer/bastion-handover.md#tests-and-what-they-cost)), what
+handover is, when to switch it on (the measurement of [the developer page](../developer/bastion-handover.md#tests-and-what-they-cost)), what
 it needs (a public address on a host name that is not the main installation's, `trustedCA`, the Bastion's network), what an administrator
 takes on and what to do when a Bastion is taken over, the sizing, how to see that it works and why it does not, and that a file of an
 encrypted connection is handed with its own data key.
@@ -5406,7 +5406,7 @@ Acceptance criteria:
 The data key's unit tests run 0.65 s under the race detector with atomic coverage, of which 0.31 s are
 new in the conditions' table (each condition once more on an encrypted connection); the integration case with an encrypted connection runs
 3.0 s in the area `bastion`, two files of 65 KiB; the measured numbers and what each leg gains are on
-[the build plan](../developer/bastion-handover.md#tests-and-what-they-cost).
+[the developer page](../developer/bastion-handover.md#tests-and-what-they-cost).
 
 ## Read shapes per package
 
@@ -14439,7 +14439,7 @@ connection identifier's pattern (`config.ValidConnectionID`, R-STOR-050).
 |---|---|---|---|
 | (a) `iface` writes `S` and the connection pattern itself, and an internal test holds each to its owner (chosen) | Two small rules copied into the leaf, at every segment boundary and the range's ends compared with `blobcrypt.StoredSize`, and the pattern with `config.ValidConnectionID` | Every check of R-BAS-073 in one place that both sides call; no caller can forget one or pass a wrong rule; the leaf stays a leaf; a change of the format fails the test, not the wire | A second spelling of `S`, which the stored format fixes (`quader-blob-v1`; a new format is a new identifier) |
 | (b) `Handover.Check` takes the size function as a parameter, and the Bastion passes `blobcrypt.StoredSize` | One spelling | `S` stays the format's | A check a caller completes; `DecodeHandover` cannot refuse the value on its form, and `EncodeHandover` at the main installation would need the same parameter |
-| (c) The engine checks it, as the build plan said | One spelling | | One check of the list outside the type that holds the others; the criterion of R-BAS-073 is not met in `iface` |
+| (c) The engine checks it | One spelling | | One check of the list outside the type that holds the others; the criterion of R-BAS-073 is not met in `iface` |
 
 **Choice:** (a). **Rationale:** a value that the main installation may write and the Bastion may read is decided in one function on both
 sides; the copy is two lines with a test that compares it across the whole range. **Applied in the spec:** R-BAS-073; code: `storedSizeOf`
@@ -14592,7 +14592,7 @@ administrator holds the one and not the other).
 **Choice:** (a). The states are read once per load of the list, only while a registration's switch is on and the viewer holds
 `settings:read`; without it, or when the read fails, the card shows the switch and its sentence alone. The link is offered only where a
 plain connection is among the lines: for an encrypted one nothing on that page changes what happens to its files today (Q-BAS-296).
-**Applied in the spec:** R-BAS-071; code: `handoverLines` and `BastionHandover` in
+**Applied in the spec:** R-BAS-071; code: `handoverRows` and `BastionHandover` in
 [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts), `loadConnections` in
 [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts).
 
@@ -14638,7 +14638,7 @@ encrypted one's as well, since its address and test link are on that page (api-a
 | (b) As (a), the link still only for a plain connection's line | Q-BAS-296's words alone | | The line of an encrypted connection with a wrong address names the cause and not where to fix it |
 | (c) Keep a line "the connection is encrypted" for an encrypted connection a Bastion can read, as information | | An administrator sees which files carry a key | A line on every card that is on, of a fact nobody acts on, against Q-BAS-295; the manual says what a key costs |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-071; code: `handoverLines` and the template of
+**Choice:** (a). **Applied in the spec:** R-BAS-071; code: `handoverRows` and the template of
 [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts); the manual's
 [Direct reads from the object store](../manual/bastion/direct-reads.md) says what a key per file costs.
 

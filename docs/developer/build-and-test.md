@@ -889,7 +889,7 @@ containers and the way back; a pinned instance, or the only one, that does not s
 run whose every candidate does not serve. A check still starting counts as serving.
 
 ```text
-locked.sh: 2026-11-28 01:28:15 skipping instance 8 (quader-it8) does not serve, its env file stands: valkey-sentinel-2 exited (0), …, seaweedfs exited (137), net exited (143); take it down and up again in /Users/hfi/repos/quader (make integration-down INSTANCE=8 && make integration-up INSTANCE=8)
+locked.sh: 2026-11-28 01:28:15 skipping instance 8 (quader-it8) does not serve, its env file stands: valkey-sentinel-2 exited (0), …, seaweedfs exited (137), net exited (143); take it down and up again in ~/src/quader (make integration-down INSTANCE=8 && make integration-up INSTANCE=8)
 locked.sh: 2026-11-28 01:28:15 took instance 9 (quader-it9) after waiting 0 s (pid 88330): sh -c echo "ran on instance $QUADER_TEST_INSTANCE"
 ```
 

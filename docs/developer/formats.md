@@ -608,7 +608,7 @@ every content case again. A handler that calls `Resolver.Plan` owes one of these
 Plan a file whose package only a member's rows know with `PathInfo.NameFiltered`, and decide the file on its package in the member (NuGet's
 symbol files): a plan at the path itself leaves a reader of one package without members. Ask `Host.PathsAllowed` in the member, which audits
 nothing, and answer a refusal as a miss with the sentence of the plan at the path; an anonymous caller keeps the challenge (`401`). Where
-the path names the package (an apk file), plan the package alone. The build plan is
+the path names the package (an apk file), plan the package alone. The parts are described in
 [bastion-package-shapes.md](bastion-package-shapes.md).
 
 ## A path at the root of a bound host
