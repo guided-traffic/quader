@@ -186,7 +186,7 @@ func nonNil(l []etf.Term) []etf.Term {
 	return l
 }
 
-// mapOf refuses a key written twice, which erl_parse would read as its last value.
+// mapOf refuses a key written twice.
 func mapOf(pairs etf.Map) (etf.Term, error) {
 	if _, err := etf.Encode(pairs); err != nil {
 		return nil, fmt.Errorf("%w: a map with a key twice", ErrUnsupported)

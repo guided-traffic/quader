@@ -5,8 +5,8 @@
 // strings, decimal integers and the punctuation of lists, tuples, maps and binaries; no float, variable, comment or character
 // literal) and parses each form ending in a dot with erl_parse:parse_term/1. This package does the same with three differences of
 // its own: an atom is read as its text, also one the client's runtime would not know; a term past Limits is refused; and so is
-// what Hex's writer never writes and a client would read in a way of its own (an integer outside int64, a binary segment of a type
-// other than utf8, a map with a key twice). A file it cannot read whole is refused, never read in part.
+// what Hex's writer never writes (an integer outside int64, a binary segment of a type other than utf8, a key written twice). A file it
+// cannot read whole is refused, never read in part.
 //
 // The terms are those of the package etf: etf.Atom, int64, string (a binary), etf.List (a charlist is a list of integers),
 // etf.Tuple and etf.Map.
@@ -32,7 +32,7 @@ var (
 	// ErrSyntax is returned for a file that is not the terms hex_core reads: a token its lexer does not know, a form that is no
 	// term, a form without its dot, no form at all.
 	ErrSyntax = errors.New("metadata.config is not the Erlang terms Hex reads")
-	// ErrUnsupported is returned for what hex_core would read but Hex never writes: an integer outside int64, a binary segment of
+	// ErrUnsupported is returned for what Hex never writes: an integer outside int64, a binary segment of
 	// a type other than utf8, a map with a key twice.
 	ErrUnsupported = errors.New("metadata.config holds a term the reader does not read")
 	// ErrNotKeyValue is returned by ReadConfig for a form that is not {<<"key">>, Value} and for a key twice.
@@ -101,8 +101,8 @@ type Config struct {
 	Bytes map[string]int
 }
 
-// ReadConfig reads metadata.config as a map of its keys, each form a pair {<<"key">>, Value} with a binary key. hex_core takes the
-// last of a key written twice; this reader refuses it.
+// ReadConfig reads metadata.config as a map of its keys, each form a pair {<<"key">>, Value} with a binary key. A key
+// written twice is refused.
 func ReadConfig(data []byte, lim Limits) (Config, error) {
 	c := Config{Bytes: map[string]int{}}
 	err := each(data, lim, func(t etf.Term, size int) error {

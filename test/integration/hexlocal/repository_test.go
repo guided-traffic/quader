@@ -28,9 +28,7 @@ import (
 // name that does not exist, and to a token that is no token, while the anonymous caller's next request hears the challenge (R-HEX-009,
 // Q-HEX-113, Q-ARCH-1500); two reads of a package sign it once, a retirement between them makes the next read sign again, and a caller
 // whose permission excludes the name never gets it (Q-HEX-117); a tarball answers with its ETag and 304 (R-HEX-004); paths that are no
-// route answer 404 and the reindex 405
-// (R-HEX-002). One installation, about fifty requests
-// of tarballs of about 5 KB.
+// route answer 404 and the reindex 422 not_applicable (R-HEX-002). One installation, about fifty requests of tarballs of about 5 KB.
 func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
 	e := newEnv(t)
 	tiny := hextest.Spec{Name: "acme_tiny", Version: "0.1.0", Requirements: []string{"acme_base ~> 1.0 optional"}}

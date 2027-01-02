@@ -79,8 +79,8 @@ func TestR_HEX_005_TheTermsAreThoseHexCoreReads(t *testing.T) {
 	}
 }
 
-// R-HEX-005: a file is in key-value form where hex_core reads it as metadata, but for the two cases it reads and this reader
-// refuses: a key written twice (hex_core takes the last) and a key that is no binary (Hex writes every key as one).
+// R-HEX-005: a file is in key-value form where hex_core reads it as metadata, but for the two cases this reader
+// refuses: a key written twice and a key that is no binary (Hex writes every key once, as a binary).
 func TestR_HEX_005_ReadConfigTakesKeyValueFormsAlone(t *testing.T) {
 	stricter := map[string]bool{"kv-duplicate-key.config": true, "kv-atom-key.config": true}
 	for name, v := range verdicts(t) {
