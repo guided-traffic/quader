@@ -2119,7 +2119,7 @@ shared one: [bastion_registration.sql](../../internal/meta/postgres/queries/bast
 ## The Bastion's public catalogue (00146)
 
 [00146_bastion_catalogue](../../internal/meta/postgres/migrations/00146_bastion_catalogue.sql) is an expand step of W-35's builder
-([bastion.md](../spec/bastion.md) R-BAS-104 to R-BAS-108, [developer/bastion.md](bastion.md#the-public-catalogues-builder-package-p6)):
+([bastion.md](../spec/bastion.md) R-BAS-104 to R-BAS-108, [developer/bastion.md](bastion.md#the-public-catalogues-builder)):
 
 | Table | Content |
 |---|---|

@@ -649,7 +649,7 @@ answer carries `Quader-Bastion-Interface`. The shared authorization step admits 
 [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go),
 [bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go) and [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go); the services they take are
 `v1.BastionServices` (a nil member answers `503`). The registration of the caller of the stage is a principal of the kind `bastion` and the general limits charge it
-to the class `read` under its token whatever the method. Read [bastion.md](bastion.md#package-2-the-main-installations-interface) for the flow.
+to the class `read` under its token whatever the method. Read [bastion.md](bastion.md#the-main-installations-interface) for the flow.
 
 ## Rate limits, CORS and response headers
 

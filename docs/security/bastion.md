@@ -1,7 +1,7 @@
 # Bastion
 
 Status: built. The Bastion's own side is
-wired into one role ([developer page](../developer/bastion.md#how-the-role-is-wired-package-4c)): the request flow
+wired into one role ([developer page](../developer/bastion.md#how-the-role-is-wired)): the request flow
 ([internal/bastion/engine](../../internal/bastion/engine)), the guard, the cache backends, the Valkey state and the link to the main
 installation. On the main installation's side the registrations and the Bastion token
 ([below](#the-registration-and-its-token-on-the-main-installation)) and the interface (recognition, check, feed, download intake,
@@ -460,7 +460,7 @@ Built ([R-BAS-061](../spec/bastion.md#r-bas-061--the-cache-encrypted-in-the-stor
 an identifier `bc-<16 hex>` and a name key from it, and keeps every object below `<prefix>/bc-<id>/`. Every object but the empty access
 markers is an object of the stored format of [stored-content-format.md](stored-content-format.md) with a data key of its own, sealed and read
 by `internal/blob/blobcrypt` alone; its record lies in front of the body, because neither backend keeps object metadata (Q-BAS-212). The
-layout family by family is on the [developer page](../developer/bastion.md#the-cache-backends-package-5).
+layout family by family is on the [developer page](../developer/bastion.md#the-cache-backends).
 
 | Held | With a cache key it is | What write access to the store without the cache key does |
 |---|---|---|
@@ -484,7 +484,7 @@ during an outage of the main installation loses ([R-BAS-061](../spec/bastion.md#
 
 ## The link to the main installation
 
-The client of the main installation, the standing link and the download buffer are built ([developer/bastion.md](../developer/bastion.md#the-link-to-the-main-installation-package-4a));
+The client of the main installation, the standing link and the download buffer are built ([developer/bastion.md](../developer/bastion.md#the-link-to-the-main-installation));
 this is what they do about the security of the connection and of what flows over it.
 
 | Concern | Mechanism | Code |

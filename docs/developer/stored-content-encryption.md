@@ -334,7 +334,7 @@ tell a refusal from a transport error. The architecture test allows the cache to
 (scoped like `internal/blob/s3`, [bastion.go](../../internal/archtest/bastion.go)). Q-BAS-212 to Q-BAS-215 say: the record lies in front of each object's body, because neither of the
 cache's backends keeps object metadata; entries and the spool's files are objects of the format bound to their names, in place of a seal under
 an entries' key; with a key the volume backend spools its fills on the pod's temporary volume; and when the sweep looks for other layouts.
-The layout family by family, the reads and the errors are on [bastion.md](bastion.md#the-cache-backends-package-5); the tests and their
+The layout family by family, the reads and the errors are on [bastion.md](bastion.md#the-cache-backends); the tests and their
 measured cost are in that page's [Tests](bastion.md#tests): about 0.2 s of unit tests (the package's run in the unit job's mode grows by
 0.3 s), 0.2 s in the integration area `bastioncache`, eight chart renders, nothing in any end-to-end leg; with 25 formats the cost is the
 same, since no format sees the cache's key.

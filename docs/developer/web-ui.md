@@ -1205,7 +1205,7 @@ defaults it is given); the Bastion's page of a refusal and the page of a failed 
 W-35's P9 (2026-11-26): the Bastion's read-only web interface for anonymous visitors is a second project of this workspace,
 `bastion-gui` (root `src/bastion`), built from the main installation's views ([api-and-ui.md](../spec/api-and-ui.md) R-UI-227 to R-UI-230,
 [bastion.md](../spec/bastion.md) R-BAS-116 to R-BAS-120). The Go side that serves it is [internal/bastion/gui](../../internal/bastion/gui/gui.go)
-([bastion.md](bastion.md#the-web-interface-package-p9)).
+([bastion.md](bastion.md#the-web-interface)).
 
 | File | Responsibility |
 |---|---|

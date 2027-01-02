@@ -236,7 +236,7 @@ t, err := p.Take(ctx, kv.PaceAsk{Host: "registry.example.com:443", PerMinute: 12
 
 ## What a Bastion takes (`valkey_bastion_watch.go`, R-BAS-9350)
 
-The main installation's replicas add up what each of them counted of a Bastion's requests ([bastion.md](bastion.md#package-2-the-main-installations-interface), `tally.go`).
+The main installation's replicas add up what each of them counted of a Bastion's requests ([bastion.md](bastion.md#the-main-installations-interface), `tally.go`).
 
 ```go
 s := kv.NewWindowStore(vk)           // vk == nil: every call returns ErrUnavailable

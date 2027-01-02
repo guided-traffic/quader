@@ -547,7 +547,7 @@ and writes no marking code:
 | A write has a writing kind or an action other than `read` | `Upload`, `Delete` and `Admin` routes are refused for a Bastion token before the handler runs, in your `WriteError` shape (code `read_only`); nothing to implement, but the shape must render any `*errs.Error`. A read route that takes a body (npm's audit) is `Volatile` with action `read`: the Bastion forwards it after a `204` probe answer |
 | `absent` means missing for every subject | look the package up with `rq.Host.Packages().Package`, the item with `rq.Host.Items().Stat` and remote content with `rq.Host.Remote()`: those lookups tell the marking what was missing. A `404` after a lookup through your own data port is `pass` (correct, slower); an `absent` `404` rests on a lookup of the package the request addresses, a file of it or its upstream document, never on an optional row of another package (kit check 25); never add a `Quader-Bastion-` header yourself, the core strips and sets them |
 
-The mechanism is in [bastion.md](bastion.md#marking-the-write-probe-and-the-read-shape-package-3).
+The mechanism is in [bastion.md](bastion.md#the-marking-and-the-read-shape).
 
 A Bastion serves every format through these rules alone, and a format adds no decision of its own about it
 ([R-BAS-058](../spec/bastion.md#r-bas-058--what-a-format-owes-a-bastion-and-kit-check-19), the owner's decision of 2026-11-22). Three

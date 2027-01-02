@@ -1,20 +1,13 @@
-# The Bastion: contracts
-
-Status: the contracts of phase 5b are laid (the shared types, interfaces, schema, routes, configuration and the skeleton of the
-role) and the role is built: package 1 (registrations and the `bst` token), package 2 ([the main installation's
-interface](#package-2-the-main-installations-interface)), package 3 ([marking, the write probe and the read
-shape](#marking-the-write-probe-and-the-read-shape-package-3)), package 4 ([the link to the main installation](#the-link-to-the-main-installation-package-4a),
-[the engine](#the-engine-package-4b) and [how the role is wired](#how-the-role-is-wired-package-4c)), package 5 ([the cache backends](#the-cache-backends-package-5)),
-package 6 ([shared state and guard](#shared-state-and-the-guard)), package 7 (the alert rules' metric inputs,
-[_rules.tpl](../../deploy/helm/quader-bastion/templates/_rules.tpl)) and package 8 (the screen, client setup and the manual); the end-to-end suite of R-BAS-049 on kind
-is described in [e2e.md](e2e.md#the-bastion-tests), the client case of R-BAS-060 in [the set oci](e2e.md#the-bastion-case-of-the-set-oci). The specification is
-[spec/bastion.md](../spec/bastion.md) (R-BAS-001 to R-BAS-049, decisions Q-BAS-1 onward), its security perspective [security/bastion.md](../security/bastion.md), the plan
-[the roadmap](../coverage/roadmap.md#after-the-beta-p1).
+# The Bastion
 
 The Bastion is a binary of its own, `quader-bastion` ([cmd/quader-bastion](../../cmd/quader-bastion/main.go): `--config`, `--log-level`,
-`--version`, no subcommand), with a configuration tree of its own, no PostgreSQL, no sign-in and a client listener that mirrors the main installation's package URL space, beside which it serves, when its registration's switch
-`gui` is on, a read-only web interface of its own for anonymous visitors ([W-35](#w-35-the-web-interface-its-packages-and-where-each-part-lives)). This page is for the eight developers who build it in
-parallel: it says which package owns which file, which seams join them, how a request travels, and how to run the role.
+`--version`, no subcommand). It has a configuration tree of its own, no PostgreSQL, no sign-in, and a client listener that mirrors the main
+installation's package URL space. When its registration's switch `gui` is on, it also serves a read-only
+[web interface](#the-web-interface-where-each-part-lives) for anonymous visitors.
+
+This page says which file holds what, which seams join the parts, how a request travels, and how to run the role. The specification is
+[spec/bastion.md](../spec/bastion.md), the security view [security/bastion.md](../security/bastion.md), the end-to-end suite
+[e2e.md](e2e.md#the-bastion-tests).
 
 ## What to have in your head first
 
@@ -40,108 +33,74 @@ parallel: it says which package owns which file, which seams join them, how a re
   refuses the libraries of `bastionModuleBans()` (PostgreSQL's driver, `filippo.io/age`, the signing libraries, the management API's,
   `bbolt`), naming the chain, with none held; `CheckProductHoldsNoBastion` keeps every package of `internal/bastion/**` but `iface` and
   `cataloguebounds` out of `cmd/quader`, with no exception: the Bastion runs only from its own image, `guidedtraffic/quader-bastion`, and
-  `quader serve` has no role `bastion` (W99-B).
+  `quader serve` has no role `bastion`.
   A main-side decision that reads the wire contract lives under `internal/bastionmain` (`servedknown` moved there for this rule).
 - **The role builds real components only.** There is no placeholder client, cache, download buffer, guard or engine, and `engine.Deps` has no
-  `Stubbed`: `server.New` fails when a component cannot be built, and `engine.New` refuses a missing dependency except `Deps.Shared`: a nil one is replaced by the local form (`shared.NewLocal`, one replica's worth), which is what the engine tests rely on; `server.New` always passes the real one. The operations of the
-  management API are built; no `501 bastion_not_implemented` stub is left.
-- **Every file has one owner.** The tables below name it. Shared files carry `>>> package n` markers
-  ([wire_bastion.go](../../internal/app/wire_bastion.go)); edit your block only.
+  `Stubbed`: `server.New` fails when a component cannot be built, and `engine.New` refuses a missing dependency except `Deps.Shared`: a nil one is replaced by the local form (`shared.NewLocal`, one replica's worth), which is what the engine tests rely on; `server.New` always passes the real one.
 - **Tests carry the requirement ID** in their name (`TestR_BAS_0nn_<What>`), or in a comment for a contract or refusal test.
 
-## Work packages and what they own
+## Where each part lives
 
-| # | Package | Owns (new files unless said) | Fills the seams |
-|---|---|---|---|
-| 1 | Registrations and the `bst` token type (R-BAS-004, R-BAS-005) — **built** | [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go), [registrations.go](../../internal/bastionmain/registrations.go), [admin_bastion.go](../../cmd/quader/admin_bastion.go), [bastion.go](../../internal/auth/token/bastion.go) (issuance, revocation and validation of the type `bst`), [events_bastion.go](../../internal/audit/events_bastion.go); see [identity.md](identity.md#bastion-registrations-and-tokens-r-bas-004-r-bas-005) | `bastionmain.TokenAuthenticator` ([authenticator.go](../../internal/bastionmain/authenticator.go), built by `bastionAuthenticator` in the `package 1` block of `wire_bastion.go`) |
-| 2 | Interface handlers, recognition (R-BAS-008 to R-BAS-012, R-BAS-015 to R-BAS-017) | [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), [bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go), [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go), the Recognize stage, the feed mapping over [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql), the contact upsert | `Stages.Recognize`; uses `ShapeResolver` |
-| 3 | Marking and the write probe (R-BAS-013, R-BAS-014; the probe went with E15, the backstop stays, R-BAS-095) | **built**: [internal/api/bastionmark](../../internal/api/bastionmark) (the Mark stage and the `RouteObserver`), `authz.Engine.ReachOn` and `bastionmain.NewShapeResolver` (R-BAS-012), the notes of the lookups (`bastionmain.NoteMissing`), the calls in `internal/api/rawfiles`, kit check 12 | `Stages.Mark`, `RouteObserver`, `ShapeResolver` |
-| 4a | The link to the main installation, its lifecycle and the download buffer (R-BAS-006, R-BAS-010, R-BAS-025 to R-BAS-028, R-BAS-039, R-BAS-042 to R-BAS-044) — **built** | [mainclient](../../internal/bastion/mainclient) (client, budget, token reload), [link](../../internal/bastion/link), [downloads](../../internal/bastion/downloads), [server](../../internal/bastion/server), [maintest](../../internal/bastion/maintest) | `mainclient.Client`, `mainclient.Budget`, `downloads.Buffer`, `Deps.Link` |
-| 4b | The engine (R-BAS-018 to R-BAS-024, R-BAS-029) — **built** | [internal/bastion/engine](../../internal/bastion/engine) | `engine.Engine` |
-| 4c | The integration of 4a, 4b, 5 and 6 into one role, and the end-to-end suite (R-BAS-043, R-BAS-048) — **built** | [server](../../internal/bastion/server) (the wiring), [roletest](../../internal/bastion/roletest), the engine's use of the cache, the guard and the link | none |
-| 5 | Cache backends, eviction, integrity (R-BAS-030 to R-BAS-032) — **built** | the two backends, `Cache`, `Fill`, the sweep in `internal/bastion/cache/…` | `cache.Backend`, `cache.Cache` |
-| 6 | Valkey, rate limits, failed-auth timeout, blocking (R-BAS-034 to R-BAS-037) — **built** | the Valkey implementation of `shared.*` in `internal/bastion/shared/…`, `guard.New` and its `Instance`, the Valkey mechanism in `internal/cluster/kv/valkey_bastion.go` | `shared.State`, `guard.Guard` |
-| 7 | Metrics' consumers (R-BAS-040) | the PrometheusRule's metric inputs (the names are defined); the download buffer went to 4a | none |
-| 8 | UI, client setup, manual (R-BAS-007) | the Bastions screen ([web-ui.md](web-ui.md#the-bastions-screen)), the `bastion=` parameter of `getClientSetup` ([packages_api.go](../../internal/api/v1/packages_api.go), [packages.md](packages.md#client-setup)), the **Install from** select of the setup page and **From** of every command panel (W-41's D2), [docs/manual/bastion/](../manual/bastion/what-a-bastion-is.md) (built) | none; reads `BastionGet` and `BastionLastBaseURL` through `PackageServices.Bastions` |
+| Part | Files | Implements |
+|---|---|---|
+| Registrations and the `bst` token type (R-BAS-004, R-BAS-005) | [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go), [registrations.go](../../internal/bastionmain/registrations.go), [admin_bastion.go](../../cmd/quader/admin_bastion.go), [token/bastion.go](../../internal/auth/token/bastion.go) (issuance, revocation and validation), [events_bastion.go](../../internal/audit/events_bastion.go); see [identity.md](identity.md#bastion-registrations-and-tokens-r-bas-004-r-bas-005) | `bastionmain.TokenAuthenticator` ([authenticator.go](../../internal/bastionmain/authenticator.go), built by `bastionAuthenticator` of `wire_bastion.go`) |
+| The interface and the recognition (R-BAS-008 to R-BAS-012, R-BAS-015 to R-BAS-017) | [below](#the-main-installations-interface) | `Stages.Recognize`; uses `ShapeResolver` |
+| The marking and the backstop (R-BAS-013, R-BAS-014, R-BAS-095) | [internal/api/bastionmark](../../internal/api/bastionmark) (the Mark stage and the `RouteObserver`), `authz.Engine.ReachOn` and `bastionmain.NewShapeResolver` (R-BAS-012), the notes of the lookups (`bastionmain.NoteMissing`), the calls in `internal/api/rawfiles`, kit check 12; see [below](#the-marking-and-the-read-shape) | `Stages.Mark`, `RouteObserver`, `ShapeResolver` |
+| The link, the client and the download buffer (R-BAS-006, R-BAS-010, R-BAS-025 to R-BAS-028, R-BAS-039, R-BAS-042 to R-BAS-044) | [mainclient](../../internal/bastion/mainclient), [link](../../internal/bastion/link), [downloads](../../internal/bastion/downloads); the double [maintest](../../internal/bastion/maintest) | `mainclient.Client`, `mainclient.Budget`, `downloads.Buffer`, `Deps.Link` |
+| The engine (R-BAS-018 to R-BAS-024, R-BAS-029) | [internal/bastion/engine](../../internal/bastion/engine) | `engine.Engine` |
+| The role (R-BAS-043, R-BAS-048) | [server](../../internal/bastion/server) (the wiring), [roletest](../../internal/bastion/roletest) | none |
+| The cache (R-BAS-030 to R-BAS-032) | [internal/bastion/cache](../../internal/bastion/cache): the two backends, `Cache`, `Fill`, the sweep | `cache.Backend`, `cache.Cache` |
+| The shared state and the guard (R-BAS-034 to R-BAS-037) | [internal/bastion/shared](../../internal/bastion/shared), [internal/bastion/guard](../../internal/bastion/guard), `internal/cluster/kv/valkey_bastion.go` | `shared.State`, `guard.Guard` |
+| The limits, the configuration and the throughput | [bastion-limits.md](bastion-limits.md) | none |
+| The metrics and the alerts (R-BAS-040) | [metrics](../../internal/bastion/metrics), [_rules.tpl](../../deploy/helm/quader-bastion/templates/_rules.tpl) | none |
+| The screens and the client setup (R-BAS-007) | the Bastions screen ([web-ui.md](web-ui.md#the-bastions-screen)), the `bastion=` parameter of `getClientSetup` ([packages_api.go](../../internal/api/v1/packages_api.go), [packages.md](packages.md#client-setup)), the **Install from** select of the setup page and **From** of every command panel; the manual's [chapter](../manual/bastion/what-a-bastion-is.md) | none; reads `BastionGet` and `BastionLastBaseURL` through `PackageServices.Bastions` |
 
-The contract work (this page's author) owns [internal/bastion/iface](../../internal/bastion/iface), the schema, the OpenAPI document,
-the configuration trees and the skeleton. A change to one of those in a work package is a contract change: say so in the review.
+Two parts have pages of their own: [bastion-handover.md](bastion-handover.md), the reads of large files from the object store, and
+[bastion-package-shapes.md](bastion-package-shapes.md), the read shapes per package.
 
-**Every format (packages A to D built).** The owner decided on 2026-11-22 that a Bastion serves every format as the main
-installation does; the specification is [Every format](../spec/bastion.md#every-format) (R-BAS-050 to R-BAS-060). Its four work packages,
-with the directories each owns and what each needs verified with a real client before it lands:
+### What the wire says of every format
 
-| # | Package | Owns | Depends on | Verified before landing |
-|---|---|---|---|---|
-| A | The two contracts and kit check 19 (R-BAS-057's wire, R-BAS-058) — **built** | `internal/formats` (`catalog.Facts.Bastion`, `contract.txt`, ADR-238), `internal/formats/formattest` (check 19, four `testformat` defects), the facts of `internal/formats/oci` and `internal/formats/clamav`, every format's fixture where check 19 needs a case; `internal/bastion/iface` (version 4: the handshake's `formats` and `boundRepository`, `Quader-Bastion-Counted`, the registry token's syntax and the unverified reading of its principal kind, `interface.txt`); [formats.md](formats.md) | none | the kit over every format (`go test ./internal/formats/...`), the interface guard |
-| B | The main installation's side (R-BAS-051's main side, R-BAS-052's shape cap and check, R-BAS-055's feed, R-BAS-057's handshake, R-BAS-059's marking) — **built** ([below](#what-package-b-left-for-c)) | `internal/bastionmain` (the backstop admits `/v2/`, the feed mappings), `internal/api/bastionmark` (the shape cap, `insufficient_scope`, the counted marking, the write refusal's image prefix), `internal/api/v1` (`bastion_check_api.go` below `/v2/`, the handshake's table), `internal/api/registry` (the token service and the catalog tell the marking their kind), `internal/formathost` (the counted note), the `package 2` and `package 3` blocks of `wire_bastion.go`; the main side's sections of this page | A | the unit tests of its packages; no client reaches the main side through a Bastion before C |
-| C | The Bastion's side (R-BAS-050 to R-BAS-054, R-BAS-056, R-BAS-059's reporting) — **built** ([The engine's side of every format](#the-engines-side-of-every-format)) | `internal/bastion/engine`, `internal/bastion/link` (the table), `internal/bastion/maintest`, `internal/bastion/roletest`, the `bastion` section of `internal/config` (`fill_wait_max`), `deploy/helm/quader-bastion` (the value and its schema), `test/integration/bastion`; the engine's sections of this page | A; its integration tests also B | `docker login`, `docker pull` cold and warm, `podman pull`, `crictl pull` through a Bastion run locally against the local stack; `apt-get update` and `apt-get install` in Debian 13 and Ubuntu 24.04; `ansible-galaxy collection install`; `freshclam` 1.5.5 once; the numbers written on this page |
-| D | The client case on kind, the manual (R-BAS-060) — **built** ([The Bastion case of the set oci](e2e.md#the-bastion-case-of-the-set-oci)) | `test/e2e` (`TestOCI_R_BAS_051_ThroughABastion` in the set `oci`), `deploy/dev` (a Bastion release for the leg, the main installation's values for its host), [e2e.md](e2e.md), the manual pages that say a Bastion serves no Debian or images: [What a Bastion is](../manual/bastion/what-a-bastion-is.md) (what a Bastion is), [manual/formats/apt-packages.md](../manual/formats/apt-packages.md) (endpoints and the Bastion), [manual/formats/client-setup.md](../manual/formats/client-setup.md) (install through a Bastion) | B, C | the e2e case green on the kind cluster |
-
-B and C run in parallel after A, in disjoint directories; C's integration tests in `test/integration/bastion` need B on the same
-commit, so C lands after B. The manual is changed by D and not before, because it describes what a running installation does.
-
-**The handover per blob (the wire and the main installation's side for plain copies built, the Bastion's side not).** The owner's decision
-12 (b) of 2026-11-22, a link and the data key per released blob, so that a Bastion reads large files from the main installation's object
-store itself ([The handover per blob](../spec/bastion.md#the-handover-per-blob), R-BAS-070 to R-BAS-079). Its five packages, what each owns
-and after which package of the signed links, several connections and the encryption each starts, are on
-[bastion-handover.md](bastion-handover.md); it raised the interface to version 6. On the main installation, the registration's member
-`handover` ([registrations.go](../../internal/bastionmain/registrations.go)) and the replica's snapshot of it
-([handover.go](../../internal/bastionmain/handover.go)) decide with the recognition's offer (`Recognition.Offer`, read and taken out of the
-request by the Recognize stage) whether the serve point may hand a forward over; the decision is
-[downloadlinks/handover.go](../../internal/downloadlinks/handover.go)'s, the value reaches the marking through `bastionmain.NoteHandover`,
-and the marking stage writes the class `handover` and `Quader-Bastion-Handover` ([mark.go](../../internal/api/bastionmark/mark.go)).
-
-**Read shapes per package (built).** The development agent's decision of 2026-11-22 on Q-BAS-167, option (b): a registry token
-and every reader narrowed by package can be `full` on one package, so a warm image pull costs the main installation its token request and one
-check instead of a request per manifest and blob ([Read shapes per package](../spec/bastion.md#read-shapes-per-package), R-BAS-080 to
-R-BAS-088). Its four packages, what each owns and their order are on [bastion-package-shapes.md](bastion-package-shapes.md); it raises the
-interface to version 5, before the handover.
-
-What package A left for B and C (the interface is at version 4; B fills the handshake's table and the counted marking, C reads them; a
-main installation that sends `"formats": []` gives the Bastion an empty table, which serves nothing below `/v2/` and gives every format the
-defaults):
+A Bastion serves every format ([Every format](../spec/bastion.md#every-format), R-BAS-050 to R-BAS-060) and knows none: what it has to know
+comes from the handshake's format table and the marking. A main installation that sends `"formats": []` gives it an empty table, which serves
+nothing below `/v2/` and gives every format the defaults.
 
 | Piece | Where | Who uses it |
 |---|---|---|
-| `iface.Handshake.Formats` (`iface.HandshakeFormats`, entries `iface.HandshakeFormat{ID, RegistryRoot, ReplayHeaders, RateLimitedStatus, RetryAfterMaxSeconds, BoundPrefixes}`, `HandshakeFormat.CapRetryAfter`) and `Handshake.BoundRepository` (omitted when empty); `HandshakeFormats.Lookup` (the defaults for a format the table does not name: no replay headers, 429, the true wait), `RegistryRoot`, `Validate` | [iface/wire.go](../../internal/bastion/iface/wire.go) | B fills one entry per format of `formats.List()` with routes from `catalog.Facts`: `Bastion.ReplayHeaders`, `Bastion.RateLimited()`, `Bastion.RetryAfterMax` in seconds (interface version 7, R-BAS-091), `RegistryRoot`, `BoundPrefixes()`, empty slices rather than nil; C keeps the table on the link (`link.State.Formats`, `BoundRepository`) and validates it (built) |
-| `Marking.Counted`, written as `Quader-Bastion-Counted: download` by `Marking.Set` and read by `ParseMarking` | [iface/marking.go](../../internal/bastion/iface/marking.go) | B sets it from the item store's download note; C records it on the entry (`cache.Entry.Counted`, built) |
-| *Since version 40 (Q-BAS-106140):* `Marking.Transfer`, written as `Quader-Bastion-Transfer: true`: a stored file that a document's route answers | [iface/marking.go](../../internal/bastion/iface/marking.go) | `marking` of [mark.go](../../internal/api/bastionmark/mark.go) sets it from `Absence.Downloads`; the engine keeps it as `cache.Entry.Transfer`, `privDoc.Transfer` and `fillRun.transfer`, and `serveEntry`, `servePrivate`, `serveFill`, `serveBuffered`, `passThrough` and the `304` of `onShared` for a caller's copy admit by it. A new place that writes a body asks the mark beside the class |
-| *Since version 41 (Q-BAS-115890):* `Configuration.TokenAsPassword`, whether the main installation accepts a token as a password | [iface/configuration.go](../../internal/bastion/iface/configuration.go) | `bastionConfiguration` of [wire_bastion.go](../../internal/app/wire_bastion.go) sets it from `auth.clients.basic.enabled`; `refusePassword` of [engine/credential.go](../../internal/bastion/engine/credential.go) reads it wherever a request's credential is read (`readPath`, `readTokenForm`) |
-| *Since version 42 (Q-BAS-30161):* `DownloadsRequest.Stream` and `Sequence`, the number of a batch that counts something: an event without an `id`, a `dropped` count or usage | [iface/wire.go](../../internal/bastion/iface/wire.go) (`ValidateNumber`) | `number` of [downloads/reporter.go](../../internal/bastion/downloads/reporter.go) gives it, `takeBatch` of [bastionmain/downloads.go](../../internal/bastionmain/downloads.go) takes it once |
-| *Since version 42 (Q-BAS-151980):* `HandshakeFormat.ConstantRoutes`, the paths of a format with one answer for every caller | [iface/wire.go](../../internal/bastion/iface/wire.go) (`ConstantRoute`) | `constantRoutes` of [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go) fills it from `formats.Route.Constant`, `handshakeFormats` of [wire_bastion.go](../../internal/app/wire_bastion.go) empties it for a closed default endpoint; `answerConstant` of [engine/constant.go](../../internal/bastion/engine/constant.go) answers, with the main installation's function `content.Constant` |
-| *Since version 43 (Q-BAS-182335):* the document `packages/<id>/state` of the public catalogue (`CataloguePackageStateDocument`: `unread`, `withheld`), and `unread` in a version's state | [iface/catalogue.go](../../internal/bastion/iface/catalogue.go) (`CataloguePackageState`) | `packageState` of [catalogue/failure.go](../../internal/bastionmain/catalogue/failure.go) writes it; [package-state.ts](../../web/src/bastion/data/package-state.ts) reads it after a `404`, [gui/seo.go](../../internal/bastion/gui/seo.go) for a search engine |
-| `RegistryTokenPrefix`, `MaxRegistryTokenBytes`, `RegistryTokenWellFormed`, `RegistryTokenAnonymous` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | C's credential step below `/v2/` (Q-BAS-185; built, `parseCredential`) |
-| *Since version 26 (RS-21, Q-BAS-563):* `Handshake.BoundFormat` and `Handshake.ValidateBinding`; `SignedTokenRequestWellFormed`; `DownloadGrantPresent`, `DownloadGrantExpiry` | [iface/wire.go](../../internal/bastion/iface/wire.go), [iface/signedrequest.go](../../internal/bastion/iface/signedrequest.go), [iface/downloadgrant.go](../../internal/bastion/iface/downloadgrant.go) | the link's handshake check, the engine's `classify`, `signedRequest` and `grantCredential`; `TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints` holds the grant's form equal to `downloadgrant`'s |
-| *Since version 27 (Q-BAS-570):* `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
-| *Since version 28 (Q-MVN-51):* `HandshakeFormat.MatrixParameters` | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake's `BastionFormatTable` sets it from `catalog.Facts.MatrixParameters`; the engine's `cutMatrix` ([request.go](../../internal/bastion/engine/request.go)) reads an address of such a format without its matrix parameters before `classify` (`TestR_BAS_018_AnAddressWithMatrixParametersIsReadAsTheAddressWithoutThem`) |
-| `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | C's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (Q-BAS-181, built by C) |
-| The OpenAPI schema `BastionHandshake` with `formats` (required) and `boundRepository`, `BastionHandshakeFormat`, `x-quader-bastion-interface: 4` | [api/openapi.yaml](../../api/openapi.yaml) | B's handshake answers it |
+| `iface.Handshake.Formats` (`iface.HandshakeFormats`, entries `iface.HandshakeFormat{ID, RegistryRoot, ReplayHeaders, RateLimitedStatus, RetryAfterMaxSeconds, BoundPrefixes}`, `HandshakeFormat.CapRetryAfter`) and `Handshake.BoundRepository` (omitted when empty); `HandshakeFormats.Lookup` (the defaults for a format the table does not name: no replay headers, 429, the true wait), `RegistryRoot`, `Validate` | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake fills one entry per format of `formats.List()` with routes from `catalog.Facts`: `Bastion.ReplayHeaders`, `Bastion.RateLimited()`, `Bastion.RetryAfterMax` in seconds (R-BAS-091), `RegistryRoot`, `BoundPrefixes()`, empty slices rather than nil; the link validates the table and keeps it (`link.State.Formats`, `BoundRepository`) |
+| `Marking.Counted`, written as `Quader-Bastion-Counted: download` by `Marking.Set` and read by `ParseMarking` | [iface/marking.go](../../internal/bastion/iface/marking.go) | the marking sets it from the item store's download note; the engine records it on the entry (`cache.Entry.Counted`) |
+| `Marking.Transfer`, written as `Quader-Bastion-Transfer: true`: a stored file that a document's route answers (Q-BAS-106140) | [iface/marking.go](../../internal/bastion/iface/marking.go) | `marking` of [mark.go](../../internal/api/bastionmark/mark.go) sets it from `Absence.Downloads`; the engine keeps it as `cache.Entry.Transfer`, `privDoc.Transfer` and `fillRun.transfer`, and `serveEntry`, `servePrivate`, `serveFill`, `serveBuffered`, `passThrough` and the `304` of `onShared` for a caller's copy admit by it. A new place that writes a body asks the mark beside the class |
+| `Configuration.TokenAsPassword`, whether the main installation accepts a token as a password (Q-BAS-115890) | [iface/configuration.go](../../internal/bastion/iface/configuration.go) | `bastionConfiguration` of [wire_bastion.go](../../internal/app/wire_bastion.go) sets it from `auth.clients.basic.enabled`; `refusePassword` of [engine/credential.go](../../internal/bastion/engine/credential.go) reads it wherever a request's credential is read (`readPath`, `readTokenForm`) |
+| `DownloadsRequest.Stream` and `Sequence`, the number of a batch that counts something: an event without an `id`, a `dropped` count or usage (Q-BAS-30161) | [iface/wire.go](../../internal/bastion/iface/wire.go) (`ValidateNumber`) | `number` of [downloads/reporter.go](../../internal/bastion/downloads/reporter.go) gives it, `takeBatch` of [bastionmain/downloads.go](../../internal/bastionmain/downloads.go) takes it once |
+| `HandshakeFormat.ConstantRoutes`, the paths of a format with one answer for every caller (Q-BAS-151980) | [iface/wire.go](../../internal/bastion/iface/wire.go) (`ConstantRoute`) | `constantRoutes` of [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go) fills it from `formats.Route.Constant`, `handshakeFormats` of [wire_bastion.go](../../internal/app/wire_bastion.go) empties it for a closed default endpoint; `answerConstant` of [engine/constant.go](../../internal/bastion/engine/constant.go) answers, with the main installation's function `content.Constant` |
+| the document `packages/<id>/state` of the public catalogue (`CataloguePackageStateDocument`: `unread`, `withheld`), and `unread` in a version's state (Q-BAS-182335) | [iface/catalogue.go](../../internal/bastion/iface/catalogue.go) (`CataloguePackageState`) | `packageState` of [catalogue/failure.go](../../internal/bastionmain/catalogue/failure.go) writes it; [package-state.ts](../../web/src/bastion/data/package-state.ts) reads it after a `404`, [gui/seo.go](../../internal/bastion/gui/seo.go) for a search engine |
+| `RegistryTokenPrefix`, `MaxRegistryTokenBytes`, `RegistryTokenWellFormed`, `RegistryTokenAnonymous` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's credential step below `/v2/` (`parseCredential`, Q-BAS-185) |
+| `Handshake.BoundFormat` and `Handshake.ValidateBinding`; `SignedTokenRequestWellFormed`; `DownloadGrantPresent`, `DownloadGrantExpiry` (Q-BAS-563) | [iface/wire.go](../../internal/bastion/iface/wire.go), [iface/signedrequest.go](../../internal/bastion/iface/signedrequest.go), [iface/downloadgrant.go](../../internal/bastion/iface/downloadgrant.go) | the link's handshake check, the engine's `classify`, `signedRequest` and `grantCredential`; `TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints` holds the grant's form equal to `downloadgrant`'s |
+| `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` (Q-BAS-570) | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
+| `HandshakeFormat.MatrixParameters` (Q-MVN-51) | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake's `BastionFormatTable` sets it from `catalog.Facts.MatrixParameters`; the engine's `cutMatrix` ([request.go](../../internal/bastion/engine/request.go)) reads an address of such a format without its matrix parameters before `classify` (`TestR_BAS_018_AnAddressWithMatrixParametersIsReadAsTheAddressWithoutThem`) |
+| `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | the engine's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (Q-BAS-181) |
 
-### What package B left for C
+### What a Bastion meets at the main installation
 
-What the Bastion meets on the wire from a main installation of this release; no interface member changed (version 4).
-
-| Behaviour | Where | What C does with it |
+| Behaviour | Where | What the Bastion does with it |
 |---|---|---|
 | A forward of `/v2` and `/v2/…` (the repository routes, `_token`, `_catalog`) is admitted like `/api/<format>/…` and `/files/…`; any other family still answers `404 not_found` as problem details | `forwardable.Path`, asked by `Recognize` in [recognize.go](../../internal/bastionmain/recognize.go) | forwards the registry root to `bastion.main.packages_url` |
-| Since interface version 8 the format table names `POST /v2/_token` a read route with a body and the Bastion forwards it at once with its form, which is served. A forward of a method the token service or the catalog does not answer (`PUT /v2/_token`, `POST /v2/_catalog`) answers that route's `405`, its body unread (Q-BAS-189) | `tellRoute` in [registry/bastion.go](../../internal/api/registry/bastion.go) | a write below `/v2/` never leaves the Bastion (R-BAS-095) |
+| The format table names `POST /v2/_token` a read route with a body and the Bastion forwards it at once with its form, which is served. A forward of a method the token service or the catalog does not answer (`PUT /v2/_token`, `POST /v2/_catalog`) answers that route's `405`, its body unread (Q-BAS-189) | `tellRoute` in [registry/bastion.go](../../internal/api/registry/bastion.go) | a write below `/v2/` never leaves the Bastion (R-BAS-095) |
 | A token answer (`GET` or `POST /v2/_token`) is `pass` and its `Quader-Bastion-Subject` names the Quader token the token service accepted (`token=<id>; principal=<id>; expires=<s>`), `invalid` on its `401`, `anonymous` for an anonymous token request and before its verdict, on its `429`, `503` and `405` (the chain's caller; a route the chain's stage authenticates states `invalid` there, and only a `401` is a rejection, Q-BAS-599); the catalog is `pass` with the chain's caller (Q-BAS-187) | `bastionmark.NoteCaller` in [mark.go](../../internal/api/bastionmark/mark.go) | keeps nothing of the answer (R-BAS-051); the subject is a true statement about the credential of the request |
-| A forward of a write below `/v2/` that reaches the main installation anyway (the backstop) answers `403` `DENIED` in the distribution's shape: `This address is read-only: it serves downloads and accepts no uploads.` (`errs.ReadOnlyDetail`, every format alike since E16, R-BAS-099 row 1) | `readOnly` in [mark.go](../../internal/api/bastionmark/mark.go) | refuses the write itself in the same shape and text, and sends none (R-BAS-095) |
+| A forward of a write below `/v2/` that reaches the main installation anyway (the backstop) answers `403` `DENIED` in the distribution's shape: `This address is read-only: it serves downloads and accepts no uploads.` (`errs.ReadOnlyDetail`, every format alike, R-BAS-099 row 1) | `readOnly` in [mark.go](../../internal/api/bastionmark/mark.go) | refuses the write itself in the same shape and text, and sends none (R-BAS-095) |
 | A registry token's `Quader-Bastion-Read` is never `full` (an anonymous registry token's neither), and its subject is the token it was issued for with the registry token's expiry; the check answers the same (`partial` at most, `expiresAt` the registry token's) | `bastionmain.CapRegistryShape`, [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) | serves a registry token per URL after a conditional request (R-BAS-022) |
 | The check of a credential with the prefix `qdr_rgt_` is answered as the stage verifies a registry token below `/v2/`; a wrongly signed or expired one is `invalid` | `bastionRegistryCheckPath`, `bastionCheckStage` in [wire_bastion.go](../../internal/app/wire_bastion.go) | sends registry tokens to the check like every credential |
 | A handler's `401` to an accepted token carries that token, not `invalid` (Q-BAS-604); a `401` whose `WWW-Authenticate` says `error="insufficient_scope"` also the anonymous subject of an anonymous registry token | `state.marking`, `insufficientScope` in [mark.go](../../internal/api/bastionmark/mark.go) | counts no failed authentication and keeps no `invalid` answer for it |
 | `Quader-Bastion-Counted: download` on a `200` whose serve counts a download: every item-store serve (every format's artifacts and documents; local, remote hit and virtual), the remote engine's artifact answer (a remote's first fill), `/files/`, and `ItemStore.RecordDownload` (a remote OCI tag's manifest, recorded before its status line); never on `304`, `HEAD` or `206`. Every call of `items.Store.Served` for a stored item, the one place the main installation counts, is preceded by the note; the record of a body the remote engine did not store is not (Q-REPO-605). Also on a miss streamed before its commit failed, which is not counted, until the Bastion revalidates the entry (Q-BAS-578); not on a pass-through or a held fill the object store refused (Q-BAS-576) | `bastionmain.CountingWriter`, `NoteCounted` in [ingest.go](../../internal/formathost/ingest.go) (`Serve`, `RecordDownload`), [remote.go](../../internal/formathost/remote.go), [rawfiles/handler.go](../../internal/api/rawfiles/handler.go), `recordTagFetch` in [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) | records it on the entry and reports every serve of it (R-BAS-059) |
 | The handshake's `formats`: one entry per format with routes (every format but generic, which is served at `/files/`), the lists `[]` and never `null`; OCI's four headers and `["/v2/"]`, the `503` of ClamAV and Ansible Galaxy; `"formats": []` on a replica without the table. `boundRepository` only for a binding the match of `/v2/` honours (an existing repository of the registry root's format, Q-BAS-188), left out otherwise | `BastionFormatTable`, [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go) | keeps the table on the link, validates it, classifies bound paths |
 | The feed carries `content` entries for `oci.manifest.deleted`, `deb.package.deleted`, a `deb.coordinates.changed` that takes a file out of a suite (`mapCoordinates`), the signing keys' `.promoted` and `.retired` and `ansible.version.deleted`, with the repository and its virtual repositories; `ansible.tombstone.cleared` yields none | `mappers` in [feed.go](../../internal/bastionmain/feed.go) | drops the URL answers of those repositories, as for `package.deleted` |
-| *Found by C's integration test and fixed with C:* the re-derivation of a recognized Bastion request (then the egress in `bastions.trusted_proxies`, since E13 the registration's `egress`) sets the binding of the host of the response base URL it resolved to, the Bastion's, on the default endpoint without a host set, where the resolver binds by the request's own host, the main installation's. Without it neither a forward below `/v2/` nor the handshake saw a binding of the Bastion's host | `bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go) | classifies bound paths by `boundRepository` (`TestR_BAS_057_ABoundHostThroughABastion`) |
+| The re-derivation of a recognized Bastion request sets the binding of the host of the response base URL it resolved to, the Bastion's, on the default endpoint without a host set, where the resolver binds by the request's own host, the main installation's. Without it neither a forward below `/v2/` nor the handshake saw a binding of the Bastion's host | `bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go) | classifies bound paths by `boundRepository` (`TestR_BAS_057_ABoundHostThroughABastion`) |
 
-## Package 2: the main installation's interface
+## The main installation's interface
 
 Requests of a Bastion meet these pieces in this order: the Recognize stage in the chain of the default endpoint
 ([recognize.go](../../internal/bastionmain/recognize.go): forward or interface call, token with the throttle, version, the route-family
 backstop, the re-derivation of the forwarded headers, `Recognition`), the authentication function (`v1.BastionRouteAuth` admits an
-interface call as the registration, every other request is the stage's; until E15 it admitted a write probe for routing), the
+interface call as the registration, every other request is the stage's), the
 shared authorization step (`{bastion: true}`), then the handler. The four handlers are thin over the services of `v1.BastionServices`.
 
 What the Recognize stage decides, in order (Q-BAS-115, Q-BAS-116):
@@ -153,7 +112,7 @@ What the Recognize stage decides, in order (Q-BAS-115, Q-BAS-116):
    (`RecognizeOptions.Throttle`, `.Source`, both from stage 5's resolution with `server.trusted_proxies`). The token service asks the
    throttle only after a cache miss; `ErrThrottled` is `429`, `ErrTokenInvalid` `401` and a count against the address.
 3. **Version**: another one is `400 bastion_interface_mismatch`.
-4. **Re-derivation** (R-BAS-017, Q-BAS-430, package E13): the stage sets `Recognition.FromEgress` when stage 5's client address lies in
+4. **Re-derivation** (R-BAS-017, Q-BAS-430): the stage sets `Recognition.FromEgress` when stage 5's client address lies in
    the networks of the token's registration (`RecognizeOptions.Egress`, the replica's `RegistrationSnapshot`); then
    `RecognizeOptions.Forwarded` (the composition root's `bastionForwarded`) resolves the request again with those networks trusted
    (`Resolver.AlsoTrusting`) and replaces the request information (`httpserver.WithResolved`) and the request log's address. Otherwise
@@ -186,10 +145,10 @@ What the Recognize stage decides, in order (Q-BAS-115, Q-BAS-116):
 | [bastionmain/state.go](../../internal/bastionmain/state.go) | the disable of a registration (R-BAS-133): `setDisable` (the member, the area `bastion_configuration`, `bastion.disabled` or `bastion.enabled`), `StateOf` (the six states and the running requests, for the API and the command line), `replayDisable` (the journal's `bastion.disabled` and `bastion.deleted`) |
 | [bastionmain/inflight.go](../../internal/bastionmain/inflight.go) | `InFlight`: the forwards each Bastion has in flight on this replica, which a hard disable cancels (`OnHardDisabled` of the snapshot) |
 | [api/v1/bastion_services.go](../../internal/api/v1/bastion_services.go) | `BastionServices` (with `Formats`, `BoundRepository`, `Handover` (the snapshot the handshake reads) and the feed as `BastionFeedSource`, which `*bastionmain.Feed` implements), `writeInterface`, `BastionPrincipal`, `BastionRouteAuth` |
-| [api/v1/bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), [bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go), [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go) | the four operations; `BastionFormatTable` builds the handshake's format table (R-BAS-057); the check presents a registry token on `/v2/bastion-check` and caps its shapes (R-BAS-052), and answers its pairs per package in request order (`checkPackages`, R-BAS-083) |
-| [app/wire_bastion.go](../../internal/app/wire_bastion.go) (the `package 2` block) | the Recognize stage, `bastionForwarded` (the re-derivation over the networks of the request's own registration, `bastionSnapshot`), `bastionEventBudget` (the limiter `bastion.download_events`), `bastionServices` (the table of `formats.List()`, `bastionBoundRepository`: the dispatcher's `RegistryBinding`, then `BoundRepository` for the format of each declared path, with the format's ID, Q-BAS-563), `bastionFormats` and `bastionBinding` (the format table and the binding of the request's host that the Recognize stage judges a forward with, Q-BAS-87320), `bastionCheckStage` (the default endpoint's stage with every family served, Q-BAS-190), the metrics, the throttle; `bastionTokens` and `bastionShapes` are the two accessors packages 1 and 3 fill |
+| [api/v1/bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), [bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go), [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go) | the four operations; `BastionFormatTable` builds the handshake's format table (R-BAS-057); the check presents a registry token on `/v2/bastion-check` and caps its shapes (R-BAS-052) |
+| [app/wire_bastion.go](../../internal/app/wire_bastion.go) | the Recognize stage, `bastionForwarded` (the re-derivation over the networks of the request's own registration, `bastionSnapshot`), `bastionEventBudget` (the limiter `bastion.download_events`), `bastionServices` (the table of `formats.List()`, `bastionBoundRepository`: the dispatcher's `RegistryBinding`, then `BoundRepository` for the format of each declared path, with the format's ID, Q-BAS-563), `bastionFormats` and `bastionBinding` (the format table and the binding of the request's host that the Recognize stage judges a forward with, Q-BAS-87320), `bastionCheckStage` (the default endpoint's stage with every family served, Q-BAS-190), the metrics, the throttle |
 | [audit/events_bastion_iface.go](../../internal/audit/events_bastion_iface.go) | `bastion.contact`, `bastion.downloads.dropped` (asynchronous), `bastion.deployments.changed` and `bastion.sign.opened`, `.continued`, `.closed` (transactional) |
-| [meta/postgres/queries/bastion_contact_cap.sql](../../internal/meta/postgres/queries/bastion_contact_cap.sql) | the statement package 2 added to the contract's files |
+| [meta/postgres/queries/bastion_contact_cap.sql](../../internal/meta/postgres/queries/bastion_contact_cap.sql) | the cap of a registration's contacts |
 
 Things other code now relies on: `caller.Credential.ExpiresAt` (the marking's `expires=` and the check's `expiresAt`), `caller.KindBastion`,
 `httpserver.WithClient` (the check runs a credential for the caller's address), `httpserver.WithResolved` (the re-derivation),
@@ -198,8 +157,8 @@ Things other code now relies on: `caller.Credential.ExpiresAt` (the marking's `e
 alone (Q-BAS-119). The kind `bastion` has an empty principal set in the decision point (`authz.kindBastion`). Recognition is also where the main installation's own hot path can be slowed by a Bastion: it adds a header lookup to every
 request of the default endpoint and a store lookup only for a value that starts with `qdr_bst_`.
 
-To replace a seam: `App.bastionTokens` returns package 1's `TokenAuthenticator` (without one, every Bastion token is invalid), `App.bastionShapes`
-returns package 3's `ShapeResolver` (without one, the check answers `503`).
+To replace a seam: `App.bastionTokens` returns the `TokenAuthenticator` (without one, every Bastion token is invalid), `App.bastionShapes`
+returns the `ShapeResolver` (without one, the check answers `503`).
 
 ## Package tree
 
@@ -217,7 +176,7 @@ internal/bastion/
 ├── handover/         the link client of a handover per blob and the readers of a plain and an encrypted copy (R-BAS-074); imports blobcrypt
 ├── cache/            Backend, Entry, the HMAC Signer; the volume and bucket backends, Cache, Fill, the sweep, Fault (a test's switch)
 ├── shared/           the shared state (limiters, block list, timeouts, flight lock, sweep and catalogue leases, answer records): the local form and the Valkey form
-├── catalogue/        the public catalogue of the web interface (W-35's P7): the sync, the store in the cache backend, the age, the feed's hooks, the Reader
+├── catalogue/        the public catalogue of the web interface: the sync, the store in the cache backend, the age, the feed's hooks, the Reader
 ├── guard/            Guard (R-BAS-035 to R-BAS-037): Instance, the verdicts, the address key (an IPv6 address counts as its /64); Ceiling (R-BAS-094)
 ├── downloads/        Buffer of download events and its Reporter (R-BAS-039)
 ├── engine/           Deps, Engine: the request flow of R-BAS-018 to R-BAS-029
@@ -269,8 +228,8 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [cache/verify.go](../../internal/bastion/cache/verify.go), [cache/fill.go](../../internal/bastion/cache/fill.go) | the verifying reader with its hold-back, the `Fill` spool |
 | [cache/store.go](../../internal/bastion/cache/store.go), [cache/sweep.go](../../internal/bastion/cache/sweep.go) | `Cache` (what the engine uses; `StoreConfiguration` and `LoadConfiguration`, the object `configuration/current.json` of Q-BAS-327), `New`, `NewVolume`, `NewBucket`, `Options`; `SweepOnce`, `RunSweeper` |
 | [shared/shared.go](../../internal/bastion/shared/shared.go) | `Limiter`, `BlockList`, `FlightLock`, `SweepLease`, `AnswerStore`, `State` (with the catalogue's lease `Catalogue`), `NewLocal` |
-| [catalogue/](../../internal/bastion/catalogue) | the public catalogue of the web interface (W-35's P7): see [its section](#the-public-catalogue-at-the-bastion-package-p7) |
-| [gui/](../../internal/bastion/gui) | the read-only web interface (W-35's P9): see [its section](#the-web-interface-package-p9) |
+| [catalogue/](../../internal/bastion/catalogue) | the public catalogue of the web interface: see [its section](#the-public-catalogue-at-the-bastion) |
+| [gui/](../../internal/bastion/gui) | the read-only web interface: see [its section](#the-web-interface) |
 | [shared/local.go](../../internal/bastion/shared/local.go) | the local forms: token buckets, sliding-window counters, block list, flights, answers in memory, all bounded |
 | [shared/counts.go](../../internal/bastion/shared/counts.go) | `Counts` (`State.Counts`, nil without Valkey): the blocked addresses and the refused callers of the whole deployment, read every 5 s; a block whose entry failed is owed and entered before the next count, and a count that is not known is `nil` (R-BAS-037, Q-BAS-78250) |
 | [throughput/throughput.go](../../internal/bastion/throughput/throughput.go) | the throughput of R-BAS-097: `Pacer` over `shared.Bytes` and the applied configuration; the buckets (total, anonymous share, the catalogue's half), the reservation per slice of 100 ms, `Admit` (a miss's first bytes within its queue time, else `mainclient.ThroughputError`), `Running` and `Reader` (paced, never refused), the class's hourly volume, `Export` (the limit's gauge) |
@@ -329,23 +288,23 @@ internal/bastionmain/ the main installation's seams (a domain package)
 
 | Seam | Declared in | Implemented by | Used by |
 |---|---|---|---|
-| Recognition result in the request context | [bastionmain/recognition.go](../../internal/bastionmain/recognition.go) | package 2 (the Recognize stage) | package 3, the shared authorization step ([authorize.go](../../internal/api/v1/authorize.go), built), the interface handlers |
-| `TokenAuthenticator` (raw token → enabled registration, token ID, expiry) | [bastionmain/auth.go](../../internal/bastionmain/auth.go) | package 1 (query `BastionTokenBySecret`, the token cache and revocation bound of R-AUTH-023) | package 2 |
-| `ShapeResolver` (subject × repositories → full, partial, none, status) | [bastionmain/shape.go](../../internal/bastionmain/shape.go) | **package 3** (Q-BAS-51): `NewShapeResolver(engine)`, wired by `App.bastionShapes` | package 3 (marking), package 2 (check) |
-| Route kind and coarse action to a middleware | `RouteObserver` in [bastionmain/route.go](../../internal/bastionmain/route.go); called by [dispatcher.go](../../internal/api/dispatch/dispatcher.go) after the match and after the decision and by [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) (`routeOf`, `decided`) | package 3 ([bastionmark](../../internal/api/bastionmark/mark.go)) | package 3 |
-| The chain stage | `Chain.Bastion` in [chain.go](../../internal/httpserver/chain.go) (built); `Stages` | package 2 (Recognize), package 3 (Mark), composed in [wire_bastion.go](../../internal/app/wire_bastion.go) | the default endpoint's chain only |
-| The permission form `{bastion: true}` | [authorize.go](../../internal/api/v1/authorize.go) (built) | contract work | the four interface operations |
-| `bst` is unknown to every other route | [token.Service.Check](../../internal/auth/token/validate.go) (built) | contract work | all |
-| The token API does not see a `bst` token | `IdentityListTokens` and `IdentityTokenRow` in [identity.sql](../../internal/meta/postgres/queries/identity.sql) (built) | contract work | package 1 manages the tokens through `/bastions/{name}/tokens` and `bastion_registration.sql` |
-| Last contact of a replica | [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql) | package 2 writes (`BastionContactUpsert`, `BastionContactPrune`) | package 1 reads (the token of each contact is `tokenId`, from which `tokenReplicas` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts) says which replicas use which token, Q-BAS-115910; `BastionContactList`, `BastionContactListAll`, `BastionContactKnown` for the signs; `Presences` of [state.go](../../internal/bastionmain/state.go) says which replica runs, is silent or is an earlier one, once for the API, the page and `StateOf`, Q-BAS-78240), package 8 and the builder of the public catalogue (`BastionRecentBaseURLs`, R-BAS-135) |
-| Feed inputs | [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql) | contract work | package 2 |
-| `mainclient.Client`, `Budget`, `TokenSource` | [mainclient.go](../../internal/bastion/mainclient/mainclient.go) | package 4a (`HTTPClient`, `SlotBudget`, `Reloader`) | the link, the buffer, the engine |
-| `engine.Deps.Link` and `link.AnswerSink` | [link.go](../../internal/bastion/link/link.go) | 4a (the link); the engine implements `AnswerSink` and calls `Link.SetSink` in `engine.New` | the engine |
-| `cache.Backend`, `cache.Cache` | [cache.go](../../internal/bastion/cache/cache.go), [store.go](../../internal/bastion/cache/store.go) | package 5 | the engine (`Cache`), the download buffer (`Backend()` for the spool), the server (`RunSweeper`) |
-| `shared.State`, `guard.Guard` | [shared.go](../../internal/bastion/shared/shared.go), [guard.go](../../internal/bastion/guard/guard.go) | package 6 (built: [Shared state and the guard](#shared-state-and-the-guard)) | the engine, the cache sweeper (`shared.State` is its `LeaseSource`), the download buffer (the claim of a spool file) |
-| `downloads.Buffer` | [downloads.go](../../internal/bastion/downloads/downloads.go) | package 4a (`Reporter`) | the engine (`Add`), the server (`Run`, `Drain`, `SetEnabled`) |
-| Metrics | [metrics.go](../../internal/bastion/metrics/metrics.go) | contract work | everyone; add no metric elsewhere |
-| Problem codes | [iface/problems.go](../../internal/bastion/iface/problems.go), [errs/codes.go](../../internal/errs/codes.go) | contract work | everyone |
+| Recognition result in the request context | [bastionmain/recognition.go](../../internal/bastionmain/recognition.go) | the Recognize stage | the marking, the shared authorization step ([authorize.go](../../internal/api/v1/authorize.go)), the interface handlers |
+| `TokenAuthenticator` (raw token → enabled registration, token ID, expiry) | [bastionmain/auth.go](../../internal/bastionmain/auth.go) | the token service (query `BastionTokenBySecret`, the token cache and revocation bound of R-AUTH-023) | the Recognize stage |
+| `ShapeResolver` (subject × repositories → full, partial, none, status) | [bastionmain/shape.go](../../internal/bastionmain/shape.go) | `NewShapeResolver(engine)` (Q-BAS-51), wired by `App.bastionShapes` | the marking, the check |
+| Route kind and coarse action to a middleware | `RouteObserver` in [bastionmain/route.go](../../internal/bastionmain/route.go); called by [dispatcher.go](../../internal/api/dispatch/dispatcher.go) after the match and after the decision and by [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) (`routeOf`, `decided`) | [bastionmark](../../internal/api/bastionmark/mark.go) | the marking |
+| The chain stage | `Chain.Bastion` in [chain.go](../../internal/httpserver/chain.go); `Stages` | Recognize and Mark, composed in [wire_bastion.go](../../internal/app/wire_bastion.go) | the default endpoint's chain only |
+| The permission form `{bastion: true}` | [authorize.go](../../internal/api/v1/authorize.go) | the same | the four interface operations |
+| `bst` is unknown to every other route | [token.Service.Check](../../internal/auth/token/validate.go) | the same | all |
+| The token API does not see a `bst` token | `IdentityListTokens` and `IdentityTokenRow` in [identity.sql](../../internal/meta/postgres/queries/identity.sql) | the same | the registrations, which manage their tokens through `/bastions/{name}/tokens` and `bastion_registration.sql` |
+| Last contact of a replica | [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql) | the interface writes (`BastionContactUpsert`, `BastionContactPrune`) | the registrations read (the token of each contact is `tokenId`, from which `tokenReplicas` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts) says which replicas use which token, Q-BAS-115910; `BastionContactList`, `BastionContactListAll`, `BastionContactKnown` for the signs; `Presences` of [state.go](../../internal/bastionmain/state.go) says which replica runs, is silent or is an earlier one, once for the API, the page and `StateOf`, Q-BAS-78240), the screen and the builder of the public catalogue (`BastionRecentBaseURLs`, R-BAS-135) |
+| Feed inputs | [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql) | the same | `Feed` |
+| `mainclient.Client`, `Budget`, `TokenSource` | [mainclient.go](../../internal/bastion/mainclient/mainclient.go) | `HTTPClient`, `SlotBudget`, `Reloader` | the link, the buffer, the engine |
+| `engine.Deps.Link` and `link.AnswerSink` | [link.go](../../internal/bastion/link/link.go) | the link; the engine implements `AnswerSink` and calls `Link.SetSink` in `engine.New` | the engine |
+| `cache.Backend`, `cache.Cache` | [cache.go](../../internal/bastion/cache/cache.go), [store.go](../../internal/bastion/cache/store.go) | [cache](../../internal/bastion/cache) | the engine (`Cache`), the download buffer (`Backend()` for the spool), the server (`RunSweeper`) |
+| `shared.State`, `guard.Guard` | [shared.go](../../internal/bastion/shared/shared.go), [guard.go](../../internal/bastion/guard/guard.go) | [Shared state and the guard](#shared-state-and-the-guard) | the engine, the cache sweeper (`shared.State` is its `LeaseSource`), the download buffer (the claim of a spool file) |
+| `downloads.Buffer` | [downloads.go](../../internal/bastion/downloads/downloads.go) | `Reporter` | the engine (`Add`), the server (`Run`, `Drain`, `SetEnabled`) |
+| Metrics | [metrics.go](../../internal/bastion/metrics/metrics.go) | the same | everyone; add no metric elsewhere |
+| Problem codes | [iface/problems.go](../../internal/bastion/iface/problems.go), [errs/codes.go](../../internal/errs/codes.go) | the same | everyone |
 
 ### The interface guard
 
@@ -354,36 +313,31 @@ with fields and JSON tags, functions) into [testdata/interface.txt](../../intern
 first line. `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion` fails when the code and the file differ. To change the interface:
 raise `InterfaceVersion`, then `go test ./internal/bastion/iface -run TestR_BAS_009 -update-interface`; the regeneration refuses to write
 a changed surface under an unchanged version. The OpenAPI document must name the new version in `x-quader-bastion-interface`
-(`LoadDocument` checks it), and the release notes announce it. The interface is at version 6 since the wire of the handover per blob
-([bastion-handover.md](bastion-handover.md)): `Quader-Bastion-Handover` as the offer on a forward and as the value on an answer,
-the class `handover`, the handshake's `handover`, and the types `HandoverOffer`, `Handover` and `HandoverKey` with every check of R-BAS-073
-in [handover.go](../../internal/bastion/iface/handover.go). Version 5 was the read shapes per package
-([bastion-package-shapes.md](bastion-package-shapes.md), P1). The interface is a leaf that imports nothing of the module: where a check needs a
+(`LoadDocument` checks it), and the release notes announce it.
+The interface is a leaf that imports nothing of the module: where a check needs a
 rule of another package (the stored format's `S`, the connection pattern), the rule is written in `iface` and an internal test holds it to its
 owner ([Q-BAS-280](../spec/bastion.md#q-bas-280--the-wire-checks-storedsize-against-ssize-itself)).
 
 ## Shared state and the guard
 
-Package 6 built both. The server makes them in [server/shared.go](../../internal/bastion/server/shared.go) and hands `engine.Deps.Shared`
-and `engine.Deps.Guard` over; it closes them (the Valkey client, the guard's gauge loop) at the end of the drain. Since W34-E9a the guard's
-figures are no keys of the configuration file but the configuration the main installation sends (R-BAS-093): the guard reads them through
+The server makes both in [server/shared.go](../../internal/bastion/server/shared.go) and hands `engine.Deps.Shared`
+and `engine.Deps.Guard` over; it closes them (the Valkey client, the guard's gauge loop) at the end of the drain. The guard's
+figures are the configuration the main installation sends (R-BAS-093): the guard reads them through
 `Options.Figures`, the configuration the request read at its start ([The configuration a replica applies](#the-configuration-a-replica-applies)).
 
-**What changed in the committed interfaces (a contract change, said here on purpose).** Package 4 reads this before it calls the guard.
+**What the interfaces promise.**
 
-| Where | Change | Why |
+| Where | Rule | Why |
 |---|---|---|
-| `guard.Stub`, `guard.IsStub` | removed (and with them every other stub of the role, [below](#how-the-role-is-wired-package-4c)) | the stub is replaced (Q-BAS-94) |
-| `guard.Verdict` | new field `Quiet`: the request is not to be logged one by one | a blocked address answers many requests, the guard logs one line per block (R-BAS-037); the server keeps such a request out of the request log ([how](#how-the-role-is-wired-package-4c)) |
-| `shared.State` | new field `Timeouts` (a `BlockList` for the failed-authentication timeouts) | R-BAS-036 needs a timeout that outlives the counting window |
-| `shared.Limiter` | `Add` and `Count` return the count **in the units of the configured value**: a local form multiplies its count by `bastion.replicas`; `Replicas()` stays but a caller need not use it | one comparison for every form (Q-BAS-92) |
-| `shared.Limiter` | new `AddIfWithin(name, key, window, limit)`: counts the event only if the count with it stays within `limit` | a refused miss consumes nothing (Q-BAS-127); the miss limits use it, the failure and refusal counters keep `Add` |
-| `kv.Limiter` | new `TakeUncharged` and `EstimateWithin` ([limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go)) | the Valkey forms of the same: a refusal counts itself in a counter of refusals (`<limiter>-refused`) that the estimate subtracts; no `DECR`, the Bastion's ACL has none |
-| `shared.AnswerStore` | new `Swap`: a `Put` that returns the verified record it replaced | the replicas count one rejected credential once (Q-BAS-600); a replaced record that fails its signature is none |
+| `guard.Verdict.Quiet` | the request is not to be logged one by one | a blocked address answers many requests, the guard logs one line per block (R-BAS-037); the server keeps such a request out of the request log ([how](#how-the-role-is-wired)) |
+| `shared.State.Timeouts` | a `BlockList` of its own for the failed-authentication timeouts | R-BAS-036 needs a timeout that outlives the counting window |
+| `shared.Limiter.Add`, `Count` | the count is **in the units of the configured value**: a local form multiplies its count by `bastion.replicas` | one comparison for every form (Q-BAS-92) |
+| `shared.Limiter.AddIfWithin(name, key, window, limit)` | counts the event only if the count with it stays within `limit` | a refused miss consumes nothing (Q-BAS-127); the failure and refusal counters use `Add` |
+| `kv.Limiter.TakeUncharged`, `EstimateWithin` ([limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go)) | the Valkey forms of the same: a refusal counts itself in a counter of refusals (`<limiter>-refused`) that the estimate subtracts | the Bastion's ACL has no `DECR` |
+| `shared.AnswerStore.Swap` | a `Put` that returns the verified record it replaced | the replicas count one rejected credential once (Q-BAS-600); a replaced record that fails its signature is none |
 | `shared.FlightLock` | on an error `held` is **true**: the replica fetches itself | the lock is an optimization (R-BAS-034) |
 | `shared.SweepLease` | with Valkey unavailable the lease is held and `err` is nil | a sweep only deletes (R-BAS-031) |
 | `shared.AnswerStore` | the Valkey form signs on `Put` and verifies on `Get`; the engine hands over the record and **does not sign** | Q-BAS-93; a record above 1 KiB (signature included) is refused with an error and kept in memory by the engine only |
-| `kv.WithoutKeyspace`, `kv.BastionStore`, `kv.FlightKeyFromHash`, `kv.Limiter.Estimate` | new in `internal/cluster/kv` | the typed mechanisms behind the Valkey form ([valkey.md](valkey.md#the-bastions-keys)) |
 
 **Where the engine calls the guard** (R-BAS-018). Every method takes the address as `guard.AddressKey` returns it.
 
@@ -425,15 +379,15 @@ admits the request (Q-BAS-94). The exempt networks are the configuration's canon
   reads them from the built-in configuration (`settings.Builtin`) and plays each measured command against a cold Bastion; the other tests of
   the guard count against small figures of their own (`figures` in [guard_test.go](../../internal/bastion/guard/guard_test.go)) so that they
   run in milliseconds. A change of a default changes [builtin.go](../../internal/bastion/settings/builtin.go), the main installation's
-  presets (E8), the spec's R-BAS-035 to R-BAS-037, R-BAS-092, R-BAS-093 and R-BAS-096, and the manual's table under "Limits and blocking".
+  presets, the spec's R-BAS-035 to R-BAS-037, R-BAS-092, R-BAS-093 and R-BAS-096, and the manual's table under "Limits and blocking".
 - A window is 1 s to 12 h, the range of the limiters (`shared.MaxWindow`); the wire refuses no longer one, the Bastion counts it as 12 h, and
-  the main installation's API (E8) is where a longer one is to be refused.
+  the main installation's API refuses a longer one.
 - IPv6 counts as its /64, an IPv4-mapped address as the IPv4 address (`AddressKey`).
 
 **The local forms** ([local.go](../../internal/bastion/shared/local.go), [lru.go](../../internal/bastion/shared/lru.go)) are what runs without
 Valkey (the default) and the fallback with it. Every map is a `shardMap`: 64 shards, each with its own mutex and a list in order of use. A key that
 arrives at a full shard evicts the least recently used entry of that shard in constant time, so no request scans a map and no lock is shared by all
-requests (an IPv6 /47 supplies enough /64 keys to have kept every request on a 100,000-key scan under one mutex before, Q-BAS-128). The bound is 100,000
+requests, whatever an IPv6 /47 supplies in /64 keys (Q-BAS-128). The bound is 100,000
 entries per map; an entry evicted while it still counts starts again, which admits at most one extra budget of its address. `memBlocks.Size` (the gauge)
 visits the blocks shard by shard.
 
@@ -478,17 +432,17 @@ and never refused. The engine answers the refusals (`refuseThroughput`: `503 bus
 paces a handover's direct read (`Pacer.Reader`), keeps a fill's stall bound from firing while its source waits for the cap
 (`fillRun.pacing`) and takes the cap's wait out of a pass-through's floor (`tooSlow`). With Valkey the slices are the keys
 `throughput:v1:<bucket>:<slice>` of [valkey.md](valkey.md#the-bastions-keys); without, each replica claims its share in memory. The
-built-in configuration and, since E8, a new registration hold the default of Q-BAS-455, 200 MB/s with a quarter for anonymous callers.
+built-in configuration and a new registration hold the default of Q-BAS-455, 200 MB/s with a quarter for anonymous callers.
 
 **Add a limit.** A new limiter is a name `bastion.<name>` in [guard/instance.go](../../internal/bastion/guard/instance.go), a call to
 `State.Limiter.Allow` (bucket) or `Add` (count), and a row in R-BAS-035 to R-BAS-037; the name is a metric label, so it carries no address. Its
-figures are a member of `iface.Configuration` (a wire change, E7's kind of work) read through `settings.Applied`.
+figures are a member of `iface.Configuration` (a wire change) read through `settings.Applied`.
 
 ## The configuration a replica applies
 
-Built by W34-E9a (R-BAS-093, [Q-BAS-446](../spec/bastion.md#q-bas-446--a-configuration-is-applied-when-it-differs-and-a-request-reads-it-once)).
-The flood figures, the exempt networks, the slots and the anonymous ceiling are no keys of the configuration file: they are the member
-`configuration` of every handshake, which [settings.Holder](../../internal/bastion/settings/holder.go) applies whole.
+The flood figures, the exempt networks, the slots and the anonymous ceiling are the member `configuration` of every handshake (R-BAS-093,
+[Q-BAS-446](../spec/bastion.md#q-bas-446--a-configuration-is-applied-when-it-differs-and-a-request-reads-it-once)), which
+[settings.Holder](../../internal/bastion/settings/holder.go) applies whole.
 
 - **One value, swapped atomically.** `Holder.Apply` validates the member (`iface.Configuration.Validate`; a refusal fails the handshake and
   changes nothing), builds an immutable `settings.Applied` (durations, parsed exempt networks, the ceiling with its burst) and stores it with
@@ -518,12 +472,13 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
 - **Metrics.** `quader_bastion_configuration_revision`, `quader_bastion_configuration_source{source}` and `quader_bastion_deployments`.
 - **The edge figure** is a chart-managed section of the file, `bastion.edge_limit` (`enabled`, `requests_per_second`, `connections`), which
   `mainclient.Options.EdgeLimit` sends with every handshake in `Quader-Bastion-Edge-Limit` (Q-BAS-447).
-- **Since E8** the main installation sends each registration's configuration, a new one with the defaults of Q-BAS-448 (the Internet preset,
+- **The main installation** sends each registration's configuration, a new one with the defaults of Q-BAS-448 (the Internet preset,
   the ceiling, a wait of 5 s), which an administrator changes with `PATCH /api/v1/bastions/{name}`; a change reaches a Bastion through the
   feed's `settings` entry, at the latest with its next regular handshake. `maintest.Configuration` sends the same (a copy of
   `settings.Builtin`, held to it by a test). The integration suite gives a Bastion other figures on the Bastion's side of the wire
-  (`bastionOptions.Configure` in [replica_test.go](../../test/integration/bastion/replica_test.go)). A new
-shared mechanism is a typed method in `internal/cluster/kv/valkey_bastion.go` first, then the interface in `shared.go`, its local form in `local.go` and its
+  (`bastionOptions.Configure` in [replica_test.go](../../test/integration/bastion/replica_test.go)).
+
+A new shared mechanism is a typed method in `internal/cluster/kv/valkey_bastion.go` first, then the interface in `shared.go`, its local form in `local.go` and its
 Valkey form in `valkey.go`.
 
 ## Request flows
@@ -566,7 +521,7 @@ after a NUL (`grantMark`, `xetSourceMark`), so the plain key is never cut out of
 not its answer (`onPrivate`): the request is repeated without a validator.
 
 
-## The link to the main installation (package 4a)
+## The link to the main installation
 
 The Bastion reaches the main installation through one client, one standing link per replica and one download buffer. The server builds and runs
 all three; the engine reads them.
@@ -580,7 +535,7 @@ all three; the engine reads them.
 | The buffer's flush and spool adoption | [downloads](../../internal/bastion/downloads) `Reporter.Run` | `server.runLink` | before the drain, so that `Drain` sends what is left |
 | The cache sweeper | [cache](../../internal/bastion/cache) `Cache.RunSweeper` with `shared.State` as its `LeaseSource` | `server.runLink` | before the drain |
 
-`Engine.Start` starts none of them (it runs the janitor, [below](#the-engine-package-4b)). Readiness is the start-up check, the TLS material and the cache
+`Engine.Start` starts none of them (it runs the janitor, [below](#the-engine)). Readiness is the start-up check, the TLS material and the cache
 backend's first `Check`; it never depends on the main installation (Q-BAS-44).
 
 ### What the engine gets in `engine.Deps`
@@ -602,7 +557,7 @@ backend's first `Check`; it never depends on the main installation (Q-BAS-44).
 - An answer of the class `handover` is taken only from a forward that offered: `Response.Handover` holds its value (read before the strip),
   or `Response.HandoverErr` says why it holds none the engine may use; to a forward that did not offer, or as a value on another class, it is
   `ErrBadAnswer` (`takeHandover`, R-BAS-073).
-- The `Response` has its `Quader-Bastion-*` headers removed and parsed into `Marking` (`Marked` false for an unmarked answer). (`Response.Route` and the header it read, Q-BAS-108, went with interface version 8.) The
+- The `Response` has its `Quader-Bastion-*` headers removed and parsed into `Marking` (`Marked` false for an unmarked answer). The
   slot of the budget is held until the body ends or `Close` is called, so **the engine closes every body on every path**
   (`TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot` serves every kind of answer over a budget of one slot and counts the slots after each).
 - `Forward.Class` is `Anonymous` for a request without a credential: those requests share the anonymous slots.
@@ -664,7 +619,7 @@ registration's switch of the handover, `HandOver(w, r, marking, handover)` answe
 encrypted object with `blobcrypt.NewSection` and puts its bytes, because `maintest` is a package of the Bastion's tree and may not import the
 stored format.
 
-## The engine (package 4b)
+## The engine
 
 [engine.go](../../internal/bastion/engine/engine.go) `New` requires every dependency of `Deps` (a missing one is an error) and returns the flow. The
 flow is `engine.ServeHTTP` ([request.go](../../internal/bastion/engine/request.go)):
@@ -809,14 +764,14 @@ a broken TLS handshake at `DEBUG`, a client certificate that was presented and r
 
 ## The handover per blob at the Bastion
 
-Package 3 of [the handover's build plan](bastion-handover.md) (R-BAS-072 to R-BAS-077, built on 2026-11-23). The main installation may answer a
+The page of the whole is [bastion-handover.md](bastion-handover.md). The main installation may answer a
 forward with a link of its object store instead of the bytes; the Bastion then reads the blob from the store itself. Everything after the
 source of the bytes is the fill of [fill.go](../../internal/bastion/engine/fill.go): the spool, the withheld tail, the followers, the commit's
 SHA-256, the entry with the marking's package and counting.
 
 | Step | Where | What it does |
 |---|---|---|
-| Offer | `offerFor`, called by `send` in [forward.go](../../internal/bastion/engine/forward.go) | `Quader-Bastion-Handover: accept; max-size=<n>` on a `GET` forwarded on a miss or as the Bastion's own conditional request, while `link.State().Handover`, not cooling down, the key marked neither by `markNoOffer` nor by `markNoRoom`, and the caller's uncached hour and day with room (`Charge.HasRoom`, asked last, as it reads the windows the replicas share; true in Audit); `n = min(max_object_bytes, Cache.SpoolRoom())`. Never on a `HEAD`, a probe, a core route of `/v2/`, a follower's conditional request (`bl.run`), a continuation, or the forward that replaces a failed handover (`rq.noOffer`) |
+| Offer | `offerFor`, called by `send` in [forward.go](../../internal/bastion/engine/forward.go) | `Quader-Bastion-Handover: accept; max-size=<n>` on a `GET` forwarded on a miss or as the Bastion's own conditional request, while `link.State().Handover`, not cooling down, the key marked neither by `markNoOffer` nor by `markNoRoom`, and the caller's uncached hour and day with room (`Charge.HasRoom`, asked last, as it reads the windows the replicas share; true in Audit); `n = min(max_object_bytes, Cache.SpoolRoom())`. Never on a `HEAD`, a core route of `/v2/`, a follower's conditional request (`bl.run`), a continuation, or the forward that replaces a failed handover (`rq.noOffer`) |
 | Answer | `process` → `onHandover` | the class `handover` is never passed on: its empty body is closed at once (the budget slot is free), the value checked (`checkHandover`: `iface.Handover.Check` with the engine's clock, the offer, the `ETag`, `refusedHosts`, and a `Vary` the Bastion can key on), and the fill started, which takes the room |
 | Direct read | `handover.Client.Open` with the hold's detached context, then `runFill` | the link client's one `GET`, checked up to the first 64 KiB of verified plaintext (Q-BAS-291); the fill reads the rest at the store's speed, `quader_bastion_fill_bytes_total{source="store"}` |
 | Before the first byte | `fallback` | the forward without the offer through `send` (no second miss of the guard, Q-BAS-292); the cooldown (`handoverCooldown`, 60 s) for a failure of the network or the store (`handover.Error.Cooldown`) and for a value the Bastion refuses (`checkHandover`'s `refused`, Q-BAS-293), not for a cache or spool of its own that cannot take the fill |
@@ -838,7 +793,7 @@ stands for the store's public address (`storeRelay`: it counts the bytes the sto
 
 ## The engine's side of every format
 
-Package C of [Every format](../spec/bastion.md#every-format). The engine still knows families and no format: what is particular to a format
+The specification is [Every format](../spec/bastion.md#every-format). The engine knows families and no format: what is particular to a format
 is the handshake's table (`link.State().Formats`, kept until the next handshake) and the marking.
 
 | Piece | Where | What it does |
@@ -885,16 +840,15 @@ what the main installation was asked (the Bastion's `quader_bastion_main_request
 | APT 3.0.4 in Debian 13 (`E2E_APTCLIENTS_DEBIAN13_IMAGE`) | `apt-get update` and `apt-get install bas-c-hello` (a package of 776 bytes in `web/apt`, the only source, `Signed-By` with the key read through the Bastion, the token in `auth.conf`), cold | update 0.17 s, install 0.58 s; the `InRelease` (a shared document), the by-hash `Packages` and the pool file (artifacts): 3 forwards; the signature verified |
 | APT 2.8.3 in Ubuntu 24.04 (`E2E_APTCLIENTS_UBUNTU2404_IMAGE`) | the same, warm | update 0.26 s, install 0.31 s; 3 hits, nothing asked of the main installation |
 | ansible-galaxy of ansible-core 2.17.14 (`E2E_ANSIBLECLIENTS_CORE217_IMAGE`) | `ansible-galaxy collection install bas_c.hello -p … --server https://packages.bas-c.test:38444/api/ansible/web/galaxy/ --token …`, cold, then warm in a fresh directory | cold 0.74 s: 4 shared documents and the collection's archive, 5 forwards; warm 0.39 s: 2 hits, nothing asked. The first attempt was refused `401` by the Bastion itself: ansible-galaxy sends `Authorization: Token`, which the Bastion did not read; fixed with [Q-BAS-203](../spec/bastion.md#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart). ansible-core 2.21.6 (Python 3.13) refused the measurement's CA, which carries no key usage, before any request; a property of the measurement's CA |
-| freshclam 1.5.5 (`CLAMAV_IMAGE`) | `freshclam --stdout` with `PrivateMirror https://packages.bas-c.test:38444/api/clamav/upstream/clamav`, anonymous at `public`, into an empty directory, then again (freshclam's check) | first run 9.8 s (most of it freshclam's test of the databases): `main.cvd` (89,072,577 bytes), `daily.cvd` (23,446,618) and `bytecode.cvd` (281,702), 112.8 MB from the cache; the main installation sent `main.cvd` once (`200` in 1.4 s, spooled by its content address because it is above the memory bound, Q-BAS-173) and every `.cld` request `404` (3 per run, measured before the `.cld` route; since then once per negative period, [H-1296](../spec/bastion.md#h-1296--a-bastion-asks-the-main-installation-for-each-databases-cld-once-per-negative-period-and-replica)); the check run 0.39 s: the three headers from the cache, `206` |
+| freshclam 1.5.5 (`CLAMAV_IMAGE`) | `freshclam --stdout` with `PrivateMirror https://packages.bas-c.test:38444/api/clamav/upstream/clamav`, anonymous at `public`, into an empty directory, then again (freshclam's check) | first run 9.8 s (most of it freshclam's test of the databases): `main.cvd` (89,072,577 bytes), `daily.cvd` (23,446,618) and `bytecode.cvd` (281,702), 112.8 MB from the cache; the main installation sent `main.cvd` once (`200` in 1.4 s, spooled by its content address because it is above the memory bound, Q-BAS-173) and every `.cld` request `404` (once per negative period, [H-1296](../spec/bastion.md#h-1296--a-bastion-asks-the-main-installation-for-each-databases-cld-once-per-negative-period-and-replica)); the check run 0.39 s: the three headers from the cache, `206` |
 
 The containers came from ClamAV's network once, by freshclam 1.5.5 itself, into a generic repository the main installation imported
 from (`malware.database.source: repository`); `daily.cvd` was read once through the Bastion before the first run.
 
-**Warm pulls of an image of ten layers, before and after the answers per package** (R-BAS-088, measured once on 2026-11-23, not a test).
-On a kind cluster of its own (Docker Desktop on the same arm64 workstation), the dev profile `oci` with the main installation of the image of
-the read shapes' package 4, and the set's Bastion `bastion-oci` (one replica, the volume backend, no Valkey, `answers.period` 30 s, both
-revalidation periods 90 s): "after" ran the Bastion of the same image, "before" the Bastion of the commit before it (`713a4e846`: interface 5,
-the main installation marks packages, the Bastion ignores them), switched with `kubectl set image`, its cache refilled by a cold pull. The
+**Warm pulls of an image of ten layers, without and with the answers per package** (R-BAS-088, measured once on 2026-11-23, not a test).
+On a kind cluster of its own (Docker Desktop on the same arm64 workstation), the dev profile `oci`
+and the set's Bastion `bastion-oci` (one replica, the volume backend, no Valkey, `answers.period` 30 s, both
+revalidation periods 90 s), its cache filled by a cold pull. The
 image `e2e/oci-e2e/e2e-baspkg4-ten:1` is one manifest, a config and ten layers of 1 to 2 KB (`FROM scratch`, ten `COPY`, built with
 `--provenance=false`), private; the credential a service account's token that reads the repository, so every client takes a registry token
 per pull. The clients: Docker Engine 29.9.3 and Podman 5.8.9 in the set's client pods with the client setup's snippets for the Bastion, and
@@ -903,29 +857,24 @@ crictl 1.36.0 with containerd 2.3.4 on the cluster's control-plane node (`crictl
 set-up's last feed entry (a younger entry makes every cached entry stale, R-BAS-020). Counted: the Bastion's
 `quader_bastion_main_requests_total` by `kind` before and after each pull, the feed, the handshake and the downloads left out.
 
-| Client, warm pull | Before | After | What is left after |
+| Client, warm pull | Without | With | What is left |
 |---|---|---|---|
 | Docker Engine 29.9.3 | **16**: probe and `POST /v2/_token`, its first `HEAD` of the tag without a credential (`401`), the `HEAD` of the tag with the token, 12 conditional requests answered `304` (the manifest, the config, ten layers); the same again | **4**: the probe and the token, the anonymous `HEAD` (Q-BAS-560), the `HEAD` of the tag (Docker never `GET`s the tag, so it has no entry and is forwarded; its marking gives the package answer); the same again | no conditional request, no check |
 | Podman 5.8.9 | **13**: the token, the tag (forwarded, it had no entry), 11 conditional requests; then **14**: the token, one check, 12 conditional requests | **2**: the token and the tag (forwarded, now kept `shared` with the image's package); then **2**: the token and one check | the token step and the first read of each new token |
 | crictl 1.36.0, containerd 2.3.4 | **19**: two probes and two tokens (containerd takes one for the resolution and one for the fetch), two checks, 13 conditional requests (the tag's document, the manifest, the config, ten layers); then **18** (one check) | **6**: the two probes, the two tokens and their two checks; then **5** (one check) | the token step and one check per new token |
 | Docker, cold (for reference) | 16: 15 forwards (the token, the two `HEAD`s, the manifest, the config, ten layers), one probe | 16, the same | — |
 
-Since this measurement the probe is gone (interface version 8, R-BAS-095) and the anonymous `HEAD` is answered at the Bastion after one
+The counts hold a probe, which the interface does not have (R-BAS-095), and the anonymous `HEAD`, which the Bastion answers after one
 check per repository, client address and answer period
 ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):
 derived, a warm Docker pull costs 2 and a containerd pull 3 to 4. The Docker figure is held by the engine's unit test
 `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken`; the clients were not measured again.
 
-What the two questions of the plan came to: Docker 29.9.3 asks its token by `POST` with the probe on every pull, and the third forward of
-the warm pull measured on 2026-11-22 was no version check sent with the token: it is Docker's `HEAD` of the tag without a credential,
-which it sends first because it resolves through its containerd image store and which the Bastion forwards while the main installation
-admits anonymous reads (Q-BAS-560). The planner's derivation (Docker 3, Podman 2, the kubelet 3 after) assumed the Bastion answered that
-challenge itself and served the tag's `HEAD` from the cache; with the cluster's public repository and a client that only `HEAD`s the tag,
-a Docker pull costs one forward of each more. The first run of the set's Bastion case with the tightened assertion also showed why the case
-waits for the feed: the pushes and policies of the set-up are feed entries, and within the skew margin of one every entry is revalidated
-(Q-BAS-271).
+Docker 29.9.3 asks its token by `POST` on every pull, and sends a `HEAD` of the tag without a credential first, because it resolves through its
+containerd image store. The set's Bastion case waits for the feed: the pushes and policies of its set-up are feed entries, and within the skew
+margin of one every entry is revalidated (Q-BAS-271).
 
-What the two questions the planner left open came to:
+Two more answers of the same runs:
 
 - **A challenge without a scope** (Q-BAS-196, superseded by Q-BAS-564 for Ollama, which takes the scope from the challenge alone): containerd 2.3.4 (crictl) sends its first `HEAD` of the tag without a credential, gets the
   Bastion's own `401` with `Bearer realm="https://packages.bas-c.test:38444/v2/_token",service="packages.bas-c.test:38444"`, asks the
@@ -936,10 +885,10 @@ What the two questions the planner left open came to:
 
 ## What a client's command costs through a Bastion (measured 2026-11-26)
 
-The measurement W34-E4 of [bastion-limits.md](bastion-limits.md#e4--the-measurement-run-once), run once; it is not a test. Its numbers set
+Run once; it is not a test. Its numbers set
 the figures of the two Bastion profiles ([R-LIM-046](../spec/usage-and-limits.md#r-lim-046--the-bastions-profiles-and-presets)),
-the anonymous ceiling's default (E9a, [R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation))
-and the throughput cap's (E10, [R-BAS-097](../spec/bastion.md#r-bas-097--the-throughput-between-the-main-installation-and-a-bastion)). The
+the anonymous ceiling's default ([R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation))
+and the throughput cap's ([R-BAS-097](../spec/bastion.md#r-bas-097--the-throughput-between-the-main-installation-and-a-bastion)). The
 scripts that produced them, and how to run them again, are [hack/bastion-measure](../../hack/bastion-measure/README.md). *Measured* is a number
 read on that day from a request record, a counter or a client's output; *derived* one that follows from a measured number and the sizes of
 [R-LIM-042](../spec/usage-and-limits.md#r-lim-042--what-one-act-of-a-client-costs-in-the-byte-upstream-and-refused-figures) or the protocol.
@@ -1032,9 +981,9 @@ What the two tables show, beside the counts:
   with every request; docker and podman take a registry token.
 - **One anonymous `dotnet restore` of 200 packages meets the 16 anonymous slots of a Bastion of one replica**: 200 requests at once, 31 to 40
   of them answered `503` busy after the queue's 2 s. NuGet retried each and the restore succeeded (exit 0), 3.5 s cold.
-- **A warm docker pull still sends the tag's `HEAD` to the main installation** (Q-BAS-271, Docker never `GET`s the tag, so it has no entry;
-  answered from the cache since W34-E18, [below](#a-head-of-a-document-answered-from-the-cache)), and every warm pull with a credential costs its token requests; podman's anonymous token is forwarded too, which
-  [Q-BAS-335](../spec/bastion.md#q-bas-335--the-bastion-answers-an-anonymous-token-request-itself) will answer at the Bastion.
+- **A warm pull with a credential costs its token requests.** The tag's `HEAD` is answered from the cache
+  ([below](#a-head-of-a-document-answered-from-the-cache)), and an anonymous token at the Bastion
+  ([Q-BAS-335](../spec/bastion.md#q-bas-335--the-bastion-answers-an-anonymous-token-request-itself)).
 - **The 1 GiB image** crossed from the main installation at 23 to 51 MB/s here (21 to 47 s cold), and from the Bastion's cache in 2.6 to
   8.5 s (126 to 400 MB/s), on loopback and under the load above.
 
@@ -1065,23 +1014,22 @@ Bastion's counters:
 | The cache | artifacts at most 1.80 GB of the 1.88 GB (1.75 GiB) left beside the documents; 2,367 entries evicted; 30 hits | 1.86 GB; 2,233 evicted; no hit |
 | The warm `npm ci`, before / during / after | 475 hits, 0 to the main installation, 1.3 s / 475 misses, 475 forwards, 6.2 s / 475 misses, 1.5 s | the same: 447 of the tarballs during, 458 after were misses forwarded, within windows cut at whole seconds |
 
-- **What it evicts: everything, the working set first.** Before R-BAS-098 a fill counted as an access and the sweep evicted by last access: the 475
-  tarballs that had been served twice were gone within the first minute, and stayed gone after the attack.
-- **What bounds the attack today is the 16 anonymous slots and the main installation's speed**, not a request figure: from 256 addresses or
+- **What it evicts without the protection of R-BAS-098:** everything, the working set first. The 475 tarballs that had been served twice left
+  within the first minute.
+- **What bounds the attack is the 16 anonymous slots and the main installation's speed**, not a request figure: from 256 addresses or
   from one, no address met its rate or miss figure (1,000 misses a minute), and each slot held a fill of 4 MiB for 1.2 to 2.8 s. With
   artifacts of a few kilobytes the same slots carry hundreds of forwards a second: a cold anonymous `npm ci` alone made 475 in 1.1 s.
 - **The signed-in install was not refused during the attack**: its fills take the other 48 slots. It became a cold install (6.2 s instead of
   1.3 s).
 - **With the defaults a cache of 2 GiB keeps no artifact at all.** `documents_max_bytes` (2 GiB) is a share of `max_bytes`; at
   `max_bytes` 2 GiB the first run of the attack had every one of 1,531 fills refused "no room", and every request went to the main
-  installation. The scaled-down runs above give documents 256 MiB. Neither configuration starts any more: the role and the chart refuse an
-  artifacts' room below one `max_object_bytes` (R-BAS-031), and `hack/bastion-measure/attack.sh` now also lowers `max_object_bytes` to 1 GiB.
+  installation. The scaled-down runs above give documents 256 MiB. The role and the chart refuse an
+  artifacts' room below one `max_object_bytes` (R-BAS-031); `hack/bastion-measure/attack.sh` lowers `max_object_bytes` to 1 GiB.
 
 ### A HEAD of a document answered from the cache
 
-W34-E9b measured on 2026-11-26 that every warm `docker pull` still sent the tag's `HEAD` to the main installation (cold 4 requests, every
-warm pull 1, from any address): a `HEAD` answer has no body, the read flow kept a document only from a `GET` answered `200`, and Docker and
-containerd `HEAD` a tag and never `GET` it. W34-E18 built what that measurement proposed, for every format
+Docker and containerd `HEAD` a tag and never `GET` it, and the answer of a `HEAD` has no body to keep. So the Bastion fetches the document
+itself, for every format
 ([R-BAS-021](../spec/bastion.md#r-bas-021--fetching-on-a-miss-with-the-callers-credential),
 [Q-BAS-475](../spec/bastion.md#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps) to
 [Q-BAS-478](../spec/bastion.md#q-bas-478--a-refused-get-of-a-head-passes-the-heads-answer-on)), in
@@ -1089,11 +1037,11 @@ containerd `HEAD` a tag and never `GET` it. W34-E18 built what that measurement 
 
 | Case | What the read flow does | Where |
 |---|---|---|
-| `HEAD` of a fresh entry or copy | answered from it with the `GET`'s headers and no body, as before (`serveSource`, `serveFill` write no body for a `HEAD`) | `fromEntry`, `fromAnonymousCopy` |
+| `HEAD` of a fresh entry or copy | answered from it with the `GET`'s headers and no body (`serveSource`, `serveFill` write no body for a `HEAD`) | `fromEntry`, `fromAnonymousCopy` |
 | `HEAD` miss | forwarded as `HEAD`: the Bastion knows a route's kind only from the marking. A `200` marked `Quader-Bastion-Transfer` is passed on. Any other marked `shared` or `private` whose `Content-Length` is within the memory bound of its class (the smaller of 64 MiB and `documents_max_bytes`, or `private_documents_max_bytes`; a token caller's copy needs an `ETag`) and whose `Vary` is keyable: the HEAD's slot is freed, `admitFill` charges a miss of the address, checks the caller's uncached bytes of the hour (`Charge.Uncached`) and charges an upstream request, and `ask` sends the `GET` with `rq.asGet` set; `process` handles its answer as a `GET`'s (`sentMethod`) and serves the `HEAD` from what it kept; the bytes it read are the caller's uncached bytes ([Q-BAS-549](../spec/bastion.md#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)) | `fillForHead` from `onShared`, `onPrivate` |
 | the `GET` refused or failed | the `HEAD`'s answer is passed on, nothing kept, nothing written by the refusal | `admitFill`, `fillForHead` |
 | conditional request of a `HEAD` | a conditional `GET` when the key holds a document entry within the memory bound or the caller's copy (a `304` renews, a `200` replaces, a `404` marked `absent` is kept, a `403` kept as the URL answer); a conditional `HEAD` for an artifact, and for a caller whose uncached bytes of the hour are spent (Q-BAS-549); the body a `GET` for a `HEAD` reads is charged to them as it is read (`payRead`) | `headAsGet` from `conditional` |
-| `HEAD` of an artifact | never a `GET` (it would be a download at the main installation): from a kept artifact, else forwarded as `HEAD` | `onArtifactBody` (unchanged) |
+| `HEAD` of an artifact | never a `GET` (it would be a download at the main installation): from a kept artifact, else forwarded as `HEAD` | `onArtifactBody` |
 
 What it costs, measured and derived:
 
@@ -1101,16 +1049,14 @@ What it costs, measured and derived:
   `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation`, an image of two blobs of 1 KiB, Docker's
   sequence with a tag no client fetched by `GET`): the first pull from address A cost the main installation 2 requests, both for the tag
   (the `HEAD`, then the `GET`); the same pull from address B cost 0. The test keeps the second figure as its assertion, counted at the main
-  installation's side. The audit log of the main installation then held `artifact.downloaded` for `app/_tags/head-only` from address A,
-  origin the main installation: the `GET` of a `HEAD` was a download there
-  (closed by W34-E19, below).
+  installation's side.
 - **Measured** (`BenchmarkR_NPM_010_RenderThousandVersions`, Apple M1 Ultra, 2026-11-26): an npm package of 1,000 versions renders in
   about 19 ms to 2.7 MiB (full) or 2.3 MiB (abbreviated).
 - **Derived:** a cold `HEAD` of such a document costs the main installation one rendering (the `HEAD` renders it, the `GET` is served from
   the rendition it kept) and 2.7 MiB of transfer, once per cache key and period, which a caller who sent the `GET` would cause as well.
   Above 64 MiB a `HEAD` stays one forward per request ([Q-BAS-477](../spec/bastion.md#q-bas-477--the-get-of-a-head-is-sent-only-for-a-document-the-bastion-keeps-in-memory)).
 
-**No download at the main installation ([interface version 9](../spec/bastion.md#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)).** Every `GET` the read flow sends for a
+**No download at the main installation** ([the wire](../spec/bastion.md#the-interface-version-9-a-head-is-no-download-and-a-replica-says-whose-cache-it-reports)). Every `GET` the read flow sends for a
 `HEAD` (`rq.asGet`: the fill and the conditional `GET`) goes out with `mainclient.Forward.ForHead`, which the client writes as
 `Quader-Bastion-For-Head: true` after the caller's headers ([Q-BAS-479](../spec/bastion.md#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request)). At the main installation:
 
@@ -1127,22 +1073,22 @@ The marking is the `GET`'s, `Counted` included, so the Bastion records the entry
 Measured (area `bastion`, 2026-11-26, `TestR_BAS_059_DockersHeadOfATagIsNoDownloadAtTheMainInstallation`, an image of two blobs of
 1 KiB): Docker's sequence recorded three `artifact.downloaded` at the main installation (the manifest by digest and two blobs, one unit),
 four with the item store's switch left out; the test took 3.5 s.
-  A warm `docker pull` costs nothing within `metadata_revalidate_after` and one conditional `GET` of the tag after it, so the anonymous
-  ceiling no longer bounds warm pulls of a public image ([R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation)'s table).
+A warm `docker pull` costs nothing within `metadata_revalidate_after` and one conditional `GET` of the tag after it, so the anonymous
+ceiling does not bound warm pulls of a public image ([R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation)'s table).
 
 ### The flood again, with the protection of what was served twice (measured 2026-11-26)
 
-W34-E11 ran the attack above once more, before and after its change ([R-BAS-098](../spec/bastion.md#r-bas-098--the-cache-protects-what-was-served-twice)):
-`hack/bastion-measure/attack.sh run e11-before 256 120` with the Bastion built from `56f565e9a`, then `attack.sh run e11-after 256 120`
-with the change, each on a Bastion started with an empty cache of 2 GiB (`documents_max_bytes` 256 MiB, `max_object_bytes` 1 GiB), the same
-main installation (the change's binary; E11 changes nothing on its side) on the worktree's own instance 6 of the UI development profile,
+The attack above, run with and without the protection ([R-BAS-098](../spec/bastion.md#r-bas-098--the-cache-protects-what-was-served-twice)) by
+`hack/bastion-measure/attack.sh run <name> 256 120`, each on a Bastion started with an empty cache of 2 GiB (`documents_max_bytes` 256 MiB,
+`max_object_bytes` 1 GiB), the same
+main installation on the worktree's own instance 6 of the UI development profile,
 32 anonymous connections from 256 addresses for 120 s over the 768 files of 4 MiB, and the reader's `npm ci` of 475 packages before, in about
 the flood's 50th second and after it. The npm install's working set was served twice before the flood: once by the filling `npm ci`, once by
-the one before. Load average 16 to 19 on 20 cores during both runs. The scripts needed one repair first: the main installation's
-`bastions.trusted_proxies` is gone (E13), so `run.sh main` now lists `127.0.0.1/32` as the registration's `egress`. Measured, from the request
+the one before. Load average 16 to 19 on 20 cores during both runs. `run.sh main` lists
+`127.0.0.1/32` as the registration's `egress`. Measured, from the request
 records of the two processes (windows widened to the whole install) and the Bastion's counters:
 
-| | Before (`56f565e9a`) | After (E11) |
+| | Without the protection | With it |
 |---|---|---|
 | `npm ci` before the flood | 475 hits | 475 hits |
 | `npm ci` during the flood | 475 misses, 475 forwards, 116,241 bytes from the main installation | 475 hits, 0 to the main installation |
@@ -1152,10 +1098,9 @@ records of the two processes (windows widened to the whole install) and the Bast
 | `quader_bastion_cache_protected_bytes{artifacts}` after it | — | 116,241: the 475 tarballs, nothing of the flood |
 | The attacker got | 2,983 files (12.5 GB), no `503` | 1,726 files (7.2 GB), 221 `503` busy |
 
-- **The warm install stays warm.** Before the change the flood evicted the 475 tarballs within its first 50 s and they stayed gone (as
-  on the first run); after it every one of the 475 was a hit during and after the flood, and none of the flood's files was protected:
+- **The warm install stays warm.** Without the protection the flood evicts the 475 tarballs within its first 50 s; with it every one of the 475 was a hit during and after the flood, and none of the flood's files was protected:
   each was asked for once in a cycle of 3 GiB through a cache of 1.75 GiB, so none was served from the cache.
-- **The attacker's figures differ between the two runs, and that is not attributed to E11.** E11 changes no admission and no request path; the
+- **The attacker's figures differ between the two runs, and that is not the protection's doing.** It changes no admission and no request path; the
   sweep lists the markers once more per area. The second run's fills of 4 MiB were slower (60 against 104 MB/s), which with 16 anonymous slots
   and a queue of 2 s gives `503` busy; the machine was shared with other builders throughout. Not repeated.
 - What this does not show: an attacker who asks for each file twice (H-2290, the unit test
@@ -1183,7 +1128,7 @@ the machine's own noise. The attack's own forwards of 4 MiB took 1.2 to 2.8 s at
 
 Every client against `e4 stub`, which answers the four error shapes of
 [Q-BAS-337](../spec/bastion.md#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares) exactly as R-BAS-095
-specifies them (**specified, not built**): the reads with `503 busy` and `Retry-After: 2`, and with `429 rate_limited` and `Retry-After: 2`;
+specifies them: the reads with `503 busy` and `Retry-After: 2`, and with `429 rate_limited` and `Retry-After: 2`;
 the writes with `403 read_only`. The stub answers what a client needs before its first content request (the registry's `/v2/`, NuGet's service
 index, Galaxy's API root) and refuses the rest. Measured: the output, the exit code, the requests the stub received.
 
@@ -1197,29 +1142,14 @@ index, Galaxy's API root) and refuses the rest. Measured: the output, the exit c
 | ansible-galaxy, `problem` | `ERROR! … (HTTP Code: 503, Message: Service Unavailable Code: Unknown)` exit 1; 1 request | `… (HTTP Code: 429, Message: Too Many Requests Code: Unknown)` exit 1; 7 requests over 66 s | `collection publish`: `… (HTTP Code: 403, Message: Forbidden Code: Unknown)` exit 1 |
 | curl, `problem` | the problem body (with `--fail-with-body`), `curl: (22) The requested URL returned error: 503`, exit 22; 1 request, no retry | the same with 429, exit 22; 1 request | `curl -T`: the body, exit 22 |
 
-And against the Bastion as built today (measured), the reads anonymous through a Bastion with `limits.anonymous` 1 a second and a burst of 1,
-the writes with the reader's credential:
-
-| Client | A read over the limit | A write |
-|---|---|---|
-| npm | retried the `429` and installed (exit 0, 11 s) | `403 … This is a read-only Bastion of https://localhost:19280; publish to https://localhost:19280/api/npm/e4/npm-local/` exit 1 |
-| dotnet | retried the `429`s and restored (exit 0) | `403 (Forbidden)` exit 1 |
-| docker | `error from registry: Too many requests from this address. Try again in 1 second.` exit 1 | `error from registry: This is a read-only Bastion of https://localhost:19280; publish to localhost:19280/e4/docker-local` exit 1 |
-| podman | `too many requests to registry` exit 125 | `denied: This is a read-only Bastion of …` exit 125 |
-| APT | retried and updated (exit 0) | no write |
-| ansible-galaxy | `ERROR! Unexpected Exception, this is probably a bug: 'results'` **exit 250**, after a `429` on the version list | `(HTTP Code: 403, Message: This is a read-only Bastion of …; publish to … Code: bastion_read_only)` exit 1 |
-| curl | the one request passed | the problem body naming the main installation's URL, exit 22 |
-
 What follows for the error shapes: npm, podman's `429` and `403`, docker's blob and upload refusals and curl print the specified detail;
 **dotnet never prints a body** (the `text` shape changes nothing it shows), **APT prints the reason phrase only and its `apt-get update` exits
 0**, a refusal of a `HEAD` reaches docker without a body, and **ansible-galaxy does not read problem details** ("Code: Unknown") but does read
-the Galaxy error list the main installation's Ansible format answers with (`Message: <detail> Code: bastion_read_only`); today's Bastion
-answer to a `429` on Galaxy's version list crashes ansible-galaxy 2.17.14 (exit 250). Today's write refusals name the main installation,
-which R-BAS-099 removes (E16).
+the Galaxy error list (`Message: <detail> Code: <code>`), which is why Galaxy has a shape of its own.
 
 ### The galaxy shape against ansible-galaxy 2.17 (measured 2026-11-26)
 
-E15 renders every refusal of a Galaxy route in the `galaxy` shape ([R-BAS-095](../spec/bastion.md#r-bas-095--writes-are-refused-by-the-bastion-itself))
+The Bastion renders every refusal of a Galaxy route in the `galaxy` shape ([R-BAS-095](../spec/bastion.md#r-bas-095--writes-are-refused-by-the-bastion-itself))
 and ran ansible-galaxy 2.17.14 once against it, in the journeys' client image, with no network: the stub
 [galaxy-stub.py](../../hack/bastion-measure/galaxy-stub.py) serves the API root and the collection document of `e4.app` and answers the
 version list with the body `writeShaped` renders, `Retry-After` 30 (the format's cap) and `Cache-Control: no-store`:
@@ -1283,8 +1213,8 @@ The two profiles, in the form of R-LIM-042: each figure holds the uses named wit
 - **The throughput cap** (R-BAS-097): 200 MB/s for the registration, its anonymous share at the default 25 %, 50 MB/s. The anonymous share
   equals the anonymous profile's uncached rate, so one anonymous first pull of 1 GB takes 20 s, no slower than measured here (21 to 47 s),
   while a flood of distinct artifacts from any number of addresses is held to 50 MB/s, about what the attack reached on this machine and
-  180 GB an hour; the hourly volumes stay unlimited by default. *Taken by E10 (2026-11-26) as the default,
-  [Q-BAS-455](../spec/bastion.md#q-bas-455--the-throughput-is-200-mbs-by-default-a-quarter-for-anonymous-callers).*
+  180 GB an hour; the hourly volumes stay unlimited by default
+  ([Q-BAS-455](../spec/bastion.md#q-bas-455--the-throughput-is-200-mbs-by-default-a-quarter-for-anonymous-callers)).
 - **What "served twice" must protect** (R-BAS-098): the working set the attack evicted was 475 entries served twice before it; R-BAS-098's
   80 % for protected entries keeps such a set as long as it is below 1.4 GiB of a 1.75 GiB artifact area, and the churn then cycles
   through the remaining fifth.
@@ -1449,7 +1379,7 @@ without its credential and once more with it after the `401`.
 | warm, one replica of the edge, host load 18 | 4,002 | 1,677 | 676 | 7.1 | passes |
 | warm, 14 s after a cold one ended, two replicas | 6,334: 3,002 `429` | 3,234 | 11 | 13.3 | **fails**, and the address is blocked for 15 minutes |
 
-The half without the credential took the address's anonymous burst of 2,500 in these runs. It counts in the class `challenge` now, which
+In these runs the half without the credential took the address's anonymous burst of 2,500. It counts in the class `challenge`, which
 holds 4,000 and fills at 200 a second
 ([Q-BAS-167140](../spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)); a run with that class is not measured.
 
@@ -1508,10 +1438,10 @@ else. A measurement, taken once and not a test (linux/amd64, `CGO_ENABLED=0 -tri
 
 | | `quader` (the product) | `quader-bastion` |
 |---|---|---|
-| binary, with a release's UI bundles (the plan's measurement at `4f27f6072`) | 117.1 MB | 44.1 MB |
-| binary, without UI bundles (at `2f2bf9f7c` with W99-A) | 106.2 MB | 41.4 MB |
-| packages (this module / third-party / standard library) | 1,181 (265 / 662 / 254) | 687 (56 / 392 / 239) |
-| modules in the build information (what an image scanner reads) | 124 | 65 |
+| binary, with a release's UI bundles | 117.1 MB | 44.1 MB |
+| binary, without UI bundles (2026-12-10) | 105.8 MB | 40.2 MB |
+| packages (this module / third-party / standard library) | 1,172, 257 of this module | 615 (45 / 333 / 237) |
+| modules in the build information (what an image scanner reads) | 124 | 55 |
 | commands | `serve` (every role), `migrate`, `backup`, `admin`, `version` | none: it serves |
 
 ## The Bastion's image (measured 2026-12-07)
@@ -1519,59 +1449,41 @@ else. A measurement, taken once and not a test (linux/amd64, `CGO_ENABLED=0 -tri
 The image `guidedtraffic/quader-bastion` is the [Containerfile](../../Containerfile)'s target `bastion`: the distroless base of
 `RUNTIME_BASE_IMAGE` and `/usr/local/bin/quader-bastion`, `USER 65532:65532`, ports 8443 and 8081, the binary as the entrypoint with no
 arguments. `make image-bastion` builds it locally, the job `image` of both workflows for the kind legs, `build.yml` for a release (pushed,
-attested, tagged, SBOM'd and scanned as the product's image, its digest into the chart `quader-bastion`). With it W99-B deleted
-`quader serve --role bastion`, `internal/app/bastion.go` and the reverse rule's held edge, so the product's binary no longer links the
-Bastion's server or its web interface. A measurement, taken once and not a test:
+attested, tagged, SBOM'd and scanned as the product's image, its digest into the chart `quader-bastion`). The product's binary links neither
+the Bastion's server nor its web interface. A measurement, taken once and not a test:
 
-| | before W99-B (`a34211bc9`) | after W99-B |
+| | `guidedtraffic/quader` | `guidedtraffic/quader-bastion` |
 |---|---|---|
-| image the Bastion runs, linux/arm64, `make image`/`make image-bastion` with the web build | `guidedtraffic/quader`, 111.8 MB | `guidedtraffic/quader-bastion`, 43.6 MB |
-| the product's image, the same build | 111.8 MB | 107.9 MB |
-| the product's binary in its image, linux/arm64 | 109.4 MB | 105.5 MB |
-| the product's binary, linux/amd64, `-s -w`, no UI bundles | 107.1 MB, 1,189 packages (273 of this module) | 105.2 MB, 1,169 packages (254 of this module) |
-| `quader-bastion`, linux/amd64, `-s -w`, no UI bundles | 41.5 MB, 65 modules | unchanged |
+| image, linux/arm64, with the web build | 107.9 MB | 43.6 MB |
+| its binary in the image, linux/arm64 | 105.5 MB | — |
 
-The product's modules stay 124: the Bastion's tree brings no third-party module the product lacks. The image was started once with a
+The product has 124 modules: the Bastion's tree brings no third-party module the product lacks. The image was started once with a
 configuration of the volume backend and an unreachable main installation: `--version` printed the version line, `/healthz` and `/readyz`
 answered 200, the client listener answered, and `quader_bastion_main_reachable` was 0.
 
 ## The split of the platform packages (measured 2026-12-10)
 
-W99-S split the four platform packages the Bastion shares, each in the direction with fewer callers, so that it links their narrow
+The four platform packages the Bastion shares are split, each in the direction with fewer callers, so that it links their narrow
 halves only:
 
-| From | Moved to | What moved | What the Bastion no longer links |
+| Package | Its split-off half | What that half holds | What the Bastion does not link |
 |---|---|---|---|
 | `internal/cluster` | [internal/cluster/kv](../../internal/cluster/kv) | the Valkey client, `valkey*.go` and `limiter*.go`; the change log and the signals reach their channels through the typed methods of [valkey_bus.go](../../internal/cluster/kv/valkey_bus.go) | the change log, the leases, the replica registry, the PostgreSQL store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`), `formats/catalog` |
 | `internal/httpserver` | [internal/httpserver/caller](../../internal/httpserver/caller) | `Principal` and its context (`PrincipalFrom`, `WithPrincipal`, `WithPrincipalNote`, `WithBastion`, `BastionFrom`), `SourceFrom`, `SessionAuthenticated`, `ContentWriterFor`; stage 6 is `caller.Stage(authenticate)`, which the chain runs as `Chain.Authenticate` and which answers through `httpserver.RefuseCredential` and `MarkAuthenticated` | `internal/audit`, `auth/scope`, `ci/claims`, `ci/reason` |
 | `internal/blob` | [internal/blob/object](../../internal/blob/object) | the object-store port, `objects.go`, whose types `ObjectStore` and `ObjectInfo` are `object.Store` and `object.Info` there (its values and error kinds keep their names) | `internal/blob` (the blob store) |
 | `internal/blob/s3` | [internal/blob/s3/s3target](../../internal/blob/s3/s3target) | the backup target and the restore's blob sink (`target*.go`, `blobsink*.go`), over exported fields and helpers of `s3.Client` | `backup/target`, `backup/format` with `filippo.io/age` |
 
-The split is the output of a tool, [hack/w99-movedecl](../../hack/w99-movedecl/main.go) (`go/packages` and `astutil`, under the
+Such a split is made with a tool, [hack/w99-movedecl](../../hack/w99-movedecl/main.go) (`go/packages` and `astutil`, under the
 repository's `go.mod`, checked by `make lint`, tested on fixtures in `testdata/`). It moves the files and declarations, qualifies every
-use under every build configuration the repository uses (a moved name that would stutter in its new package takes a shorter one), fixes the imports, rewrites the mentions of moved names in comments, and
+use under every build configuration the repository uses, fixes the imports, rewrites the mentions of moved names in comments, and
 prints what it cannot rewrite as "needs a hand edit"; a second run changes nothing. `-paths` rewrites the Markdown pages' links to
-the moved files and their mentions of moved names (not under `docs/projektplan`). On a branch that predates the split, run
-`go run ./hack/w99-movedecl -all` after rebasing onto it: it qualifies the uses the branch added, gives the old names of those two types the new ones, and names what it cannot (an embedded field the branch added keeps the old name, which the compiler finds). What the tool
-did not write are the hand edits it named: the stage-6 change, the exports of the backup half, the typed Pub/Sub of the change log
-and the signals, the test helpers copied to both sides, and the archtest's lists.
+the moved files and their mentions of moved names (not under `docs/projektplan`).
 
-A measurement, taken once and not a test, against `19120a9f4`, its parent (linux/amd64, `CGO_ENABLED=0 -trimpath -ldflags
-'-s -w'`, no UI bundles, Go 1.27.4, `go list -deps` and `go version -m`):
+The split keeps out of the Bastion PostgreSQL's driver
+(`jackc/pgx/v5` and its three companions), `filippo.io/age` and `filippo.io/hpke`, `klauspost/compress`,
+`santhosh-tekuri/jsonschema/v6`, `golang.org/x/crypto` and `golang.org/x/sync`.
 
-| | before (`19120a9f4`) | after W99-S |
-|---|---|---|
-| `quader-bastion` | 41.5 MB (41,480,352 B) | 40.2 MB (40,226,976 B) |
-| its packages (this module / third-party / standard library) | 687 (56 / 392 / 239) | 615 (45 / 333 / 237) |
-| its modules in the build information | 65 | 55 |
-| `quader` (the product) | 105.8 MB, 1,168 packages (253 of this module), 124 modules | 105.8 MB, 1,172 packages (257 of this module), 124 modules |
-
-The modules the Bastion lost: `jackc/pgx/v5`, `jackc/puddle/v2`, `jackc/pgpassfile`, `jackc/pgservicefile` (PostgreSQL's driver),
-`filippo.io/age` and `filippo.io/hpke` (the backups' encryption), `klauspost/compress`, `santhosh-tekuri/jsonschema/v6`,
-`golang.org/x/crypto` and `golang.org/x/sync`. The plan's estimate with a release's UI bundles (about 43.3 MB, 57 modules) was not
-measured again: the bundles add the same bytes before and after, and the module count is the one above.
-
-## How the role is wired (package 4c)
+## How the role is wired
 
 [server.go](../../internal/bastion/server/server.go) builds every component from the role's configuration when `server.New` runs, so that a defect
 stops startup before a port is bound, and runs their loops in `Start`:
@@ -1597,18 +1509,6 @@ cache backend); the link and the reloader stop; the ops listener closes last.
 ([`requestLog`](../../internal/bastion/server/server.go)); the engine sets it when a verdict is `Quiet`; the logger the request log writes through skips the
 record. The request is still counted in the metrics and in `quader_bastion_refused_total`; the guard logs one line per block (R-BAS-037).
 
-**Seams that are gone.** Each was written twice, in the packages built in parallel, and one stayed:
-
-| Was | Stayed | Gone |
-|---|---|---|
-| a link interface in the engine (`engine.Link`: `Run`, `Reachable`, `AnonymousAccess`, `HistoryStart`, `Failed`) | `link.Link`: `State()`, `AnswerState`, `Watch`, `SetSink` | `engine.Link`; `Failed(err)` is `Link.Guard`, which marks the link unreachable for a refused token or a mismatch only |
-| the budget (`engine.NewBudget`, `BudgetSlots`) | `mainclient.SlotBudget` | the engine's budget |
-| the cache sweep of the engine | `Cache.RunSweeper` (R-BAS-031) | `engine.sweepLoop`, `engine.sweep` |
-| the fill, verification, entry signing and access marker of the engine over `cache.Backend` | `Cache.NewFill`, `Fill.Commit`, `StoreEntry`, `LookupEntry`, `Open`, `Touch` | the engine's own SHA-256 loop, signer calls and `touch` map |
-| the signing of answer and negative records in the engine | the Valkey `AnswerStore` signs and verifies | `Deps.Signer` |
-| loops started by the engine (the link, the download buffer, its adoption) | the server starts them | the engine's `goRun` of those |
-| the stubs and the placeholder (`mainclient.Stub`, `downloads.Stub`, `cache.Stub`, the placeholder engine, `Deps.Stubbed`) | real components only | all of them |
-
 `engine.Deps` is `Config`, `Log`, `Metrics`, `Replica`, `Release`, `Now`, `Main`, `Link`, `Cache`, `Shared`, `Guard` and `Downloads`. `server.Options.Deps` lets a
 test replace one of them after the server built it (the tests of the server replace the cache with one whose storage a `cache.Fault` switches off).
 
@@ -1617,7 +1517,7 @@ test replace one of them after the server built it (the tests of the server repl
 `site` is also an `http.Handler`, so the slot test runs it behind `maintest` and the real client. Where `maintest` cannot show a case (a response
 whose body the test controls byte by byte, a request count per kind), `fakeMain` does.
 
-## The cache backends (package 5)
+## The cache backends
 
 Specification: R-BAS-030 to R-BAS-032 and R-BAS-089, decisions Q-BAS-87 to Q-BAS-90, Q-BAS-301 to Q-BAS-305 and Q-BAS-60700, gaps H-452, H-453,
 H-2270, H-2271 and H-2290. The consumers (engine, download buffer) hold
@@ -1635,10 +1535,10 @@ methods of [plain.go](../../internal/blob/s3/plain.go) ([Q-BAS-89](../spec/basti
 `static` (the files of `secrets.cacheBucket`, re-read when they change), `webIdentity` or `default`, three attempts and 2 s of backoff.
 Only the `static` source is exercised by the tests; the other two are the client's own, covered by its tests.
 
-**What was added to the contract.** `cache.Backend` has the committed methods and one convention: `cache.WithArea(ctx, cache.EntryDocument)`
+**The area of the bytes.** `cache.WithArea(ctx, cache.EntryDocument)`
 selects the area of the bytes (`sha256/` for artifacts, `documents/` for shared documents) on `PutObject`, `GetObject`, `HeadObject`
 and `DeleteObject`; the default is the artifact area, and the wrong area is a miss ([Q-BAS-87](../spec/bastion.md#q-bas-87--the-bytes-of-documents-have-a-tree-of-their-own)).
-`ObjectInfo.LastAccess` is the object's own time (a head does not read the marker). New errors: `ErrMismatch`, `ErrCorrupt`,
+`ObjectInfo.LastAccess` is the object's own time (a head does not read the marker). Errors: `ErrMismatch`, `ErrCorrupt`,
 `ErrTooLarge`, `ErrSpoolFull`, `ErrInvalid`, `ErrNoRoom`. Beyond the interface, `cache.Cache` ([Q-BAS-90](../spec/bastion.md#q-bas-90--the-cache-package-offers-a-fill-a-verified-read-and-the-first-readiness-gate-beyond-backend)):
 
 | Call | What it does |
@@ -1710,7 +1610,7 @@ an error into a miss. **Audit spool**: `SpoolWrite(ctx, replica, jsonl)` names t
 skipped, so no input becomes a path. **Markers of the running replicas** (R-BAS-140): `RunMark` writes or renews one, `RunList`, `RunUnmark`;
 the eviction leaves them alone, and the sweep of other layouts takes those of another key.
 
-**With a cache key** (R-BAS-061, package 5 of [stored-content-encryption.md](stored-content-encryption.md); decisions Q-BAS-212 to
+**With a cache key** (R-BAS-061, [stored-content-encryption.md](stored-content-encryption.md); decisions Q-BAS-212 to
 Q-BAS-215). `cache.New` reads `bastion.cache.encryption_key_file` (the chart renders it from `secrets.cacheKey`), derives the storage key,
 the identifier `bc-<16 hex>` and the name key, clears the file's bytes and the base key, and calls `backend.sealWith`: the backend then
 names everything with `sealedLayout` and writes and reads through [sealed.go](../../internal/bastion/cache/sealed.go). Nothing above the
@@ -1746,14 +1646,14 @@ and the name key live for the replica's life (H-1327). What the key protects and
 **Run it.** `go test -race ./internal/bastion/cache`; the bucket tests need the stack (`make integration-up`) and run in
 `make test-integration` or alone with `go test -tags integration ./test/integration/bastioncache` after sourcing
 `.dev/integration/env`. They write below `it-bastioncache/<run>/` of the `quader-backups` bucket and remove it.
-## Marking, the write probe and the read shape (package 3)
+## The marking and the read shape
 
 The Mark stage ([bastionmark](../../internal/api/bastionmark/mark.go)) wraps the response writer of every request that carries a
 `Recognition` and strips every `Quader-Bastion-` header from every other response. The chain is `client address → Recognize → Mark →
 authentication → rate limits → router`; the authentication stage reports the caller it accepted through `caller.WithPrincipalNote`,
 so the subject is right for answers that never reach a route. What happens to one forwarded read:
 
-1. The dispatcher (or `rawfiles`) matches the route and calls `Observer.Matched`. A forwarded write, which a Bastion never sends since E15,
+1. The dispatcher (or `rawfiles`) matches the route and calls `Observer.Matched`. A forwarded write, which a Bastion never sends,
    is refused here as the backstop of R-BAS-095 (`read_only`, rendered by the format's `WriteError` in its declared shape, which kit check
    19 holds). Nothing has been decided or read yet.
 2. The decision point allows the request and the repository resolves; the dispatcher calls `Observer.Decided` with the subject and the
@@ -1802,12 +1702,12 @@ Adding a lookup that decides a `404` in the core (a new engine, a new host store
 independent of the subject and of state that can change without the item changing; otherwise `NoteUnknown`. Both are no-ops outside a Bastion
 request. Do not note a lookup whose empty result is not an answer (an optional row).
 
-**Every format.** What the stage does for the registry root and for the formats a Bastion serves since 2026-11-22:
+**Every format.** What the stage does for the registry root and for the formats:
 
 - **Below `/v2/`.** The dispatcher's registry handler calls the observer for the repository routes as for `/api/<format>/`. The token service and
   the catalog call it themselves (`tellRoute` in [registry/bastion.go](../../internal/api/registry/bastion.go)) as `Volatile` reads, for the methods
   they answer only (Q-BAS-189); the version check answers `GET` and `HEAD` only and calls nothing. A write of the format that declares the registry
-  root (`Options.RegistryRoot`, set from `formats.List()` by `bastionRegistryRoot` in the `package 3` block) is refused naming the image prefix
+  root (`Options.RegistryRoot`, set from `formats.List()` by `bastionRegistryRoot`) is refused naming the image prefix
   `<host of server.base_url>/<projectKey>/<repoKey>`.
 - **The caller of the token service.** The chain does not authenticate `/v2/_token`; the token service calls `bastionmark.NoteCaller` with the caller
   it accepted, so the subject is that token (Q-BAS-187).
@@ -1832,7 +1732,7 @@ request. Do not note a lookup whose empty result is not an answer (an optional r
 
 Migrations ([database.md](database.md#migrations-of-the-bastion-q-bas-48)): `00032_bastion` (expand: `bastion`, `bastion_contact`,
 the name rule, the token guard), `00033_bastion_kinds` (contract, `requires-app >= 0.1.0`: the checks of `principal.kind` and
-`api_token.type`), `00034_bastion_validate` (expand), and W-35's `00146_bastion_catalogue` (expand: the public catalogue's tables,
+`api_token.type`), `00034_bastion_validate` (expand), and `00146_bastion_catalogue` (expand: the public catalogue's tables,
 [database.md](database.md#the-bastions-public-catalogue-00146)), widened by `00155_bastion_catalogue_refused` (expand: the stop reason
 `anonymous_requests_refused`) and keyed by the hash of a path since `00355_bastion_catalogue_key` (expand, Q-BAS-602). `00205_bastion_served` (expand) adds `bastion_served`, a registration's time of its last report of cache hits
 and of its last lost one, and the run item status `skipped` of the cleanup rules (R-BAS-140). `00373_bastion_deleted_token` (expand) keeps what the rejection of a
@@ -1898,7 +1798,7 @@ To run the role by hand against a main installation you control, copy `Run` in [
 configuration file, the token file and the CA file of the double into a temporary directory.
 
 **3. Against a main installation of the development stack.** Register a Bastion on the main installation, which issues a
-`qdr_bst_` token (package 1: `quader admin bastion …` and the screen of the management UI), write it to the token file, set `bastion.main.url` to the main
+`qdr_bst_` token (`quader admin bastion …` and the screen of the management UI), write it to the token file, set `bastion.main.url` to the main
 installation's https URL (and `bastion.main.ca_file` when its certificate is not signed by a root the machine trusts), and set `server.base_url` to the address
 clients will use for the Bastion: the handshake refuses a base URL the main installation does not honour (`quader_bastion_base_url_mismatch`). The main installation's side of the interface (the four operations, the Recognize and Mark stages) is built, so the handshake succeeds against a current release; against an
 older one the handshake fails and the role stays unreachable.
@@ -1909,44 +1809,43 @@ under `<state>/bastion/` and runs the replica on `https://localhost:19091` (inst
 Bastion's application built into the embed tree ([web-ui.md](web-ui.md#the-profiles-bastion)). `make ui-renders` starts it beside the
 backend and renders its pages.
 
-## W-35: the web interface, its packages and where each part lives
+## The web interface: where each part lives
 
-The owner's W-35 (2026-11-26): a Bastion shows anonymous visitors a read-only web interface, switched on per registration at the main
-installation, its documentation switched separately, naming nothing of the main installation, with the smallest footprint. The plan's
-packages, all built on 2026-11-26 and 2026-11-27, and where each part lives:
+A Bastion shows anonymous visitors a read-only web interface. It is switched on per registration at the main installation, its documentation
+separately, and it names nothing of the main installation.
 
-| Package | What it built | Where it lives | Requirements |
-|---|---|---|---|
-| P1 Measurement | the size of the catalogue and the builder's time ([below](#the-size-of-the-public-catalogue-measured-2026-11-26)); a measurement, no product code | [hack/bastion-catalogue-measure](../../hack/bastion-catalogue-measure/README.md) | — |
-| P2 Views and acts | the package, version, list, documentation and vulnerability screens split into views a second application composes | `web/src/app/views/` ([web-ui.md](web-ui.md)) | R-UI-223 |
-| P3 Anonymous vulnerabilities | the grades and the open findings of public repositories for a caller without a session, at the main installation | `internal/api/v1`, `internal/vuln/report` ([vulnerabilities.md](vulnerabilities.md)) | R-UI-224, R-VULN-019, R-VULN-020 |
-| P4 Imprint and privacy notice | `config.ui.legal` in both charts, rendered at start; `GET /api/v1/legal` and the footer at the main installation | [internal/bastion/legal](../../internal/bastion/legal), `internal/legaltext` | R-BAS-100, R-UI-225, R-UI-226 |
-| P5 The wire (with W-34's E7) | the catalogue's routes, the path grammar, the switches `gui` and `docs`, interface version 8 | [internal/bastion/iface](../../internal/bastion/iface), [cataloguebounds](../../internal/bastion/cataloguebounds) | R-BAS-101 to R-BAS-103 |
-| P6 The builder | the documents per registration, the strip, the link rewrite, the job `bastion-catalogue` ([below](#the-public-catalogues-builder-package-p6)) | [internal/bastionmain/catalogue](../../internal/bastionmain/catalogue), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | R-BAS-104 to R-BAS-108 |
-| P7 The catalogue at the Bastion | the sync, the store in the cache backend, the age, the feed's hooks, the reader ([below](#the-public-catalogue-at-the-bastion-package-p7)) | [internal/bastion/catalogue](../../internal/bastion/catalogue), [cache/catalogue.go](../../internal/bastion/cache/catalogue.go) | R-BAS-109 to R-BAS-113 |
-| P8 (with W-34's E17) | the package API's answers and registry tokens name nothing of the main installation | `internal/bastion/engine`, `internal/api/bastionmark` | R-BAS-114, R-BAS-115 |
-| P9 The web interface | serving below `/ui/`, the data below `/ui/data/v1/`, the class `gui`, the headers, the second application ([below](#the-web-interface-package-p9)) | [internal/bastion/gui](../../internal/bastion/gui), `web/src/bastion` | R-BAS-116 to R-BAS-120, R-UI-227 to R-UI-230 |
-| P9b Rendered and looked at | a Bastion in the UI development profile, the render screens `bastion-*`, nine defects fixed | `deploy/ui-dev`, [bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts) | — |
-| P9d Generic files | a public generic repository's folders and files at the Bastion | `web/src/bastion/pages/files-page.ts`, `web/src/app/views/files/` | R-UI-229, R-BAS-118 |
-| P9e What a visitor still missed | the grade per version, the projects' names, the installation's form of a time (interface version 10), the page Set up client | [setup-page.ts](../../web/src/bastion/pages/setup-page.ts), [data.go](../../internal/bastion/gui/data.go) | R-BAS-128, R-BAS-129 |
-| P10 Search engines | a page's head and text, `robots.txt`, the sitemap, the refusal's page | [seo.go](../../internal/bastion/gui/seo.go), [crawl.go](../../internal/bastion/gui/crawl.go), [page/](../../internal/bastion/gui/page) | R-BAS-121 to R-BAS-123, R-UI-231 |
-| P11 Documentation | the documentation by `docs` and the wiki, its search at the Bastion and in the browser ([below](#the-documentation-of-the-web-interface-package-p11)) | [docs.go](../../internal/bastion/catalogue/docs.go), [docs-model.ts](../../web/src/app/views/packages/docs-model.ts) | R-BAS-124 to R-BAS-126, R-UI-232 |
-| P12 Manual and security | [The web interface for visitors](../manual/bastion/web-interface.md), [What visitors see](../manual/bastion/web-interface.md#what-visitors-see), [security/bastion.md](../security/bastion.md#the-web-interface) | — | — |
+| Part | Where it lives | Requirements |
+|---|---|---|
+| The wire: the catalogue's routes, the path grammar, the switches `gui` and `docs` | [internal/bastion/iface](../../internal/bastion/iface), [cataloguebounds](../../internal/bastion/cataloguebounds) | R-BAS-101 to R-BAS-103 |
+| The builder: the documents per registration, the strip, the link rewrite, the job `bastion-catalogue` ([below](#the-public-catalogues-builder)) | [internal/bastionmain/catalogue](../../internal/bastionmain/catalogue), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | R-BAS-104 to R-BAS-108 |
+| The catalogue at the Bastion: the sync, the store in the cache backend, the age, the feed's hooks, the reader ([below](#the-public-catalogue-at-the-bastion)) | [internal/bastion/catalogue](../../internal/bastion/catalogue), [cache/catalogue.go](../../internal/bastion/cache/catalogue.go) | R-BAS-109 to R-BAS-113 |
+| The package API's answers and registry tokens name nothing of the main installation | `internal/bastion/engine`, `internal/api/bastionmark` | R-BAS-114, R-BAS-115 |
+| Serving below `/ui/`, the data below `/ui/data/v1/`, the class `gui`, the headers, the second application ([below](#the-web-interface)) | [internal/bastion/gui](../../internal/bastion/gui), `web/src/bastion` | R-BAS-116 to R-BAS-120, R-UI-227 to R-UI-230 |
+| The views both applications compose | `web/src/app/views/` ([web-ui.md](web-ui.md)) | R-UI-223 |
+| The anonymous caller's grades and open findings of public repositories, at the main installation | `internal/api/v1`, `internal/vuln/report` ([vulnerabilities.md](vulnerabilities.md)) | R-UI-224, R-VULN-019, R-VULN-020 |
+| The imprint and the privacy notice: `config.ui.legal` in both charts, rendered at start; `GET /api/v1/legal` at the main installation | [internal/bastion/legal](../../internal/bastion/legal), `internal/legaltext` | R-BAS-100, R-UI-225, R-UI-226 |
+| A public generic repository's folders and files | `web/src/bastion/pages/files-page.ts`, `web/src/app/views/files/` | R-UI-229, R-BAS-118 |
+| The page Set up client, the grade per version, the projects' names, the installation's form of a time | [setup-page.ts](../../web/src/bastion/pages/setup-page.ts), [data.go](../../internal/bastion/gui/data.go) | R-BAS-128, R-BAS-129 |
+| Search engines: a page's head and text, `robots.txt`, the sitemap, the refusal's page | [seo.go](../../internal/bastion/gui/seo.go), [crawl.go](../../internal/bastion/gui/crawl.go), [page/](../../internal/bastion/gui/page) | R-BAS-121 to R-BAS-123, R-UI-231 |
+| The documentation by `docs` and the wiki, its search at the Bastion and in the browser ([below](#the-documentation-of-the-web-interface)) | [docs.go](../../internal/bastion/catalogue/docs.go), [docs-model.ts](../../web/src/app/views/packages/docs-model.ts) | R-BAS-124 to R-BAS-126, R-UI-232 |
+| The renders: a Bastion in the UI development profile, the screens `bastion-*` | `deploy/ui-dev`, [bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts) | — |
 
-**P1's numbers in short** (measured on the UI development profile with a generated set of 543 public packages and 2,670 public
+The manual's page is [The web interface for visitors](../manual/bastion/web-interface.md), the security view
+[security/bastion.md](../security/bastion.md#the-web-interface).
+
+**The size in short** (measured on the UI development profile with a generated set of 543 public packages and 2,670 public
 versions, under a load of 32 to 56 on 20 cores): 37,376 documents, 14 per public version on the mean; 159.2 MiB raw and 44.7 MiB with
 each document gzip-compressed (42.3 MiB distinct); Ansible documentation entries 63 % of the compressed bytes. The mean per version in the
 set's mix is 15.2 KiB compressed *(derived)*, so `bastion.gui.max_bytes`' default of 4 GiB holds about 290,000 public versions
-*(derived)*. The builder's time: 36 to 45 ms per document through HTTPS for one worker; in process (P6) the render seed's 111 documents in
+*(derived)*. The builder's time: 36 to 45 ms per document through HTTPS for one worker; in process the render seed's 111 documents in
 1.36 s, at most 12 ms a document, and a reconciliation that finds nothing 0.16 to 0.23 s. The details and what was not measured follow.
 
 ## The size of the public catalogue (measured 2026-11-26)
 
 The Bastion's web interface serves anonymous visitors from a **public catalogue**: documents the main installation builds per
 registration and the Bastion mirrors whole, with a change list as the cursor ([the interface version 8](../spec/bastion.md#the-interface-version-8-the-shared-wire)).
-This section (W-35's P1, before the catalogue was built) measures the documents it is made of, read from the reads the main installation
-already had, so that the builder (P6), the wire (P5) and the store at the Bastion (P7) were sized from numbers; the builder's own time in
-process follows in [The builder in process](#the-builder-in-process-measured-2026-11-26-p6). It was run once; it is a
+This section measures the documents it is made of, as the main installation's own reads answer them, with the time members the catalogue leaves
+out; the builder's own time follows in [The builder in process](#the-builder-in-process-measured-2026-11-26). It was run once; it is a
 measurement, not a test. The scripts and how to run them again are [hack/bastion-catalogue-measure](../../hack/bastion-catalogue-measure/README.md).
 
 Every number is marked: **measured** is read from the running instance; **derived** is computed from measured numbers by the rule given
@@ -1966,8 +1865,8 @@ beside it.
   contents, the Ansible docs tree, every entry with documentation and every file of it, the set-up snippets of every client of the
   format for that version), per package (package, the whole versions list), per repository (the set-up snippets of every client), the
   generic files (each folder's listing and each file's description and snippets), the signature objects, and the index of public
-  packages in pages of 100. The vulnerabilities document was read as the local administrator, since the anonymous caller gets `401` until
-  P3; every generated finding is open, so its bytes are those P3 will answer the anonymous caller for the generated set.
+  packages in pages of 100. The vulnerabilities document was read as the local administrator; every generated finding is open, so its bytes are those
+  the anonymous caller reads.
 - **The machine:** an Apple M1 Ultra with 20 cores shared with other builders: load average 32 to 56 during the passes (measured with
   `uptime`). The times below are slow by that load; their spread is given.
 
@@ -2092,7 +1991,7 @@ no scanner, so its change at a rescan is not measured.
 ### The builder's time (measured)
 
 Every document read through HTTPS on the loopback, one request at a time, as the anonymous caller (the vulnerabilities as the
-local administrator). A builder in the process (P6) skips TLS, the edge chain, the limits and the request log, so these are upper
+local administrator). A builder in the process skips TLS, the edge chain, the limits and the request log, so these are upper
 bounds for one worker.
 
 | Pass | Documents | Sum of request times | Mean per document | Load average |
@@ -2151,17 +2050,17 @@ From the distinct documents of the set (36,043; measured bytes), bytes divided b
 |---|---:|---:|---:|
 | raw | 149.9 MiB | 15.7 s | 1.6 s |
 | each document gzip-compressed | 42.3 MiB | 4.4 s | 0.4 s |
-| the change list of P5's shape (`path`, `sha256`, `size`, `deleted`, `seq`), raw / gzip | 7.7 MiB / 1.7 MiB | | |
+| the change list (`path`, `sha256`, `size`, `deleted`, `seq`), raw / gzip | 7.7 MiB / 1.7 MiB | | |
 
 The change list is 217 bytes per entry raw and 47 gzip (derived: the measured paths, 77 characters on the mean and 96 at most, in
-P5's entry). The bytes are not what costs: 36,043 fetches at a round trip of 20 ms (an example of a DMZ link) take 12 minutes one at a
+an entry). The bytes are not what costs: 36,043 fetches at a round trip of 20 ms (an example of a DMZ link) take 12 minutes one at a
 time and 45 seconds 16 at a time.
 
 **A day's changes (derived).** A day is assumed to be: 1 % of the public versions published or changed, each with its own documents
 plus its package, versions list and an index page (about 19 KiB gzip in the mix: 15.2 KiB of its own documents, measured, and the
 three it touches), and every advisory sync and image rescan of the default schedule (OSV every 15 minutes, the image database every 6 hours).
 
-| Public versions | New or changed versions | Their documents, gzip | Vulnerabilities documents rewritten by the syncs, gzip, as served today | the same without the time members |
+| Public versions | New or changed versions | Their documents, gzip | Vulnerabilities documents rewritten by the syncs, gzip, with the time members | the same without the time members |
 |---:|---:|---:|---:|---:|
 | 1,000 | 10 | 0.2 MiB | 24 MiB | those whose findings changed |
 | 10,000 | 100 | 1.9 MiB | 237 MiB | those whose findings changed |
@@ -2207,9 +2106,9 @@ at about 1.75 million; raw 1 GiB at about 43,800. Ansible's documentation entrie
 they are deduplicated, when README HTML and the set-up snippets weigh as much. A full build of one registration is 14 documents per version: at 100,000 public versions 1.4 million
 documents, which at the measured 36 to 45 ms per document is 14 to 17.5 hours for one worker through HTTP.
 
-### The builder in process (measured 2026-11-26, P6)
+### The builder in process (measured 2026-11-26)
 
-The builder of P6, run once on the render seed of `make ui-renders` (this checkout's instance of the UI development profile) by
+The builder, run once on the render seed of `make ui-renders` (this checkout's instance of the UI development profile) by
 [hack/bastion-catalogue-build](../../hack/bastion-catalogue-build/main.go): a replica of the role worker with `gui` and `docs` on for
 every registration, the profile's own quader stopped, the image and malware scanning off. The seed's registration `dmz-berlin` reports a
 base URL the profile lists, so it is built. The machine was shared: load average 30 to 45 on 20 cores (an integration suite ran beside it).
@@ -2227,7 +2126,7 @@ documentation: the seed's public repositories keep their wiki below `public`, so
 for the profile's own base URL, the loopback and `/api/v1/`: none holds one.
 
 **What follows (derived):** 1.36 s for 111 documents is at most 12 ms a document with the renderer's construction counted in, against
-the 36 to 45 ms over HTTPS of P1 (above): the in-process path is at least three times faster, under a load of the same order. At that
+the 36 to 45 ms over HTTPS (above): the in-process path is at least three times faster, under a load of the same order. At that
 rate one worker renders 100,000 versions' 1.4 million documents in under 4.7 hours and the four workers of a run in under 1.2 hours,
 bounded below by the database the handlers read. A reconciliation that finds nothing costs the index, the fingerprints' statement and the
 registration's own documents: 0.2 s here; it grows with the packages (the index pages and the fingerprints' rows), not with the documents.
@@ -2235,9 +2134,6 @@ The seed is small; the figures at scale stay derived until a large set is built 
 
 ### What was not measured
 
-- **The builder's own path.** P6 renders through the management API's handlers in the process, not through HTTPS and the edge; its
-  time per document lies below the measured one by an amount not measured here (P6 measured the render seed in process, above). The
-  fingerprint pass of the reconciliation did not exist yet.
 - **The strip of B.10 and the link rewrite.** The documents are measured as the main installation serves them; the strip removes a few
   members (`origin`, `releasedBy`, triage), so the bytes are slightly high.
 - **An OCI rescan.** The profile runs no image scanner (its database is fetched from a public registry); the OCI findings were written by
@@ -2249,41 +2145,24 @@ The seed is small; the figures at scale stay derived until a large set is built 
 - **`signing/trusted-root.json` and `signing/chain.pem`**: no signing identity in the profile.
 - **The real transfer**: the sync times are bytes divided by a rate; no network was in between.
 
-### Proposal for P5 to P7 (not a change of code or spec)
+### What the numbers set
 
-1. **Leave the time members out of the documents** (P6): `builtAt` of an Ansible entry and file, `syncedAt`, `checkedAt` and `scannedAt`
-   of a vulnerabilities document belong in one small state document per version or per registration, not in each document. As served
-   today every npm vulnerabilities document changes every 15 minutes (measured: 1,400 of 1,400 in 30 minutes) and no Ansible entry
-   deduplicates (14,200 distinct of 14,200); without them the entries deduplicate 11 to 1 in this set and the set's catalogue falls from
-   42.3 MiB to 17.4 MiB gzip (derived), and a vulnerabilities document changes only when its findings do (measured: 0 of
-   1,400 between two syncs). This is the one change the numbers ask for before
-   P5's wire is fixed.
-2. **"Mirrored whole" holds.** At 100,000 public versions, more than a large company publishes publicly, the catalogue is 1.38 GiB gzip
-   (derived), and the initial sync's bytes take 2.5 minutes at 10 MB/s. No document kind needs to be fetched on demand. The candidate,
-   should one ever be needed, is the Ansible documentation entry (63 % of the bytes as served); deduplicated it is 19 %.
-3. **Store and send each document gzip-compressed** (P5, P7): the documents compress 3.5 to 1 (measured: 149.9 MiB to 42.3 MiB
-   distinct), and the GUI sends them to browsers compressed anyway. Kept raw, 100,000 versions are 4.89 GiB, a quarter of the default
-   cache (`cache.max_bytes` 20 GiB).
-4. **`config.bastion.gui.max_bytes`: 4 GiB of stored (compressed) bytes by default**, a share of `cache.max_bytes` like
-   `documents_max_bytes`. It holds about 290,000 public versions of the measured mix as served (derived: 4 GiB / 1.38 GiB × 100,000), about
-   700,000 with the entries deduplicated, or 282,000 Ansible versions deduplicated, and leaves 14 GiB of the default cache to artifacts. It is generous by a factor of three over
-   100,000 versions even before the dedupe; a catalogue above it raises `QuaderBastionCatalogueOverBound` rather than evicting, as B.2b plans.
-5. **The reconciliation compares fingerprints and re-renders only what differs; its interval is 1 hour by default.** A full re-render
-   of 100,000 versions is 14 to 17.5 hours for one worker (derived above), so a periodic full render is out; the triggers carry every
-   change within the debounce, and the reconciliation only repairs a missed trigger, so an hour bounds how long a missed change stays.
-   P6 measures its fingerprint pass on this set (543 packages) and keeps it under a minute. A full build (a new registration, a `reset`)
-   renders in parallel: at 8 workers 100,000 versions take about 2 hours by the measured rate.
-6. **P5's wire.** The change list in pages of **5,000 entries by default and 10,000 at most** (about 1.0 MiB raw and 0.2 MiB gzip at the
-   default page, derived; 280 pages for 100,000 versions); a **batch read of documents** (several paths in one request, up to 8 MiB of
-   compressed bytes), because 1.4 million single fetches cost more in round trips than in bytes; and a **bound per document of 16 MiB
-   raw**, which an OCI vulnerabilities document reaches at about 18,000 findings (derived: 0.9 KiB per finding, measured). A document
-   above the bound is left out and named in the state document, so that the version's page says its findings are not available there.
+| Figure | Value | Basis |
+|---|---|---|
+| The time members (`builtAt`, `syncedAt`, `checkedAt`, `scannedAt`) | in a state document, not in each document | with them every npm vulnerabilities document changes every 15 minutes and no Ansible entry deduplicates; without them the entries deduplicate 11 to 1 and the set falls from 42.3 to 17.4 MiB gzip (derived) |
+| The catalogue is mirrored whole | no document is fetched on demand | 100,000 public versions are 1.38 GiB gzip (derived), 2.5 minutes at 10 MB/s |
+| Each document is stored and sent gzip-compressed | — | 3.5 to 1 (measured) |
+| `config.bastion.gui.max_bytes` | 4 GiB, a share of `cache.max_bytes` | about 290,000 public versions of the measured mix with the time members, about 700,000 without (derived); above it `QuaderBastionCatalogueOverBound` |
+| The reconciliation compares fingerprints | renders only what differs | a full render of 100,000 versions over HTTPS is 14 to 17.5 hours for one worker (derived) |
+| `cataloguebounds.ChangesPage`, `ChangesPageMax` | 5,000 and 10,000 entries | about 0.2 MiB gzip a page (derived) |
+| `cataloguebounds.BatchMaxBytes` | 8 MiB compressed | 1.4 million single reads cost more in round trips than in bytes |
+| `cataloguebounds.DocumentMaxBytes` | 16 MiB raw | an OCI vulnerabilities document reaches it at about 18,000 findings (derived, 0.9 KiB a finding measured); a larger one is left out and named in the state |
 
-## The public catalogue's builder (package P6)
+## The public catalogue's builder
 
-W-35's P6, built on 2026-11-26: the main installation builds the public catalogue of every registration whose web interface is on
+The main installation builds the public catalogue of every registration whose web interface is on
 ([spec](../spec/bastion.md#the-builder-of-the-public-catalogue), R-BAS-104 to R-BAS-108; the wire is R-BAS-101 to R-BAS-103). The
-Bastion's side (P7) mirrors it through the routes of [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go).
+Bastion mirrors it through the routes of [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go).
 
 | File | Responsibility |
 |---|---|
@@ -2320,16 +2199,16 @@ fills, so [wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catal
 They list the registrations over the database and the registration service the step was handed (`catalogueRegistrations`), never
 over `a.parts`: the comparison runs on the trigger's goroutine while the wiring still writes the later steps' results.
 
-**The catalogue's state** (`state`, `iface.CatalogueStateDocument`, interface version 11): `builtAt`, the time of the last run that
+**The catalogue's state** (`state`, `iface.CatalogueStateDocument`): `builtAt`, the time of the last run that
 changed a document; `malware`, today's signatures as the anonymous caller reads `GET /api/v1/malware/signatures` without the engine,
-the import and `stale` (W-36's P8, R-MAL-042, Q-BAS-490), null while the scanning is off; and `vulnerabilities`, today's database of the
+the import and `stale` (R-MAL-042, Q-BAS-490), null while the scanning is off; and `vulnerabilities`, today's database of the
 image scanning as the anonymous caller reads `GET /api/v1/vulnerabilities/database` without `syncedAt` and `stale` (R-VULN-052), null
 while the image scanning is off. A run that changed no document keeps `builtAt`, so the state is written only when a set, a database or
 the bounds changed; the change areas `malware_database` and `malware_settings` start a run, a new vulnerability database waits for the
 next run (Q-BAS-491). The Bastion answers the members at `/ui/data/v1/malware/signatures` and `/ui/data/v1/vulnerabilities/database`
 (Q-BAS-492).
 
-**The formats** (`formats`, `iface.CatalogueFormatsDocument`, interface version 30, Q-BAS-590): `FormatsDocument` of
+**The formats** (`formats`, `iface.CatalogueFormatsDocument`, Q-BAS-590): `FormatsDocument` of
 [formats.go](../../internal/bastionmain/catalogue/formats.go) narrows the `GET /api/v1/formats` the run reads anyway to what a
 visitor's page reads (key, name, classes, clients, pattern subject, package names, system only, namespaces, signature kinds, scanned,
 wiki), in the answer's order; `wholeRegistration` writes it with the indexes. The Bastion's reader serves it always, and the application's
@@ -2342,7 +2221,7 @@ passes the edge chain of a listener: no rate limit, no request log, no usage rec
 `caller.WithKeptAnswer`, so a handler computes its answer now. On a worker the areas `packages-api` and `vuln-api`
 are built for it; it is built at the first run.
 
-The builder reads a registration's stored switches (since E8, `PATCH /api/v1/bastions/{name}` with `switches.gui` and `switches.docs`);
+The builder reads a registration's stored switches (`PATCH /api/v1/bastions/{name}` with `switches.gui` and `switches.docs`);
 the tests and the measurement below may set them through `app.Options.BastionSwitches` instead.
 
 **Tests** (tier, time, data):
@@ -2358,8 +2237,8 @@ The integration test adds about 20 s to the area `bastion`, a constant: it is no
 
 ### The catalogue of the project view
 
-W-40's P1, built on 2026-11-27 ([spec](../spec/bastion.md#the-catalogue-of-the-project-view-the-interface-version-12), R-BAS-130,
-R-BAS-131; interface version 12): what the Bastion's project view reads, all of it in [builder.go](../../internal/bastionmain/catalogue/builder.go).
+What the Bastion's project view reads ([spec](../spec/bastion.md#the-catalogue-of-the-project-view-the-interface-version-12), R-BAS-130,
+R-BAS-131), all of it in [builder.go](../../internal/bastionmain/catalogue/builder.go).
 
 | Document | Path | Read by the builder | Built |
 |---|---|---|---|
@@ -2390,7 +2269,7 @@ image of 3 tags on 2 manifests, no version in two public repositories):
 | The whole catalogue | 371 | 162,722 B (158.9 KiB) | 4.7 KiB per version |
 
 The additions are 4.8 % of this seed's catalogue: with 1.7 versions per package and 8 repositories for 20 packages, the indexes, a cost per
-scope, weigh more than in a catalogue of many versions per package, for which W-40's section 2.2 derives about 1 % *(derived)*. A version in
+scope, weigh more than in a catalogue of many versions per package, where they are about 1 % *(derived)*. A version in
 a further public repository adds its clients' set-ups (447 B each measured here); the seed has none, so that share is derived only. The
 reader's memory for the scoped indexes is [the project view at the Bastion](#the-project-view-at-the-bastion)'s, derived and not measured.
 
@@ -2404,8 +2283,7 @@ builder in `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch` (area 
 
 ### The project view at the Bastion
 
-W-40's P2, built on 2026-11-27 (R-BAS-112, R-BAS-113, R-BAS-118, R-BAS-131's Bastion's part, R-BAS-132): what a replica does with P1's
-documents. The application's pages are W-40's P5, below.
+What a replica does with those documents (R-BAS-112, R-BAS-113, R-BAS-118, R-BAS-131, R-BAS-132). The application's pages follow below.
 
 | Where | What |
 |---|---|
@@ -2414,10 +2292,10 @@ documents. The application's pages are W-40's P5, below.
 | [catalogue/catalogue.go](../../internal/bastion/catalogue/catalogue.go), [state.go](../../internal/bastion/catalogue/state.go) | the switch in `switches` and `hidden()` (the configuration's once decided, else the stored state's), the snapshot's `hide` overlaid by `served()` at once, the record's `hideRepositories` |
 | [gui/data.go](../../internal/bastion/gui/data.go) | `state.hideRepositories`; `repositories` with `description`, `404` while hidden; `repositories/<p>/<r>` (`repository`, `repositoryPath`), `{name, format}` alone while hidden |
 | [gui/page/address.go](../../internal/bastion/gui/page/address.go) | the kinds `Project` (`projects/<p>`), `Repositories`, `Repository` (`…/repositories/<key>` and `…/files`); `Files` is a path below the root |
-| [gui/seo.go](../../internal/bastion/gui/seo.go) | `repositoriesPage`, `repositoryPage` (the files' root where `Files()` holds it, else the index's packages, Q-BAS-509), `projectRoute`, `projectTrail`, `repositoryTrail` (W-40's D20, Q-BAS-510), the hidden mode through `hidden()` |
+| [gui/seo.go](../../internal/bastion/gui/seo.go) | `repositoriesPage`, `repositoryPage` (the files' root where `Files()` holds it, else the index's packages, Q-BAS-509), `projectRoute`, `projectTrail`, `repositoryTrail` (Q-BAS-510), the hidden mode through `hidden()` |
 | [gui/crawl.go](../../internal/bastion/gui/crawl.go) | `repositoryPages` and the projects' repositories in the sitemap while shown, `lastmod` from a sorted search of one repository; the switch in the set's revision |
 
-Memory *(derived, not measured)*: each scope's index keeps its parsed summaries (about 0.93 KiB raw each, W-40's section 2.2); a scope
+Memory *(derived, not measured)*: each scope's index keeps its parsed summaries (about 0.93 KiB raw each); a scope
 whose page is the same bytes as another's (a project of one repository) shares its entries, since pages are parsed by their SHA-256.
 
 Tests (tier, time, data): `TestR_BAS_130_TheSearchReadsTheNarrowestIndex` and `TestR_BAS_131_TheReaderHidesTheRepositoryIndexes`
@@ -2427,7 +2305,7 @@ of a few hundred bytes); `TestR_BAS_118_TheDataOfTheProjectView` ([gui_test.go](
 ([project_view_test.go](../../internal/bastion/gui/project_view_test.go)), unit, microseconds to 0.01 s, the reader in memory; the
 sitemap's new addresses in `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot`; three more reads in `walkWebInterface` (area `bastion`).
 
-**The application's pages** (W-40's P5, built on 2026-11-27, [api-and-ui.md](../spec/api-and-ui.md) R-UI-273, R-UI-274) read these
+**The application's pages** ([api-and-ui.md](../spec/api-and-ui.md) R-UI-273, R-UI-274) read these
 answers in `web/src/bastion/`:
 
 | Where | What |
@@ -2444,11 +2322,11 @@ HTTP testing backend, about a second, answers of tens of bytes); two states in
 [bastion.states.spec.ts](../../web/src/bastion/bastion.states.spec.ts); the renders `bastion-start-empty`, `bastion-project-repositories`,
 `bastion-repository-*` and `bastion-hidden-*` of [bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts).
 
-## The public catalogue at the Bastion (package P7)
+## The public catalogue at the Bastion
 
-W-35's P7, built on 2026-11-26: a Bastion replica mirrors its registration's catalogue and serves the web interface's reads from it alone
+A Bastion replica mirrors its registration's catalogue and serves the web interface's reads from it alone
 ([spec](../spec/bastion.md#the-public-catalogue-at-the-bastion), R-BAS-109 to R-BAS-113; the security perspective is
-[security/bastion.md](../security/bastion.md#the-public-catalogue-at-the-bastion)). The pages are [P9's](#the-web-interface-package-p9); this package is what they read.
+[security/bastion.md](../security/bastion.md#the-public-catalogue-at-the-bastion)). The pages that read it are [the web interface's](#the-web-interface).
 
 | File | Responsibility |
 |---|---|
@@ -2456,7 +2334,7 @@ W-35's P7, built on 2026-11-26: a Bastion replica mirrors its registration's cat
 | [catalogue/sync.go](../../internal/bastion/catalogue/sync.go) | a round: the public set first (hides at once), the change list to its end (a `reset` into a state of its own), the batch reads of the documents the store does not hold, verified; the shards and the state record (`persist`); the start (`Load`), the follower's take, the deletion of the tree with `gui` off, the sweep of unnamed documents |
 | [catalogue/state.go](../../internal/bastion/catalogue/state.go) | the snapshot (256 shards of path → document, copied on write per shard), the state record and the shard documents, the verification (`open`) |
 | [catalogue/index.go](../../internal/bastion/catalogue/index.go) | the index from the pages `index/<n>` (parsed once per page document), what a package shows (`visible`, `wiki`), the match and the relevance of a search |
-| [catalogue/reader.go](../../internal/bastion/catalogue/reader.go) | `Reader`: `State`, `ConfirmedAt`, `PublicSet`, `Search`, `Package`, `Lookup` (by name, then key; P9), `Versions`, `Document` (verified on every read, a failure fetched again) |
+| [catalogue/reader.go](../../internal/bastion/catalogue/reader.go) | `Reader`: `State`, `ConfirmedAt`, `PublicSet`, `Search`, `Package`, `Lookup` (by name, then key), `Versions`, `Document` (verified on every read, a failure fetched again) |
 | [mainclient/catalogue.go](../../internal/bastion/mainclient/catalogue.go) | the client's three reads of the routes, every body through `CatalogueReader` of the throughput, no slot; `KindCatalogue` |
 | [cache/catalogue.go](../../internal/bastion/cache/catalogue.go) | the catalogue's tree of the cache backend: documents by address, the signed state record, the sealed names with a cache key, the listing; the share comes off the artifacts' limit in `limits` |
 | [maintest/catalogue.go](../../internal/bastion/maintest/catalogue.go) | the fake main installation's catalogue with the builder's rules (numbers from the clock, `reset` outside the range, deleted paths left out from 0, missing frames, the batch's bound) and a frame that does not verify |
@@ -2488,9 +2366,9 @@ The integration test adds about 18 s to the area `bastion`, a constant: it is no
 reached both Bastions after 2.1 s with a poll of 2 s; a project lowered to private was gone from both after 7 s, the follow-up round 8 s
 after the feed's entry), and the cut of the link (one failed round per Bastion and 2.5 s more).
 
-## The web interface (package P9)
+## The web interface
 
-W-35's P9, built on 2026-11-26: the Bastion serves a read-only web interface to anonymous visitors from the catalogue P7 mirrors
+The Bastion serves a read-only web interface to anonymous visitors from the catalogue it mirrors
 ([spec](../spec/bastion.md#the-bastions-web-interface), R-BAS-116 to R-BAS-118; the security perspective is
 [security/bastion.md](../security/bastion.md#the-web-interface)). The application itself is `web/src/bastion` ([web-ui.md](web-ui.md)).
 
@@ -2498,7 +2376,7 @@ W-35's P9, built on 2026-11-26: the Bastion serves a read-only web interface to 
 |---|---|
 | [gui/gui.go](../../internal/bastion/gui/gui.go) | `Handler`, `Options` (with the Bastion's `BaseURL`; `Theme`, the configuration's theme every page shows from its first paint through `webui.Options.Theme`, and `Locale`, its language for an address without one, R-BAS-117, R-BAS-128), `New`, `Owns` (`/`, `/ui`, `/ui/…`, `/robots.txt`, `/sitemap.xml`, `/sitemap/…`), `Bundle` (the embedded `dist/`); the order of a request: the headers, the guard (`Blocked`, then `Page` for a `GET` or `HEAD` of the application or `Request` for everything else, `pageRequest`, Q-BAS-525; a page's address refused is `refusal.go`'s page), the method (`405`), the disable (`503`), `robots.txt` (also while off), the state (off `404`, not ready `503` for the data and for a page through `webui.Options.Page`), the sitemap, the redirects, the data (with `X-Robots-Tag: noindex`), the bundle through `webui.Handler`; the problems of type `about:blank` |
 | [gui/seo.go](../../internal/bastion/gui/seo.go) | `fill`, the bundle handler's `Page` hook (R-BAS-121): the address through `page.Parse`, the documents it reads (the summary from `Lookup`, the version, the README, the documentation tree, the first page of `Versions`; a generic repository's folder listing or file description for the kind `Files`, Q-BAS-483; `Files()` for the start's and a project list's links to the repositories with files, `fileRepositories`, Q-BAS-498; a project's repositories and a repository's page, R-BAS-132), decoded into the members every format has, a model's commit named by its row's refs and date (`versionName`, Q-BAS-569); the status (`404` for what the catalogue does not show), the canonical address and the alternates on `BaseURL`, JSON-LD |
-| [gui/crawl.go](../../internal/bastion/gui/crawl.go) | `robots.txt` (on, off, undecided) and the sitemap (R-BAS-122): the set of addresses from `Reader.Packages()` and `Reader.Files()` (the roots of the repositories' files, Q-BAS-498), kept per revision of both with each file gzip-compressed once; [crawl_docs.go](../../internal/bastion/gui/crawl_docs.go) lists the documentation's pages from `Reader.DocEntries()` while `docs` is on (W-35's P11) |
+| [gui/crawl.go](../../internal/bastion/gui/crawl.go) | `robots.txt` (on, off, undecided) and the sitemap (R-BAS-122): the set of addresses from `Reader.Packages()` and `Reader.Files()` (the roots of the repositories' files, Q-BAS-498), kept per revision of both with each file gzip-compressed once; [crawl_docs.go](../../internal/bastion/gui/crawl_docs.go) lists the documentation's pages from `Reader.DocEntries()` while `docs` is on |
 | [gui/refusal.go](../../internal/bastion/gui/refusal.go) | `pageLocale` (whether a refused request asks for a page, and in which language: the address's, else by `webui.Choose` as the redirect) and `refusalPage`, the `429` page of R-BAS-123, in the installation's theme ([page/refusal.go](../../internal/bastion/gui/page/refusal.go) holds both palettes) |
 | [gui/rebase.go](../../internal/bastion/gui/rebase.go) | `rebased`, the reader `New` wraps the catalogue in (R-BAS-135): where the catalogue was rendered on another base URL than `Options.BaseURL` (`Reader.RenderedOn`, the state document's `baseUrl`, which [catalogue/origin.go](../../internal/bastion/catalogue/origin.go) reads once per state document), every document, summary, version, description and documentation hit it hands out carries the replica's own (`replaceOrigin`, whole origins only) except in the texts quoted from a package's file (`rebaseDocument`, `cataloguebounds.QuotedText`; R-BAS-107), with the SHA-256 and gzip of the bytes served; the sitemap's lists pass as they are |
 | [gui/page/](../../internal/bastion/gui/page) | pure: the address grammar of the application's routes (`Parse`, `Route`, `URL`), the texts in both languages (`TextsOf`, the application's words), the `Renderer` of the head, the text and the refusal's page (html/template, JSON-LD through an encoder that escapes `<`) |
@@ -2518,34 +2396,33 @@ function of its options.
 | `TestR_BAS_116_EveryAddressReadsOnlyAndAnswersAnUnsafeMethod405`, `…_TheBundleIsTheBastionsOwnAndBuildsWithoutTheWebBuild`, `TestR_BAS_117_EveryAnswerCarriesTheHeadersAndNoCookie`, `…_TheStateDecidesOffNotReadyAndServing`, `…_EveryRequestCountsInTheClassGui`, `TestR_BAS_118_TheDataAreTheMainInstallationsShapesFromTheCatalogue` ([internal/bastion/gui](../../internal/bastion/gui/gui_test.go)) | unit, a reader in memory and a bundle of three files per locale | 0.3 s for the package | documents of tens of bytes |
 | `TestR_BAS_116_TheWebInterfaceIsMountedBeforeTheEngineAndNeverReachesTheMainInstallation` ([internal/bastion/server](../../internal/bastion/server/gui_test.go)) | unit, the whole replica against `maintest` | 0.3 s | one npm package, four documents |
 | `TestR_BAS_113_TheLookupFindsAPublicPackageByItsFormatAndName` (`internal/bastion/catalogue`) | unit | 0.05 s | two packages |
-| `TestR_BAS_121_APagesHeadAndTextComeFromTheCatalogue`, `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot`, `TestR_BAS_123_APageOverTheLimitIsAPageInTheBastionsShape` ([seo_test.go](../../internal/bastion/gui/seo_test.go); W-35's P10) | unit, the reader in memory and a build whose `index.html` holds the slots | 0.01 s, 0.14 s (the split writes 50,002 addresses of 25,001 tiny entries), microseconds | documents of tens of bytes |
+| `TestR_BAS_121_APagesHeadAndTextComeFromTheCatalogue`, `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot`, `TestR_BAS_123_APageOverTheLimitIsAPageInTheBastionsShape` ([seo_test.go](../../internal/bastion/gui/seo_test.go)) | unit, the reader in memory and a build whose `index.html` holds the slots | 0.01 s, 0.14 s (the split writes 50,002 addresses of 25,001 tiny entries), microseconds | documents of tens of bytes |
 | `TestR_BAS_121_TheAddressGrammarIsTheApplicationsRoutes` ([page_test.go](../../internal/bastion/gui/page/page_test.go)) | unit, pure | microseconds | — |
 | `TestR_BAS_123_TheRefusalPageDrawsTheBastionsMarkAsTheGeneratorWritesIt` ([refusal_test.go](../../internal/bastion/gui/page/refusal_test.go); Q-UI-1617) | unit: the refusal page's tower and colours against `web/src/bastion/public/favicon.svg`, which `web/scripts/brand-logo.mjs` writes | milliseconds | one SVG of under a kilobyte |
 | `TestR_BAS_122_PackagesListsThePublicPackagesUnderARevision` (`internal/bastion/catalogue`) | unit | 0.04 s | two packages |
 | `CheckBastionGUIImports` in `TestBastionImportAllowlist` and `TestRealTree` (`internal/archtest`) | architecture | milliseconds; the real tree with the others | — |
 | `walkWebInterface` in `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut` ([test/integration/bastion](../../test/integration/bastion/catalogue_sync_test.go)) | integration, eight addresses of the web interface through the client listener, scanned for the main installation, then the version page's download link (`downloadFromVersionPage`, R-BAS-107) without a credential | about 0.1 s inside the existing world (the case ran 20.6 s, measured 2026-11-26) | the case's npm package of bytes |
-| `crawlWebInterface` in the same case (W-35's P10) | integration, `robots.txt`, the sitemap's index and file and the package's page as a crawler reads them, scanned for the main installation; the double in front of the main installation records nothing but the Bastion's interface operations meanwhile | about 0.1 s inside the existing world (the case ran 17.8 s, measured 2026-11-26) | the same package |
+| `crawlWebInterface` in the same case | integration, `robots.txt`, the sitemap's index and file and the package's page as a crawler reads them, scanned for the main installation; the double in front of the main installation records nothing but the Bastion's interface operations meanwhile | about 0.1 s inside the existing world (the case ran 17.8 s, measured 2026-11-26) | the same package |
 | `TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices` (`internal/bastion/gui`) | unit on the embedded build; the web job of CI runs it with `make web-embed-test` (report in `test-web`), elsewhere skipped on the placeholder | 0.05 s | the bundle's scripts |
 | [bastion.spec.ts](../../web/src/bastion/bastion.spec.ts) (`R-UI-227 …`, `R-UI-228 …`, `R-UI-229 …`) | Vitest, the application against the HTTP testing backend; the language's menu and the mode's toggle on a system the case changes | about a second | answers of tens of bytes |
-| [search-engines.spec.ts](../../web/src/bastion/search-engines.spec.ts) (`R-UI-231 …`, `R-BAS-121 …`; W-35's P10) | Vitest: the routes' titles, the templates read as text, one download link rendered | milliseconds (three cases) | — |
+| [search-engines.spec.ts](../../web/src/bastion/search-engines.spec.ts) (`R-UI-231 …`, `R-BAS-121 …`) | Vitest: the routes' titles, the templates read as text, one download link rendered | milliseconds (three cases) | — |
 | `R-UI-228 R-BAS-119 the Bastion bundle check …` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs)) | node:test on a metafile of its own | milliseconds | — |
 
 The application itself (`web/src/bastion`) is [web-ui.md](web-ui.md#the-bastions-application)'s. **What the web stage of CI gains:**
 `make web-embed` builds the second application (measured 2026-11-26 on the development machine: 4.5 s for both locales of the
 Bastion beside 10.8 s of the main installation's, the metafile check under a second), `make web-i18n-check` extracts it too (3.2 s),
-and `make web-test` runs its cases (nine, and two of `refs.spec.ts`, about 1 s); `make ui-states` (the job ui-layout-fixtures) measures seven states of its pages at two widths in about 3.5 s (eight since P11: a collection with its documentation switched off, 5.4 s for the file, measured 2026-11-26).
-**What the renders gain (W-35's P9b, measured 2026-11-26 on the development machine under a load of 30 to 45):** every part of the job ui-layout starts
+and `make web-test` runs its cases (nine, and two of `refs.spec.ts`, about 1 s); `make ui-states` (the job ui-layout-fixtures) measures eight states of its pages at two widths (5.4 s for the file, measured 2026-11-26).
+**What the renders cost (measured 2026-11-26 on the development machine under a load of 30 to 45):** every part of the job ui-layout starts
 the profile's Bastion (`bastion.sh`: the Bastion's application alone in 6.5 s, a second binary from the build cache, the registration, the
 handshake), and the setup waits for one run of the builder after the seed and the Bastion's next round; the fourteen screens `bastion-*`
 (234 pictures in each language) rendered in 1.3 to 1.5 min with three workers, spread over the five parts by their places. Not measured: the
 same on the runner, and the seconds of the setup's wait alone.
 
-## The documentation of the web interface (package P11)
+## The documentation of the web interface
 
-W-35's P11, built on 2026-11-26 ([spec](../spec/bastion.md#the-documentation-of-the-bastions-web-interface), R-BAS-124 to R-BAS-126,
-[api-and-ui.md](../spec/api-and-ui.md) R-UI-232; the security perspective is
-[security/bastion.md](../security/bastion.md#the-web-interface)). The README, an Ansible collection's documentation and a Debian
-package's changelog reach a Bastion's pages while its switch `docs` is on and the repository's wiki is public; since LO-51 also a
+The requirements are R-BAS-124 to R-BAS-126 ([spec](../spec/bastion.md#the-documentation-of-the-bastions-web-interface)) and R-UI-232
+([api-and-ui.md](../spec/api-and-ui.md)). The README, an Ansible collection's documentation and a Debian
+package's changelog reach a Bastion's pages while its switch `docs` is on and the repository's wiki is public; so do a
 Terraform provider's index and pages and a module's submodules and examples (Q-BAS-584), each version's in a unit of its own that renders
 only when its set changes (Q-BAS-586), and the package search finds a provider by a resource of its newest version's index (Q-BAS-585).
 
@@ -2567,9 +2444,9 @@ flowchart LR
 | [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (the vector's lexemes and the search text's words, one per version, Q-BAS-418); `TerraformDocFacts`: the statement `BastionCatalogueTerraformDocFacts` (per Terraform version its provider set's head and its views' paths and stored sizes, Q-BAS-586) |
 | [app/wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | `docsPolicy`: `readme.Version` and `docgen.MarkupVersion` |
 | [bastion/catalogue/docs.go](../../internal/bastion/catalogue/docs.go) | the index of the documentation (`docsOf`, built in `sync` and `take` from the trees of the index's `latestVersion`, a tree parsed once by its SHA-256; `admit` takes the smallest first up to `gui.docs_index_max_bytes` by the estimate `weigh`, Q-BAS-44960), `SearchDocs` (R-ANS-058's rule and order: the sorted word list's range of the rarest query word, `hitMatches` on its entries, the best
-`limit+1` in a bounded heap), `DocEntries` (the sitemap's source for P10), `DocHit`; `parseProviderIndex` and `namedBy` (a provider's resources and data sources of its newest index, which `Search` of reader.go matches whole, Q-BAS-585) |
+`limit+1` in a bounded heap), `DocEntries` (the sitemap's source), `DocHit`; `parseProviderIndex` and `namedBy` (a provider's resources and data sources of its newest index, which `Search` of reader.go matches whole, Q-BAS-585) |
 | [bastion/gui/crawl_docs.go](../../internal/bastion/gui/crawl_docs.go) | the sitemap's documentation entries: `docsByPackage` from `DocEntries`, `docRoutes` each entry's canonical address in the project its tree was read from |
-| [bastion/gui/data.go](../../internal/bastion/gui/data.go) | `search/documentation`; a Debian package's contents without its changelog and copyright while `docs` is off (`withoutDocumentation`); `malware/signatures` and `vulnerabilities/database` from the catalogue's state (`iface.CatalogueStateDocument`, W-36's P8, R-MAL-042, R-VULN-052) |
+| [bastion/gui/data.go](../../internal/bastion/gui/data.go) | `search/documentation`; a Debian package's contents without its changelog and copyright while `docs` is off (`withoutDocumentation`); `malware/signatures` and `vulnerabilities/database` from the catalogue's state (`iface.CatalogueStateDocument`, R-MAL-042, R-VULN-052) |
 | [web/src/app/views/packages/docs-model.ts](../../web/src/app/views/packages/docs-model.ts) | `narrowDocTree`, `docEntryMatches`, `docTerms`: the main installation's search of a version, in the browser |
 | [web/src/app/shared/text-fold.ts](../../web/src/app/shared/text-fold.ts) | `textFold`: the server's case fold (`textfold.Fold`, Q-HA-511) in the browser, held to it by the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) that the Go test and `text-fold.spec.ts` both read |
 | [web/src/bastion/](../../web/src/bastion) | `docs` of `data/reads.ts` (narrows with `q`), `providerDocs`, `providerDocPage` and `moduleView` (the catalogue's documents as kept, without the version's state), `pages/documentation-hits.ts` (the section below a project's packages), the version page's `documentation` from the state |
@@ -2604,25 +2481,25 @@ narrows the same tree in the browser. A change of the search's rule on either si
 | `make test-integration` (`test/integration/bastion`) | the integration suite of R-BAS-048: the web role as the main installation and one or two real Bastion replicas, see [The integration suite](#the-integration-suite-r-bas-048) |
 | `go test -race ./internal/bastion/roletest` and `make test-integration` (`test/integration/bastion`) | `TestR_BAS_048_TheWholeRoleServes…`: the role started from a configuration file against `maintest` over TLS, with the volume backend (no key) and with the bucket backend (the stack's SeaweedFS, a prefix of its own in `quader-backups`): a cold miss, a warm hit that costs the main installation nothing, a second reader that costs one conditional request answered `304` (Q-BAS-544), a revocation refused within 5 s, the main installation cut off (grace period, `503` for an unseen token, `503` after the period and the grace period); one clock for the replica and the double |
 | `go test ./internal/config` | the role's defaults, the refusal of another section's keys, the ranges, the chart-managed marking, the committed schema |
-| `go test ./internal/api/v1` | the document's interface operations, the `{bastion: true}` form, the stubs; the registration operations answer 503 without their service |
-| `go test ./internal/bastionmain ./internal/auth ./internal/authz ./internal/project ./internal/auth/principal ./cmd/quader` | package 1: the authenticator, a Bastion token as no credential on any other route, the refusals of a Bastion as principal, the usage of `quader admin bastion` |
-| `make test-integration` (`test/integration/bastionreg`) | package 1 against PostgreSQL: `TestR_BAS_004_*` and `TestR_BAS_005_*` (registrations, tokens, limits, capabilities, events and journal, the authenticator across replicas, the admin commands) |
-| `go test ./internal/api/v1` | the document's interface operations, the `{bastion: true}` form, the stubs, the check against a fake stage and resolver, the intake's HTTP side, the read class of a Bastion |
+| `go test ./internal/api/v1` | the document's interface operations, the `{bastion: true}` form; the registration operations answer 503 without their service |
+| `go test ./internal/bastionmain ./internal/auth ./internal/authz ./internal/project ./internal/auth/principal ./cmd/quader` | the registrations: the authenticator, a Bastion token as no credential on any other route, the refusals of a Bastion as principal, the usage of `quader admin bastion` |
+| `make test-integration` (`test/integration/bastionreg`) | the registrations against PostgreSQL: `TestR_BAS_004_*` and `TestR_BAS_005_*` (registrations, tokens, limits, capabilities, events and journal, the authenticator across replicas, the admin commands) |
+| `go test ./internal/api/v1` | the document's interface operations, the `{bastion: true}` form, the check against a fake stage and resolver, the intake's HTTP side, the read class of a Bastion |
 | `go test ./internal/bastionmain ./internal/httpserver ./internal/observability` | the Recognize stage and its throttle, the feed's mapping table, the intake and the contact helpers; the forwarded headers of a Bastion (`bastion_forwarded_test.go`); the redaction of `Quader-Bastion-Authorization` and `Quader-Bastion-Handover` |
-| `make test-integration` (`test/integration/bastioniface`) | the Recognize stage and the four operations behind the real chain, stage, token service, decision point and audit writer on PostgreSQL, with fakes for the two seams of packages 1 and 3 |
+| `make test-integration` (`test/integration/bastioniface`) | the Recognize stage and the four operations behind the real chain, stage, token service, decision point and audit writer on PostgreSQL, with fakes for `TokenAuthenticator` and `ShapeResolver` |
 | `go test ./internal/archtest/...` | R-BAS-001's import rule (direct, and transitive over the dependency closure with the listed exceptions) and the layers of the Bastion's packages |
 | `go test ./internal/authz -run R_BAS_012` | the shape against the decision point ([authorization.md](authorization.md#read-shapes)) |
-| `go test ./internal/api/bastionmark ./internal/api/rawfiles ./internal/bastionmain ./internal/formathost` | the marking: class by kind, status and shape, the subject, the strip over the route table of npm and NuGet, the write probe in npm's and NuGet's shape, the notes of the lookups |
+| `go test ./internal/api/bastionmark ./internal/api/rawfiles ./internal/bastionmain ./internal/formathost` | the marking: class by kind, status and shape, the subject, the strip over the route table of npm and NuGet, the refusal of a write in npm's and NuGet's shape, the notes of the lookups |
 | `go test ./internal/formats/...` | kit check 12 on npm and NuGet, the defect `varies-by-caller` |
-| `go test ./internal/formats/... ./internal/bastion/iface` (package A of Every format) | kit check 19 in every format's `…_Conformance` test (measured under `-race -covermode=atomic`: 0.01 s for NuGet, OCI and the ClamAV definitions, 0.03 s Ansible Galaxy, 0.04 s Debian, 0.10 s npm; generic skips it); `TestR_BAS_058_KitCheck19` (the four defects of `testformat` and the rules of `NoBastion`, 1.3 s, most of it building the fixture once); the catalog's rules of the Bastion facts and the core's header lists; the interface's version-4 pieces (`TestR_BAS_052_ARegistryTokenIsCheckedByItsFormOnly`, `TestR_BAS_052_AnAnonymousRegistryTokenReadsAsTheAnonymousCaller`, `TestR_BAS_057_TheHandshakeCarriesTheFormatTable`, `TestR_BAS_059_TheMarkingSaysWhenItCountedADownload`, together under 0.1 s, tokens issued with the real `registrytoken` signer) |
-| `go test ./internal/bastionmain ./internal/api/bastionmark ./internal/api/registry ./internal/api/v1 ./internal/app ./internal/formats/oci` (package B of Every format) | the backstop of `/v2/` (`TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot`), the counted note at the status line (`TestR_BAS_059_ACountedDownloadIsNotedAtItsStatusLine` in `bastionmain`), a remote OCI tag counted before its status line (`TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` in `oci`), the six withdrawals in the feed (`TestR_BAS_015_TheMappingTableOfTheFeed`, `_EveryJournaledEventIsClassified`, `_ContentEntriesCarryQualifiedNames`); the shape cap, the grant the decision point does not see, `insufficient_scope`, the counted marking and the write refusal below `/v2/` through the dispatcher's registry handler and OCI's error shape (`TestR_BAS_051_*`, `TestR_BAS_052_*`, `TestR_BAS_059_*`, `TestR_BAS_080_*` in `bastionmark`); the token service's and the catalog's probes, the token answer's subject and the service check of a recognized forward (`TestR_BAS_051_*` in `registry`, the real token service and signer); the handshake's table over `internal/formats/all`, validated against the document, and the check of a registry token through the real authentication stage (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`, `TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot` in `v1`); the check's stage and the registry root's format in the composition root (`TestR_BAS_052_TheCheckDecidesItsPathsAsAReplicaThatServesThePackageFamilies`, `TestR_BAS_051_TheMarkingNamesTheFormatOfTheRegistryRoot` in `app`). Measured under `-race -covermode=atomic -coverpkg=./...`: every test 0.00 s to 0.01 s, no payload beyond a few hundred bytes, except in `v1`, where `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` takes 0.17 s and `TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot` 0.05 s in the package's run (the first alone takes 7.1 s: the one parse of the OpenAPI document per test binary, which the package's other tests share). The unit job gains about 0.3 s |
-| `go test -race ./internal/bastion/engine ./internal/bastion/link` (package C of Every format) | measured under `-race -covermode=atomic -coverpkg=./...`, bytes unless named: `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow` (an example of every read route of every format of `internal/formats/all`, 0.14 s), `TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion` (0.01 s), `TestR_BAS_052_RegistryTokensAtTheBastion` (tokens issued with the real `registrytoken` signer, 0.03 s), `TestR_BAS_053_ContainerImagesFollowTheRouteKinds` (0.02 s), `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs` (under 0.01 s), `TestR_BAS_022_AHitCarriesTheContentHeadersOfRARCH007` (0.01 s), `TestR_BAS_056_TheFormatsRateLimitStatusAndIfModifiedSince` (2 KB, 0.01 s), `TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository` (0.01 s), `TestR_BAS_059_ACountedEntryIsReportedOnEveryServe` (0.02 s), `TestR_BAS_054_LargeArtifacts` (one blob of 256 KiB in 16 KiB steps, twice, 0.08 s), `TestR_BAS_054_AReplicaWaitsForAnotherReplicasFill` (80 KiB, 0.64 s, most of it the wait of 300 ms and the bound of 200 ms), `TestR_BAS_021_AShareableDocumentAboveTheMemoryBoundIsSpooled` (100 KiB with the memory bound at 64 KiB, 0.02 s); `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` in the link over `maintest` (0.05 s), `TestR_BAS_019_TheGalaxyTokenSchemeIsACredentialOfTheProtocolFamily` (0.01 s). Together about 1.0 s of the unit job; the engine's package takes 14.1 s in that mode |
-| `make e2e SET=oci` (package D of Every format) | `TestOCI_R_BAS_051_ThroughABastion` ([oci_bastion_test.go](../../test/e2e/oci_bastion_test.go)): one Bastion release of the leg (one replica, the volume backend on an emptyDir) in front of the main installation of the profile `oci`; `docker login`, a cold and a warm `docker pull`, a `podman pull` and a pod's kubelet, with the snippets of the client setup for the Bastion, each warm pull without an artifact's bytes from the main installation. Measured on a local kind cluster: 16.7 s and 16.4 s, the release ready after about 5.5 s ([e2e.md](e2e.md#the-bastion-case-of-the-set-oci)) |
+| `go test ./internal/formats/... ./internal/bastion/iface` | kit check 19 in every format's `…_Conformance` test (measured under `-race -covermode=atomic`: 0.01 s for NuGet, OCI and the ClamAV definitions, 0.03 s Ansible Galaxy, 0.04 s Debian, 0.10 s npm; generic skips it); `TestR_BAS_058_KitCheck19` (the four defects of `testformat` and the rules of `NoBastion`, 1.3 s, most of it building the fixture once); the catalog's rules of the Bastion facts and the core's header lists; the interface's pieces (`TestR_BAS_052_ARegistryTokenIsCheckedByItsFormOnly`, `TestR_BAS_052_AnAnonymousRegistryTokenReadsAsTheAnonymousCaller`, `TestR_BAS_057_TheHandshakeCarriesTheFormatTable`, `TestR_BAS_059_TheMarkingSaysWhenItCountedADownload`, together under 0.1 s, tokens issued with the real `registrytoken` signer) |
+| `go test ./internal/bastionmain ./internal/api/bastionmark ./internal/api/registry ./internal/api/v1 ./internal/app ./internal/formats/oci` | the backstop of `/v2/` (`TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot`), the counted note at the status line (`TestR_BAS_059_ACountedDownloadIsNotedAtItsStatusLine` in `bastionmain`), a remote OCI tag counted before its status line (`TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` in `oci`), the six withdrawals in the feed (`TestR_BAS_015_TheMappingTableOfTheFeed`, `_EveryJournaledEventIsClassified`, `_ContentEntriesCarryQualifiedNames`); the shape cap, the grant the decision point does not see, `insufficient_scope`, the counted marking and the write refusal below `/v2/` through the dispatcher's registry handler and OCI's error shape (`TestR_BAS_051_*`, `TestR_BAS_052_*`, `TestR_BAS_059_*`, `TestR_BAS_080_*` in `bastionmark`); the token service's and the catalog's probes, the token answer's subject and the service check of a recognized forward (`TestR_BAS_051_*` in `registry`, the real token service and signer); the handshake's table over `internal/formats/all`, validated against the document, and the check of a registry token through the real authentication stage (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`, `TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot` in `v1`); the check's stage and the registry root's format in the composition root (`TestR_BAS_052_TheCheckDecidesItsPathsAsAReplicaThatServesThePackageFamilies`, `TestR_BAS_051_TheMarkingNamesTheFormatOfTheRegistryRoot` in `app`). Measured under `-race -covermode=atomic -coverpkg=./...`: every test 0.00 s to 0.01 s, no payload beyond a few hundred bytes, except in `v1`, where `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` takes 0.17 s and `TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot` 0.05 s in the package's run (the first alone takes 7.1 s: the one parse of the OpenAPI document per test binary, which the package's other tests share). The unit job gains about 0.3 s |
+| `go test -race ./internal/bastion/engine ./internal/bastion/link` | measured under `-race -covermode=atomic -coverpkg=./...`, bytes unless named: `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow` (an example of every read route of every format of `internal/formats/all`, 0.14 s), `TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion` (0.01 s), `TestR_BAS_052_RegistryTokensAtTheBastion` (tokens issued with the real `registrytoken` signer, 0.03 s), `TestR_BAS_053_ContainerImagesFollowTheRouteKinds` (0.02 s), `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs` (under 0.01 s), `TestR_BAS_022_AHitCarriesTheContentHeadersOfRARCH007` (0.01 s), `TestR_BAS_056_TheFormatsRateLimitStatusAndIfModifiedSince` (2 KB, 0.01 s), `TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository` (0.01 s), `TestR_BAS_059_ACountedEntryIsReportedOnEveryServe` (0.02 s), `TestR_BAS_054_LargeArtifacts` (one blob of 256 KiB in 16 KiB steps, twice, 0.08 s), `TestR_BAS_054_AReplicaWaitsForAnotherReplicasFill` (80 KiB, 0.64 s, most of it the wait of 300 ms and the bound of 200 ms), `TestR_BAS_021_AShareableDocumentAboveTheMemoryBoundIsSpooled` (100 KiB with the memory bound at 64 KiB, 0.02 s); `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` in the link over `maintest` (0.05 s), `TestR_BAS_019_TheGalaxyTokenSchemeIsACredentialOfTheProtocolFamily` (0.01 s). Together about 1.0 s of the unit job; the engine's package takes 14.1 s in that mode |
+| `make e2e SET=oci` | `TestOCI_R_BAS_051_ThroughABastion` ([oci_bastion_test.go](../../test/e2e/oci_bastion_test.go)): one Bastion release of the leg (one replica, the volume backend on an emptyDir) in front of the main installation of the profile `oci`; `docker login`, a cold and a warm `docker pull`, a `podman pull` and a pod's kubelet, with the snippets of the client setup for the Bastion, each warm pull without an artifact's bytes from the main installation. Measured on a local kind cluster: 16.7 s and 16.4 s, the release ready after about 5.5 s ([e2e.md](e2e.md#the-bastion-case-of-the-set-oci)) |
 | `make test-integration` (`bastionshared`, `bastioniface`) | `TestR_BAS_037_TheReplicasCountTheBlocksAndTheLimitedTogether`: a block one replica set is counted by one that never met the address, two reasons count once; `TestR_BAS_133_AStatusKeepsTheGoodbyeAndTheConfirmationOfADisable` |
 | `make chart-test` (`test/chart`) | `TestR_BAS_054_FillWaitMaxIsAValueOfTheChart`: the default and a set value of `config.bastion.cache.fill_wait_max` render, a value that is no duration is refused (three renders, 0.16 s) |
 | `make test-integration` (`test/integration/proxy`) | `TestR_BAS_013_UpstreamNotFoundIsMarkedAbsent`: the remote engine marks an upstream 404 and its negative entry, not a cache view miss |
 | `go test ./cmd/quader` | the role's start: another section's key, an http main URL, a missing token file |
-| `go test -race ./internal/bastion/engine ./internal/bastion/link ./internal/bastion/mainclient ./internal/bastion/server` (the review of the engine, the client and the link, Q-BAS-121 to Q-BAS-126) | the path rule against `net/http.ServeMux` ([path_test.go](../../internal/bastion/engine/path_test.go)); a refused token on a forward ([forward_token_test.go](../../internal/bastion/mainclient/forward_token_test.go), `TestR_BAS_006_R_BAS_021_ARefusalOfTheTokenOnAForwardDoesNotMakeTheReplicaUnreachable`); a withdrawal while unreachable ([withdraw_test.go](../../internal/bastion/engine/withdraw_test.go)); the fill without the client, the waiter bound and the pass-through floor ([decouple_test.go](../../internal/bastion/engine/decouple_test.go), [pace_test.go](../../internal/bastion/engine/pace_test.go), and over real sockets with slow readers [slow_clients_test.go](../../internal/bastion/server/slow_clients_test.go)); the `404` oracle ([oracle_test.go](../../internal/bastion/engine/oracle_test.go)); the probe's slot class (gone with the probe, E15); the mirror of the `304` ([mirror_test.go](../../internal/bastion/engine/mirror_test.go)); the marks of collapsing ([volatile_test.go](../../internal/bastion/engine/volatile_test.go)); the start read, the black-holed call, the burst page and the retained IDs ([pages_test.go](../../internal/bastion/link/pages_test.go), [blackhole_test.go](../../internal/bastion/link/blackhole_test.go), [burst_test.go](../../internal/bastion/engine/burst_test.go), [seen_test.go](../../internal/bastion/answers/seen_test.go)) |
+| `go test -race ./internal/bastion/engine ./internal/bastion/link ./internal/bastion/mainclient ./internal/bastion/server` (Q-BAS-121 to Q-BAS-126) | the path rule against `net/http.ServeMux` ([path_test.go](../../internal/bastion/engine/path_test.go)); a refused token on a forward ([forward_token_test.go](../../internal/bastion/mainclient/forward_token_test.go), `TestR_BAS_006_R_BAS_021_ARefusalOfTheTokenOnAForwardDoesNotMakeTheReplicaUnreachable`); a withdrawal while unreachable ([withdraw_test.go](../../internal/bastion/engine/withdraw_test.go)); the fill without the client, the waiter bound and the pass-through floor ([decouple_test.go](../../internal/bastion/engine/decouple_test.go), [pace_test.go](../../internal/bastion/engine/pace_test.go), and over real sockets with slow readers [slow_clients_test.go](../../internal/bastion/server/slow_clients_test.go)); the `404` oracle ([oracle_test.go](../../internal/bastion/engine/oracle_test.go)); the mirror of the `304` ([mirror_test.go](../../internal/bastion/engine/mirror_test.go)); the marks of collapsing ([volatile_test.go](../../internal/bastion/engine/volatile_test.go)); the start read, the black-holed call, the burst page and the retained IDs ([pages_test.go](../../internal/bastion/link/pages_test.go), [blackhole_test.go](../../internal/bastion/link/blackhole_test.go), [burst_test.go](../../internal/bastion/engine/burst_test.go), [seen_test.go](../../internal/bastion/answers/seen_test.go)) |
 | `go test -race ./internal/bastion/cache` | the volume backend on a temporary directory, the fill, the sweep and its order, the room of an area and the sweeps it asks for (R-BAS-089, `max_bytes` 1 MiB and objects of 64 KiB, eight tests, 0.35 s), the audit spool, the verifying reader, the signed entries, the first-readiness gate and counted errors; with a cache key `TestR_BAS_061_*` in [sealed_test.go](../../internal/bastion/cache/sealed_test.go), below |
 | `make test-integration` (`test/integration/bastioncache`) | the bucket backend on the stack's SeaweedFS (S3, TLS), under a prefix of its own in `quader-backups`: two replicas on one bucket, the five operations asserted through a counting transport, eviction of 300 MiB written past the room to a 100 MiB limit, two sweepers, two replicas of a release of two that keep the bucket below its area (R-BAS-089, objects of 4 KiB, 0.14 s), a replaced object, a rewritten entry; with a cache key `TestR_BAS_061_ACacheWithAKeyOnTheBucket` |
 | `go test -race -covermode=atomic -coverpkg=./... ./internal/bastion/cache` (the encrypted cache, R-BAS-061) | measured on 2026-11-22 in the unit job's mode on the development machine, every test on a temporary volume: `TestR_BAS_061_WithAKeyNoObjectHoldsAPlainRunOrANameOfWhatTheCacheKeeps` (a tarball of 512 bytes, a document of 103, two entries, two markers, a spool file; 0.01 s), `…AChangedByteIsRefusedBeforeAByteIsServed` (six cases of 150 to 512 bytes, 0.03 s), `…AnObjectOfAnotherNameFamilyOrKeyIsRefusedAndDeleted` (512 bytes, 0.01 to 0.02 s), `…AHitAfterARestartWithTheSameKeyFileIsServed` (0.01 to 0.02 s), `…ABastionWithAnotherKeyStartsMissesSweepsTheOldTreeAndFillsAgain` (512 bytes, four caches, 0.02 s), `…TheKeyFileAndWhatDerivesFromIt` (the identifier and three keyed names against known answers computed with Python's `hmac` and `hashlib`, independent of the package; under 0.01 s), `…ARangeIsAuthenticatedPerSegmentAndDamageOutsideItsWindowIsNotSeen` (70 KiB, two segments; 0.01 s), `…TheSweepEvictsSealedObjectsByLastAccessWithTheirMarkers` (four of 100 bytes, 0.01 s), `…ConcurrentFillsReadsAndSweepsOfASealedCacheAreRaceFree` (32 of about 200 bytes, 0.07 to 0.08 s). Together 0.2 s of test time; the package's run in that mode grows from 2.2 s to 2.5 s (two runs each, with and without these tests). Every defence of the cache's own was taken out once and at least one of these tests failed: the name binding, the content address against the record, the deletion on a refused segment, `ErrCorrupt` of a refused segment, the own tree in the sweep, the tree rule of the sweep, its window, the key lookup of one identifier, the deletion of a refused spool file, the plaintext size of a head |
@@ -2650,7 +2527,7 @@ The tests, by requirement (the file is the one to read; every name carries the I
 | Test | What it shows |
 |---|---|
 | `TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache` | the roadmap criterion for npm and NuGet, on four configurations (volume; volume and Valkey; bucket and Valkey with two replicas; bucket): a cold run costs one transfer per artifact, a second run within `metadata_revalidate_after` sends nothing for a tarball, a package or a document, and after it only conditional requests, none transferring an artifact; after `artifact_revalidate_after` a client that asks for `gzip` pays one conditional request per tarball filled without it and is served its next read from the cache (R-BAS-018) |
-| `TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallationAnswers` | `$FULL`, `$PART`, `$NONE`, anonymous (on and off), cold and warm: the Bastion's status is the main installation's own answer to the caller's request, and a 200 is its bytes rendered for the Bastion's host. It found the `304` defect (Q-BAS-107) |
+| `TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallationAnswers` | `$FULL`, `$PART`, `$NONE`, anonymous (on and off), cold and warm: the Bastion's status is the main installation's own answer to the caller's request, and a 200 is its bytes rendered for the Bastion's host. |
 | `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders` | absent is replayed to full readers from the first request on; a partial reader's `404` is never stored |
 | `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` | token, principal, grants, settings, content: both replicas refuse within the 5 s bound with the answers and the bytes cached |
 | `TestR_BAS_015_AVersionAnAdvisoryMarksMaliciousIsRefusedWithinTheFeedsBound` ([vuln_test.go](../../test/integration/bastion/vuln_test.go)) | the role `all` evaluates an advisory written as the sync writes it; both replicas refuse the version they had cached within the 5 s bound and serve the package's other version on (7.7 s) |
@@ -2667,7 +2544,7 @@ The tests, by requirement (the file is the one to read; every name carries the I
 | `TestR_BAS_035_PerAddressLimits`, `TestR_BAS_036_FailedAuthenticationTimeout`, `TestR_BAS_037_BlockingOfFloodingAddresses` | the guard with and without Valkey, two replicas |
 | `TestR_BAS_032_CorruptCacheContentAndForgedEntries` | a damaged object is never delivered as complete, a forged entry is a miss; both backends |
 | `TestR_BAS_022_R_BAS_023_R_BAS_026_AVersionHiddenByAnExposureRuleIsHiddenAtTheBastion` | a version hidden by an exposure rule after caching, and on a Bastion that never saw it |
-| `TestR_BAS_048_TheWholeRoleServes…_Bucket` | the older scenario against `maintest` ([roletest](../../internal/bastion/roletest/roletest.go)) with the bucket backend |
+| `TestR_BAS_048_TheWholeRoleServes…_Bucket` | the whole role against `maintest` ([roletest](../../internal/bastion/roletest/roletest.go)) with the bucket backend |
 | `TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` ([images_test.go](../../test/integration/bastion/images_test.go)) | docker's and containerd's requests, cold and warm, through the real token service: a warm pull with a new registry token is one conditional request per artifact and no artifact bytes; a cached `HEAD` of a tag carries `Docker-Content-Digest`, a cached tags list its `Link`; a push is refused `DENIED` with the main installation's image prefix (4.4 s, an image of two blobs of 1 KiB) |
 | `TestR_BAS_053_AWithdrawnImageIsRefusedWithinTheFeedsBound` | a manifest deleted at the main installation is `404` through the Bastion within 5 s (3.1 s) |
 | `TestR_BAS_057_ABoundHostThroughABastion` | the default endpoint's `host_roots` binds the Bastion's host: `/v2/<name>/…` is the bound repository at both sides; the world lists the Bastion's address in the registration's `egress` (1.9 s) |
@@ -2677,7 +2554,7 @@ The tests, by requirement (the file is the one to read; every name carries the I
 | `TestR_BAS_056_TheClamAVDefinitionsThroughABastion` ([clamav_test.go](../../test/integration/bastion/clamav_test.go)) | freshclam's requests through the Bastion with a container of a few hundred bytes (`206`, `200`, `304` without a request), the Bastion's own rate limit `503` on the ClamAV definitions and `429` on npm (4.7 s) |
 
 **Run it.** `make integration-up`, then `make test-integration` or alone with the stack's environment sourced:
-`go test -count=1 -tags integration ./test/integration/bastion` (148 s on 2026-11-22; the six cases of Every format add 25.7 s of it). A failing replica prints the tail of its log; the Bastion's and the main installation's logs are
+`go test -count=1 -tags integration ./test/integration/bastion` (148 s on 2026-11-22). A failing replica prints the tail of its log; the Bastion's and the main installation's logs are
 `replica.logs` and `world.main.Logs`.
 
 **Add a scenario.** Build the world (`newWorld`), publish with `w.content()` or `w.publishNPM`/`w.publishNuGet`, start a Bastion with `w.newBastion(t, bastionOptions{…}).wait()`, drive it with
@@ -2692,8 +2569,7 @@ The tests, by requirement (the file is the one to read; every name carries the I
 3. A new metric: a line in `internal/bastion/metrics` and a row in R-BAS-040; the test compares the two.
 4. A new import in `internal/bastion/**`: it must be in `bastionAllowed()` with the requirement that justifies it, or the rule fails.
 5. A new component of the role: build it in `server.buildDeps`, run its loop in `server.runLink` and stop it in `Shutdown` in the order of the drain, give the
-   engine only what it uses through `engine.Deps`, and add it to the table of [how the role is wired](#how-the-role-is-wired-package-4c). The engine runs
-   nothing that another package owns.
+   engine only what it uses through `engine.Deps`, and add it to the table of [how the role is wired](#how-the-role-is-wired). The server runs every loop.
 6. A new rule of the signs of a Bastion (R-BAS-9350): a constant and its kind in [sign.go](../../internal/bastionmain/sign.go), its judgement in
    [watch_rules.go](../../internal/bastionmain/watch_rules.go), its sentence in three places (the table of R-BAS-9350, [the manual](../manual/bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does),
    the enumeration of the API), its words on the card in [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts) (`signSentence`,

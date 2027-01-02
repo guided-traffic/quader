@@ -251,7 +251,7 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
 ## The Bastion's token in the stage (R-BAS-008)
 
 The stage never sees a Bastion token: `token.Service.Check` answers a `qdr_bst_` value as an unknown token, and a Bastion request is recognized
-before the stage runs ([bastion.md](bastion.md#package-2-the-main-installations-interface)). Three things there touch the stage: `auth.Credential.ExpiresAt`
+before the stage runs ([bastion.md](bastion.md#the-main-installations-interface)). Three things there touch the stage: `auth.Credential.ExpiresAt`
 (and `caller.Credential.ExpiresAt`) carry the validated token's expiry for the marking and the check; `auth.NewAddressThrottle(limiter, addr, exempt, scope)`
 builds the throttle of one address, with a bucket prefix for a kind of credential that counts apart (the Bastion token, `bastionmain.ThrottleScope`; the
 same token tried on an ordinary route, `bastionmain.ElsewhereScope`);
