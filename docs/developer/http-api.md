@@ -322,7 +322,7 @@ handlers run on `Options.Signing` (`SigningServices`, [signing_api.go](../../int
 `internal/signing/store`, the replica's snapshot of the identities for the public reads, `signing.enabled`, whether the configuration names
 the identity's files (`Managed`, which every write hands the store) and the announce period. Without the store every operation answers
 `503`. No answer carries key material; the import's key and passphrase reach the store and nothing else. The domain is
-[signatures.md](signatures.md#stage-2-quader-signs).
+[signatures.md](signatures.md#quader-signs).
 
 | operationId | Method and path | Permission | Refusals |
 |---|---|---|---|

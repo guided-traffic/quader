@@ -174,7 +174,7 @@ makes npm's registry signature of every version of a local npm repository (R-SIG
 repository receives (R-SIG-051 to R-SIG-054). Debian's index signatures keep their own per-repository keys
 ([repository-signing-keys.md](repository-signing-keys.md)).
 
-**What is built** (all four packages, [developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)): the identity with
+**What is built** ([developer/signatures.md](../developer/signatures.md#quader-signs)): the identity with
 its states, its two ways in, its checks, the announce and the switch under the lock, removal and retirement, the trusted root and the chain,
 the events, metrics and alerts, the frame of the job `signing`, npm's registry signature of every version of a local repository with the
 local keys endpoint, the receipt attestations, and the screens (the section Signing identity, Quader's own signatures at an artifact).

@@ -1394,7 +1394,7 @@ number is `signature_trust_roots.tuf_version_number`, a number of the update rep
 ## The signing identity and the job signing (00101)
 
 [00101_signing_identity](../../internal/meta/postgres/migrations/00101_signing_identity.sql) is an expand step
-([signatures.md](signatures.md#stage-2-quader-signs), [spec](../spec/signatures.md) R-SIG-045 to R-SIG-049, R-SIG-059):
+([signatures.md](signatures.md#quader-signs), [spec](../spec/signatures.md) R-SIG-045 to R-SIG-049, R-SIG-059):
 `signing_identities` (one row per key and certificate: the source, the state with a partial unique index each for `pending`,
 `announced` and `current`, the public key and its SHA-256, npm's keyid, an upload's `sealed_key` under the key ring (NULL for the files of
 the Helm values and for a retired identity, Q-SIG-149), the pending request, the DER leaf, its SHA-256 (unique), the chain, the names, the
@@ -1421,7 +1421,7 @@ counts.
 ## The gate per repository of the signatures (00102)
 
 [00102_signature_gate](../../internal/meta/postgres/migrations/00102_signature_gate.sql) is an expand step
-([signatures.md](signatures.md#stage-3-package-1-the-gate-per-repository-built), [spec](../spec/signatures.md) R-SIG-063, R-SIG-066,
+([signatures.md](signatures.md#the-gate-per-repository), [spec](../spec/signatures.md) R-SIG-063, R-SIG-066,
 R-SIG-073):
 
 - `oci_manifests.attachment`: the OCI format recognised the manifest at its commit by its content as a carrier of signatures, attestations or
@@ -1440,7 +1440,7 @@ The statements are in [signature_gate.sql](../../internal/meta/postgres/queries/
 ## npm's registry signatures (00103)
 
 [00103_npm_registry_signatures](../../internal/meta/postgres/migrations/00103_npm_registry_signatures.sql) is an expand step
-([signatures.md](signatures.md#package-2-of-stage-2-built), [spec](../spec/signatures.md) R-SIG-048 to R-SIG-050,
+([signatures.md](signatures.md#npms-registry-signatures), [spec](../spec/signatures.md) R-SIG-048 to R-SIG-050,
 R-SIG-054): the CHECK of `signature_attachments.source` gains `issued`, the attachment of a signature Quader made with its signing identity,
 which the job signing alone writes and removes (`SignatureReplaceAttachments` leaves it alone); and `signing_settings.served`
 (jsonb, per kind the ids of the identities whose signatures the documents served at the job's last look, Q-SIG-160). No new table, no
@@ -1451,7 +1451,7 @@ column that references `repositories`, no revision column. The statements of the
 ## The releases of the signature gate (00104)
 
 [00104_signature_releases](../../internal/meta/postgres/migrations/00104_signature_releases.sql) is an expand step
-([signatures.md](signatures.md#stage-3-package-2-releases-previews-and-the-api-built), [spec](../spec/signatures.md) R-SIG-070,
+([signatures.md](signatures.md#releases-previews-and-the-api), [spec](../spec/signatures.md) R-SIG-070,
 R-SIG-071):
 
 - `signature_releases`: one row per repository and released artifact (its blob, an image's manifest or index), the reason, the gate's reason
@@ -1471,7 +1471,7 @@ list of refused downloads and the stored file a release names (through `items_bl
 ## The receipt attestations (00105)
 
 [00105_receipt_attestations](../../internal/meta/postgres/migrations/00105_receipt_attestations.sql) is an expand step
-([signatures.md](signatures.md#package-3-the-receipt-attestations-built), [spec](../spec/signatures.md) R-SIG-053,
+([signatures.md](signatures.md#the-receipt-attestations), [spec](../spec/signatures.md) R-SIG-053,
 R-SIG-054, Q-SIG-185): `signing_attestations`, one row per attested item (an item belongs to one repository): the signature, the identity,
 the malware state and release the statement names, the blobs it names (`bytea[]` with a GIN index, so a changed verdict finds every
 attestation that names the blob), where it is served (`referrer` with the manifest's digest, or `api` with the reason; the partial index on

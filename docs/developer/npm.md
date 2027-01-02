@@ -356,7 +356,7 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 | The background fetch: a fill of a package document queues `keys` (a refresh, once a day); a remote tarball's fill queues `<name>@<version>`, whose job asks for the attestations only when the stored entry names them | [remote.go](../../internal/formats/npm/remote.go) `OnFill`, [hooks.go](../../internal/formats/npm/hooks.go) `commitFill`, `FetchSignatures` |
 
 Quader's receipt attestation is never named in a document (Q-SIG-60). The signing itself,
-the revision raise when the served identities change and discovery are the job `signing`'s ([signatures.md](signatures.md#package-2-of-stage-2-built)).
+the revision raise when the served identities change and discovery are the job `signing`'s ([signatures.md](signatures.md#npms-registry-signatures)).
 Tests: unit [handlers_signatures_test.go](../../internal/formats/npm/handlers_signatures_test.go) and
 [signing_test.go](../../internal/formats/npm/signing_test.go) (the keys of a local and a virtual repository, `dist.signatures` in every
 document), the kit's content cases of both routes; integration `npm` [signatures_test.go](../../test/integration/npm/signatures_test.go) with

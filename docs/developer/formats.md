@@ -1299,7 +1299,7 @@ test of its own).
 
 ## Signatures on the wire
 
-The optional capabilities of the formats' wire behaviour of signatures ([signatures.md](signatures.md#package-3-built)), read by
+The optional capabilities of the formats' wire behaviour of signatures ([signatures.md](signatures.md#the-formats-wire-behaviour)), read by
 `CapabilitiesOf` like every other: `RemoteCaps.Signatures` (`formats.SignatureFetcher`, a remote adapter that fetches its signatures in the
 background: OCI, npm, PyPI, generic), `RemoteCaps.SignatureTargets` (`formats.SignatureTargeter`, a format whose fetches a gate asks for: generic, ADR-921), `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
 Debian, Terraform), `Capabilities.SignatureCarriers` (`formats.SignatureCarriers`, a format whose signature object is read with another blob it names:
@@ -1311,7 +1311,7 @@ it waits and writes the publisher statement from the uploading CI job (R-SIG-081
 document the format serves without the item store (a remote OCI repository's tag, R-SIG-064); every item served through `Items().Serve`
 passes the gate without a line of the format. A format with a background fetch queues its targets through its data port from the storing
 transaction. Quader's own registry signatures (stage 2: npm's `dist.signatures` of a local version and the keys of a local repository)
-reach the format through its data port as well, not through the contract ([signatures.md](signatures.md#package-2-of-stage-2-built),
+reach the format through its data port as well, not through the contract ([signatures.md](signatures.md#npms-registry-signatures),
 Q-SIG-156): a future format whose clients check a registry's signature reads them the same way.
 
 ## Changing the contract

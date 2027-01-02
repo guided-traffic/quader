@@ -2614,7 +2614,7 @@ Acceptance criteria: none; the stages bring their own.
 Status: built: the signing identity with its states, its chart, its API, events, metrics and
 alerts, and the frame of the job `signing`; npm's registry signatures of local versions with the local keys endpoint;
 the receipt attestations of every format with the contract's `AttestationSubjects`, the image's referrer where it hides nothing, the API's
-route and the client setup's tab **Verify** ([developer/signatures.md](../developer/signatures.md#stage-2-quader-signs));
+route and the client setup's tab **Verify** ([developer/signatures.md](../developer/signatures.md#quader-signs));
 the section **Signing identity** of the admin area, and Quader's own signature and receipt in the
 details of a version, a file and an image (R-SIG-056). The owner asked for it in his request of 2026-11-21 ("Quader ist ebenso in der Lage Artefakte zu signieren,
 dafür muss aber erst ein Zertifikat in Quader über Helm oder das Frontend gepflegt werden. Hier müssen wir uns aber noch über den Umfang und
@@ -2788,7 +2788,7 @@ CREATE UNIQUE INDEX signing_identities_current   ON signing_identities ((true)) 
 - **What the database never holds:** the private key of the Helm values. Its row holds the public key, the chain and the state.
 - An identity whose certificate has expired signs nothing, also while `current`; it stays listed (R-SIG-057 alerts before).
 
-- **Built** ([developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)): the checks of the table (`signing.ParseChain`, `Chain.Check`, the refusal naming its check), npm's keyid (`signing.NPMKeyID`) and keys document (`signing.NPMKeys`, which the npm package serves), the table `signing_identities` with the CHECK amended by [Q-SIG-149](#q-sig-149--retiring-an-uploaded-identity-drops-its-sealed-key) and the moves of [Q-SIG-145](#q-sig-145--the-identitys-states-move-by-a-table-a-retired-identity-never-comes-back-a-previous-one-does) ([states.go](../../internal/signing/states.go)).
+- **Built** ([developer/signatures.md](../developer/signatures.md#quader-signs)): the checks of the table (`signing.ParseChain`, `Chain.Check`, the refusal naming its check), npm's keyid (`signing.NPMKeyID`) and keys document (`signing.NPMKeys`, which the npm package serves), the table `signing_identities` with the CHECK amended by [Q-SIG-149](#q-sig-149--retiring-an-uploaded-identity-drops-its-sealed-key) and the moves of [Q-SIG-145](#q-sig-145--the-identitys-states-move-by-a-table-a-retired-identity-never-comes-back-a-previous-one-does) ([states.go](../../internal/signing/states.go)).
 
 Acceptance criteria:
 
@@ -3052,7 +3052,7 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
 - **What `npm audit signatures` then reports** for a project that installs `@acme/ui` of `npm-local` and `lodash` of npmjs through
   `npm-all`: "2 packages have verified registry signatures", exit 0.
 
-- **Built** ([developer/signatures.md](../developer/signatures.md#package-2-of-stage-2-built)): the signature
+- **Built** ([developer/signatures.md](../developer/signatures.md#npms-registry-signatures)): the signature
   (`signing.SignNPM`, the entry `{"keyid", "sig"}`) stored through the signature store (`RecordIssued`: scheme `npm-registry`, role
   `registry`, valid and never due, `identity_id` set, attached `issued` to the tarball); the full, the abbreviated and the version document
   render `dist.signatures` from the stored signatures whose identity is listed, read in the statement that reads the document's rows, and
@@ -3470,14 +3470,14 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   a refused pair; a version with Quader's signature and attestation beside a publisher's provenance; an image whose attestation is served
   through the API.
 
-- **Built** ([developer/signatures.md](../developer/signatures.md#package-4-the-section-signing-identity-built)):
+- **Built** ([developer/signatures.md](../developer/signatures.md#the-section-signing-identity)):
   the section **Signing identity** in every state of the first bullet, its forms as dialogs and the request in the section
   ([Q-SIG-170](#q-sig-170--the-sections-forms-are-dialogs-the-request-stands-in-the-section) to
   [Q-SIG-176](#q-sig-176--what-the-section-shows-beyond-the-first-bullet)), every refusal of R-SIG-055 in plain words, read-only without
   `security-settings:write`, both languages, and its renders (`admin-settings-signing`). The tab **Verify** is built: the last
   step of the client setup page, numbered after Publish where the page offers it, with one sentence for every client
   ([client-setup.html](../../web/src/app/features/setup/client-setup.html), [clients.ts](../../web/src/app/features/setup/clients.ts)).
-  **Quader's own signatures** ([developer/signatures.md](../developer/signatures.md#package-4-second-half-quaders-own-signatures-at-an-artifact-built)):
+  **Quader's own signatures** ([developer/signatures.md](../developer/signatures.md#quaders-own-signatures-at-an-artifact)):
   at a version, a file and an image (the shared details, [signature-report.html](../../web/src/app/views/signatures/signature-report.html)),
   Quader's npm signature reads **Origin confirmed by registry · this installation** with its **npm key ID**, its time "by this
   installation's signing identity" and a sentence that says what it confirms, never that no trust anchor knows its signer; under
@@ -7814,7 +7814,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the owner on 2026-11-22: (a), with a trace of every such read** ("a mit spur"); first decided by the development
 agent in his absence, after the measurement with real clients of 2026-11-21 (defect 2 of
-[signatures.md](../developer/signatures.md#defects-found)). Each served download that passes only for the writer is written as
+[signatures.md](../developer/signatures.md#what-the-tests-hold-of-it)). Each served download that passes only for the writer is written as
 `signature.download_by_writer` and counted in `quader_signatures_downloads_by_writer_total` (R-SIG-075,
 [Q-SIG-240](#q-sig-240--a-writers-head-and-get-of-one-manifest-within-a-minute-are-one-event)).
 
@@ -7874,7 +7874,7 @@ header was measured with the pinned SDK, which prints it.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the measurement of 2026-11-21 ([developer/signatures.md](../developer/signatures.md#defects-found), defect 1). `dotnet nuget sign`
+Context: the measurement of 2026-11-21 ([developer/signatures.md](../developer/signatures.md#what-the-tests-hold-of-it), defect 1). `dotnet nuget sign`
 (SDK 10.0.403) and nuget.org write every `SignerInfo` as version 3, naming the signer by `subjectKeyIdentifier` (RFC 5652, section 5.3);
 `github.com/digitorus/pkcs7` reads `issuerAndSerialNumber` only, in its newest version too (2026-09-14), as `smallstep/pkcs7` v0.2.3 and
 tspclient-go's CMS do. The package already carried its own countersignature reader, attribute checks and signature verification over the
@@ -8200,7 +8200,7 @@ looks at. **Applied in the spec:** R-SIG-064, R-SIG-075. Code: [gate.go](../../i
 ### Q-SIG-241 · What a client is shown where it prints no body of the artifact's refusal
 
 Status: **Decided by the development agent** after the measurement with real clients of 2026-11-23 (defect 5 of
-[developer/signatures.md](../developer/signatures.md#defects-found)), under the owner's rule of 2026-11-22 that open questions are decided and
+[developer/signatures.md](../developer/signatures.md#what-the-tests-hold-of-it)), under the owner's rule of 2026-11-22 that open questions are decided and
 written down; it replaces Q-SIG-214. It extends the owner's Q-SIG-79 (the gate acts at download) to the one document a client reads to
 download: Ansible Galaxy's version document is refused where its archive is.
 

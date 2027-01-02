@@ -287,7 +287,7 @@ file name equals Secret key, because the file name without `.key` is the key ID 
 ## The signing identity
 
 Requirement: R-HA-071 ([Q-HA-385](../spec/ha-and-helm.md#q-ha-385--the-signing-identitys-secret-reaches-the-worker-pods-only-and-the-chart-renders-its-certificate-on-request));
-the binary's side is [signatures.md](signatures.md#stage-2-quader-signs) (R-SIG-046). At most one source: `signing.identity.existingSecret`
+the binary's side is [signatures.md](signatures.md#quader-signs) (R-SIG-046). At most one source: `signing.identity.existingSecret`
 (an existing Secret with `tls.crt`, `tls.key` and `ca.crt`), or `signing.identity.certManager.issuerRef.name`, for which
 [signing-certificate.yaml](../../deploy/helm/quader/templates/signing-certificate.yaml) renders the cert-manager `Certificate`
 `<fullname>-signing` (an ECDSA key of `certManager.privateKey.size`, 256 by default, [Q-SIG-2202](../spec/signatures.md#q-sig-2202--an-rsa-key-from-the-helm-values-the-charts-member-fails-the-render-a-secrets-key-is-refused-by-the-worker),
