@@ -7292,13 +7292,14 @@ Context: each CI system names the claims of its tokens its own way, and some nes
 **Choice:** (a). An issuer whose profile is unknown shows the registered claims alone. The administrator's record and the audit log keep the
 whole snapshot.
 
-Where a CI system writes the person who started the job into `sub` (CircleCI: the part after `user`), the view shows `*` in its place; a
-condition on `sub` reads the token's own value.
+Where a CI system writes the person who started the job into `sub` (CircleCI: the part after `user`), the view shows `*` in its place, and
+likewise for the value of an actor's claim that an organization or a repository chose for its `sub` (GitHub: `actor:<login>`,
+`actor_id:<number>`); a condition on `sub` reads the token's own value.
 
 | CI system | Beside the roles' claims a project sees | For the administrator alone |
 |---|---|---|
 | GitLab | the group's and the job project's IDs and paths, `source_project_path`, `ref_path`, `environment_protected`, `environment_action`, `deployment_tier`, `project_visibility` | `user_id`, `user_login`, `runner_id`, `runner_environment` |
-| GitHub | `repository_owner`, `enterprise`, `enterprise_id`, `repository_visibility`, `run_number`, `run_attempt`, `workflow`, `job_workflow_ref`, `head_ref`, `base_ref` | `actor`, `actor_id`, `runner_environment` |
+| GitHub | `repository_owner`, `enterprise`, `enterprise_id`, `repository_visibility`, `run_number`, `run_attempt`, `workflow`, `job_workflow_ref`, `head_ref`, `base_ref`; of `sub` every part but the actor's | `actor`, `actor_id`, also in a `sub` that holds them; `runner_environment` |
 | Forgejo | `repository_owner`, `run_number`, `run_attempt`, `workflow`, `base_ref` | `actor`, `actor_id` |
 | CircleCI | `ssh-rerun`, `context-ids`, `config-source`, `config-ref`; of `sub` every part but the user's | the user's ID in `sub` |
 | Buildkite | `organization_slug`, `build_number`, `build_tag`, `step_key` | `agent_id`, `runner_environment` |

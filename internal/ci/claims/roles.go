@@ -55,8 +55,8 @@ type Roles struct {
 	JobID       ClaimRef `json:"jobId,omitempty"`
 	ActorID     ClaimRef `json:"actorId,omitempty"`
 	ActorLogin  ClaimRef `json:"actorLogin,omitempty"`
-	// SubjectActor is the word of `sub` whose next part names the person who started the job ("user" of CircleCI); "" where `sub` names
-	// no person. A project sees `*` for that part (Q-CI-37750).
+	// SubjectActor is the word of `sub` whose next part names the person who started the job ("user" of CircleCI); "" where `sub` holds
+	// no such word. A project sees `*` for that part (Q-CI-37750).
 	SubjectActor string   `json:"subjectActor,omitempty"`
 	Event        ClaimRef `json:"event,omitempty"`
 	Workflow     ClaimRef `json:"workflow,omitempty"`
@@ -201,7 +201,7 @@ func (r Roles) Snapshot(c Claims) map[string]any {
 
 // ProjectView returns what a project sees of a claim snapshot (Q-CI-37750): the registered claims without the token's ID, the claims of
 // the roles that name the job, the fork claims and the list Job; of a nested claim only the member a role reads. A claim none of them names
-// is left out, and the person in `sub` is a `*` (SubjectActor). The snapshot is not changed.
+// is left out, and a person in `sub` is a `*` (withoutActor). The snapshot is not changed.
 func (r Roles) ProjectView(snapshot map[string]any) map[string]any {
 	c, out := Claims(snapshot), map[string]any{}
 	keep := func(path ClaimRef) {
@@ -239,18 +239,24 @@ func (r Roles) ProjectView(snapshot map[string]any) map[string]any {
 	return out
 }
 
-// withoutActor is sub with `*` for the part after the word SubjectActor. The parts are separated by the first of `:` and `/` the sub holds.
+// withoutActor is sub with `*` for every part after the word SubjectActor or after the name of a claim the actor's roles read, which a CI
+// system that lets its users choose the claims of `sub` writes before the claim's value. The parts are separated by the first of `:` and
+// `/` the sub holds.
 func (r Roles) withoutActor(sub string) string {
 	at := strings.IndexAny(sub, ":/")
-	if r.SubjectActor == "" || at < 0 {
+	if at < 0 {
 		return sub
 	}
 	sep := sub[at : at+1]
+	words := []string{r.SubjectActor, r.ActorID.Top(), r.ActorLogin.Top()}
 	parts := strings.Split(sub, sep)
-	if i := slices.Index(parts, r.SubjectActor); i >= 0 && i+1 < len(parts) {
-		parts[i+1] = "*"
+	shown := slices.Clone(parts)
+	for i, part := range parts[:len(parts)-1] {
+		if part != "" && slices.Contains(words, part) {
+			shown[i+1] = "*"
+		}
 	}
-	return strings.Join(parts, sep)
+	return strings.Join(shown, sep)
 }
 
 // UnconfirmedCase is the case of R-CI-032 an issuer is in for its writes.

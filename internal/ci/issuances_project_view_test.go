@@ -28,8 +28,9 @@ func leaves(prefix string, v any) []string {
 
 // TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob: of each CI system's token a project's view keeps the registered claims without the
 // token's ID and the claims that name the job and its code; no runner, no node, no pod and no person's claim. A CI system without a line here
-// fails: whoever adds one says what a project sees of it. Of CircleCI's sub the view keeps every part but the person's, however the sub
-// separates them.
+// fails: whoever adds one says what a project sees of it. Of a sub the view keeps every part but a person's: the one after CircleCI's word
+// for it, however the sub separates its parts, and the ones after the names of the claims that name the actor, which a GitHub organization
+// or repository can choose for its sub.
 func TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob(t *testing.T) {
 	registered := []string{"iss", "aud", "exp", "iat", "nbf", "sub"}
 	want := map[string][]string{
@@ -84,18 +85,27 @@ func TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob(t *testing.T) {
 	}
 
 	circle, _ := profile.ByID("circleci")
+	github, _ := profile.ByID("github")
 	recorded := claims.Claims(circle.Fixture.Claims)["sub"].(string)
 	const person = "6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a"
-	for sub, want := range map[string]string{
-		recorded:                             strings.Replace(recorded, ":user:"+person+":", ":user:*:", 1),
-		"org/o-1/project/p-1/user/" + person: "org/o-1/project/p-1/user/*",
-		"org:o-1:project:p-1:checkout-source:example.com/user/app":         "org:o-1:project:p-1:checkout-source:example.com/user/app",
-		"org:o-1:user:" + person + ":checkout-source:example.com/user/app": "org:o-1:user:*:checkout-source:example.com/user/app",
+	for _, c := range []struct {
+		of        profile.Profile
+		sub, want string
+	}{
+		{circle, recorded, strings.Replace(recorded, ":user:"+person+":", ":user:*:", 1)},
+		{circle, "org/o-1/project/p-1/user/" + person, "org/o-1/project/p-1/user/*"},
+		{circle, "org:o-1:project:p-1:checkout-source:example.com/user/app", "org:o-1:project:p-1:checkout-source:example.com/user/app"},
+		{circle, "org:o-1:user:" + person + ":checkout-source:example.com/user/app", "org:o-1:user:*:checkout-source:example.com/user/app"},
+		{github, "repo:octo-org/octo-repo:actor:octocat:ref:refs/heads/main", "repo:octo-org/octo-repo:actor:*:ref:refs/heads/main"},
+		{github, "repository_id:74:actor_id:12", "repository_id:74:actor_id:*"},
+		{github, "actor:octocat:environment:prod:actor_id:12", "actor:*:environment:prod:actor_id:*"},
+		{github, "environment:actor:actor:octocat", "environment:actor:*:*"}, // an environment named as the claim hides no person's part
+		{github, "repo:octo-org/actor:environment:prod", "repo:octo-org/actor:environment:prod"},
 	} {
-		stored := map[string]any{"sub": sub}
-		got := onlyProject(Issuance{Claims: stored}, ProjectTier("web"), circle.Roles).Claims["sub"]
-		if got != want || stored["sub"] != sub {
-			t.Errorf("circleci: a project sees sub %q, want %q; the record holds %q", got, want, stored["sub"])
+		stored := map[string]any{"sub": c.sub}
+		got := onlyProject(Issuance{Claims: stored}, ProjectTier("web"), c.of.Roles).Claims["sub"]
+		if got != c.want || stored["sub"] != c.sub {
+			t.Errorf("%s: a project sees sub %q, want %q; the record holds %q", c.of.ID, got, c.want, stored["sub"])
 		}
 	}
 }

@@ -19674,7 +19674,7 @@ type CiProfile struct {
 		// Sha A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 		Sha *CiClaimPath `json:"sha,omitempty"`
 
-		// SubjectActor The word of `sub` whose next part names the person who started the job; a project sees `*` for that part (R-CI-020). Absent where `sub` names no person.
+		// SubjectActor The word of `sub` whose next part names the person who started the job; a project sees `*` for that part, and for the part after the name of the claim of `actorId` or `actorLogin` where `sub` holds it (R-CI-020). Absent where no such word stands in `sub`.
 		SubjectActor *string `json:"subjectActor,omitempty"`
 
 		// TenantId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.

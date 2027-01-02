@@ -42590,7 +42590,7 @@ components:
             jobId: {$ref: "#/components/schemas/CiClaimPath"}
             actorId: {$ref: "#/components/schemas/CiClaimPath"}
             actorLogin: {$ref: "#/components/schemas/CiClaimPath"}
-            subjectActor: {type: string, description: "The word of `sub` whose next part names the person who started the job; a project sees `*` for that part (R-CI-020). Absent where `sub` names no person."}
+            subjectActor: {type: string, description: "The word of `sub` whose next part names the person who started the job; a project sees `*` for that part, and for the part after the name of the claim of `actorId` or `actorLogin` where `sub` holds it (R-CI-020). Absent where no such word stands in `sub`."}
             event: {$ref: "#/components/schemas/CiClaimPath"}
             workflow: {$ref: "#/components/schemas/CiClaimPath"}
             sha: {$ref: "#/components/schemas/CiClaimPath"}
