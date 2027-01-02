@@ -123,6 +123,14 @@ SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.k
  WHERE c.version_id = ANY(sqlc.arg(version_ids)::bigint[])
  ORDER BY c.version_id, r.kind, r.name;
 
+-- name: HuggingFaceLocalCommitSizes :many
+-- The size of each of the given commits (their version rows): the sum of the sizes of its files, a file of two commits counted in each. A
+-- commit without files is absent.
+SELECT version_id, sum(size)::bigint AS size
+  FROM huggingface_commit_files
+ WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[])
+ GROUP BY version_id;
+
 -- name: HuggingFaceLocalCommitNames :many
 -- What names the given live commits (package and commit, by position): each one's time, the one its version recorded, else when it was
 -- made, and at most max_refs of the branches and tags on it, the default branch first and then by kind and name (R-HF-014, api-and-ui.md

@@ -198,8 +198,8 @@ type memStore struct {
 	nameReads int
 	// loc are the rows of a local repository (fixture_local_test.go).
 	loc *memLocal
-	// bySHA256 counts the calls of LocalFilesBySHA256.
-	bySHA256 int
+	// bySHA256 counts the calls of LocalFilesBySHA256, listed those of LocalFiles.
+	bySHA256, listed int
 	// names is the count CountLocalRefs answers instead of the twin's rows, where a test sets it: a model at its bound without its rows.
 	names int
 }

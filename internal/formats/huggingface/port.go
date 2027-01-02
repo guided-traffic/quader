@@ -93,6 +93,9 @@ type LocalStore interface {
 	// LocalCommitViews reads what the screens name the commits of the given version rows by (R-HF-037): each local commit's summary and
 	// the branches and tags that name it; a version row that holds no local commit is absent, so a remote's commits read none.
 	LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error)
+	// LocalCommitSizes sums, in one statement whatever their number, the sizes of the files of each local commit of the given version rows,
+	// a file of two commits in each; a commit without files is absent.
+	LocalCommitSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error)
 	// LocalPackageNames reads the live commits the branches and tags of the given packages name, by package and name, at most
 	// rows.MaxLocalRefs + 1 per package, in one statement: a cleanup run's protections of a page of packages (R-HF-004, storage.md
 	// Q-STOR-829).

@@ -118,6 +118,7 @@ func (m *memStore) LocalCommit(_ context.Context, _ int64, model, commit string)
 func (m *memStore) LocalFiles(_ context.Context, versionID int64, max int) ([]rows.LocalFile, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.listed++
 	c, ok := m.local().commits[versionID]
 	if !ok {
 		return nil, nil
@@ -250,6 +251,18 @@ func (m *memStore) LocalCommitViews(_ context.Context, versionIDs []int64) (map[
 	for v, lv := range out {
 		slices.SortFunc(lv.Names, func(a, b rows.LocalRef) int { return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Name, b.Name)) })
 		out[v] = lv
+	}
+	return out, nil
+}
+
+func (m *memStore) LocalCommitSizes(_ context.Context, versionIDs []int64) (map[int64]int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[int64]int64{}
+	for _, v := range versionIDs {
+		for _, f := range m.local().commits[v].c.Files {
+			out[v] += f.Size
+		}
 	}
 	return out, nil
 }

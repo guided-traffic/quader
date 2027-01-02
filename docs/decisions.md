@@ -22403,10 +22403,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-129 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+130 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 129 questions</summary>
+<summary>Q-HF: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22539,6 +22539,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-25990](spec/formats/huggingface.md#q-hf-25990--a-file-whose-git-hash-shows-a-collision-attack-is-refused) | A file whose Git hash shows a collision attack is refused | Decided by the development agent on 2026-12-31 | (a) The SHA-1 of [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) at every place, and a file it reports is refused: a remote's with 502, a commit's with 400 | — |
 | [Q-HF-26000](spec/formats/huggingface.md#q-hf-26000--a-former-names-page-says-the-stored-current-name-and-a-gated-former-name-is-redirected) | A former name's page says the stored current name, and a gated former name is redirected | Decided by the development agent on 2026-12-31 | (a) in each. | — |
 | [Q-HF-40760](spec/formats/huggingface.md#q-hf-40760--a-tree-longer-than-one-page-of-a-remote-is-answered-in-pages) | A tree longer than one page of a remote is answered in pages | Decided by the development agent on 2027-01-01 | (a) One page while the answer fits a page of a remote, pages with `Link` past it | — |
+| [Q-HF-56220](spec/formats/huggingface.md#q-hf-56220--a-list-of-commits-reads-their-sizes-in-one-statement) | A list of commits reads their sizes in one statement | Decided by the development agent on 2027-01-02 (SRF-HFCOMMITSIZE-1) | (a) One statement sums the sizes of the page's commits; the files are read for the commit's own page alone | — |
 
 </details>
 

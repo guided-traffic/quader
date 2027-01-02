@@ -1786,7 +1786,8 @@ by [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts) (LO-16, [Q-H
 `sha256-stream.spec.ts`; dialog states `huggingface-upload-chosen` and `huggingface-upload-hashing`). The snippet `hf.publish` and
 the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
-`TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
+`TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`,
+`TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles`; web
 unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`. The model's page
 names a commit no branch or tag names by its summary as the branch's list does (FC-46: `commitSummary` of
 [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts), web unit `package-versions-model.spec.ts`). The
@@ -1809,6 +1810,8 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
   `huggingfacelocal`, `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` follows the created model's URL to its page, three requests.
   On an endpoint whose `ui_base_url` is empty there is no page to send the browser to, and both URLs answer `404`
   ([endpoints.md](../endpoints.md) Q-EP-113).
+- A list names each commit's size, the sum of its files' sizes, and reads no commit's files; the commit's own page lists them
+  ([Q-HF-56220](#q-hf-56220--a-list-of-commits-reads-their-sizes-in-one-statement)).
 - The guide names both ways a file travels and that Xet needs nothing set.
 - **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field, in English in every
   language: the commit's message in the model's history, as its hint says, [Q-HF-136](#q-hf-136--the-summarys-default-is-the-english-upload-files-whatever-the-readers-language)), takes files or a
@@ -4440,6 +4443,26 @@ page is authorized and decided as the first is.
 
 Not verified: no client was run against a tree of several pages of Quader's; that `huggingface_hub` follows them rests on its source.
 **Applied in the spec:** R-HF-005, R-HF-016, Q-HF-8.
+
+### Q-HF-56220 · A list of commits reads their sizes in one statement
+
+Status: **Decided by the development agent** on 2027-01-02 (SRF-HFCOMMITSIZE-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-HF-037, R-HF-014.
+
+Context: a list of a local model's or dataset's commits names the size of each. A commit holds the files of its whole tree.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One statement sums the sizes of the page's commits; the files are read for the commit's own page alone (chosen) | One answer of one number a commit; no column to keep | The database adds up the rows of the page's commits |
+| (b) The sum in the commit's row | The database adds up nothing | A migration and a second place for a number the files hold |
+
+**Choice:** (a). The statement reads the rows by the primary key (`version_id`, `path`), so no index is missing. Of the files a list takes the
+size alone: the card, the number of files and their names are part of the commit's page.
+
+**Applied in the spec:** R-HF-037. Code: `localSizes` of [screens.go](../../../internal/formats/huggingface/screens.go),
+`HuggingFaceLocalCommitSizes` of [huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql). Tests:
+`TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles` (unit), `checkCommitSizes` of `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`
+(integration).
 
 ## What this does not cover
 

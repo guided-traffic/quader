@@ -16791,3 +16791,14 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Render | the screen `package-version-ollama-texts` | the time of one screen | an answer changed in the browser | none: a part of the renders a change of the page starts |
 
 With 25 formats the same: no other format is part of it.
+
+## 1147. What the sizes of a list of Hugging Face commits add (SRF-HFCOMMITSIZE-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles` | milliseconds | the twin's two commits of three files of a few dozen bytes | none measurable |
+| Integration, `huggingfacelocal` | two requests in `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`, no installation of its own | milliseconds | the test's two commits | none measurable |
+
+With 25 formats the same: no other format is part of it.

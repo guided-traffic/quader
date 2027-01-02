@@ -424,6 +424,36 @@ func TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary(t *testin
 	}
 }
 
+// TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles: a list with the details of a local model's commits reads the files of none and
+// names of each the size its page names, which reads them. Unit tier, milliseconds; the twin's three files of a few dozen bytes per commit.
+func TestR_HF_037_AListReadsTheSizeOfEachCommitAndNoFiles(t *testing.T) {
+	h := localHost(t)
+	st := h.FormatData(ID).(*memStore)
+	var vs []formats.ViewVersion
+	for _, commit := range []string{keptCommit, refusedCommit} {
+		_, v, _ := h.VersionRows(testModel, commit)
+		vs = append(vs, formats.ViewVersion{ID: v.ID, Repo: formats.RepoRef{Name: h.Ref().Name, Format: ID}, Package: testModel, Version: commit})
+	}
+	st.listed = 0
+	list, err := Format{}.View().Describe(t.Context(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+	if err != nil || st.listed != 0 {
+		t.Fatalf("%v; the files of %d commits were read, want none", err, st.listed)
+	}
+	for _, v := range vs {
+		page, err := Format{}.View().Describe(t.Context(), portsOf{st}, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		of := page[v.ID].Metadata["declaredSizeBytes"]
+		if got := list[v.ID].Metadata["declaredSizeBytes"]; got != of || of == int64(0) || list[v.ID].ContentKey != page[v.ID].ContentKey {
+			t.Errorf("%s: %v in the list, %v on its page", v.Version, got, of)
+		}
+	}
+	if st.listed != len(vs) {
+		t.Errorf("the pages read %d listings, want one each", st.listed)
+	}
+}
+
 // TestR_ARCH_019_ACommitsOriginIsTheOneStoredAtItsCommit: the first file of a commit whose model info was replaced between the file's
 // inspection and its commit records the date of the new one. In process, one file, milliseconds.
 func TestR_ARCH_019_ACommitsOriginIsTheOneStoredAtItsCommit(t *testing.T) {

@@ -256,6 +256,40 @@ func (q *Queries) HuggingFaceLocalCommitNames(ctx context.Context, arg HuggingFa
 	return items, nil
 }
 
+const huggingFaceLocalCommitSizes = `-- name: HuggingFaceLocalCommitSizes :many
+SELECT version_id, sum(size)::bigint AS size
+  FROM huggingface_commit_files
+ WHERE version_id = ANY($1::bigint[])
+ GROUP BY version_id
+`
+
+type HuggingFaceLocalCommitSizesRow struct {
+	VersionID int64
+	Size      int64
+}
+
+// The size of each of the given commits (their version rows): the sum of the sizes of its files, a file of two commits counted in each. A
+// commit without files is absent.
+func (q *Queries) HuggingFaceLocalCommitSizes(ctx context.Context, versionIds []int64) ([]HuggingFaceLocalCommitSizesRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalCommitSizes, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalCommitSizesRow{}
+	for rows.Next() {
+		var i HuggingFaceLocalCommitSizesRow
+		if err := rows.Scan(&i.VersionID, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLocalCommitViews = `-- name: HuggingFaceLocalCommitViews :many
 SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
   FROM huggingface_commits c

@@ -3,6 +3,7 @@ package huggingface
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -64,9 +65,13 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 	if err != nil {
 		return nil, err
 	}
+	sizes, err := localSizes(ctx, st, local, want)
+	if err != nil {
+		return nil, err
+	}
 	for _, v := range vs {
 		if lv, ok := local[int64(v.ID)]; ok {
-			d, err := describeLocal(ctx, st, v, lv, attrs[int64(v.ID)], want)
+			d, err := describeLocal(ctx, st, v, lv, attrs[int64(v.ID)], sizes[int64(v.ID)], want)
 			if err != nil {
 				return nil, err
 			}
@@ -131,10 +136,20 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 	return out, nil
 }
 
+// localSizes are the sizes a list names its local commits with, read in one statement; the version's own page (ViewFacts) adds up the
+// files it lists (Q-HF-56220).
+func localSizes(ctx context.Context, st Store, local map[int64]rows.LocalView, want formats.ViewFields) (map[int64]int64, error) {
+	if len(local) == 0 || !want.Has(formats.ViewDetails) || want.Has(formats.ViewFacts) {
+		return nil, nil
+	}
+	return st.LocalCommitSizes(ctx, slices.Sorted(maps.Keys(local)))
+}
+
 // describeLocal is the format's metadata of a local commit (R-HF-037): the branches and tags that name it now, its summary and the time
 // it was made always, and with ViewDetails the size of its files, with ViewFacts its files and the facts of its card, as describe gives
-// a remote's. A commit no name names any more is named by its summary and date, not by the branch it was made on.
-func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows.LocalView, raw []byte, want formats.ViewFields) (formats.ViewData, error) {
+// a remote's. Without ViewFacts the size is the given one and no file is read. A commit no name names any more is named by its summary and
+// date, not by the branch it was made on.
+func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows.LocalView, raw []byte, size int64, want formats.ViewFields) (formats.ViewData, error) {
 	refs := make([]map[string]any, 0, len(lv.Names))
 	for _, r := range lv.Names {
 		refs = append(refs, map[string]any{"name": r.Name, "kind": r.Kind})
@@ -151,21 +166,14 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 		return d, nil
 	}
 	d.ContentKey = contentKey(v)
-	files, err := st.LocalFiles(ctx, int64(v.ID), MaxListingEntries)
-	if err != nil {
-		return formats.ViewData{}, err
-	}
-	l := &Listing{Commit: v.Version, Entries: make([]Entry, 0, len(files))}
-	for _, f := range files {
-		e, err := localEntry(f)
+	md["declaredSizeBytes"] = size
+	if want.Has(formats.ViewFacts) {
+		l, err := localCommitFiles(ctx, st, v)
 		if err != nil {
 			return formats.ViewData{}, err
 		}
-		l.Entries = append(l.Entries, e)
-	}
-	md["declaredSizeBytes"] = l.declaredSize()
-	if want.Has(formats.ViewFacts) {
 		files, count := l.screenFiles(MaxViewFiles)
+		md["declaredSizeBytes"] = l.declaredSize()
 		md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
 	}
 	if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
@@ -174,6 +182,23 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 		}
 	}
 	return d, nil
+}
+
+// localCommitFiles is the listing of a local commit, as its page shows it.
+func localCommitFiles(ctx context.Context, st Store, v formats.ViewVersion) (*Listing, error) {
+	files, err := st.LocalFiles(ctx, int64(v.ID), MaxListingEntries)
+	if err != nil {
+		return nil, err
+	}
+	l := &Listing{Commit: v.Version, Entries: make([]Entry, 0, len(files))}
+	for _, f := range files {
+		e, err := localEntry(f)
+		if err != nil {
+			return nil, err
+		}
+		l.Entries = append(l.Entries, e)
+	}
+	return l, nil
 }
 
 // contentKey names a commit's content (formats.ViewData.ContentKey, api-and-ui.md Q-UI-2411): the version is the commit's hash, so every

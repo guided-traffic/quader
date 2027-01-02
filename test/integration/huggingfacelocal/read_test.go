@@ -28,7 +28,7 @@ func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 	e := newEnv(t)
 	weights := file{path: "model.gguf", body: "GGUF tiny weights", lfs: true}
 	e.commit(first, "", "main", file{path: "config.json", body: `{"model_type":"tiny","v":1}`}, weights)
-	e.commit(second, first, "main", file{path: "config.json", body: `{"model_type":"tiny","v":2}`}, weights)
+	e.commit(second, first, "main", file{path: "config.json", body: `{"model_type":"tiny","v":200}`}, weights)
 	e.tag("v1.0", first)
 
 	get := func(method, path string) (int, http.Header, string) {
@@ -56,7 +56,7 @@ func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 		t.Errorf("refs: %d %s", status, body)
 	}
 	for rev, w := range map[string]struct{ commit, body string }{
-		"main": {second, `{"model_type":"tiny","v":2}`}, "v1.0": {first, `{"model_type":"tiny","v":1}`}, first: {first, `{"model_type":"tiny","v":1}`},
+		"main": {second, `{"model_type":"tiny","v":200}`}, "v1.0": {first, `{"model_type":"tiny","v":1}`}, first: {first, `{"model_type":"tiny","v":1}`},
 	} {
 		status, hdr, body := get(http.MethodGet, model+"/resolve/"+rev+"/config.json")
 		if status != http.StatusOK || body != w.body || hdr.Get("X-Repo-Commit") != w.commit {
@@ -68,6 +68,7 @@ func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 		t.Errorf("HEAD of the LFS file: %d %v", status, hdr)
 	}
 	checkCommitFolders(t, e)
+	checkCommitSizes(t, e)
 	for path, code := range map[string]string{"api/models/acme/nope": "RepoNotFound", "api/models/" + model + "/revision/dev": "RevisionNotFound"} {
 		if status, hdr, _ := get(http.MethodGet, path); status != http.StatusNotFound || hdr.Get("X-Error-Code") != code {
 			t.Errorf("%s: %d %s, want 404 %s", path, status, hdr.Get("X-Error-Code"), code)
@@ -104,6 +105,36 @@ func checkCommitFolders(t *testing.T, e *env) {
 	}
 	if want := map[string]string{first: "tag v1.0", second: "branch main", dir + "/" + first: "tag v1.0"}; !maps.Equal(names, want) || len(file.PathNames) != 1 {
 		t.Errorf("the names of the commits' folders = %v, %d on the file's path; want %v", names, len(file.PathNames), want)
+	}
+}
+
+// checkCommitSizes checks that the list of the model's commits names of each the sum of its files' sizes, the file both commits hold counted
+// in each, and that one statement reads them and none a commit's files (R-HF-037).
+func checkCommitSizes(t *testing.T, e *env) {
+	t.Helper()
+	id, _ := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/lookup?format=huggingface&name="+model, e.token, nil).JSON(t)["id"].(string)
+	e.rt.Count(true)
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+id+"/versions?include=declaredSize", e.token, nil)
+	e.rt.Count(false)
+	var got struct {
+		Items []struct {
+			Version           string
+			DeclaredSizeBytes int64
+		}
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &got) != nil {
+		t.Fatalf("the list of the commits: %d %s", a.Status, a.Body)
+	}
+	sizes := map[string]int64{}
+	for _, v := range got.Items {
+		sizes[v.Version] = v.DeclaredSizeBytes
+	}
+	const config, longer, weights = 27, 29, 17
+	if want := map[string]int64{first: config + weights, second: longer + weights}; !maps.Equal(sizes, want) {
+		t.Errorf("the commits' sizes = %v, want %v", sizes, want)
+	}
+	if ran := e.rt.Of(a.Header.Get("X-Request-Id")).Statements(); ran["HuggingFaceLocalCommitSizes"] != 1 || ran["HuggingFaceLocalFiles"] != 0 {
+		t.Errorf("the list ran %v, want one statement for the sizes and none for the files", ran)
 	}
 }
 

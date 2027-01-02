@@ -256,6 +256,23 @@ func (s *Store) LocalCommitViews(ctx context.Context, versionIDs []int64) (map[i
 	return out, nil
 }
 
+// LocalCommitSizes implements the port.
+func (s *Store) LocalCommitSizes(ctx context.Context, versionIDs []int64) (map[int64]int64, error) {
+	var found []q.HuggingFaceLocalCommitSizesRow
+	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
+		found, err = qs.HuggingFaceLocalCommitSizes(ctx, versionIDs)
+		return err
+	})
+	if err != nil {
+		return nil, wrap(err, "the sizes of commits")
+	}
+	out := make(map[int64]int64, len(found))
+	for _, r := range found {
+		out[r.VersionID] = r.Size
+	}
+	return out, nil
+}
+
 // LocalPackageNames implements the port.
 func (s *Store) LocalPackageNames(ctx context.Context, repoID int64, pkgs []string) (map[string][]rows.LocalRef, error) {
 	if len(pkgs) == 0 {
