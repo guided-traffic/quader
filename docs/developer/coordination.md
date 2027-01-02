@@ -242,6 +242,7 @@ The tests: [slots_test.go](../../internal/jobs/slots_test.go), [worker_slots_tes
 | Heartbeat | `Worker.heartbeat`, control connection | One `UPDATE` per `jobs.heartbeat_interval` for the runs in `Worker.running`, snapshotted under `w.mu`: `WHERE locked_by = uid AND id = ANY(ids) AND attempt = the claimed attempt`. Only snapshot runs are judged: one missing from the result gets `ErrLeaseLost`, one in `cancelling` gets `ErrCancelRequested`. A job claimed while the statement is in flight is not in the snapshot, so it is neither extended nor judged by that beat. A row the replica holds without running it (a claim whose answer never arrived) is not extended: it expires and the reaper returns it. A failing heartbeat cancels a handler only when `jobs.lease_duration` since the last confirmed extension is nearly used up, measured as a duration on the replica's monotonic clock. |
 | Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling`. For a job it ended `failed` it calls the kind's `KindSpec.Reaped` with the job's row, after the write and best effort: a replica that dies in between calls nothing, a panic is logged (Q-VULN-16510) |
 | Retention | same pass | Finished jobs older than `jobs.retention`, except the job of each task's latest slot |
+| Failure | `Worker.settleFailure`, query `FailOrRetryJob` | `queued` with backoff, `failed` when the error is permanent or the attempts are used up, `superseded` for a job behind which another waits. `cancelling` ends `cancelled` whatever the error is: the handler failed before a heartbeat told it (Q-ARCH-15530) |
 | Wait for the object store | `Worker.settleFailure`, query `WaitJob` | A kind with `KindSpec.Waits` is asked about each failure that is neither a timeout nor a lost lease. With a `Wait` the job returns to `queued` with `attempt - 1`, the error `waiting_for_store` (`reason`, `since`, `tries`) and a growing `run_at`; once `Wait.AtMost` has passed since `since` the attempt counts. `cancelling` ends `cancelled`, a job behind which another waits `superseded` (Q-STOR-15330) |
 | Release | `Worker.Quiesce`, then `settle` | `UPDATE … attempt = attempt - 1` back to `queued`; `cancelling` ends `cancelled` |
 
@@ -256,7 +257,8 @@ A wait for the object store subtracts it too, so two runs of a waiting job have 
 claimed with, and a repeated write leaves the next run alone. A kind sets `Waits` when nothing starts its work again once the attempts are used
 up; `indexjob.WaitsForStore` is the one function for it, and `TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`'s file lists the
 kinds that have it ([declared_kinds_test.go](../../internal/app/declared_kinds_test.go)).
-A coalesced job that would return to `queued` while another waits ends `cancelled` with `error.code = superseded`.
+A coalesced job that would return to `queued` while another waits ends `cancelled` with `error.code = superseded`; one whose cancellation was
+asked for has `error.code = cancelled`.
 With `KindSpec.HandsOver` (today `vuln-evaluate` alone) the same statement (`FailOrRetryJob`, `ReleaseJob`, `ReapJobs`) gives its checkpoint to
 the waiting job. A kind sets it only when its handler can tell from its own reads that the checkpoint still holds. Handing over never waits for a
 lock: a waiting job whose row an enqueue holds at that moment starts at the beginning. A job that ends `failed` or is cancelled by a person hands

@@ -198,9 +198,12 @@ UPDATE job
 -- to queued while another waits ends cancelled, superseded; with hand_over the
 -- waiting job gets its checkpoint (KindSpec.HandsOver). Handing over never waits
 -- for a lock: a waiting job whose row an enqueue holds starts at the beginning.
+-- A job in cancelling ends cancelled whatever the failure, as in ReleaseJob, and
+-- hands nothing over (Q-ARCH-15530). outcome says which of these it was.
 WITH cur AS (
     SELECT j.id, j.dedup_key, j.checkpoint,
-           CASE WHEN sqlc.arg(permanent)::bool OR j.attempt >= j.max_attempts THEN 'failed'
+           CASE WHEN j.state = 'cancelling' THEN 'cancelled'
+                WHEN sqlc.arg(permanent)::bool OR j.attempt >= j.max_attempts THEN 'failed'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
                        SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id)
                      THEN 'superseded'
@@ -219,8 +222,9 @@ WITH cur AS (
 )
 UPDATE job
    SET state = CASE cur.outcome WHEN 'failed' THEN 'failed'::job_state WHEN 'superseded' THEN 'cancelled'::job_state
-                                ELSE 'queued'::job_state END,
-       error = CASE cur.outcome WHEN 'superseded' THEN '{"code":"superseded"}'::jsonb ELSE sqlc.arg(error)::text::jsonb END,
+                                WHEN 'cancelled' THEN 'cancelled'::job_state ELSE 'queued'::job_state END,
+       error = CASE cur.outcome WHEN 'superseded' THEN '{"code":"superseded"}'::jsonb
+                                WHEN 'cancelled' THEN '{"code":"cancelled"}'::jsonb ELSE sqlc.arg(error)::text::jsonb END,
        run_at = CASE cur.outcome WHEN 'queued'
                   THEN now() + make_interval(secs => least(power(2, job.attempt)::float8, 3600) * (0.8 + 0.4 * random()))
                   ELSE job.run_at END,
@@ -228,7 +232,7 @@ UPDATE job
        finished_at = CASE cur.outcome WHEN 'queued' THEN NULL ELSE now() END
   FROM cur
  WHERE job.id = cur.id
-RETURNING job.state, job.attempt;
+RETURNING job.state, job.attempt, cur.outcome::text AS outcome;
 
 -- name: WaitJob :many
 -- A handler failed for a reason that is the installation's and not the job's (KindSpec.Waits, Q-STOR-15330). The job returns to queued

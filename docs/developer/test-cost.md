@@ -16573,3 +16573,13 @@ A part of the public catalogue that belongs to no package, kept and named as a f
 | Render | two rows more in `admin-bastions-failing` | unchanged | answers in the browser | none |
 
 With 25 formats the same: the parts of a catalogue do not grow with the formats.
+
+## 1129. What a cancellation beside a failing run adds (SRF-CANCELKEPT-1, 2027-01-02)
+
+Measured on the second development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `coordination` | `TestR_ARCH_016_ACancelAskedForWhileTheRunFails`: a cancellation with attempts left, on the last attempt, beside a permanent failure, with a job behind it, and after a lost lease | 1.2 s, half of it the reaper's tick | six rows of a few bytes | the area's shard as much |
+
+With 25 formats the same: the jobs' engine knows no format.

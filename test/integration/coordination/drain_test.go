@@ -28,7 +28,7 @@ type startInfo struct {
 func attemptsEnded(t *testing.T, reg *prometheus.Registry, kind string) (n float64) {
 	t.Helper()
 	for _, o := range []string{
-		jobs.OutcomeSucceeded, jobs.OutcomeFailed, jobs.OutcomeRetried, jobs.OutcomeCancelled, jobs.OutcomeReleased, jobs.OutcomeLost,
+		jobs.OutcomeSucceeded, jobs.OutcomeFailed, jobs.OutcomeRetried, jobs.OutcomeWaited, jobs.OutcomeCancelled, jobs.OutcomeReleased, jobs.OutcomeLost,
 	} {
 		n += counterValue(t, reg, "quader_jobs_completed_total", map[string]string{"kind": kind, "outcome": o})
 	}

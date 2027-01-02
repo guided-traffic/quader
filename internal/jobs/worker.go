@@ -718,7 +718,7 @@ const CodeWaiting = "waiting_for_store"
 
 // settleFailure writes the end of an attempt whose handler failed and returns its outcome. An error the kind waits for (KindSpec.Waits)
 // spends no attempt, unless it is permanent or the run reached its timeout, whatever its chain holds; every other one ends the job or
-// returns it to the queue after the backoff.
+// returns it to the queue after the backoff. A job whose cancellation was asked for while it ran ends cancelled, whatever the error.
 func (w *Worker) settleFailure(ctx context.Context, log *slog.Logger, rj *runningJob, err error, timedOut bool, took time.Duration) string {
 	j, qs := rj.job, q.New(w.o.Main)
 	attempt := int32(j.Attempt) //nolint:gosec // attempts are small
@@ -736,7 +736,7 @@ func (w *Worker) settleFailure(ctx context.Context, log *slog.Logger, rj *runnin
 	if rj.waits != nil && !perm && !timedOut {
 		wait = rj.waits(err)
 	}
-	// What the row became: a statement that waits says it itself, the other one with the job's state.
+	// What the row became, as the statement says it.
 	var became []string
 	e := w.writeWithRetry(ctx, log, "fail", func() (e error) {
 		if wait.Reason != "" {
@@ -749,7 +749,7 @@ func (w *Worker) settleFailure(ctx context.Context, log *slog.Logger, rj *runnin
 		}
 		rows, e := qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: failed, Permanent: perm, HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
 		if len(rows) > 0 {
-			became = []string{rows[0].State}
+			became = []string{rows[0].Outcome}
 		}
 		return e
 	})
@@ -766,10 +766,11 @@ func (w *Worker) settleFailure(ctx context.Context, log *slog.Logger, rj *runnin
 	case became[0] == StateQueued || became[0] == OutcomeRetried:
 		log.Warn("job attempt failed; it will run again after the backoff", "error", err)
 		return OutcomeRetried
-	case became[0] == OutcomeCancelled && wait.Reason != "":
-		return OutcomeCancelled // asked for while the job ran
+	case became[0] == OutcomeCancelled:
+		log.Info("job cancelled as asked; its run had failed meanwhile", "error", err)
+		return OutcomeCancelled
 	}
-	log.Error("job failed", "error", err, "state", became[0])
+	log.Error("job failed", "error", err, "outcome", became[0])
 	return OutcomeFailed
 }
 

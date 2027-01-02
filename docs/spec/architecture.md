@@ -6068,6 +6068,9 @@ Normative rules:
   drained by busy handlers cannot make a live worker lose its jobs. A heartbeat that no longer
   matches its row cancels the handler's context. So does one that finds the state `cancelling`; the
   handler then ends the job `cancelled` at its next checkpoint.
+- **A cancellation that was asked for holds.** A job in `cancelling` whose run fails, waits for the object store, is released or loses its
+  lease ends `cancelled`, also on its last attempt: it does not run again, counts as cancelled, and hands nothing to a job that waits
+  behind it ([Q-ARCH-15530](#q-arch-15530--a-cancellation-that-was-asked-for-holds-when-the-run-fails)).
 - `locked_until` is the job's visibility timeout. A worker that dies without releasing its jobs
   holds them at most until `locked_until`; the heartbeat keeps it in the future while the handler
   runs.
@@ -24492,6 +24495,24 @@ repository it reads renders its index from its rows, whose number no upload boun
 **Choice:** (a) No refusal at the upload. A count at every upload would guard a case nobody is known to reach, and would forbid a local what
 its own clients read without trouble. The reader's bound is what protects the reader, and it stays. Where one upload or one file reaches a
 bound, or the reader would say nothing, the writer holds it instead (R-ARCH-028). **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-15530 · A cancellation that was asked for holds when the run fails
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-CANCELKEPT-1) — selected from the options below; it stands
+until the owner objects. R-ARCH-016. **Built:** the query `FailOrRetryJob` of [jobs.sql](../../internal/meta/postgres/queries/jobs.sql),
+`settleFailure` of [worker.go](../../internal/jobs/worker.go). Test: `TestR_ARCH_016_ACancelAskedForWhileTheRunFails` (integration
+`coordination`).
+
+Context: a cancellation marks a running job `cancelling`, and the next heartbeat tells its handler. A run can fail before it hears of it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The job ends `cancelled`, whatever the failure and also on the last attempt (chosen)** | What was asked for holds; the same rule as for a release, a wait for the object store and a lost lease | The failure stands in the worker's log and not in the job's row |
+| (b) `cancelled` with attempts left, `failed` on the last one or after a permanent failure | The row keeps the last failure | A job that somebody cancelled counts as failed, and alerts on it |
+
+**Choice:** (a). Whoever cancels a job has said that its end is of no interest. It counts as `cancelled` in `quader_jobs_completed_total`, and the
+worker logs the failure at `INFO`. A running job behind which another waits ends `superseded`; one in `cancelling` ends
+`cancelled` and hands its checkpoint to nobody. **Applied in the spec:** R-ARCH-016.
 
 ## What this does not cover
 
