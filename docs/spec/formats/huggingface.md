@@ -72,8 +72,12 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | `paths-info` is a form-encoded `POST` (`paths=…&paths=…`) | [V-code] `get_paths_info`; [V-live] (§2.2) | R-HF-005 |
 | transformers asks for `tree/{rev}/additional_chat_templates`; the Hub answers 404 `EntryNotFound` | [V-code] `list_repo_templates`; [V-live] (§2.2) | R-HF-005 |
 | Downloads read 10 MiB chunks and retry up to five times with `Range: bytes=<n>-`; a `200` to a range restarts; the final size is compared with the expected size; no SHA-256 is checked | [V-code] `http_get` (§2.2) | R-HF-007, R-HF-011 |
+| `huggingface_hub` waits 10 s to connect or read, for the `HEAD` and for a download (`HF_HUB_ETAG_TIMEOUT`, `HF_HUB_DOWNLOAD_TIMEOUT`). A download's `GET` is sent again on 408 and 429 and up to five times after a failed connection, a timeout or a cut answer, not on a 5xx; a `HEAD` is sent once, and where no local file stands in for it again with 60 s, then also on 408, 429, 500, 502, 503 and 504 | [V-code] `constants.py`, `http_get` and `_hf_hub_download_to_cache_dir` of `file_download.py`, `utils/_http.py` at 2.7.0 (2027-01-02) | R-HF-007, R-HF-010 |
 | Plain HTTP refuses a file over 50,000,000,000 bytes (`MAX_HTTP_DOWNLOAD_SIZE`) and asks for `hf_xet` | [V-code] file_download.py, constants.py (§2.2) | R-HF-011, R-HF-033 |
 | Errors are typed by `X-Error-Code`: `RepoNotFound`, `RevisionNotFound`, `EntryNotFound`, `GatedRepo`, `EgressLimitReached`; a gated model without a token answers 401 `GatedRepo`; a missing file answers 404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence | [V-code] `hf_raise_for_status`; [V-live] (§2.2) | R-HF-010 |
+| An account that has not accepted a gated model gets 403 `GatedRepo`, a request without an account 401 `GatedRepo`: on `resolve` (by `GET` and `HEAD`, also for a file the commit lacks) and on `refs`; the same for the account on `xet-read-token`, for an anonymous request on `commits`, and for a former name in another case. The info and the tree answer anyone, and so does `README.md`. What `resolve` serves of a gated repository in git comes as a 200 with `ETag` and `X-Linked-Size`, without the redirect to `resolve-cache` and without `X-Linked-Etag`; weights redirect to the CDN as elsewhere | [V-live 2027-01-02] two gated models, one accepted by the account, and the refs and card of a gated dataset without an account | R-HF-009, R-HF-010, R-HF-043 |
+| An unknown name asked with an account answers 404 `RepoNotFound`, "Repository not found", on the info, a revision, the tree, the refs and `resolve`, a dataset's info too | [V-live 2027-01-02] | R-HF-010 |
+| A page of a tree holds 1,000 entries where the request names no `limit`, of a model and of a dataset; with `expand=true` 50. `limit` goes to 1,000, with `expand=true` to 100; above, 400 "Invalid limit for index tree pagination". The next page is `Link: <https://huggingface.co/api/…/tree/{rev}?expand=false&recursive=true&limit=1000&cursor=…>; rel="next"`, the cursor the base64 of `<base64 of {"file_name": the last path, "tree_oid": the listed folder's tree}>:<entries so far>` | [V-live 2027-01-02] a model and a dataset of several thousand files | R-HF-005, R-HF-016 |
 | With `hf_xet` installed the client uses Xet for a file only when the answer carries `X-Xet-Hash` and `Link rel="xet-auth"` or `X-Xet-Refresh-Route`; `snapshot_download` skips the `HEAD` of a tree entry with `xetHash` and asks `xet-read-token` | [V-code] `parse_xet_file_data_from_response`, `_xet_file_metadata_from_tree_cache` (§2.3) | R-HF-008 |
 | The Hub serves Xet-backed files over plain HTTP: `resolve` redirects to the CDN's bridge, which answers ranges with 206 | [V-doc] legacy-git-lfs; [V-live] (§2.3) | R-HF-006 |
 | The client sends `Authorization: Bearer` from `HF_TOKEN`; the configured endpoint counts as a Hub origin; redirects are followed only to Hub origins and the token is dropped for another host | [V-code] `utils/_headers.py`, `_httpx2_follow_hub_redirects_with_backoff` (§2.5) | R-HF-009 |
@@ -92,13 +96,10 @@ Verified in this repository for this page: a route parameter keeps an encoded `/
 
 Not verified, and to be proven by the package that builds the mechanism (each named in the plan):
 
-- the default read timeouts of `huggingface_hub` (10 s by the catalog page, PKG-HF-008) and the statuses its download retries;
 - llama.cpp's read timeout (set in `common_http_client`, not read);
-- whether the Hub answers 401 or 403 to an account that has not accepted a gated model, and how it answers an anonymous request for a
-  private model;
-- the Hub's page size of a tree;
+- how the Hub answers an anonymous request for a private model;
 - whether a model's default branch can be other than `main` (a request without a revision is answered with `main`'s model info,
-  R-HF-004);
+  R-HF-004): neither the info, whose `expand` lists every member it can have, nor the refs name a default branch [V-live 2027-01-02];
 - whether the Hub sends `Retry-After` with a 429.
 
 </details>
@@ -169,14 +170,13 @@ Sources: `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, the versions of the e2e im
 | A dataset's refs name `branches`, `converts` and `tags`; `stanfordnlp/imdb`: `converts: [{"name": "parquet", "ref": "refs/convert/parquet", "targetCommit": "ffbabfbb…"}]`; `revision/refs%2Fconvert%2Fparquet` answers that commit, whose files are `.gitattributes` and `plain_text/{test,train,unsupervised}/0000.parquet`, without `cardData` | [V-live] `api/datasets/stanfordnlp/imdb/refs`, `…/revision/refs%2Fconvert%2Fparquet` | R-HF-043 |
 | A dataset info has the members `_id`, `author`, `cardData`, `createdAt`, `description`, `disabled`, `downloads`, `gated`, `id`, `lastModified`, `likes`, `private`, `sha`, `siblings`, `tags`, `usedStorage` among others; imdb's `cardData` names `license: [other]`, `task_categories: [text-classification]`, `size_categories: [10K<n<100K]`, `configs` and `dataset_info` | [V-live] `api/datasets/stanfordnlp/imdb` | R-HF-043, R-HF-047 |
 | A gated dataset's info and `README.md` answer anyone; a `HEAD` of a data file without an account answers 401 with `X-Error-Code: GatedRepo`, `WWW-Authenticate: Bearer` and "Access to dataset … is restricted. You must have access to it and be authenticated to access it." | [V-live] `bigcode/the-stack-smol` (`gated: "auto"`) | R-HF-043 |
-| A former name of a model or a dataset, and a name in another case, answers `307` on every route asked, with a relative `Location` that is the same path under the current name with the query kept, and the text "Temporary Redirect. Redirecting to …": `GET` and `HEAD api/models/gpt2` to `/api/models/openai-community/gpt2`; `api/datasets/imdb` with `/revision/main`, `/tree/main?recursive=true&expand=false` and `/refs`, and `HEAD datasets/imdb/resolve/main/README.md`, to the same under `stanfordnlp/imdb`; `api/models/OpenAI-Community/GPT2` to `/api/models/openai-community/gpt2` | [V-live] on 2026-12-26, seven anonymous requests | R-HF-002 |
+| A former name of a model or a dataset, and a name in another case, answers `307`, with a relative `Location` that is the same path under the current name with the query kept, and the text "Temporary Redirect. Redirecting to …": `GET` and `HEAD api/models/gpt2` to `/api/models/openai-community/gpt2`; `api/datasets/imdb` with `/revision/main`, `/tree/main?recursive=true&expand=false` and `/refs`, and `HEAD datasets/imdb/resolve/main/README.md`, to the same under `stanfordnlp/imdb`; `api/models/OpenAI-Community/GPT2` to `/api/models/openai-community/gpt2`. Two answers differ: `resolve` of a model by a former name of one segment (`gpt2`, `bert-base-uncased`, `ctrl`) serves the file itself, by a branch and by a commit, a file in git as a 200 and weights by the 302 to the CDN; a gated repository refuses its files and refs before it redirects, and redirects its info and card | [V-live] on 2026-12-26, seven anonymous requests; the two differences, and `resolve` by a former name of two segments and in another case, which redirect, on 2027-01-02 | R-HF-002 |
 | The Hub's search of datasets, `api/datasets?search=imdb&limit=3`, answers a list of `{id, gated, private, lastModified, downloads, …}` and `Link: rel="next"` with a cursor; the answers carry `RateLimit: "api";r=…;t=…` as a model's do | [V-live] | R-HF-048 |
 | GLUE's card, a dataset of eleven configurations, is 35,296 bytes | [V-live] `X-Linked-Size` of `datasets/nyu-mll/glue/resolve/main/README.md` | Q-HF-3640 |
 | The `datasets` library and its dependencies add about 80 MB of wheels (pyarrow 51.9 MB, numpy 15.3 MB, pandas 11.6 MB, for `linux/arm64`) and 327 MB to the installed packages (43.8 MB with `hf` alone, 370.7 MB with `datasets`) | [V-run] `du` of `site-packages` | Q-HF-149 |
 
 Not verified, and to be proven by the package that builds the mechanism: whether Polars' and DuckDB's own `hf://` readers read
-`HF_ENDPOINT`; the
-Hub's page size of a dataset's tree; a convert other than `parquet`.
+`HF_ENDPOINT`; a convert other than `parquet`.
 
 </details>
 
@@ -2647,7 +2647,7 @@ two ways.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A second segment that is a word of the routes or a commit is refused as a name (chosen) | Every path reads one way; the Hub has no such model [NV] | A model so named could not be read |
+| (a) A second segment that is a word of the routes or a commit is refused as a name (chosen) | Every path reads one way | A model so named cannot be read: the Hub has a few, at least three named `revision`, and served one of them on the info, a revision, the tree and `resolve` [V-live 2027-01-02] |
 | (b) The longest match wins | No name refused | One path, two answers, depending on what the upstream holds |
 
 **Choice:** (a). **Applied in the spec:** R-HF-002.
@@ -2690,7 +2690,7 @@ A listing may name 100,000 files (R-HF-005); the version's details carry the fil
 |---|---|---|
 | (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" (chosen) | One answer of at most about 200 KB; a model's weights and configuration are far fewer | A file past the first 1,000 is not on the page; a client still reads it |
 | (b) Every file | The whole listing | A details answer of up to 20 MB, and a page that scrolls for minutes |
-| (c) A paged list of its own | Every file reachable | An endpoint and a list for what no model of the Hub's top 100 needs [NV] |
+| (c) A paged list of its own | Every file reachable | An endpoint and a list for what no model of the Hub's top 100 by downloads needs, whose largest has 671 files [V-live 2027-01-02] |
 
 **Choice:** (a). **Applied in the spec:** R-HF-014.
 
@@ -3085,7 +3085,7 @@ objects.
 |---|---|---|---|
 | (a) An empty first commit; `{username}/{name}` for one segment; 409 with `url` (chosen) | `create_repo` makes `main` at a commit without files | Model info, refs and a new branch work at once: `hf upload --revision dev` creates `dev` from `main` [V-code]; the client parses `url` as two segments [V-code] | A version without files in the model's list until the first upload |
 | (b) The model exists from its first upload | No empty commit | — | `--revision dev` on a new model finds no `main` to branch from |
-| (c) A first commit with `.gitattributes`, as the Hub's [NV] | The Hub's tree | — | A file Quader never reads, with the Hub's patterns to keep in step |
+| (c) A first commit with `.gitattributes`, as the Hub's: that file alone in the "initial commit" of four models [V-live 2027-01-02] | The Hub's tree | — | A file Quader never reads, with the Hub's patterns to keep in step |
 | (d) A one-segment name refused | No placement rule | — | `hf upload my-model ./dir`, the common call, fails |
 
 **Choice:** (a). **Applied in the spec:** R-HF-020, R-HF-022.
@@ -4649,19 +4649,23 @@ read from a network that reaches only Quader.
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
 
 Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole before it serves the commit's first file
-([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one)) and refuses a listing above 100,000 entries or
-1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub's own limits on the
-number of files were not read for this page [NV]. Live (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
-per image rather than in Parquet files or archives.
+([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one)) and refuses a listing above
+100,000 entries or 1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub
+recommends fewer than 100,000 files a repository and refuses more than 10,000 in one folder ([storage
+limits](https://huggingface.co/docs/hub/storage-limits), [V-doc], read on 2027-01-02), so a repository above Quader's bound goes against
+its advice and is still possible. Live (2026-12-19). What makes it real: an image dataset kept on the Hub as one file per image rather than
+in Parquet files or archives.
 
 ### H-5102 · An upstream that names no move within its origin still yields two packages
 
-Component: the remote's reading of a moved name (R-HF-002, `moveOf` of [moved.go](../../../internal/formats/huggingface/moved.go)). Subject:
-a remote whose upstream answers a former name with the content itself, or redirects it to another origin. Quader reads a move only from a
-redirect within the upstream's origin, so it stores such an answer under the name that was asked for: one repository of the upstream is
-two packages, each with documents, files and rules of its own. Dormant with the preset: `huggingface.co` redirected every route asked
-within its origin [V-live 2026-12-26]. What makes it real: the operator of another Hub-compatible upstream that answers so. What helps: the
-upstream's own address in the remote where it redirects elsewhere, and a rule for each name in use.
+Component: the remote's reading of a moved name (R-HF-002, `moveOf` of [moved.go](../../../internal/formats/huggingface/moved.go)).
+Subject: a remote whose upstream answers a former name with the content itself, or redirects it to another origin. Quader reads a move only
+from a redirect within the upstream's origin, so it stores such an answer under the name that was asked for: one repository of the upstream
+is two packages, each with documents, files and rules of its own. Dormant with the preset: `huggingface.co` redirects the infos, the tree
+and the refs within its origin [V-live 2026-12-26]. It serves a file of a model by a former name of one segment without a redirect [V-live
+2027-01-02], which stores nothing under that name: the commit's listing is read before the file, and its redirect names the move
+(integration `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`). What makes it real: the operator of another Hub-compatible upstream
+that answers so. What helps: the upstream's own address in the remote where it redirects elsewhere, and a rule for each name in use.
 
 ### H-5103 · What was stored under a former name is not reused for the current one
 
