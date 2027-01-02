@@ -25108,7 +25108,8 @@ export interface components {
          *         "outcome": "built",
          *         "reason": null,
          *         "checkedAt": "2026-11-02T10:06:30Z",
-         *         "builtAt": "2026-11-02T10:06:30Z"
+         *         "builtAt": "2026-11-02T10:06:30Z",
+         *         "failing": null
          *       },
          *       "limits": {
          *         "mode": "enforce",
@@ -25513,6 +25514,83 @@ export interface components {
              * @description The last run that changed the catalogue; null while none did.
              */
             builtAt: string | null;
+            /**
+             * @description What the last render of the builder could not bring up to date, null while there is nothing of it and unless `outcome` is
+             *     `built` (bastion.md Q-BAS-182335).
+             */
+            failing: components["schemas"]["BastionCatalogueFailing"] | null;
+        };
+        /** @description The packages, documentations and repositories of files of a Bastion's public catalogue whose last render failed. */
+        BastionCatalogueFailing: {
+            /** @description How many there are. */
+            count: number;
+            /**
+             * Format: date-time
+             * @description The first failure among them.
+             */
+            since: string;
+            /** @description The first 20 by their first failure. */
+            units: components["schemas"]["BastionCatalogueFailure"][];
+        };
+        /** @description One of them, how it stands on the Bastion's pages, what failed and when it is tried again. */
+        BastionCatalogueFailure: {
+            subject: {
+                /**
+                 * @description A package, the documentation of a version, or the files of a repository.
+                 * @enum {string}
+                 */
+                kind: "package" | "documentation" | "files";
+                format: string;
+                /** @description The package's name; null for `files`. */
+                name: string | null;
+                /** @description The name the package's address uses; null for `files`. */
+                key: string | null;
+                /** @description The version whose documentation it is; null for the other kinds. */
+                version: string | null;
+                /** @description The repository of the files, or a public one that holds the package, `<project>/<key>`; null where none is known. */
+                repository: string | null;
+            };
+            /**
+             * @description `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
+             *     `withheld`: not shown; downloads are not affected.
+             * @enum {string}
+             */
+            state: "reduced" | "kept" | "withheld";
+            /**
+             * Format: date-time
+             * @description Since when it stands as `state` says.
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When a `kept` one is withheld if it still fails: an hour after the first failed render of a change. Null while only the times
+             *     of its checks are behind, and for the other states.
+             */
+            until: string | null;
+            /**
+             * @description `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
+             *     failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
+             *     written.
+             * @enum {string}
+             */
+            reason: "database_timeout" | "answer_failed" | "answer_unreadable" | "store_failed";
+            /**
+             * Format: date-time
+             * @description The last attempt.
+             */
+            triedAt: string;
+            /**
+             * Format: date-time
+             * @description The next attempt; a change of the package is rendered without waiting for it.
+             */
+            nextAt: string;
+            attempts: number;
+            /** @description The read that failed, a path of this API; null where none did. */
+            target: string | null;
+            /** @description The status it was answered; null where there was no answer. */
+            status: number | null;
+            /** @description The code of its problem; null where it had none. */
+            code: string | null;
         };
         /** @description The switches of the registration's configuration (R-BAS-093), each off for a new registration. */
         BastionSwitches: {

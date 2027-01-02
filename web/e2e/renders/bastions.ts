@@ -146,8 +146,8 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         // What the main installation last built for its web interface (R-BAS-104): built a few minutes ago in the walks of the direct
         // reads, nothing while the main installation admits no request without a credential in the walk of the limits.
         catalogue: frankfurtOn
-          ? { outcome: 'built', reason: null, checkedAt: at(-3 / 1440), builtAt: at(-40 / 1440) }
-          : { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: at(-3 / 1440), builtAt: null },
+          ? { outcome: 'built', reason: null, checkedAt: at(-3 / 1440), builtAt: at(-40 / 1440), failing: null }
+          : { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: at(-3 / 1440), builtAt: null, failing: null },
         // Custom, in Audit, at 150 MB/s with a flood figure above the edge's (R-UI-240): every state of the card's section at once.
         limits: limits({
           mode: 'audit',
@@ -208,7 +208,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         declared: { since: at(-2), secretName: 'quader-bastion-token' },
         // The web interface on, but the address its replica reported is not listed: the builder stops and says why (R-BAS-104).
         switches: { handover: false, gui: true, docs: false, hideRepositories: false },
-        catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at(-3 / 1440), builtAt: null },
+        catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at(-3 / 1440), builtAt: null, failing: null },
         // A new registration's limits, and no replica that reported its state (R-UI-240).
         limits: limits(),
         status: [],
@@ -258,7 +258,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         // Healthy (W-39's 2.2): one replica a minute ago, its address listed, a token a year away, the web interface built, the direct
         // reads off, Internet in Enforce at 200 MB/s: every section closed and one line.
         switches: { handover: false, gui: true, docs: true, hideRepositories: false },
-        catalogue: { outcome: 'built', reason: null, checkedAt: at(-3 / 1440), builtAt: at(-60 / 1440) },
+        catalogue: { outcome: 'built', reason: null, checkedAt: at(-3 / 1440), builtAt: at(-60 / 1440), failing: null },
         limits: limits(),
         status: [
           report('quader-bastion-dmz-munich-5c7d9f8b6-q7w3n', [], {
@@ -606,7 +606,7 @@ function healthy(name: string, id: string, contacts: Schema<'BastionContact'>[],
     overNumber: null,
     declared: null,
     switches: { handover: false, gui: true, docs: true, hideRepositories: false },
-    catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440) },
+    catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440), failing: null },
     limits: limits(),
     status: [],
     egress: ['192.0.2.64/28', '198.51.100.32/28', '203.0.113.0/24'],
@@ -1171,6 +1171,82 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
     await cardOf(page, name).locator('.head button.fold').click();
     await settleAct(page);
   }
+  await clearFolds(page);
+  await page.unroute('**/api/v1/bastions');
+  await page.unroute(projectsUrl);
+}
+
+/** What the builder could not bring up to date of a Bastion's web interface: one of each state, the documentation of a version and files. */
+function failingUnits(): NonNullable<NonNullable<Bastion['catalogue']>['failing']> {
+  type Unit = NonNullable<NonNullable<Bastion['catalogue']>['failing']>['units'][number];
+  const minutes = (n: number): string => at(n / 1440);
+  const unit = (subject: Partial<Unit['subject']>, over: Partial<Unit>): Unit => ({
+    subject: { kind: 'package', format: 'npm', name: '@acme/design-tokens', key: '@acme/design-tokens', version: null, repository: 'platform/npm-open-source', ...subject },
+    state: 'reduced',
+    since: minutes(-64),
+    until: null,
+    reason: 'database_timeout',
+    triedAt: minutes(-10),
+    nextAt: minutes(5),
+    attempts: 3,
+    target: '/api/v1/packages/pkg_9Gq2mZ4fT1/vulnerabilities',
+    status: 503,
+    code: 'database_timeout',
+    ...over,
+  });
+  return {
+    count: 5,
+    since: minutes(-64),
+    units: [
+      unit({ format: 'oci', name: 'platform/base-images/debian-slim', key: 'platform/base-images/debian-slim', repository: 'platform/base-images' }, {}),
+      unit(
+        {},
+        { state: 'withheld', since: minutes(-4), reason: 'answer_failed', attempts: 5, triedAt: minutes(-4), nextAt: minutes(56), status: 500, code: 'internal', target: '/api/v1/packages/pkg_7Hd3kP8sV2/versions?limit=100' },
+      ),
+      unit(
+        { name: 'left-pad', key: 'left-pad' },
+        { state: 'kept', since: minutes(-22), until: minutes(38), attempts: 2, triedAt: minutes(-3), nextAt: minutes(2), target: '/api/v1/packages/pkg_2Bx6nR5wC9/versions/1.3.0/readme' },
+      ),
+      unit(
+        { kind: 'documentation', format: 'terraform', name: 'acme/network', key: 'acme/network', version: '2.4.0', repository: 'platform/terraform-modules' },
+        { state: 'kept', since: minutes(-9), reason: 'answer_unreadable', attempts: 1, triedAt: minutes(-1), nextAt: minutes(-0.1), status: 200, code: null, target: '/api/v1/packages/pkg_5Jt1qL7yD4/versions/2.4.0/provider-docs' },
+      ),
+      unit(
+        { kind: 'files', format: 'generic', name: null, key: null, repository: 'platform/downloads' },
+        { state: 'kept', since: minutes(-2), until: minutes(58), reason: 'store_failed', attempts: 1, triedAt: minutes(-2), nextAt: minutes(1), status: null, code: null, target: null },
+      ),
+    ],
+  };
+}
+
+/**
+ * What a Bastion's web interface does not show up to date (bastion.md Q-BAS-182335, R-UI-240): the folded head, the open card with its
+ * warning, the list opened with a package of each state, a version's documentation and a repository's files, and the technical details.
+ */
+export async function* bastionFailing(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
+  const registration = healthy('partners', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a68', [contact('quader-bastion-7d9c5b8f6-p4r7t', '203.0.113.7', 'https://pkgs.partner.example.com', 1)], {
+    description: 'The partner network',
+    status: [bucketReport('quader-bastion-7d9c5b8f6-p4r7t', 9_000_000, undefined, shared(1))],
+    catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440), failing: failingUnits() },
+  });
+  await page.route('**/api/v1/bastions', (route) => respond<'BastionList'>(route, { items: [registration] }));
+  await answerProjects(page);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(cardOf(page, 'partners').locator('[data-testid="bastion-head-warning"]')).toBeVisible();
+  yield '';
+  await openCards(page, 'partners');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  yield 'open';
+  const failing = cardOf(page, 'partners').locator('quader-bastion-failing');
+  await failing.locator('button[aria-expanded="false"]').first().click();
+  await settleAct(page);
+  await expect(failing.locator('[data-testid="bastion-failing-unit"]')).toHaveCount(5);
+  yield 'units';
+  await failing.locator('[data-testid="bastion-failing-unit"]').nth(1).locator('button[aria-expanded="false"]').click();
+  await settleAct(page);
+  yield 'details';
   await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute(projectsUrl);

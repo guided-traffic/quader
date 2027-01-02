@@ -1685,19 +1685,19 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
       capabilities: ADMIN,
       setup: (g) =>
         void ((g(BastionsApi) as FakeBastionsApi).bastions = [
-          sampleBastion({ switches: gui, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: at, builtAt: null } }),
-          sampleBastion({ id: 'b-2', name: 'standby', switches: gui, catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null } }),
-          sampleBastion({ id: 'b-3', name: 'edge', switches: gui, catalogue: { outcome: 'built', reason: null, checkedAt: at, builtAt: at } }),
+          sampleBastion({ switches: gui, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: at, builtAt: null, failing: null } }),
+          sampleBastion({ id: 'b-2', name: 'standby', switches: gui, catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null, failing: null } }),
+          sampleBastion({ id: 'b-3', name: 'edge', switches: gui, catalogue: { outcome: 'built', reason: null, checkedAt: at, builtAt: at, failing: null } }),
           sampleBastion({ id: 'b-4', name: 'fresh', switches: gui, catalogue: null }),
-          sampleBastion({ id: 'b-5', name: 'off', catalogue: { outcome: 'built', reason: null, checkedAt: at, builtAt: at } }),
+          sampleBastion({ id: 'b-5', name: 'off', catalogue: { outcome: 'built', reason: null, checkedAt: at, builtAt: at, failing: null } }),
           // The base URL unknown: before a contact the row waits; a contact without a base URL, and one with an unlisted one, warn.
-          sampleBastion({ id: 'b-6', name: 'unseen', switches: gui, contacts: [], catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null } }),
+          sampleBastion({ id: 'b-6', name: 'unseen', switches: gui, contacts: [], catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null, failing: null } }),
           sampleBastion({
             id: 'b-7',
             name: 'silent-url',
             switches: gui,
             contacts: [sampleBastionContact({ baseUrl: '' })],
-            catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null },
+            catalogue: { outcome: 'stopped', reason: 'bastion_base_url_unknown', checkedAt: at, builtAt: null, failing: null },
           }),
         ]),
     });
@@ -1834,7 +1834,7 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     expect(kinds(sampleBastion({ state: 'contactLost', contacts: silent }))).toEqual([]);
     expect(kinds(sampleBastion({ state: 'connected', contacts: silent, status: [sharedReport(silent[0]!.replica, 'shared', 1)] }))).toEqual([]);
     expect(kinds(sampleBastion({ state: 'disableUnconfirmed', disabled: { mode: 'soft', at: inDays(-1) }, contacts: [], tokens: [] }))).toEqual([]);
-    expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null } }))).toEqual(['catalogue']);
+    expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null, failing: null } }))).toEqual(['catalogue']);
     expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection({ name: 'archive', handoverUsable: false, handoverReasons: [{ code: 'not_https', detail: null }] })])).toEqual(['handover']);
     // A connection whose last handover at a replica failed warns too; one read or not tried yet does not.
     const handover = (failure: boolean): Bastion =>

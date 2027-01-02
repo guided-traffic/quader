@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -83,10 +84,11 @@ type Registration struct {
 
 // CatalogueOutcome is what the builder of the public catalogue last did for a registration, read from the state it keeps
 // (bastionmain/catalogue, 00146): why it stopped (empty when it did not), its last run and the last run that changed the catalogue,
-// each nil while there was none.
+// each nil while there was none, and the units it could not render whole, nil while there is none (Q-BAS-182335).
 type CatalogueOutcome struct {
 	Stopped            string
 	CheckedAt, BuiltAt *time.Time
+	Failing            *catalogue.Failing
 }
 
 // catalogueOutcomeOf is the outcome of the state's columns; nil without a state.
@@ -304,6 +306,26 @@ func (r *Registrations) insertTx(ctx context.Context, tx meta.Tx, c principal.Ca
 	})
 }
 
+// withFailing reads what the builder could not render of the catalogues of the registrations that have one.
+func withFailing(ctx context.Context, qs *q.Queries, regs ...*Registration) error {
+	held := make([]string, 0, len(regs))
+	for _, r := range regs {
+		if r.Catalogue != nil {
+			held = append(held, r.ID)
+		}
+	}
+	failing, err := catalogue.FailingUnits(ctx, qs, held...)
+	if err != nil {
+		return err
+	}
+	for _, r := range regs {
+		if r.Catalogue != nil {
+			r.Catalogue.Failing = failing[r.ID]
+		}
+	}
+	return nil
+}
+
 // load reads a registration with its tokens, contacts, the rules of its place and the states of its replicas; a 404 when there is
 // none.
 func load(ctx context.Context, qs *q.Queries, name string) (Registration, error) {
@@ -325,6 +347,9 @@ func load(ctx context.Context, qs *q.Queries, name string) (Registration, error)
 		Egress: egressOf(g.Egress), CreatedAt: g.CreatedAt.Time, Revision: g.Revision, RevisionAt: optTime(g.RevisionAt.Time, g.RevisionAt.Valid), Declared: declarationOf(optTime(g.DeclaredAt.Time, g.DeclaredAt.Valid)),
 		Catalogue: catalogueOutcomeOf(g.CatalogueHeld, g.CatalogueStopped, optTime(g.CatalogueCheckedAt.Time, g.CatalogueCheckedAt.Valid),
 			optTime(g.CatalogueBuiltAt.Time, g.CatalogueBuiltAt.Valid)),
+	}
+	if err := withFailing(ctx, qs, &out); err != nil {
+		return Registration{}, err
 	}
 	toks, err := qs.BastionListTokens(ctx, q.BastionListTokensParams{ID: g.ID})
 	if err != nil {
@@ -542,6 +567,13 @@ func (r *Registrations) List(ctx context.Context) ([]Registration, error) {
 					CatalogueKept: ct.CatalogueKept, FirstContactAt: ct.FirstContactAt, LeftAt: ct.LeftAt, DisableConfirmedAt: ct.DisableConfirmedAt,
 				}))
 			}
+		}
+		all := make([]*Registration, len(out))
+		for i := range out {
+			all[i] = &out[i]
+		}
+		if err := withFailing(ctx, qs, all...); err != nil {
+			return err
 		}
 		for i := range out {
 			// The list reads the kind rules of each place only, which the preset is read from; the place's rules are the registration's

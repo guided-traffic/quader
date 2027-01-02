@@ -8,7 +8,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { Setting } from '../../shared/ui/setting';
 import { Switch } from '../../shared/ui/switch';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { catalogueNote, judgedAt } from './bastion-state';
+import { BastionFailing } from './bastion-failing';
+import { catalogueFailing, catalogueNote, judgedAt } from './bastion-state';
 
 type SwitchName = 'gui' | 'docs' | 'hideRepositories';
 
@@ -20,7 +21,8 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
  * limits' **Details** instead, **Web interface** with the row **Hide repositories** (R-BAS-131, Q-BAS-505 as W-41 placed it): what
  * the web interface leaves out, an expert's setting. While the web interface is on, the time of the last build stands after the switch's word, or
  * "Not built yet" (R-BAS-104); where the builder stopped, a warning of one line under the pair of rows says why, the key named by its
- * path in the Helm configuration (Q-BAS-497, Q-UI-1624). Whether a replica's copy of the catalogue survives a restart is a fact of its
+ * path in the Helm configuration (Q-BAS-497, Q-UI-1624); there too stands what
+ * the last build could not bring up to date (`<quader-bastion-failing>`, Q-BAS-182335). Whether a replica's copy of the catalogue survives a restart is a fact of its
  * deployment, not a call to act: the manual says it, the card does not (Q-UI-1661). Who may change a registration (`endpoints:write`,
  * Q-BAS-325) switches it with a merge patch of `switches` and the `ETag` it
  * read; a refusal stands under the rows and each keeps the state the server has. Who may only read sees the word **On** or **Off** in the
@@ -30,7 +32,7 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
   selector: 'quader-bastion-switches',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.details]': "part() === 'details'" },
-  imports: [ErrorNotice, Setting, Switch, TimeAgo],
+  imports: [BastionFailing, ErrorNotice, Setting, Switch, TimeAgo],
   template: `
     @if (part() === 'details') {
       <h4 i18n="@@bastion.switches.heading">Web interface</h4>
@@ -107,6 +109,10 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
         </p>
       }
     }
+    <!-- What the last build could not bring up to date (Q-BAS-182335), at the same place. -->
+    @if (failing(); as f) {
+      <quader-bastion-failing [failing]="f" [now]="now()" />
+    }
     @if (error(); as e) {
       <quader-error-notice [error]="e" />
     }
@@ -176,6 +182,10 @@ export class BastionSwitches {
   /** The builder's last run while the web interface is on, as the registration read last says it. */
   protected readonly note = computed(() =>
     catalogueNote({ switches: { ...this.bastion().switches, gui: this.gui() }, catalogue: this.bastion().catalogue, contacts: this.bastion().contacts }),
+  );
+  /** What the last build could not bring up to date. */
+  protected readonly failing = computed(() =>
+    catalogueFailing({ switches: { ...this.bastion().switches, gui: this.gui() }, catalogue: this.bastion().catalogue }),
   );
   protected readonly builtAt = computed(() => {
     const n = this.note();

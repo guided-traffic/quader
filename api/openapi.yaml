@@ -52189,7 +52189,7 @@ components:
         asOf: "2026-11-02T10:07:12Z"
         declared: null
         switches: {handover: false, gui: true, docs: false, hideRepositories: false}
-        catalogue: {outcome: built, reason: null, checkedAt: "2026-11-02T10:06:30Z", builtAt: "2026-11-02T10:06:30Z"}
+        catalogue: {outcome: built, reason: null, checkedAt: "2026-11-02T10:06:30Z", builtAt: "2026-11-02T10:06:30Z", failing: null}
         limits:
           mode: enforce
           preset: internet
@@ -52456,7 +52456,7 @@ components:
       description: |
         What the builder of the public catalogue last did for a registration whose web interface is on (R-BAS-104, R-BAS-105): `built`
         after a run that built it, `stopped` with the reason it builds nothing, `pending` while no run completed since the switch.
-      required: [outcome, reason, checkedAt, builtAt]
+      required: [outcome, reason, checkedAt, builtAt, failing]
       properties:
         outcome:
           type: string
@@ -52477,6 +52477,105 @@ components:
           type: [string, "null"]
           format: date-time
           description: The last run that changed the catalogue; null while none did.
+        failing:
+          description: |
+            What the last render of the builder could not bring up to date, null while there is nothing of it and unless `outcome` is
+            `built` (bastion.md Q-BAS-182335).
+          oneOf:
+            - $ref: "#/components/schemas/BastionCatalogueFailing"
+            - type: "null"
+    BastionCatalogueFailing:
+      type: object
+      additionalProperties: false
+      description: The packages, documentations and repositories of files of a Bastion's public catalogue whose last render failed.
+      required: [count, since, units]
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          description: How many there are.
+        since:
+          type: string
+          format: date-time
+          description: The first failure among them.
+        units:
+          type: array
+          maxItems: 20
+          description: The first 20 by their first failure.
+          items:
+            $ref: "#/components/schemas/BastionCatalogueFailure"
+    BastionCatalogueFailure:
+      type: object
+      additionalProperties: false
+      description: One of them, how it stands on the Bastion's pages, what failed and when it is tried again.
+      required: [subject, state, since, until, reason, triedAt, nextAt, attempts, target, status, code]
+      properties:
+        subject:
+          type: object
+          additionalProperties: false
+          required: [kind, format, name, key, version, repository]
+          properties:
+            kind:
+              type: string
+              enum: [package, documentation, files]
+              description: A package, the documentation of a version, or the files of a repository.
+            format:
+              type: string
+            name:
+              type: [string, "null"]
+              description: The package's name; null for `files`.
+            key:
+              type: [string, "null"]
+              description: The name the package's address uses; null for `files`.
+            version:
+              type: [string, "null"]
+              description: The version whose documentation it is; null for the other kinds.
+            repository:
+              type: [string, "null"]
+              description: The repository of the files, or a public one that holds the package, `<project>/<key>`; null where none is known.
+        state:
+          type: string
+          enum: [reduced, kept, withheld]
+          description: |
+            `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
+            `withheld`: not shown; downloads are not affected.
+        since:
+          type: string
+          format: date-time
+          description: Since when it stands as `state` says.
+        until:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When a `kept` one is withheld if it still fails: an hour after the first failed render of a change. Null while only the times
+            of its checks are behind, and for the other states.
+        reason:
+          type: string
+          enum: [database_timeout, answer_failed, answer_unreadable, store_failed]
+          description: |
+            `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
+            failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
+            written.
+        triedAt:
+          type: string
+          format: date-time
+          description: The last attempt.
+        nextAt:
+          type: string
+          format: date-time
+          description: The next attempt; a change of the package is rendered without waiting for it.
+        attempts:
+          type: integer
+          minimum: 1
+        target:
+          type: [string, "null"]
+          description: The read that failed, a path of this API; null where none did.
+        status:
+          type: [integer, "null"]
+          description: The status it was answered; null where there was no answer.
+        code:
+          type: [string, "null"]
+          description: The code of its problem; null where it had none.
     BastionSwitches:
       type: object
       description: The switches of the registration's configuration (R-BAS-093), each off for a new registration.

@@ -2,6 +2,7 @@ import { formatNumber } from '@angular/common';
 import { Bastion, BastionTokenSummary } from '../../api/bastions-api';
 import { formatDuration } from '../../shared/access/duration';
 import { formatCount } from '../../shared/format-count';
+import { formatTime, isToday } from '../../shared/time-format';
 import { replicasOf, standing } from './presence';
 
 /** How long a replica's report counts as its state now (R-UI-240): an older one is no report. */
@@ -67,6 +68,19 @@ export function sinceText(iso: string, now: number, locale: string): string {
   const seconds = Math.max(60, Math.floor((now - Date.parse(iso)) / 1000));
   const unit = seconds >= 86_400 ? 86_400 : seconds >= 3_600 ? 3_600 : 60;
   return formatDuration(Math.floor(seconds / unit) * unit, locale);
+}
+
+/** A moment inside a sentence: "at 13:58" of the reader's today, "on 28.12.2026 (Mon.) at 13:58" of another day. */
+export function moment(iso: string, now: number): string {
+  const time = formatTime(iso, { part: 'minutes' });
+  return isToday(iso, { now })
+    ? $localize`:@@bastion.sign.moment.today:at ${time}:time:`
+    : $localize`:@@bastion.sign.moment.day:on ${formatTime(iso, { part: 'date' })}:date: at ${time}:time:`;
+}
+
+/** Since when something goes on: the time of the reader's today, with its date on another day. */
+export function sinceMoment(iso: string, now: number): string {
+  return formatTime(iso, { part: isToday(iso, { now }) ? 'minutes' : 'stamp', now });
 }
 
 /** "14.0 GB": one decimal, as the state line reads (R-UI-240). */
@@ -145,6 +159,15 @@ export function catalogueNote(bastion: Pick<Bastion, 'switches' | 'catalogue' | 
   const newest = newestContact(standing(bastion.contacts)) ?? newestContact(replicasOf(bastion.contacts));
   if (!newest) return { kind: 'waits' };
   return newest.baseUrl ? { kind: 'unlisted', url: newest.baseUrl } : { kind: 'no-url' };
+}
+
+/** What the builder of the public catalogue could not bring up to date (Q-BAS-182335), and one of them. */
+export type CatalogueFailing = NonNullable<NonNullable<Bastion['catalogue']>['failing']>;
+export type CatalogueFailure = CatalogueFailing['units'][number];
+
+/** What the web interface of a Bastion shows behind the main installation (R-UI-240); null while it is off and while nothing is. */
+export function catalogueFailing(bastion: Pick<Bastion, 'switches' | 'catalogue'>): CatalogueFailing | null {
+  return catalogueLine(bastion)?.kind === 'built' ? (bastion.catalogue?.failing ?? null) : null;
 }
 
 /** The contact with the latest time; null where no replica made contact. */

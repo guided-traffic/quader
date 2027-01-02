@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal, viewChildren } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../core/live-refresh';
+import { LIVE_FAST_MS, LIVE_IDLE_MS, live, slowingWhile } from '../../core/live-refresh';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Bastion, BastionsApi } from '../../api/bastions-api';
@@ -13,7 +13,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { BastionCard } from './bastion-card';
 import { BastionFold } from './bastion-fold';
-import { catalogueLine } from './bastion-state';
+import { catalogueFailing, catalogueLine } from './bastion-state';
 import { BastionCreateDialog, BastionTokenDraft } from './bastion-dialogs';
 import { PageHeader } from '../../shared/ui/page-header';
 import { EmptyState } from '../../shared/ui/empty-state';
@@ -115,6 +115,8 @@ export class BastionList {
     // A Bastion's state (seen, its handovers) changes without the viewer: read again every minute in place (R-UI-213), every few
     // seconds while a web interface waits for its first build or a disable waits for its replicas (R-BAS-133: the badge turns from
     // Disabling to Disabled about a second after the last download); a card keeps a token it shows once, as with every load.
+    // While a package fails its next attempt comes after a minute to an hour (Q-BAS-182335), so that is read fast only at first.
+    const failing = slowingWhile(() => this.items().some((b) => catalogueFailing(b) !== null));
     live({
       reload: async () => {
         if (!this.loaded()) return;
@@ -122,7 +124,7 @@ export class BastionList {
         this.items.set(items);
         await this.loadConnections(items);
       },
-      every: () => (this.items().some((b) => fastState(b)) ? LIVE_FAST_MS : LIVE_IDLE_MS),
+      every: () => Math.min(failing(), this.items().some((b) => fastState(b)) ? LIVE_FAST_MS : LIVE_IDLE_MS),
     });
   }
 

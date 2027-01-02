@@ -13442,8 +13442,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **A fold never hides a warning** ([Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)):
   the badge says the state (**Contact lost**, **Disable not confirmed**); where a folded card warns about something the badge does not say,
   its head names it in the line after the badge, in the warning's colour with its sign: the first warning in the card's order and "+1",
-  "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Files through
-  the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "Different versions",
+  "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Web interface
+  not up to date", "Files through the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "Different versions",
   "Deployment without contact", "Valkey of the main installation" (Q-UI-1667), "Token expired", "Token expires soon". *Since
   2026-12-30* those of single replicas are counted: "1 of 2 replicas cannot reach Valkey and counts alone", "1 of 3 replicas not heard
   for 12 minutes", "1 of 3 replicas has an older configuration", "1 of 2 replicas runs", "4 replicas run, the limits are divided by 3:
@@ -13620,10 +13620,16 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   nothing is built ("The web interface shows nothing: the Helm configuration admits no request without a credential
   (endpoints.default.auth.anonymous).", "Not built: https://packages.example.com is not in config.server.additional_base_urls of the Helm
   configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL."), under the pair of rows of
-  the web interface, so the two switches stand together; under the row of the direct reads one line per connection whose files still come through the main installation, with the link
+  the web interface, so the two switches stand together; at the same place what the web interface does not show up to date, with the list
+  behind **Which, and why** (below); under the row of the direct reads one line per connection whose files still come through the main installation, with the link
   to the storage settings (*since 2026-12-03* one per connection with what the replicas read, a failure as a warning, [bastion.md](bastion.md)
   R-BAS-071); at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
   Bastion's flood figures.") and R-UI-243's.
+- **What the web interface does not show up to date** ([Q-BAS-182335](bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)):
+  one warning, "3 packages are not up to date on this Bastion, the first since 14:05. Downloads are not affected." Behind **Which, and why**
+  stand the 20 oldest, each with its link, how it stands (without its grades, as it was until a time, not shown), what failed and whose it
+  was, and when Quader tries again. The request, its answer and the attempts stand under **Technical details**. The card reads again by
+  itself, fast at first.
 - **Who sees what** (R-UI-067): a holder of `limits:write` changes the limits, the mode and the throughput; a holder of `endpoints:write`
   the switches and the egress addresses (Q-BAS-325); a reader sees the same rows with each control's value in words, **On** or **Off**,
   the preset's name, the mode, "150 MB/s" or **Unlimited** (Q-UI-960 for a row), the same signs, warnings and **Details** as text.
@@ -13753,6 +13759,11 @@ Acceptance criteria:
   axe; fewer replicas than there should be, and more than the limits are divided by. And "R-UI-240
   without Valkey the meter is the busiest replica's: one of two at its share reads 100 %, not half". The counted warnings stand in the case
   of `headWarnings`.
+- Vitest, what the web interface does not show up to date ([bastion-failing.spec.ts](../../web/src/app/features/bastions/bastion-failing.spec.ts),
+  four cases, about 0.5 s, fixtures of a few hundred bytes): every state, reason and next attempt in English and German; where a name
+  leads; the card's line, its list, the count beyond 20 and the folded head, axe; one package, files, and nothing while the web interface
+  is off. Rendered: `admin-bastions-failing`, English and German, light and dark, at the three widths: folded, open, the list, the
+  technical details.
 - Rendered (rule 11): `admin-bastions`, `admin-bastions-read`, `admin-bastions-limits` in both schemes, at 1,440, 1,024 and 390 px,
   `admin-bastions-limits` in English and German, with the states `replicas-open` (a section its warning opened) and `help` (a help
   sign tapped) and four registrations: one with warnings in every row, one declared, one never contacted, one healthy;

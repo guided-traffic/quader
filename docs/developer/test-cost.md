@@ -16495,3 +16495,17 @@ the development machine beside other runs [V] unless marked [I].
 | Render | `bastion-package-failing`, two widths | 6.6 s, German 6.7 s [V] | answers in the browser | one leg of the renders: 6.6 s |
 
 With 25 formats the same: a unit's failure knows no format.
+
+## 1123. What the card of a Bastion whose web interface is behind adds (SRF-CATALOGUEFAILED-1, 2027-01-02)
+
+The member `failing` of a registration and the list on the Bastion's card (spec/api-and-ui.md R-UI-240). Measured on the development machine beside
+other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender` | under 0.01 s | none | none measurable |
+| Web unit | the four cases of [bastion-failing.spec.ts](../../web/src/app/features/bastions/bastion-failing.spec.ts), one with axe | 2.5 s with the file's start | answers of a few hundred bytes | the job `web`: 2.5 s |
+| Integration, `bastion` | one read more in the step of §12530, one list in its subtest | not measurable | 21 rows | none |
+| Render | `admin-bastions-failing`, four states, three widths | 9.2 s, German 9.4 s | answers in the browser | one leg of the renders: 9.2 s |
+
+With 25 formats the same: the card knows no format.

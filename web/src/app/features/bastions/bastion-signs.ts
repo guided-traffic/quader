@@ -6,7 +6,7 @@ import { SessionStore } from '../../core/session-store';
 import { formatDuration } from '../../shared/access/duration';
 import { ADDRESS_MARKS, NAME_MARKS, PartsText } from '../../shared/break-parts';
 import { formatCount } from '../../shared/format-count';
-import { formatTime, isToday } from '../../shared/time-format';
+import { formatTime } from '../../shared/time-format';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Help } from '../../shared/ui/help';
@@ -15,7 +15,7 @@ import { Unavailable } from '../../shared/ui/unavailable';
 import { formatBytes } from '../limits/limit-text';
 import { BastionEgress } from './bastion-egress';
 import { signTone } from './bastion-fold';
-import { judgedAt, megabytesPerSecond } from './bastion-state';
+import { judgedAt, megabytesPerSecond, moment, sinceMoment } from './bastion-state';
 import { signedAddress } from './egress';
 
 type Seen = BastionSign['seen'];
@@ -263,19 +263,6 @@ function offText(what: Switch, calls: string, at: string): string {
 
 function requests(n: number, locale: string): string {
   return n === 1 ? $localize`:@@bastion.sign.requests-one:1\u00a0request` : $localize`:@@bastion.sign.requests:${formatCount(n, locale)}:count:\u00a0requests`;
-}
-
-/** A moment inside a sentence: "at 13:58" of the reader's today, "on 28.12.2026 (Mon.) at 13:58" of another day. */
-function moment(iso: string, now: number): string {
-  const time = formatTime(iso, { part: 'minutes' });
-  return isToday(iso, { now })
-    ? $localize`:@@bastion.sign.moment.today:at ${time}:time:`
-    : $localize`:@@bastion.sign.moment.day:on ${formatTime(iso, { part: 'date' })}:date: at ${time}:time:`;
-}
-
-/** Since when a sign goes on: the time of the reader's today, with its date on another day. */
-function sinceMoment(iso: string, now: number): string {
-  return formatTime(iso, { part: isToday(iso, { now }) ? 'minutes' : 'stamp', now });
 }
 
 /** The minute a time lies in, as the audit log's drawer writes the start of a range of its own: in the browser's zone. */

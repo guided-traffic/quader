@@ -5,7 +5,7 @@ import { BrowserStorage } from '../../core/storage';
 import { SessionStore } from '../../core/session-store';
 import { handoverRows } from './bastion-handover';
 import { belowMinimumLines, deploymentStates, overNumberLine, stateLines } from './bastion-shared-state';
-import { behindText, catalogueNote, contactHealth, edgeBelowFigures, silentText, tokenHealth } from './bastion-state';
+import { behindText, catalogueFailing, catalogueNote, contactHealth, edgeBelowFigures, silentText, tokenHealth } from './bastion-state';
 import { contactsBesideSign, unlistedContacts } from './egress';
 
 /**
@@ -18,6 +18,7 @@ export interface HeadWarning {
     | 'sign-through'
     | 'sign-likely'
     | 'catalogue'
+    | 'catalogue-failing'
     | 'handover'
     | 'edge'
     | 'egress-unlisted'
@@ -54,7 +55,7 @@ function signWarnings(b: Bastion): HeadWarning[] {
 
 /**
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: its signs first
- * (R-BAS-9350: what no Bastion does, an attack that passes through it, what is unusual), then the web interface that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
+ * (R-BAS-9350: what no Bastion does, an attack that passes through it, what is unusual), then the web interface that builds nothing or lacks a package, a connection whose files still come through the main installation (one the main installation cannot hand over, or
  * one whose last handover at a replica failed), the edge's figure below the flood figures, an
  * address the Bastion connects from that is not listed, unless its sign already says it (or none listed after a contact), a Valkey that replicas cannot reach or that is
  * refused as the main installation's (the lines of **Now**, Q-UI-85430), the replicas (different versions, a deployment silent beside
@@ -68,6 +69,9 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
   const note = catalogueNote(b)?.kind;
   if (note === 'refused' || note === 'unlisted' || note === 'no-url') {
     out.push({ kind: 'catalogue', text: $localize`:@@bastion.head-warning.catalogue:Web interface not built` });
+  }
+  if (catalogueFailing(b)) {
+    out.push({ kind: 'catalogue-failing', text: $localize`:@@bastion.head-warning.catalogue-failing:Web interface not up to date` });
   }
   if (b.switches.handover && handoverRows(b.status, connections).some((r) => r.warn)) {
     out.push({ kind: 'handover', text: $localize`:@@bastion.head-warning.handover:Files through the main installation` });

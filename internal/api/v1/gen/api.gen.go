@@ -364,6 +364,72 @@ func (e BastionState) Valid() bool {
 	}
 }
 
+// Defines values for BastionCatalogueFailureReason.
+const (
+	AnswerFailed     BastionCatalogueFailureReason = "answer_failed"
+	AnswerUnreadable BastionCatalogueFailureReason = "answer_unreadable"
+	DatabaseTimeout  BastionCatalogueFailureReason = "database_timeout"
+	StoreFailed      BastionCatalogueFailureReason = "store_failed"
+)
+
+// Valid indicates whether the value is a known member of the BastionCatalogueFailureReason enum.
+func (e BastionCatalogueFailureReason) Valid() bool {
+	switch e {
+	case AnswerFailed:
+		return true
+	case AnswerUnreadable:
+		return true
+	case DatabaseTimeout:
+		return true
+	case StoreFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionCatalogueFailureState.
+const (
+	BastionCatalogueFailureStateKept     BastionCatalogueFailureState = "kept"
+	BastionCatalogueFailureStateReduced  BastionCatalogueFailureState = "reduced"
+	BastionCatalogueFailureStateWithheld BastionCatalogueFailureState = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the BastionCatalogueFailureState enum.
+func (e BastionCatalogueFailureState) Valid() bool {
+	switch e {
+	case BastionCatalogueFailureStateKept:
+		return true
+	case BastionCatalogueFailureStateReduced:
+		return true
+	case BastionCatalogueFailureStateWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionCatalogueFailureSubjectKind.
+const (
+	BastionCatalogueFailureSubjectKindDocumentation BastionCatalogueFailureSubjectKind = "documentation"
+	BastionCatalogueFailureSubjectKindFiles         BastionCatalogueFailureSubjectKind = "files"
+	BastionCatalogueFailureSubjectKindPackage       BastionCatalogueFailureSubjectKind = "package"
+)
+
+// Valid indicates whether the value is a known member of the BastionCatalogueFailureSubjectKind enum.
+func (e BastionCatalogueFailureSubjectKind) Valid() bool {
+	switch e {
+	case BastionCatalogueFailureSubjectKindDocumentation:
+		return true
+	case BastionCatalogueFailureSubjectKindFiles:
+		return true
+	case BastionCatalogueFailureSubjectKindPackage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionCatalogueOutcomeOutcome.
 const (
 	BastionCatalogueOutcomeOutcomeBuilt   BastionCatalogueOutcomeOutcome = "built"
@@ -17197,6 +17263,84 @@ type BastionCatalogueChanges struct {
 	Reset bool `json:"reset"`
 }
 
+// BastionCatalogueFailing The packages, documentations and repositories of files of a Bastion's public catalogue whose last render failed.
+type BastionCatalogueFailing struct {
+	// Count How many there are.
+	Count int `json:"count"`
+
+	// Since The first failure among them.
+	Since time.Time `json:"since"`
+
+	// Units The first 20 by their first failure.
+	Units []BastionCatalogueFailure `json:"units"`
+}
+
+// BastionCatalogueFailure One of them, how it stands on the Bastion's pages, what failed and when it is tried again.
+type BastionCatalogueFailure struct {
+	Attempts int `json:"attempts"`
+
+	// Code The code of its problem; null where it had none.
+	Code *string `json:"code"`
+
+	// NextAt The next attempt; a change of the package is rendered without waiting for it.
+	NextAt time.Time `json:"nextAt"`
+
+	// Reason `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
+	// failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
+	// written.
+	Reason BastionCatalogueFailureReason `json:"reason"`
+
+	// Since Since when it stands as `state` says.
+	Since time.Time `json:"since"`
+
+	// State `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
+	// `withheld`: not shown; downloads are not affected.
+	State BastionCatalogueFailureState `json:"state"`
+
+	// Status The status it was answered; null where there was no answer.
+	Status  *int `json:"status"`
+	Subject struct {
+		Format string `json:"format"`
+
+		// Key The name the package's address uses; null for `files`.
+		Key *string `json:"key"`
+
+		// Kind A package, the documentation of a version, or the files of a repository.
+		Kind BastionCatalogueFailureSubjectKind `json:"kind"`
+
+		// Name The package's name; null for `files`.
+		Name *string `json:"name"`
+
+		// Repository The repository of the files, or a public one that holds the package, `<project>/<key>`; null where none is known.
+		Repository *string `json:"repository"`
+
+		// Version The version whose documentation it is; null for the other kinds.
+		Version *string `json:"version"`
+	} `json:"subject"`
+
+	// Target The read that failed, a path of this API; null where none did.
+	Target *string `json:"target"`
+
+	// TriedAt The last attempt.
+	TriedAt time.Time `json:"triedAt"`
+
+	// Until When a `kept` one is withheld if it still fails: an hour after the first failed render of a change. Null while only the times
+	// of its checks are behind, and for the other states.
+	Until *time.Time `json:"until"`
+}
+
+// BastionCatalogueFailureReason `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
+// failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
+// written.
+type BastionCatalogueFailureReason string
+
+// BastionCatalogueFailureState `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
+// `withheld`: not shown; downloads are not affected.
+type BastionCatalogueFailureState string
+
+// BastionCatalogueFailureSubjectKind A package, the documentation of a version, or the files of a repository.
+type BastionCatalogueFailureSubjectKind string
+
 // BastionCatalogueOutcome What the builder of the public catalogue last did for a registration whose web interface is on (R-BAS-104, R-BAS-105): `built`
 // after a run that built it, `stopped` with the reason it builds nothing, `pending` while no run completed since the switch.
 type BastionCatalogueOutcome struct {
@@ -17204,8 +17348,12 @@ type BastionCatalogueOutcome struct {
 	BuiltAt *time.Time `json:"builtAt"`
 
 	// CheckedAt The builder's last run for the registration; null while none completed.
-	CheckedAt *time.Time                     `json:"checkedAt"`
-	Outcome   BastionCatalogueOutcomeOutcome `json:"outcome"`
+	CheckedAt *time.Time `json:"checkedAt"`
+
+	// Failing What the last render of the builder could not bring up to date, null while there is nothing of it and unless `outcome` is
+	// `built` (bastion.md Q-BAS-182335).
+	Failing *BastionCatalogueFailing       `json:"failing"`
+	Outcome BastionCatalogueOutcomeOutcome `json:"outcome"`
 
 	// Reason Why the builder stopped, null unless `outcome` is `stopped`. `bastion_base_url_unknown`: the base URL the Bastion reported at
 	// its last handshake is no entry of `server.additional_base_urls`, or it reported none; what was built before stays.

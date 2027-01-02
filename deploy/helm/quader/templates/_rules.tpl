@@ -600,7 +600,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: Parts of the public web interface of the Bastion {{ "{{ $labels.bastion }}" }} are not brought up to date.
-    description: For three hours runs of the job bastion-catalogue have not rendered some packages or repositories of the Bastion's public catalogue whole (R-BAS-105). The Bastion shows each one without the part that failed, for at most an hour as it was, or not at all; its downloads are decided by the main installation as ever. The worker's log names each one with its error, "a unit of a Bastion's public catalogue was not rendered".
+    description: For three hours runs of the job bastion-catalogue have not rendered some packages or repositories of the Bastion's public catalogue whole (R-BAS-105). The Bastion shows each one without the part that failed, for at most an hour as it was, or not at all; its downloads are decided by the main installation as ever. See the Bastion's card under Admin area, Bastions, which names each one, what failed and when Quader tries again. The worker's log has each error, "a unit of a Bastion's public catalogue was not rendered".
 - alert: QuaderBastionForbiddenBehaviour
   expr: max by (bastion, reason) (quader_bastion_sign_open{ {{ $ns }},kind="certain" }) == 1
   labels:

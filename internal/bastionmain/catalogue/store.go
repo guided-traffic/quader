@@ -343,6 +343,46 @@ func failureRow(id, unit string, f *Failure) (q.BastionCatalogueUnitFailParams, 
 	return row, err
 }
 
+// Failing are the units of a registration's catalogue whose last render failed, for its card (api-and-ui.md R-UI-240).
+type Failing struct {
+	// Count is the number of all of them, Since the first failure among them.
+	Count int
+	Since time.Time
+	// First are the first failingShown by their first failure.
+	First []Failure
+}
+
+// failingShown is how many failing units a registration names: what fails is a database or one package, and the card is no report.
+const failingShown = 20
+
+// FailingUnits are the failing units of the registrations, by registration; one without any has no entry.
+func FailingUnits(ctx context.Context, qs *q.Queries, registrations ...string) (map[string]*Failing, error) {
+	if len(registrations) == 0 {
+		return nil, nil
+	}
+	rows, err := qs.BastionCatalogueUnitsFailing(ctx, q.BastionCatalogueUnitsFailingParams{BastionIds: registrations, PerBastion: failingShown})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*Failing{}
+	for _, x := range rows {
+		f := Failure{
+			State: Standing(x.Failure), Since: x.FailedAt.Time, StateAt: x.StateAt.Time, Until: x.UntilAt.Time, TriedAt: x.TriedAt.Time,
+			Attempts: int(x.Attempts), Reason: x.Reason, Code: x.Code, Target: x.Target, Status: int(x.Status),
+		}
+		if err := json.Unmarshal(x.Subject, &f.Subject); err != nil {
+			return nil, err
+		}
+		r := out[x.BastionID]
+		if r == nil {
+			r = &Failing{Count: int(x.Total), Since: f.Since}
+			out[x.BastionID] = r
+		}
+		r.First = append(r.First, f)
+	}
+	return out, nil
+}
+
 // writeRows keeps the documents put and marks the paths del deleted. The number block is reserved on the registration's state row in the
 // same transaction, so the transactions of one registration commit in the order of their numbers and a reader of the change list never
 // sees a number below one it has seen arrive later. The row is taken also without a document to write: whoever holds it reads the unit as

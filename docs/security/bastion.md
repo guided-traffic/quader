@@ -1330,7 +1330,8 @@ and with it the set-ups and the indexes of that project or repository; a Bastion
 indexes of everything else, and until its package's turn the set-up of a version of a package that another public repository holds too. A
 narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A unit whose render
 fails keeps what was withdrawn inside it for an hour after the first render that left its content behind and until the next run reaches it,
-and has no document then ([H-5306](#h-5306--a-package-whose-render-keeps-failing-has-no-page-on-the-bastion));
+and has no document then ([H-5306](#h-5306--a-package-whose-render-keeps-failing-has-no-page-on-the-bastion)); the Bastion's card names it
+with its cause, and
 `QuaderBastionCatalogueFailing` reports it. Live with every narrowing;
 the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite; derived, under 1.2 h for a first
 build of 100,000 versions). A signal missed (Valkey
@@ -1351,8 +1352,8 @@ lasts until a render succeeds: the builder tries after 1, 5 and 15 minutes, then
 without an end; where the attempts of a run end alike, it leaves some to the next. The hour is ended by a run: one that ends before the
 unit's turn, or whose deletion cannot be written, leaves the documents to the next. Dormant while no render fails. What holds: every
 download, the package's row in the index, the lists and the search stay; a failure of the open findings alone takes only them away; a unit
-of which only the times of its checks are behind keeps its page; the Bastion's pages say neither why nor since when, and
-`QuaderBastionCatalogueFailing` reports it.
+of which only the times of its checks are behind keeps its page; the Bastion's pages say neither why nor since when; the registration's
+card names each unit with what failed and its next attempt to a holder of `endpoints:read`, and `QuaderBastionCatalogueFailing` reports it.
 
 ### H-2312 · What the fingerprint does not see waits for another change of the package
 

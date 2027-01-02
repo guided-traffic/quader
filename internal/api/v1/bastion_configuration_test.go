@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -158,6 +159,48 @@ func TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome(t *testing.T) {
 		if got.CheckedAt != nil && got.CheckedAt.Location() != time.UTC {
 			t.Errorf("checkedAt not in UTC: %v", got.CheckedAt)
 		}
+	}
+}
+
+// TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender: the catalogue's outcome of a registration names the failing packages,
+// documentations and files with how they stand, what failed and the next attempt, absent members null; none while the builder stopped.
+// Microseconds, no database.
+func TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender(t *testing.T) {
+	at := time.Date(2026, 11, 27, 9, 30, 0, 0, time.FixedZone("CET", 3600))
+	state := bastionmain.CatalogueOutcome{CheckedAt: &at, Failing: &catalogue.Failing{Count: 23, Since: at, First: []catalogue.Failure{
+		{
+			State: catalogue.StandsKept, Since: at, StateAt: at, Until: at.Add(time.Hour), TriedAt: at.Add(6 * time.Minute), Attempts: 2,
+			Reason: catalogue.ReasonDatabaseTimeout, Target: "/api/v1/packages/pkg_1", Code: "database_timeout", Status: 503,
+			Subject: catalogue.Subject{Kind: catalogue.SubjectPackage, Format: "npm", Name: "left-pad", Key: "left-pad", Repository: "acme/npm-local"},
+		},
+		{
+			State: catalogue.StandsWithheld, Since: at, StateAt: at, TriedAt: at, Attempts: 1, Reason: catalogue.ReasonStoreFailed,
+			Subject: catalogue.Subject{Kind: catalogue.SubjectFiles, Format: "generic", Repository: "acme/files"},
+		},
+	}}}
+	got := toBastion(bastionmain.Registration{Catalogue: &state}).Catalogue
+	body, err := json.Marshal(got.Failing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"count":23,"since":"2026-11-27T08:30:00Z","units":[` +
+		`{"attempts":2,"code":"database_timeout","nextAt":"2026-11-27T08:41:00Z","reason":"database_timeout","since":"2026-11-27T08:30:00Z",` +
+		`"state":"kept","status":503,"subject":{"format":"npm","key":"left-pad","kind":"package","name":"left-pad","repository":"acme/npm-local","version":null},` +
+		`"target":"/api/v1/packages/pkg_1","triedAt":"2026-11-27T08:36:00Z","until":"2026-11-27T09:30:00Z"},` +
+		`{"attempts":1,"code":null,"nextAt":"2026-11-27T08:31:00Z","reason":"store_failed","since":"2026-11-27T08:30:00Z",` +
+		`"state":"withheld","status":null,"subject":{"format":"generic","key":null,"kind":"files","name":null,"repository":"acme/files","version":null},` +
+		`"target":null,"triedAt":"2026-11-27T08:30:00Z","until":null}]}`
+	if string(body) != want {
+		t.Errorf("the failing units:\n%s\nwant\n%s", body, want)
+	}
+	for _, u := range got.Failing.Units {
+		if !u.State.Valid() || !u.Reason.Valid() || !u.Subject.Kind.Valid() {
+			t.Errorf("a word the document does not know: %+v", u)
+		}
+	}
+	state.Stopped = "bastion_base_url_unknown"
+	if got := toBastion(bastionmain.Registration{Catalogue: &state}).Catalogue; got.Failing != nil {
+		t.Errorf("a builder that stopped names %+v", got.Failing)
 	}
 }
 

@@ -7751,7 +7751,10 @@ The priority is the one of R-BAS-101 to R-BAS-103.
 - **The outcome on the registration.** `GET /api/v1/bastions/{name}` and the list carry the member `catalogue`, the builder's last
   outcome read from its state: `built`, `stopped` with its `reason` (`bastion_base_url_unknown`, `anonymous_requests_refused`), or
   `pending` while no run completed, with the times of the last run (`checkedAt`) and of the last run that changed the catalogue
-  (`builtAt`); null while the builder holds no state for the registration. The card says it in words, a stop's reason with what to do
+  (`builtAt`); null while the builder holds no state for the registration. Its member `failing` names what the runs could not bring up to
+  date: how many, since when, and the 20 oldest, each with its subject, its state (`reduced`, `kept`, `withheld`), the reason, the request
+  with its answer's status and code, the attempts and the next one; null while there is none. It reaches whoever reads registrations
+  (`endpoints:read`), never the Bastion. The card says it in words, a stop's reason with what to do
   in plain view (R-UI-240, [Q-BAS-497](#q-bas-497--the-registration-carries-the-builders-last-outcome-and-the-card-says-a-stop-in-plain-view)).
 - **What it builds, per format** (W-35's section C; W-40's section 2): the index of public packages (`index/<n>`, pages of 100 in the
   list's order, name), the index of every project and, while the repositories are shown, of every repository of the public set, each
@@ -7805,7 +7808,8 @@ Acceptance criteria:
   Bastion's cursor answered `reset`, the reason kept, a second run changing nothing, the endpoint opened again building it again);
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting`; (`internal/api/v1`)
-  `TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome` (absent, pending, built, stopped with each reason, times in UTC).
+  `TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome` (absent, pending, built, stopped with each reason, times in UTC) and
+  `TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender` (each subject, state and reason; none while nothing fails).
 - Integration (area `bastion`, [catalogue_test.go](../../test/integration/bastion/catalogue_test.go), the role all, two npm packages and a
   NuGet package of bytes, about 20 s with the world's set-up (measured 2026-11-30)): `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`: a publish is
   in the change list within the debounce and a run (measured 0.9 to 1.7 s), every document, read through the batch once that run is
@@ -7885,7 +7889,7 @@ Priority: **P1** · Covers: quader-only
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)). One that
   cannot be read stays as it was while the others are written, and is read again after 15 minutes; the run counts them as one unit that
-  failed. Without one of before the run fails at its end. Only the index of all packages is read before the units, and a run that cannot
+  failed, which the worker's log names and no card does. Without one of before the run fails at its end. Only the index of all packages is read before the units, and a run that cannot
   read it ends there.
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
   is deleted whole, before the run renders anything. What the public set lost is stored before that, and the set-ups and the indexes of a
@@ -22932,7 +22936,8 @@ once when its fingerprint changed, without an end. The hour counts from the firs
 behind, nothing it shows was narrowed, and it keeps its documents. A change of a reduced unit's content is rendered without the first
 read, since everything but the part is current. After three reads of a part that failed in a row the render asks for no further one of
 the package. What a visitor meets: a grade or a version's findings that "cannot be shown at the moment", or "This package's page is not
-available at the moment. Downloads are not affected."; the index, the search and the package's row stay. A search engine gets `503` with
+available at the moment. Downloads are not affected."; the index, the search and the package's row stay. The Bastion says no reason and no time; the
+administrator reads both on the Bastion's card (R-BAS-104, R-UI-240). A search engine gets `503` with
 `Retry-After` for the page of a withheld package and of its newest version, so it keeps their entries, and `404` for any other version,
 which may be gone (R-BAS-121). Where three attempts of a run end alike one after the other, the cause is likely not the units': the run
 leaves the other attempts to the next one, a minute later, which begins with the units untried longest. Their hour begins and ends all the

@@ -306,6 +306,9 @@ func (w *world) aFailingPackageWaitsForItsAttempt() {
 	if got := w.st.Text(`SELECT result->>'waiting' FROM job WHERE kind = 'bastion-catalogue' AND state = 'succeeded' ORDER BY finished_at DESC LIMIT 1`); got != "1" {
 		w.t.Errorf("the run passed over %s failing units, want 1", got)
 	}
+	if c, _ := w.mustAPI("GET", "/api/v1/bastions/partners", 200, nil).JSON(w.t)["catalogue"].(map[string]any); c["outcome"] != "built" || c["failing"] == nil {
+		w.t.Errorf("the registration does not name the failing package: %v", c)
+	}
 	w.st.Exec(`UPDATE bastion_catalogue_unit SET tried_at = now() - interval '2 minutes' WHERE unit = $1`, unit)
 	w.st.Exec(`UPDATE job SET run_at = now() WHERE kind = 'bastion-catalogue' AND state = 'queued'`)
 	testenv.WaitFor(w.t, "the package whole after the attempt of that run", 30*time.Second, func() bool {
@@ -549,13 +552,13 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 			}
 		})
 	}
-	t.Run("R-BAS-105 a unit's failure", func(t *testing.T) { keepsAFailure(t, store, id) })
+	t.Run("R-BAS-105 a unit's failure", func(t *testing.T) { keepsAFailure(t, db, store, id) })
 	t.Run("R-BAS-103 the longest path", func(t *testing.T) { keepsTheLongestPath(t, store, id) })
 }
 
 // keepsAFailure (R-BAS-105, Q-BAS-182335): a failure is kept whole beside a unit that stands as it was and of a unit never written; a piece
-// written keeps it, and a write without one clears it.
-func keepsAFailure(t *testing.T, store *catalogue.DB, id string) {
+// written keeps it, and a write without one clears it. The registration names the first 20 by their first failure, with the number of all.
+func keepsAFailure(t *testing.T, db *postgres.DB, store *catalogue.DB, id string) {
 	t.Helper()
 	at := time.Date(2026, 12, 1, 14, 5, 0, 0, time.UTC)
 	f := catalogue.Failure{
@@ -601,6 +604,26 @@ func keepsAFailure(t *testing.T, store *catalogue.DB, id string) {
 	write(catalogue.Unit{Fingerprint: []byte{3}})
 	if got := unit("p9"); got.Failure != nil {
 		t.Errorf("after a whole render: %+v", got.Failure)
+	}
+
+	for i := range 21 { // with the unit "never" 22, the latest failures first
+		later := f
+		later.Since, later.Subject.Name = at.Add(time.Duration(30-i)*time.Minute), "p"+strconv.Itoa(30-i)
+		if err := store.Fail(t.Context(), id, later.Subject.Name, later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var failing map[string]*catalogue.Failing
+	if err := db.Read(t.Context(), func(x q.DBTX) (err error) {
+		failing, err = catalogue.FailingUnits(t.Context(), q.New(x), id, "0192f1c4-0000-7000-8000-0000000000b2")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := failing[id]
+	if len(failing) != 1 || got == nil || got.Count != 22 || !got.Since.Equal(at) || len(got.First) != 20 ||
+		got.First[0].Subject.Name != "left-pad" || got.First[1].Subject.Name != "p10" || got.First[19].Subject.Name != "p28" {
+		t.Errorf("the failing units of the registration: %+v", got)
 	}
 }
 

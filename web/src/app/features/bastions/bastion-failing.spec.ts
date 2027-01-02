@@ -1,0 +1,135 @@
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Bastion, BastionsApi } from '../../api/bastions-api';
+import { FakeBastionsApi, sampleBastion, sampleBastionContact } from '../../api/testing/fakes-bastions';
+import { seriousViolations } from '../../testing/axe';
+import { germanTranslations } from '../../testing/german';
+import { browserStorage, renderScreen, settle, text } from '../../testing/screen';
+import { failureHelp, failureLink, failureReason, failureStands } from './bastion-failing';
+import { headWarnings } from './bastion-fold';
+import { BastionList } from './bastion-list';
+import { CatalogueFailing, CatalogueFailure } from './bastion-state';
+
+// What a Bastion's card says of the packages its web interface does not show up to date (R-UI-240, bastion.md Q-BAS-182335). The times are
+// today's in the browser's zone, as the card writes them. Answers of a few hundred bytes; milliseconds.
+
+const clock = (time: string): string => {
+  const at = new Date();
+  const [h, m] = time.split(':').map(Number);
+  at.setHours(h!, m, 0, 0);
+  return at.toISOString();
+};
+const NOW = Date.parse(clock('14:10'));
+
+const failure = (over: Partial<CatalogueFailure> = {}): CatalogueFailure => ({
+  subject: { kind: 'package', format: 'npm', name: '@acme/sdk', key: '@acme/sdk', version: null, repository: 'acme/npm-local' },
+  state: 'kept',
+  since: clock('14:05'),
+  until: clock('15:05'),
+  reason: 'database_timeout',
+  triedAt: clock('14:06'),
+  nextAt: clock('14:20'),
+  attempts: 2,
+  target: '/api/v1/packages/pkg_1/versions?limit=100',
+  status: 503,
+  code: 'database_timeout',
+  ...over,
+});
+const withFailing = (failing: CatalogueFailing | null, over: Partial<Bastion> = {}): Bastion =>
+  sampleBastion({
+    asOf: new Date(NOW).toISOString(),
+    contacts: [sampleBastionContact({ contactAt: clock('14:09') })],
+    switches: { handover: false, gui: true, docs: false, hideRepositories: false },
+    catalogue: { outcome: 'built', reason: null, checkedAt: clock('14:09'), builtAt: clock('14:09'), failing },
+    ...over,
+  });
+
+describe("What a Bastion's web interface does not show up to date (R-UI-240)", () => {
+  afterEach(() => clearTranslations());
+
+  it('R-UI-240 each state, each reason and the next attempt is one sentence, in English and in German', () => {
+    const grades = failure({ state: 'reduced', until: null, target: '/api/v1/packages/pkg_1/vulnerabilities' });
+    const findings = failure({ state: 'reduced', until: null, target: '/api/v1/packages/pkg_1/versions/1.0.0/vulnerabilities' });
+    const words = (): string[] => [
+      ...[grades, findings, failure(), failure({ until: null }), failure({ state: 'withheld', until: null })].map((f) => failureStands(f, NOW)),
+      ...[failure(), failure({ reason: 'answer_failed', status: 500 }), failure({ reason: 'answer_failed', status: null }), failure({ reason: 'answer_unreadable' }), failure({ reason: 'store_failed' })].map(failureReason),
+      ...[failure(), failure({ subject: { ...failure().subject, kind: 'files' } }), failure({ nextAt: clock('14:09') })].map((f) => failureHelp(f, NOW)),
+    ];
+    expect(words()).toEqual([
+      'Shown without its vulnerability grades since 14:05.',
+      'Shown without the vulnerabilities of some versions since 14:05.',
+      "Shown as it was at 14:05; taken off the Bastion's pages at 15:05 if it still fails.",
+      'Shown as it was at 14:05; only the times of its checks are behind.',
+      'Not shown on the Bastion since 14:05.',
+      "Quader's database took longer than its limit to answer.",
+      "Quader's own answer failed (500).",
+      "Quader's own answer failed.",
+      "The builder could not read Quader's answer.",
+      'The catalogue could not be read or written.',
+      'Quader tries again at 14:20 and when the package changes.',
+      'Quader tries again at 14:20 and when a file changes.',
+      'Quader is about to try again.',
+    ]);
+    loadTranslations(germanTranslations());
+    expect(words().slice(0, 6)).toEqual([
+      'Seit 14:05 ohne die Schwachstellen-Bewertungen angezeigt.',
+      'Seit 14:05 ohne die Schwachstellen einiger Versionen angezeigt.',
+      'Angezeigt, wie es um 14:05 war; wird um 15:05 von den Seiten der Bastion genommen, falls es weiter fehlschlägt.',
+      'Angezeigt, wie es um 14:05 war; nur die Zeiten der Prüfungen sind nicht aktuell.',
+      'Seit 14:05 nicht auf der Bastion angezeigt.',
+      'Die Datenbank von Quader brauchte für die Antwort länger als erlaubt.',
+    ]);
+  });
+
+  it('R-UI-240 a name leads to the page of the package, of the version whose documentation it is, or of the repository', () => {
+    const s = failure().subject;
+    expect(failureLink(s)).toEqual(['/projects', 'acme', 'packages', 'npm', '@acme', 'sdk']);
+    expect(failureLink({ ...s, kind: 'documentation', format: 'terraform', key: 'acme/net', version: '1.2.0' })).toEqual(['/projects', 'acme', 'packages', 'terraform', 'acme', 'net@1.2.0']);
+    expect(failureLink({ ...s, kind: 'files', format: 'generic', name: null, key: null, repository: 'acme/files' })).toEqual(['/projects', 'acme', 'repositories', 'files']);
+    expect(failureLink({ ...s, repository: null })).toBeNull();
+  });
+
+  it('R-UI-240 the card says how many packages are behind and since when, names each on demand, and a folded head warns', async () => {
+    browserStorage.clear('local');
+    const bastion = withFailing({
+      count: 23,
+      since: clock('14:05'),
+      units: [failure(), failure({ subject: { ...failure().subject, name: 'left-pad', key: 'left-pad' }, state: 'withheld', until: null, attempts: 5 })],
+    });
+    const { root, fixture } = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [bastion]) });
+    expect(text(root.querySelector('[data-testid="bastion-head-warning"]')!)).toBe('warningWeb interface not up to date');
+    root.querySelector<HTMLButtonElement>('.head h2 button.fold')!.click();
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="bastion-failing"]')!)).toBe(
+      'warning23 packages are not up to date on this Bastion, the first since 14:05. Downloads are not affected.',
+    );
+    const toggle = root.querySelector<HTMLButtonElement>('quader-bastion-failing quader-disclosure button[aria-expanded]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await settle(fixture);
+    const units = [...root.querySelectorAll<HTMLElement>('[data-testid="bastion-failing-unit"]')];
+    expect(units.map((u) => u.querySelector('a')!.getAttribute('href'))).toEqual(['/projects/acme/packages/npm/@acme/sdk', '/projects/acme/packages/npm/left-pad']);
+    expect(text(units[1]!)).toContain('Not shown on the Bastion since 14:05.');
+    expect(text(units[0]!.querySelector('dl')!)).toMatch(/^RequestGET \/api\/v1\/packages\/pkg_1\/versions\?limit=100Answer503 database_timeoutAttempts2Last attempt/);
+    expect(text(root.querySelector('[data-testid="bastion-failing-more"]')!)).toBe('And 21 more, which failed later.');
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-240 one package, a repository of files and both are named as what they are; nothing is said while the web interface is off', async () => {
+    const files = failure({ subject: { kind: 'files', format: 'generic', name: null, key: null, version: null, repository: 'acme/files' } });
+    const line = async (b: Bastion): Promise<string | null> => {
+      browserStorage.clear('local');
+      const { root } = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [b]) });
+      const el = root.querySelector('[data-testid="bastion-failing"]');
+      return el && text(el).replace(/^warning/, '').replace(' Downloads are not affected.', '');
+    };
+    const since = clock('14:05');
+    expect(await line(withFailing({ count: 1, since, units: [failure()] }))).toBe('1 package is not up to date on this Bastion since 14:05.');
+    expect(await line(withFailing({ count: 1, since, units: [files] }))).toBe('The files of a repository are not up to date on this Bastion since 14:05.');
+    expect(await line(withFailing({ count: 2, since, units: [failure(), files] }))).toBe('2 packages and repositories are not up to date on this Bastion, the first since 14:05.');
+    expect(await line(withFailing(null))).toBeNull();
+    const off = withFailing({ count: 1, since, units: [failure()] }, { switches: { handover: false, gui: false, docs: false, hideRepositories: false } });
+    expect(await line(off)).toBeNull();
+    expect(headWarnings(off, NOW, null, 'en').map((w) => w.kind)).not.toContain('catalogue-failing');
+  });
+});
