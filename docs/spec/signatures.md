@@ -1,27 +1,15 @@
 # Signatures on artifacts
 
-Status: built, all three stages, except what R-SIG-024 and R-SIG-025 leave to
-the trash can, retention and copy of [storage.md](storage.md). Stage 1 is
-built in four packages ([developer/signatures.md](../developer/signatures.md)): the format
-contract's declaration and detector of every format, kit check 18, the store of signature objects, signatures, attachments and origins
-with the commit hook and the fill hook that record them, and OCI's attachment tags without a version row (package 1); the read and the
-integrity check of every scheme, time, the trust step with its scopes, the four kinds of anchor with the shipped ones, those of the Helm
-values and the projects' with the switch, blocks, the jobs `signature-verify` and `signature-trust` with discovery, the task
-`signature-trust-root`, the API of R-SIG-034, the audit events, metrics, alerts and the configuration (package 2); the formats' wire
-behaviour of R-SIG-023 to R-SIG-033: an OCI attachment follows its image on delete and eviction and stays out of the image scanning and
-of a mirror's versions; the background fetch of a remote's signatures (job `signature-fetch`) and the mirror's; npm's keys and
-attestations endpoints of every class; the signatures a client posts for a local Ansible Galaxy version; Debian's coverage port; the
-kit's case that a signature follows its subject (package 3); the screens of R-SIG-035 to R-SIG-038 and the repository's section of
-R-SIG-040 (package 4, [developer/web-ui.md](../developer/web-ui.md#the-signatures-screens)). Stage 1 of three: Quader detects, reads and verifies the signatures of artifacts of every format, keeps
-each original signature with its verdict, decides trust against trust anchors of the installation and, where the administrator allows it,
-of a project, shows the result at the artifact, alarms on an invalid signature, and serves signatures to every client the way its
-protocol expects. It blocks nothing. Stage 2, Quader signs, is specified in the section
-[Quader signs (stage 2)](#quader-signs-stage-2) (R-SIG-044 to R-SIG-060, built): one signing identity per installation,
-npm's registry signatures of local packages and a signed receipt attestation of every artifact. Stage 3, the gate per repository, is
-specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
-A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
-section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
-built: packages PY-P4 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+Status: built, all three stages ([developer/signatures.md](../developer/signatures.md)). Stage 1, what signs an artifact: Quader detects,
+reads and verifies the signatures of artifacts of every format, keeps each original signature with its verdict, decides trust against
+trust anchors of the installation and, where the administrator allows it, of a project, shows the result at the artifact, alarms on an
+invalid signature, and serves signatures to every client the way its protocol expects. It blocks nothing. Stage 2, Quader signs, is the
+section [Quader signs (stage 2)](#quader-signs-stage-2) (R-SIG-044 to R-SIG-060): one signing identity per installation,
+npm's registry signatures of local packages and a signed receipt attestation of every artifact. Stage 3, the gate per repository, is the
+section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078): a detail setting of a repository
+that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
+A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is the
+section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -130,7 +118,7 @@ The words of this page:
 | Signature object | The bytes of one signature as its format carries it: a Sigstore bundle, a Notation envelope, the layer and annotations of an older cosign signature, a CMS `SignedData`, an OpenPGP signature packet, an npm registry signature `{keyid, sig}` |
 | Subject | What a signature covers, by its digest: a blob (an OCI manifest, an npm tarball, a NuGet package, an Ansible collection archive, a generic file, a Debian release document), or, for npm's registry signature, the string `<name>@<version>:<integrity>` together with the tarball it names |
 | Role | `publisher` (the publisher or its build: a signature that proves the origin of the content), `provenance` (a signed attestation of how the content was built), `registry` (a registry's own signature: npm's registry signature and publish attestation, nuget.org's repository countersignature, a Debian archive's signed index, a Galaxy signing service), `attestation` (any other attached statement: an SBOM, a scan result, an unsigned build attestation) |
-| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), `apk-rsa` (a v2 apk package's RSA signature member), `gem-x509` (a `.gem`'s `<entry>.sig` signatures), `openvsx-ed25519` (Open VSX's Ed25519 signature of a whole `.vsix`, its `.sigzip` beside it; stored since the class remote of [formats/vsx.md](formats/vsx.md) R-VSX-015, Q-VSX-45, checked by the store since package VSX-6, Q-VSX-66), or `unknown` |
+| Scheme | `sigstore-bundle`, `cosign-legacy`, `notation-jws`, `notation-cose`, `nuget-cms`, `openpgp`, `npm-registry`, `public-key` (a raw signature with a key and no certificate), `pep740` (a PEP 740 attestation object, R-SIG-080), `apk-rsa` (a v2 apk package's RSA signature member), `gem-x509` (a `.gem`'s `<entry>.sig` signatures), `openvsx-ed25519` (Open VSX's Ed25519 signature of a whole `.vsix`, its `.sigzip` beside it; [formats/vsx.md](formats/vsx.md) R-VSX-015, Q-VSX-45, Q-VSX-66), or `unknown` |
 | Attachment | Where a signature reaches a subject in one repository: the item or the place in a document that carries it (R-SIG-004) |
 | Trust anchor | What the installation trusts a signer by: a CA certificate, an OpenPGP key, a public key or a Sigstore identity (R-SIG-015) |
 | Scope | The set of anchors that judges a signature: the installation's (shipped, from the Helm values, the administrator's), or a project's (the installation's plus the project's own while the switch allows them, R-SIG-019) |
@@ -999,11 +987,10 @@ that calls each verifier, outside the repository:
   update. No module of the build was upgraded by them.
 - They are pinned once in `go.mod`, as every dependency is; Renovate raises them. Built with exactly these versions; the TUF refresh of
   R-SIG-017 uses `github.com/theupdateframework/go-tuf/v2` v2.4.2, which sigstore-go pulls in.
-- **Measured with the code of package 2** (2026-11-21, `linux/amd64`, `-trimpath -ldflags "-s -w"`): the binary grows from 71.90 MiB to
+- **Measured with the verifiers, the trust step, the jobs and the API** (2026-11-21, `linux/amd64`, `-trimpath -ldflags "-s -w"`): the binary grows from 71.90 MiB to
   78.21 MiB, by 6.30 MiB (8.8 %) and 52 modules: the libraries and the verifiers, the trust step, the jobs, the store and the API.
-- notation-core-go and tspclient-go had no release for 19 and 23 months on 2026-11-21 (the Notary Project is a project of the CNCF). The
-  package that builds R-SIG-023 reads their state again; a known flaw without a release is a finding of the plan's section 8, not a reason
-  to write the verifier anew.
+- notation-core-go and tspclient-go had no release for 19 and 23 months on 2026-11-21 (the Notary Project is a project of the CNCF). A known
+  flaw in them without a release is a finding of its own, not a reason to write the verifier anew.
 
 Acceptance criteria: the scheme tests of R-SIG-006; and unit (`internal/archtest`, milliseconds): only `internal/signatures/...` and,
 since stage 2 builds its trusted root and its bundles with sigstore-go (R-SIG-052), `internal/signing/...` import these libraries, so no
@@ -1100,8 +1087,8 @@ Priority: **P1** · Covers: quader-only
   installation) only; a project's anchor acts in its project's trust step alone. There a key of the project that verifies a `no_key`
   signature makes it `valid` (a fact of the bytes, shown everywhere, trusted in that project only), and one the issuer names that
   refutes it leaves the project's row `untrusted` and the verdict as it was; only a refuting key of the installation's scopes makes it
-  `invalid`, and only where no key of the installation or of a project that reaches the signature verifies it. Until 2026-11-30 every scope's roots and keys took part, and a project Owner's root that claimed the public log's ID turned
-  publicly logged signatures `invalid` in every project (the security read before the beta).
+  `invalid`, and only where no key of the installation or of a project that reaches the signature verifies it. So a project
+  Owner's root that claims the public log's ID turns no publicly logged signature `invalid` outside that project.
 - A shipped or a configuration anchor cannot be edited or removed through the API (409 `anchor_managed`); a shipped one can be switched
   off and on.
 - **What a removed or switched-off anchor does to stored verdicts:** the trust job recomputes every row the anchor was in (R-SIG-012):
@@ -1525,8 +1512,8 @@ UI they appear in no tag or version list and in no count, but at the image.
 - **Not a version** (built: the commit hook of a local push, [hooks.go](../../internal/formats/oci/hooks.go); a remote's tags write no
   version rows) ([Q-SIG-32](#q-sig-32--an-attachment-tag-is-recognised-by-its-name-and-gets-no-version)): a tag whose name is
   `sha256-<64 hex>` or `sha256-<64 hex>.sig`, `.att` or `.sbom` gets no row of `package_versions` (its item is a `_tags/` item without a
-  version, like a referrer's manifest). Today such a tag is a version (R-OCI-016's last rule is superseded). So it is in no place that reads
-  versions, each checked on 2026-11-21:
+  version, like a referrer's manifest). So it is in no place that reads
+  versions:
 
   | Place | Reads | Effect |
   |---|---|---|
@@ -1534,15 +1521,15 @@ UI they appear in no tag or version list and in no count, but at the image.
   | The search and its suggestions ([security/search.md](../security/search.md)) | packages and versions | not found as a version |
   | The download count and the last download of a version ([storage.md](storage.md) R-STOR-015) | the version's items | not counted for any version |
   | The image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033) | every image manifest the format records as an image (`oci_manifests.image`) | a manifest that is an attachment by R-SIG-063 is no image and is `not_covered`, as R-VULN-033 says of a signature; an older cosign signature's manifest carries an image configuration, so R-SIG-063's recognition by its layers is what tells it apart |
-  | Retention by version (R-STOR-039, not built) | versions | counted with the image it attaches to (R-SIG-025) |
+  | Retention by version (R-STOR-039) | versions | counted with the image it attaches to (R-SIG-025) |
   | Download limits ([usage-and-limits.md](usage-and-limits.md) R-LIM-007) | requests by route kind | unchanged: a client that fetches a signature spends its budget as for any request |
 
 - **At the image:** the version page of a tag shows the section **Signatures** with the badge of R-SIG-009 and every attachment of the
   manifest the tag points at (and, for an index, of each platform's manifest under its platform), and a section **Attestations and SBOMs**.
-  BuildKit's attestation entries leave the version's list of platforms (today `unknown/unknown` rows) and stand there. Built of this: the
-  version's data lists them under `attestations` and no longer under `platforms` ([view.go](../../internal/formats/oci/view.go)); the image
+  BuildKit's attestation entries leave the version's list of platforms and stand there. Built: the
+  version's data lists them under `attestations` and not under `platforms` ([view.go](../../internal/formats/oci/view.go)); the image
   scanning's selection leaves out what R-SIG-063 recognises as an attachment
-  ([Q-SIG-104](#q-sig-104--the-image-scanning-leaves-out-what-is-a-signature-in-its-repository), revised). The screens are built (package 4, R-SIG-035).
+  ([Q-SIG-104](#q-sig-104--the-image-scanning-leaves-out-what-is-a-signature-in-its-repository)). The screens are R-SIG-035's.
 
 Acceptance criteria:
 
@@ -1566,26 +1553,24 @@ copy and mirror.
   manifests those tags point at unless another tag or manifest of the name references them, in the hook's transaction and with the same
   refusals; deleting only a tag of the image leaves the image and its attachments.
 - **Trash:** an image that goes to the trash takes its attachment tags with it (the cascade's reason, Q-OCI-24); a restore from the trash
-  brings them back. Built in the hook (M8-1): the reason `trash` cascades to them as to an image's own tags and keeps the rows; the
-  platform's trash can is not built (R-STOR-022).
+  brings them back. Built in the hook: the reason `trash` cascades to them as to an image's own tags and keeps the rows (R-STOR-022).
 - **The sweep** of unreferenced blobs and **untagged manifests:** a referrer stays while its subject stays (unchanged); attachment tags are
   tags and keep their manifests.
 - **Eviction of a remote's cache** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045): evicting a manifest evicts its
   attachments. Built: the removal of a remote's manifest item takes the items of its stored referrers and of the manifests its attachment
   tag documents hold; the tag documents are cache entries and expire by their period
   ([Q-SIG-101](#q-sig-101--evicting-a-remotes-manifest-takes-the-items-of-its-attachments)).
-- **Retention and copy** (R-STOR-039 and R-STOR-019, not built): the unit of an image is the image with its attachments; a retention run
+- **Retention and copy** (R-STOR-039 and R-STOR-019): the unit of an image is the image with its attachments; a retention run
   never removes an attachment of an image it keeps and removes the attachments with the image; a copy or a promotion of an image takes its
-  attachments. The page that builds them adds the cases of this rule.
+  attachments, but not Quader's own receipt, which the target's repository gets of its own ([copy.go](../../internal/formats/oci/copy.go)).
 - **Mirror** ([formats/oci.md](formats/oci.md) R-OCI-026, built: [mirror_plan.go](../../internal/formats/oci/mirror_plan.go)): the plan of each
-  kept top-level manifest asks for its signatures as the background fetch does (R-SIG-026) and stores what it finds; "Referrers are not
-  mirrored" is superseded. An attachment tag of the upstream's list is no version of the plan
+  kept top-level manifest asks for its signatures as the background fetch does (R-SIG-026) and stores what it finds. An attachment tag of the upstream's list is no version of the plan
   ([Q-SIG-99](#q-sig-99--a-mirror-asks-for-the-signatures-of-every-kept-tag-in-every-pass)).
 
 Acceptance criteria:
 
 - Integration (area `ocilocal`, `TestR_SIG_025_…`, about 4 s): deleting `app@<digest>` removes its referrer, its `.sig` tag and their
-  manifests and their attachments; a `.sig` manifest that a second tag also names stays. The trash's case waits for the trash can.
+  manifests and their attachments; a `.sig` manifest that a second tag also names stays.
   Unit (`internal/formats/oci`, milliseconds): the mirror plan of a tag names its signature requests; the kit holds that every OCI
   signature case follows its image (`SignatureCase.RemoveSubject`).
 
@@ -1685,7 +1670,7 @@ signatures along.
 - **A repository's detail setting** `signatures.fetch` (remote repositories, default `true`) switches the background fetch off for an
   upstream whose limits are tight; it is in the closed section **Signatures** of the repository's settings, never in the creation form.
   The job reads it from the repository document; the member `signatures` of the document accepts it on a remote repository and answers
-  `not_applicable` on a local or a virtual one (R-SIG-040, built with package 2,
+  `not_applicable` on a local or a virtual one (R-SIG-040,
   [Q-SIG-108](#q-sig-108--the-fetch-switch-waits-for-the-member-of-r-sig-040-and-the-manual-promises-none)). A remote that passes
   artifacts through (`cache.storeArtifacts: false`) fetches nothing whatever the setting says: it stores no signature either
   ([repositories-and-proxy.md](repositories-and-proxy.md)
@@ -1707,7 +1692,7 @@ Acceptance criteria:
   one without): a pull of a signed image through a remote stores the image's referrers and its `.sig` signature without a client asking;
   against the stub without the API the referrers tag is asked by `HEAD` and the `.sig` found; the stub records `HEAD` requests for absent
   tags and no `GET` for them; with `signatures.fetch: false` nothing is asked, nor by a remote that passes artifacts through (one pull
-  more in the same wait). The badge's state after the job is package 2's. Unit
+  more in the same wait). Unit
   (`internal/formats/oci`, `internal/formats/npm`, `internal/signatures/fetch`, milliseconds): the requests of a fetch, the bound of four
   manifests, the queueing of a fill, an npm version's attestations only when its entry names them, the budget per hour.
 - The same integration test, two requests more and a wait of at most 10 s until the tag's download is counted (the whole test took 42.6 s
@@ -1722,14 +1707,14 @@ Acceptance criteria:
   Integration (`pypiremote`, a step of R-PYPI-029's case, about 1 s): the provenance read first, then the wheel under the gate is served
   and its attestation attached valid. Built.
 - A signature manifest stored before its layer: R-SIG-011's unit and integration cases (`TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`,
-  area `ociremote`, about 3 s). Built (OC-10).
+  area `ociremote`, about 3 s). Built.
 - A signature manifest the referrers tag lists before it is stored: integration (area `ociremote`,
   `TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored`, about 2 s, the OCI stub without the referrers API, cosign
   signatures of about 300 bytes, a key made in the test): read through a remote with the fetch off, the tag's index leaves the listed
   signature `pending` with an attempt spent, never `malformed`, and the manifest's read makes it `valid` at once; with the fetch on and
   `max_manifests_per_subject` 1, the fetched signature is `valid` and the one beyond waits `pending`, its manifest never asked; a listed
-  DSSE attestation is `valid` provenance once its manifest is read (R-SIG-011's step, Q-SIG-497, OC-13). Unit: R-SIG-011's
-  `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun`. Built (OC-11).
+  DSSE attestation is `valid` provenance once its manifest is read (R-SIG-011's step, Q-SIG-497). Unit: R-SIG-011's
+  `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun`. Built.
 
 ### R-SIG-027 · OCI virtual repositories
 Priority: **P1** · Covers: BEYOND-015
@@ -1816,12 +1801,12 @@ carry the tarball's SHA-512.
 - **Built** ([handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go)): the two routes (`npm.keys.get`,
   `npm.attestations.get`, `Metadata`, every class) with the answers above; the remote stores both documents through the engine and the
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
-  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). Since 2026-12-12 a local version's document names `dist.attestations`
+  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document names `dist.attestations`
   (`url` and `provenance.predicateType`) while the endpoint serves its bundle, rendered from the verdicts the store holds (`provenanceOf`,
   [handlers_document.go](../../internal/formats/npm/handlers_document.go)); the signature job raises the package's revision in the
   transaction that writes such a verdict ([npmsign/provenance.go](../../internal/signing/npmsign/provenance.go)), so the rendition, the
   ETag and a virtual repository's merge, all keyed by the revision, follow it
-  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1), revised). What the documents follow:
+  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)). What the documents follow:
 
   | Change | What the endpoint reads | What raises the package's revision |
   |---|---|---|
@@ -1971,7 +1956,7 @@ Priority: **P1** · Covers: quader-only
   dialog of a gated repository and from **Add signature** on a refused version's page (R-SIG-074, [formats/ansible.md](formats/ansible.md)
   Q-ANS-145). Through a virtual repository the signature is stored in its deployment target, decided there as a publish through the virtual
   repository is (`deploy` on the version's archive in the target, its patterns and the collection's ownership there, [virtual_gate.go](../../internal/formats/ansible/virtual_gate.go)
-  `SignatureTarget`); a virtual repository without a target is refused as its publish is. Q-ANS-14 is superseded in part.
+  `SignatureTarget`); a virtual repository without a target is refused as its publish is.
 - A virtual version document carries the signatures of the member whose document it serves (R-ANS-013, unchanged).
 
 Measured on 2026-11-21 (R-SIG-042): `ansible-galaxy collection install --keyring … --required-valid-signature-count +1` and `collection
@@ -1985,7 +1970,7 @@ Acceptance criteria:
 
 - Integration (area `signatures`, `TestR_SIG_031_…`, about 3 s, the Galaxy stub serving a collection signed with key A): through `galaxy` the
   version's signature reads `internal` with A as an anchor after the archive is stored, and `invalid` for an archive whose `FILES.json`
-  names another digest (package 2's check).
+  names another digest.
 - Integration (area `ansiblelocal`, `TestR_SIG_031_ASignaturePostedForALocalVersionIsServed`, about 2 s, a release key made by the test): a
   signature posted to `ansible-local` is served in the version document with its fingerprint and recorded with the source `upload`; one of
   other content answers 422; a reader may not post; the worker's discovery run in process over the archive, and the removal of what has no
@@ -2035,8 +2020,7 @@ Priority: **P1** · Covers: quader-only
 Built of this: the two npm routes are `Metadata` routes of every class, so the main installation marks their answers `shared` for a full
 reader (R-BAS-013); the kit's check 12 holds that they are the same for every such caller.
 
-Built on 2026-12-14 by RS-22: the Bastion's case, with the npm stub's signature documents in the Bastion's integration area; the Bastion
-needed no change.
+Built: the Bastion's case, with the npm stub's signature documents in the Bastion's integration area.
 
 Acceptance criteria: integration (area `bastion`, about 1.1 s, two documents of about 150 bytes): `-/npm/v1/keys` and an attestation
 document of `npm-remote` are served by the Bastion to two full readers, forwarded with content once each and fetched from the upstream once
@@ -2094,7 +2078,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 - Every text a signature carries (a subject, a user ID, an identity, a predicate) is shown as text and never as markup.
 - **The format descriptor** of `GET /api/v1/formats` carries `signatureKinds` (`name`, `role`): the kinds of the format's declaration
   (R-SIG-022), which the details of a version without a signature name ([Q-SIG-127](#q-sig-127--the-format-descriptor-names-the-kinds-of-signature-its-format-knows)).
-  Built with package 4 (`TestR_SIG_009_FormatDescriptorNamesTheSignatureKinds`).
+  Built (`TestR_SIG_009_FormatDescriptorNamesTheSignatureKinds`).
 
 Acceptance criteria:
 
@@ -2149,7 +2133,7 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
 - The screens are rendered and looked at before they land (rule 11 of the plan): light and dark, wide and narrow, a version of each of the
   four states, one with seven signatures and long identities, a Debian package with its covering release, a generic file with three
   siblings, and a version with no signature.
-- **Built** (package 4, [Q-SIG-124](#q-sig-124--a-versions-details-are-a-tab-signatures-and-the-badge-opens-it) to
+- **Built** ([Q-SIG-124](#q-sig-124--a-versions-details-are-a-tab-signatures-and-the-badge-opens-it) to
   [Q-SIG-126](#q-sig-126--a-files-page-carries-the-badge-as-a-fact-and-the-details-in-a-closed-section)): the badge
   (`quader-signature-badge`) beside the version in the version list, in the version page's header (a link to the tab) and in a column
   **Signature** of the Files tab while a file carries one; the version page's tab **Signatures** (per holding repository); a file's fact
@@ -2196,7 +2180,7 @@ Priority: **P1** · Covers: quader-only
 - The page is rendered and looked at before it lands: both schemes, wide and narrow, with the shipped anchors only, with twelve anchors of
   all kinds and long titles, with the switch off and on, and with a block.
 
-- **Built** (package 4, [Q-SIG-129](#q-sig-129--the-admin-pages-controls-a-table-of-anchors-a-dialog-per-form-the-switch-saved-on-its-own)):
+- **Built** ([Q-SIG-129](#q-sig-129--the-admin-pages-controls-a-table-of-anchors-a-dialog-per-form-the-switch-saved-on-its-own)):
   `/admin/settings/signatures`, the fourth entry of the side bar's group Settings for the holder of `settings:read`; the four sections, the
   forms of **Add trust anchor** and **Block signer** as dialogs, the backlog under the anchors, and a link to the dashboard's view for the
   holder of `content:metadata-read`. Stage 2's section **Signing identity** stands first (R-SIG-056, built).
@@ -2234,7 +2218,7 @@ Priority: **P1** · Covers: quader-only
   An anchor of the installation is named as on the administrator's page; of its material a project's members read only a Sigstore
   identity's issuer, identity and trust root (public or own, never the document).
 
-- **Built** (package 4): the section `quader-project-signature-anchors` after **Details** of the project's settings; an administrator
+- **Built**: the section `quader-project-signature-anchors` after **Details** of the project's settings; an administrator
   removes a project's anchor through the installation's route whatever the switch says, an Owner through the project's.
 - A project's anchor that a restore suspended (R-SIG-041) says **Switched off by a restore** under its name until its material changes; it has
   no switch, so its tooltip asks to compare it before it is relied on, or to remove it and add it anew. The installation's anchors in this
@@ -2257,7 +2241,7 @@ dashboard.
 
 - **Where.** The entry **Signatures** (`/security/signatures`) of the side bar's **Security audit**, after **Security dashboard** and
   **Malware**, a page of its own with the heading **Signatures** and the trail "Security audit / Signatures" ([api-and-ui.md](api-and-ui.md)
-  R-UI-158, [Q-UI-1005](api-and-ui.md#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit); until 2026-11-23 a view of the dashboard), for the holder of `content:metadata-read`.
+  R-UI-158, [Q-UI-1005](api-and-ui.md#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)), for the holder of `content:metadata-read`.
 - **The list** (`GET /api/v1/signatures/findings`): one row per signature that is `invalid` or `blocked`, with the artifact (repository,
   path, package and version), the kind, the signer as it claims, the reason, when it was found, and the number of repositories that hold it;
   filters kind and repository; newest first. An empty list says "No invalid signatures." What an open request's examination stored
@@ -2265,7 +2249,7 @@ dashboard.
 - No action in stage 1: nothing is released, because nothing is refused; a holder of `security-settings:write` finds **Block signer** on the
   admin page. Stage 3 adds the refused downloads of gated repositories and their releases (R-SIG-070, R-SIG-074).
 
-- **Built** (package 4, [Q-SIG-130](#q-sig-130--the-security-dashboards-view-of-signatures)): `/security/signatures`, the third link of the
+- **Built** ([Q-SIG-130](#q-sig-130--the-security-dashboards-view-of-signatures)): `/security/signatures`, the third link of the
   dashboard's views, with a search by signer and a drawer of kind and repository; filters live in the address. Its columns are
   **Artifact** (the path, the reason and the repositories that hold it under the name, which breaks after its dots and slashes),
   **Kind**, **Signer** and **Found**: a table at 1,440 and 1,024 px, blocks only at 390 px (Q-UI-969).
@@ -2297,7 +2281,7 @@ Acceptance criteria: the signature states of R-VULN-055's unit tests (the approv
 source); Vitest ([status-badge-looks.spec.ts](../../web/src/app/shared/status-badge-looks.spec.ts)): every row is `signatureBadge`'s words
 and tone, and the states without a badge have none.
 
-Built (2026-12-01, the status badges' package 1): `Signature` ([internal/statusbadge](../../internal/statusbadge/state.go)).
+Built: `Signature` ([internal/statusbadge](../../internal/statusbadge/state.go)).
 
 ## Operations
 
@@ -2345,8 +2329,8 @@ snapshot verified no more under that root, whatever its number), and for each of
 no document and no key. An upgrade is journaled by the same rule, with `builtAt`, when its release's snapshot was taken.
 
 The actor of the job's, the task's and an upgrade's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
-the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
-([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)); the others are package 2's.
+the caller of the operation; of `signature.attestation_refused` the uploader. The two Ansible events are the format's (`internal/audit/events_ansible.go`)
+([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)).
 
 **Metrics** ([operations-and-observability.md](operations-and-observability.md) R-OPS-008):
 
@@ -2410,7 +2394,7 @@ jobs:
 ```
 
 - **The repository member** `signatures` (R-REPO-004): `{"fetch": true}` on a remote repository (default), switched in the closed section
-  **Signatures** of its settings page (built with package 4, **Fetch the upstream's signatures**); on a well-known repository of the
+  **Signatures** of its settings page (**Fetch the upstream's signatures**); on a well-known repository of the
   project `upstream` it is an administrator's member, on a system repository the product's
   ([Q-SIG-128](#q-sig-128--the-fetch-of-a-well-known-registrys-signatures-is-an-administrators-setting)). Stage 3 adds `onlyVerified` and `anchors` on every class (R-SIG-061) and its own keys under
   `signatures.gate` (R-SIG-076).
@@ -2564,7 +2548,7 @@ bytes to kilobytes. Every one of the owner's three ways is exercised by a real s
 |---|---|---|---|---|
 | Unit | every scheme's read and check; the trust step, the scopes, the time proofs, the badge rule; the anchors' checks; the bounds; the job's order; the configuration | under 5 s together (an estimate) | bytes, built by the tests | `internal/signatures/…`, `internal/config` |
 | Format contract kit | check 18 for every format | milliseconds per format | one signed sample per kind | `internal/formats/formattest` |
-| Integration | the flows of R-SIG-003 to R-SIG-041 against the stack, with the format stubs that exist, which gain signed samples | about 50 s for the new area `signatures` (about twenty tests of 1 to 4 s), about 2 s more in `ocivirtual` and `bastion` (estimates); the formats' wire behaviour of package 3 in each format's own area: `ocilocal` about 4 s, `ociremote` about 9 s, `ansiblelocal` about 2 s, `npm` about 3 s (measured on 2026-11-21) | bytes to kilobytes | `test/integration/signatures` and the format's area |
+| Integration | the flows of R-SIG-003 to R-SIG-041 against the stack, with the format stubs that exist, which gain signed samples | about 50 s for the new area `signatures` (about twenty tests of 1 to 4 s), about 2 s more in `ocivirtual` and `bastion` (estimates); the formats' wire behaviour in each format's own area: `ocilocal` about 4 s, `ociremote` about 9 s, `ansiblelocal` about 2 s, `npm` about 3 s (measured on 2026-11-21) | bytes to kilobytes | `test/integration/signatures` and the format's area |
 | Chart | the three alerts | about 1 s | rendered YAML | `test/chart` |
 | End to end | one case in `e2e (npm)`: `npm audit signatures` through `npm-remote` | about 5 s, no new leg, no client image | a package of the test upstream | `test/e2e` |
 
@@ -2572,9 +2556,9 @@ What every leg gains: the unit run under 5 s; the kit milliseconds per format; t
 chart leg about 1 s; `e2e (npm)` about 5 s. No other leg gains anything. With 25 formats the cost is the same plus 25 kit cases of
 milliseconds and one small case per format that serves signatures in its own integration test; no leg loads another format's client.
 
-**Measured for packages 1 and 2** (2026-11-21, the development machine): the unit tests of `internal/signatures/...` take about 1 s a
-package and about 10 s together, the API's new tests about 5 s; the area `signatures` runs in about 15 s (package 1's two tests and
-package 2's three of about 4 s each, files of a kilobyte); the chart's signature tests about 2 s. R-SIG-017's refresh is tested at the
+**Measured** (2026-11-21, the development machine): the unit tests of `internal/signatures/...` take about 1 s a
+package and about 10 s together, the API's new tests about 5 s; the area `signatures` runs in about 15 s (five tests, three of them about 4 s each, files of
+a kilobyte); the chart's signature tests about 2 s. R-SIG-017's refresh is tested at the
 unit tier against a TUF repository the test builds (`shipped/tuftest`), not in the area. R-SIG-041's replay of what narrowed trust is
 tested in the area `backup` against a restored database (`TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`, about 2 s, rows); a
 whole backup and restore of the signature tables is not, nor R-SIG-012's variant with the object store stopped.
@@ -2627,12 +2611,12 @@ Acceptance criteria: none; the stages bring their own.
 
 ## Quader signs (stage 2)
 
-Status: specified and built, all four packages: the signing identity with its states, its chart, its API, events, metrics and
-alerts, and the frame of the job `signing` (package 1); npm's registry signatures of local versions with the local keys endpoint (package 2);
+Status: built: the signing identity with its states, its chart, its API, events, metrics and
+alerts, and the frame of the job `signing`; npm's registry signatures of local versions with the local keys endpoint;
 the receipt attestations of every format with the contract's `AttestationSubjects`, the image's referrer where it hides nothing, the API's
-route and the client setup's tab **Verify** (package 3, [developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)); of
-package 4 the section **Signing identity** of the admin area (R-SIG-056, first bullet), and Quader's own signature and receipt in the
-details of a version, a file and an image (its second half). The second stage is whole. The owner asked for it in his request of 2026-11-21 ("Quader ist ebenso in der Lage Artefakte zu signieren,
+route and the client setup's tab **Verify** ([developer/signatures.md](../developer/signatures.md#stage-2-quader-signs));
+the section **Signing identity** of the admin area, and Quader's own signature and receipt in the
+details of a version, a file and an image (R-SIG-056). The owner asked for it in his request of 2026-11-21 ("Quader ist ebenso in der Lage Artefakte zu signieren,
 dafür muss aber erst ein Zertifikat in Quader über Helm oder das Frontend gepflegt werden. Hier müssen wir uns aber noch über den Umfang und
 Ziele unterhalten, ich erwarte, dass du mich hier proaktiv berätst.") and decided its frame the same morning: Quader signs as a registry
 where a client checks it with one command, which is Debian (built) and npm ([Q-SIG-10](#q-sig-10--quader-signs-as-a-registry)); it issues
@@ -2723,13 +2707,13 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 
 Acceptance criteria:
 
-- Unit (the format contract's kit, check 18 amended, milliseconds per format): each format's `AttestationSubjects` over its fixture
+- Unit (the format contract's kit, check 18, milliseconds per format): each format's `AttestationSubjects` over its fixture
   cases equals the table: OCI names the top-level manifest and not its platform manifests, layers, referrers or attachment tags; npm the
   tarball and not the provenance bundle; NuGet the `.nupkg` and the `.snupkg`; Debian the `.deb`; Ansible the archive; generic a file and
   not its `.asc` sibling; `clamav` nothing, with `AttestsNone` set. The test format's defect `AttestsSignature` (a signature carrier named
   as a subject) fails it.
 
-- **Built** (package 3 of stage 2): `formats.SignatureAdapter.AttestationSubjects`, `AttestationItem`, `AttestationSubject`,
+- **Built**: `formats.SignatureAdapter.AttestationSubjects`, `AttestationItem`, `AttestationSubject`,
   `AttestNoneFor`, `SignatureDeclaration.Attests` and `.AttestsNone` (`Register` refuses neither or both), `NoSignatures(reason,
   attestsNone)`, `ContractVersion` 10; every format on `main` as the table says, OCI's judgement read from `oci_manifests` when the job signs
   ([Q-SIG-181](#q-sig-181--an-images-manifest-is-judged-when-the-job-signs-and-the-statement-names-no-tag)). Kit check 18 asks every
@@ -2804,7 +2788,7 @@ CREATE UNIQUE INDEX signing_identities_current   ON signing_identities ((true)) 
 - **What the database never holds:** the private key of the Helm values. Its row holds the public key, the chain and the state.
 - An identity whose certificate has expired signs nothing, also while `current`; it stays listed (R-SIG-057 alerts before).
 
-- **Built** (package 1 of stage 2, [developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)): the checks of the table (`signing.ParseChain`, `Chain.Check`, the refusal naming its check), npm's keyid (`signing.NPMKeyID`) and keys document (`signing.NPMKeys`, which the npm package serves), the table `signing_identities` with the CHECK amended by [Q-SIG-149](#q-sig-149--retiring-an-uploaded-identity-drops-its-sealed-key) and the moves of [Q-SIG-145](#q-sig-145--the-identitys-states-move-by-a-table-a-retired-identity-never-comes-back-a-previous-one-does) ([states.go](../../internal/signing/states.go)).
+- **Built** ([developer/signatures.md](../developer/signatures.md#stage-2-quader-signs)): the checks of the table (`signing.ParseChain`, `Chain.Check`, the refusal naming its check), npm's keyid (`signing.NPMKeyID`) and keys document (`signing.NPMKeys`, which the npm package serves), the table `signing_identities` with the CHECK amended by [Q-SIG-149](#q-sig-149--retiring-an-uploaded-identity-drops-its-sealed-key) and the moves of [Q-SIG-145](#q-sig-145--the-identitys-states-move-by-a-table-a-retired-identity-never-comes-back-a-previous-one-does) ([states.go](../../internal/signing/states.go)).
 
 Acceptance criteria:
 
@@ -2839,7 +2823,7 @@ The owner's reading r8: through Helm, a Secret that cert-manager may issue; Helm
   then on.
 - `api` and `packages` read the public part from the database (the keys endpoint, the chain, the trusted root) and never the files.
 
-- **Built:** the worker's watcher ([job/watcher.go](../../internal/signing/job/watcher.go)) reads the three files at its start and every `reload_interval`, registers a passing pair (its key into the worker's holder) and records a refused one once per content in `signing_settings` (Q-SIG-148), which the API answers as `refused`; a worker that starts with no file named lets the identity of the files go (Q-SIG-145). The test shows the identity current, rotated and refused, and, since package 2, a publish to `npm-local` signed with the key of the files and verified against the keys of `npm-local`.
+- **Built:** the worker's watcher ([job/watcher.go](../../internal/signing/job/watcher.go)) reads the three files at its start and every `reload_interval`, registers a passing pair (its key into the worker's holder) and records a refused one once per content in `signing_settings` (Q-SIG-148), which the API answers as `refused`; a worker that starts with no file named lets the identity of the files go (Q-SIG-145). The test shows the identity current, rotated and refused, and a publish to `npm-local` signed with the key of the files and verified against the keys of `npm-local`.
 
 Acceptance criteria:
 
@@ -2933,8 +2917,8 @@ Priority: **P1** · Covers: quader-only
   carries a validator of its own: it names the identities its statement read (R-NPM-013,
   [Q-SIG-28270](#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read)).
 
-- **Built of this** (the identity's own states): the announce period, the switch by the job under the exclusive lock of every identity (`store.SwitchDue`), the shared hold of a signing transaction (`store.HoldCurrent`, refused once the identity is not current or has expired), the removal and the retirement with their events and journal entries, the keys document per state. The attestations' part (made again) is package 3's.
-- **Built** (package 2 of stage 2, the npm half): the documents serve the signatures of the current and the previous identities while one is current (`signing.NPMServed`, the statement of the document, [Q-SIG-159](#q-sig-159--a-document-serves-a-signature-by-its-identitys-state-read-in-the-documents-statement)); the job compares that set with the one it stored at its last look in every run, also with signing off and with no identity current, and raises the revision and `time.modified` of every package whose versions carry a signature of an identity that joined or left it, in transactions of 1,000 packages ([Q-SIG-160](#q-sig-160--the-job-compares-what-the-documents-serve-in-every-run-and-raises-the-revisions-itself)); the versions of a retired identity get work of the reason `retired` at priority 2, and the signature made again replaces the retired one's attachment of the version ([Q-SIG-162](#q-sig-162--a-signature-made-again-after-a-retirement-replaces-the-retired-ones-attachment)). The integration test shows the rotation, the retirement and the removal end to end (`TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories`, its subtests named R-SIG-048).
+- **Built** (the identity's own states): the announce period, the switch by the job under the exclusive lock of every identity (`store.SwitchDue`), the shared hold of a signing transaction (`store.HoldCurrent`, refused once the identity is not current or has expired), the removal and the retirement with their events and journal entries, the keys document per state.
+- **Built** (the npm half): the documents serve the signatures of the current and the previous identities while one is current (`signing.NPMServed`, the statement of the document, [Q-SIG-159](#q-sig-159--a-document-serves-a-signature-by-its-identitys-state-read-in-the-documents-statement)); the job compares that set with the one it stored at its last look in every run, also with signing off and with no identity current, and raises the revision and `time.modified` of every package whose versions carry a signature of an identity that joined or left it, in transactions of 1,000 packages ([Q-SIG-160](#q-sig-160--the-job-compares-what-the-documents-serve-in-every-run-and-raises-the-revisions-itself)); the versions of a retired identity get work of the reason `retired` at priority 2, and the signature made again replaces the retired one's attachment of the version ([Q-SIG-162](#q-sig-162--a-signature-made-again-after-a-retirement-replaces-the-retired-ones-attachment)). The integration test shows the rotation, the retirement and the removal end to end (`TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories`, its subtests named R-SIG-048).
 
 Acceptance criteria:
 
@@ -2988,7 +2972,7 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   and `all` only.
 
 - **Built:** the frame ([job/job.go](../../internal/signing/job/job.go)): the table `signing_work`, `store.Enqueue` (in the commit's transaction, waking the job), the job `signing` on the queue `signing` with its task, the order by priority and time, the attempts with their back-off and the daily retry, `signing.failed`, the metrics, and `job.Kind` that a package registers ([Q-SIG-150](#q-sig-150--the-jobs-frame-kinds-the-packages-register-one-discovery-step-per-run-a-job-that-only-switches-without-a-kind)). Only the roles worker and all build the holder and the job; `internal/archtest` holds the importers of `internal/signing/key` and `internal/signing/job` (`CheckSigningKey`).
-- **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
+- **Built**: the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
 - **Built**: a key that does not open is an error of the run (Q-SIG-522).
 - **Built**: a worker whose files lack the current identity's key fails the run while the job has attempts left, and
   every run of the job, woken or scheduled, has the task's 3 attempts (Q-SIG-523).
@@ -3033,8 +3017,7 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   stored signatures whose identity is listed (R-SIG-045); a client's own `dist.signatures` stays refused at the publish (R-NPM-007).
 - **Not signed:** a remote's versions keep their upstream's `dist.signatures` byte for byte (R-SIG-028, unchanged); a virtual repository's
   version entry is its winning member's (R-NPM-030), with that member's signatures.
-- **When:** at priority 0, woken by the commit; within 2 s of the publish's answer on an idle installation (a target the package that
-  builds it measures). Until then the version has no signature and reads as missing, exit 1.
+- **When:** at priority 0, woken by the commit; within 2 s of the publish's answer on an idle installation (a target). Until then the version has no signature and reads as missing, exit 1.
   The same holds during the backlog after the first identity with a P-256 key (Q-SIG-429), up to the task's ten minutes for a version
   published in the moment that identity became current (Q-SIG-158), and after a retirement (R-SIG-048). A restore from the trash writes the
   same work in its transaction for each restored version without a served signature, such as one a retirement passed by while it lay there;
@@ -3069,7 +3052,7 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
 - **What `npm audit signatures` then reports** for a project that installs `@acme/ui` of `npm-local` and `lodash` of npmjs through
   `npm-all`: "2 packages have verified registry signatures", exit 0.
 
-- **Built** (package 2 of stage 2, [developer/signatures.md](../developer/signatures.md#package-2-of-stage-2-built)): the signature
+- **Built** ([developer/signatures.md](../developer/signatures.md#package-2-of-stage-2-built)): the signature
   (`signing.SignNPM`, the entry `{"keyid", "sig"}`) stored through the signature store (`RecordIssued`: scheme `npm-registry`, role
   `registry`, valid and never due, `identity_id` set, attached `issued` to the tarball); the full, the abbreviated and the version document
   render `dist.signatures` from the stored signatures whose identity is listed, read in the statement that reads the document's rows, and
@@ -3368,13 +3351,13 @@ Priority: **P1** · Covers: quader-only
   provenance (R-SIG-028) is unchanged.
 - **The Bastion** serves an attestation referrer like any manifest (R-SIG-033); the API route is not in its URL space.
 
-- **Built of this** (package 2 of stage 2): the source `issued` of `signature_attachments` (migration 00103), the store's `RecordIssued` and
+- **Built of this**: the source `issued` of `signature_attachments` (migration 00103), the store's `RecordIssued` and
   `DetachRetiredIssued` ([store/issued.go](../../internal/signatures/store/issued.go)), npm's registry signature stored as above; the
   commit hook's and the fill's batches never replace an `issued` attachment, because a batch replaces the attachments of its own sources
   only and no batch speaks for `issued` ([Q-SIG-217](#q-sig-217--a-batch-replaces-the-attachments-of-its-own-sources-only)), and the trust job writes no row for a signature with
   `identity_id` ([Q-SIG-161](#q-sig-161--npms-signatures-are-written-through-a-signature-store-of-their-own-whatever-signaturesenabled)
   for the store npm's signatures are written through).
-- **Built of this** (package 3, migration 00105, [database.md](../developer/database.md#the-receipt-attestations-00105)): an attestation's
+- **Built** (migration 00105, [database.md](../developer/database.md#the-receipt-attestations-00105)): an attestation's
   signature and its attachment `issued` are written through the same `RecordIssued` (with the predicate type, the signer and
   `Replace`, which drops the item's earlier attestation of the scheme in the same transaction, `SignatureDetachIssuedExcept`); the job's
   index `signing_attestations` (one row per attested item: the identity, the malware state and the blobs it names, where it is served;
@@ -3409,7 +3392,7 @@ Acceptance criteria:
   an attestation with `issuedBy` and no badge, and its member gate refuses the image with nothing in `passedBy` (R-SIG-062, R-SIG-072,
   R-SIG-073). The impact (R-SIG-071) is not asserted: its candidates are counting signatures (`publisher`, `provenance`) and an issued
   signature never passes, so a receipt can neither be a candidate nor stop passing. Not asserted: the virtual union and the remote (no referrer is
-  written there, Q-SIG-183); the generic file's bundle is R-SIG-053's test; npm's documents are package 2's.
+  written there, Q-SIG-183); the generic file's bundle is R-SIG-053's test.
 
 ### R-SIG-055 · The API of stage 2
 Priority: **P1** · Covers: quader-only
@@ -3436,7 +3419,7 @@ In `api/openapi.yaml` under the tag `signatures`:
   download of the trusted root and the cosign command of R-SIG-052, with the identity's first URI, the predicate type and, for a file, its
   bundle's download). A virtual repository on an endpoint with exposure rules has no `<client>.verify.attestation` (R-SIG-054).
 
-- **Built:** the rows of the identity (GET, the key, the certificate, the import, the discard, the removal, the retirement, the trusted root and the chain; [signing_api.go](../../internal/api/v1/signing_api.go)). Package 2: the signatures answers of R-SIG-034 list npm's registry signature of a local version with `source: "issued"` and `issuedBy` (`identity`, `subject`, `fingerprint`, and `state`, the identity's state now, so that a screen can tell a retired identity's signature that is no longer served), with `keyId` set to npm's keyid ([signatures_views.go](../../internal/api/v1/signatures_views.go)). Until the second half of the screens (R-SIG-056) gives it its own line, a version's tab **Signatures** lists such an entry as "Origin confirmed by registry" with its key, never as a publisher's signature and without a badge of its own (`entryBadgeState` answers none for `issuedBy`, Q-SIG-1; [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts)); its sentence still reads that no trust anchor knows the signer. Package 3: the attestation's route ([attestation_api.go](../../internal/api/v1/attestation_api.go)); the client setup's tab `verify` with `npm.verify.signatures` for npm's client (Q-SIG-163) and `<client>.verify.attestation` for every client of a format that attests something ([setup_verify.go](../../internal/api/v1/setup_verify.go), [Q-SIG-188](#q-sig-188--the-tab-verify-is-one-snippet-per-client-written-by-the-core)); the answers of R-SIG-034 list Quader's attestation through the same `issuedBy` mechanism, as an attestation with `source: "issued"`, its signer (`identity`, `subject`, `issuer`) and its predicate type, without a badge of its own. The second half of package 4: a receipt's entry carries the decoded predicate in `attestation` (`receivedAt`, `issuedAt`, `origin` in the shape of R-SIG-010's origin with a pipeline's claims through the same allowlist, `signatures` with their integrity states and `signaturesOmitted`, `malware` with its state, database, dates and release, `vulnerabilities` with the evaluation, grade, open findings per severity and the data's date), read from the bundle the store keeps by `statement.Read` within the statement's bounds and left out for a bundle that does not decode ([Q-SIG-234](#q-sig-234--the-predicate-is-decoded-from-the-stored-bundle-when-the-answer-is-read)), and where the job serves it in `servedAs` (`referrer`, `api`) with `servedReason` (`hides_signature`, `no_referrers_api`) for an image served through the API ([Q-SIG-233](#q-sig-233--servedas-is-a-word-and-the-reason-a-member-beside-it)); `SignatureViews` reads both from `signing_attestations` (00105) for an issued signature alone ([signatures_receipt.go](../../internal/api/v1/signatures_receipt.go)). `issuedBy` is the same for both kinds. **With this, the API of stage 2 is whole.**
+- **Built:** the rows of the identity (GET, the key, the certificate, the import, the discard, the removal, the retirement, the trusted root and the chain; [signing_api.go](../../internal/api/v1/signing_api.go)). The signatures answers of R-SIG-034 list npm's registry signature of a local version with `source: "issued"` and `issuedBy` (`identity`, `subject`, `fingerprint`, and `state`, the identity's state now, so that a screen can tell a retired identity's signature that is no longer served), with `keyId` set to npm's keyid ([signatures_views.go](../../internal/api/v1/signatures_views.go)). A version's tab **Signatures** lists such an entry without a badge of its own (`entryBadgeState` answers none for `issuedBy`, Q-SIG-1; [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts)). The attestation's route ([attestation_api.go](../../internal/api/v1/attestation_api.go)); the client setup's tab `verify` with `npm.verify.signatures` for npm's client (Q-SIG-163) and `<client>.verify.attestation` for every client of a format that attests something ([setup_verify.go](../../internal/api/v1/setup_verify.go), [Q-SIG-188](#q-sig-188--the-tab-verify-is-one-snippet-per-client-written-by-the-core)); the answers of R-SIG-034 list Quader's attestation through the same `issuedBy` mechanism, as an attestation with `source: "issued"`, its signer (`identity`, `subject`, `issuer`) and its predicate type, without a badge of its own. A receipt's entry carries the decoded predicate in `attestation` (`receivedAt`, `issuedAt`, `origin` in the shape of R-SIG-010's origin with a pipeline's claims through the same allowlist, `signatures` with their integrity states and `signaturesOmitted`, `malware` with its state, database, dates and release, `vulnerabilities` with the evaluation, grade, open findings per severity and the data's date), read from the bundle the store keeps by `statement.Read` within the statement's bounds and left out for a bundle that does not decode ([Q-SIG-234](#q-sig-234--the-predicate-is-decoded-from-the-stored-bundle-when-the-answer-is-read)), and where the job serves it in `servedAs` (`referrer`, `api`) with `servedReason` (`hides_signature`, `no_referrers_api`) for an image served through the API ([Q-SIG-233](#q-sig-233--servedas-is-a-word-and-the-reason-a-member-beside-it)); `SignatureViews` reads both from `signing_attestations` (00105) for an issued signature alone ([signatures_receipt.go](../../internal/api/v1/signatures_receipt.go)). `issuedBy` is the same for both kinds.
 
 Acceptance criteria:
 
@@ -3487,14 +3470,14 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   a refused pair; a version with Quader's signature and attestation beside a publisher's provenance; an image whose attestation is served
   through the API.
 
-- **Built** (the first half of package 4, [developer/signatures.md](../developer/signatures.md#package-4-the-section-signing-identity-built)):
+- **Built** ([developer/signatures.md](../developer/signatures.md#package-4-the-section-signing-identity-built)):
   the section **Signing identity** in every state of the first bullet, its forms as dialogs and the request in the section
   ([Q-SIG-170](#q-sig-170--the-sections-forms-are-dialogs-the-request-stands-in-the-section) to
   [Q-SIG-176](#q-sig-176--what-the-section-shows-beyond-the-first-bullet)), every refusal of R-SIG-055 in plain words, read-only without
-  `security-settings:write`, both languages, and its renders (`admin-settings-signing`). The tab **Verify** is built (package 3): the last
+  `security-settings:write`, both languages, and its renders (`admin-settings-signing`). The tab **Verify** is built: the last
   step of the client setup page, numbered after Publish where the page offers it, with one sentence for every client
   ([client-setup.html](../../web/src/app/features/setup/client-setup.html), [clients.ts](../../web/src/app/features/setup/clients.ts)).
-  **The second half of package 4** ([developer/signatures.md](../developer/signatures.md#package-4-second-half-quaders-own-signatures-at-an-artifact-built)):
+  **Quader's own signatures** ([developer/signatures.md](../developer/signatures.md#package-4-second-half-quaders-own-signatures-at-an-artifact-built)):
   at a version, a file and an image (the shared details, [signature-report.html](../../web/src/app/views/signatures/signature-report.html)),
   Quader's npm signature reads **Origin confirmed by registry · this installation** with its **npm key ID**, its time "by this
   installation's signing identity" and a sentence that says what it confirms, never that no trust anchor knows its signer; under
@@ -3567,7 +3550,7 @@ The actor of the job's and the files' events is `system:signing`. No event carri
 | `QuaderSigningIdentityNotLoaded` | `max(quader_signing_identity_loaded) == 0 and on() count(quader_signing_identity_not_after_seconds{state="current"}) > 0` | 15m | warning |
 | `QuaderSigningBacklog` | `max(quader_signing_oldest_due_seconds{kind="npm"}) > 300` | 15m | warning |
 
-- **Built:** the seven events ([events_signing.go](../../internal/audit/events_signing.go)), the five metrics ([job/metrics.go](../../internal/signing/job/metrics.go)), the four alerts with their promtool tests. Package 2 registers the kind `npm`: `quader_signing_operations_total{kind="npm"}` counts one operation per row of work (one operation can sign several versions of a package, Q-SIG-157), `quader_signing_backlog` and `quader_signing_oldest_due_seconds` carry `kind="npm"`, and `QuaderSigningBacklog` watches it. No event is added: a signature of npm is not an audit event, and `signing.identity.retired` counts the identity's signatures as before. Package 3 registers the kind `attestation`: `quader_signing_operations_total{kind="attestation"}` counts the attestations made (an operation that ends without a signature, an item that is no subject or an attestation that is as it should be, counts none), and `quader_signing_backlog` and `quader_signing_oldest_due_seconds` show the kind `attestation`; no event, metric or alert of its own: an attestation is a write of the job, as each npm signature is.
+- **Built:** the seven events ([events_signing.go](../../internal/audit/events_signing.go)), the five metrics ([job/metrics.go](../../internal/signing/job/metrics.go)), the four alerts with their promtool tests. The kind `npm`: `quader_signing_operations_total{kind="npm"}` counts one operation per row of work (one operation can sign several versions of a package, Q-SIG-157), `quader_signing_backlog` and `quader_signing_oldest_due_seconds` carry `kind="npm"`, and `QuaderSigningBacklog` watches it. No event: a signature of npm is not an audit event, and `signing.identity.retired` counts the identity's signatures. The kind `attestation`: `quader_signing_operations_total{kind="attestation"}` counts the attestations made (an operation that ends without a signature, an item that is no subject or an attestation that is as it should be, counts none), and `quader_signing_backlog` and `quader_signing_oldest_due_seconds` show the kind `attestation`; no event, metric or alert of its own: an attestation is a write of the job, as each npm signature is.
 
 Acceptance criteria:
 
@@ -3608,8 +3591,7 @@ jobs:
   estimate), with as much written again per rotation (R-SIG-048); for OCI two small objects per attested image in the object store; tens of
   microseconds of the worker's CPU per signature; a revision per npm package and signing run.
 - **Built:** `signing.enabled`, `signing.identity.*`, `signing.concurrency`, `signing.max_attempts` and `jobs.workers.signing`
-  ([config/signing.go](../../internal/config/signing.go)); the keys `signing.attestations.*` with the attestations (package 3,
-  [Q-SIG-152](#q-sig-152--the-identitys-migration-adds-the-column-of-the-issued-signatures-the-attestations-keys-come-with-the-attestations));
+  ([config/signing.go](../../internal/config/signing.go)); the keys `signing.attestations.*` ([Q-SIG-152](#q-sig-152--the-identitys-migration-adds-the-column-of-the-issued-signatures-the-attestations-keys-come-with-the-attestations));
   `wait_for_checks` is bounded 0 s to 168 h (7 days). npm's signing adds no key: `signing.enabled` decides it alone, whatever
   `signatures.enabled` of stage 1 says (Q-SIG-161), and with it false a publish writes no work and the job takes none, while the stored
   signatures stay served, and discovery signs what arrived meanwhile once it is on again.
@@ -3633,7 +3615,7 @@ Priority: **P1** · Covers: quader-only
 - **Replicas:** every replica reads the identities from a snapshot that the change area `signing_identities` refreshes within R-ARCH-018's
   bound, so every replica answers the same keys after that bound; the switch's lock is the one coordination (R-SIG-048, R-SIG-049).
 
-- **Built:** the three tables are `data`, and `signing_attestations` of package 3 too ([tables_signing.go](../../internal/meta/postgres/tables_signing.go)); the journal re-applies a removal and a retirement ([store/journal.go](../../internal/signing/store/journal.go)); every replica reads the identities from a snapshot that the change area `signing_identities` refreshes ([store/snapshot.go](../../internal/signing/store/snapshot.go)). Not shown at the integration tier: a full backup restored into a fresh installation; the test shows the sealed key opening under its row's id with the installation's key ring, which a restore keeps. Package 2: npm's signatures are rows of stage 1's tables, which a backup holds as `data`, and the set of identities the documents serve is `signing_settings.served`; a removal or a retirement the journal re-applies after a restore changes that set, and the job's next run raises the revisions of the packages it concerns (Q-SIG-160), while discovery signs what the restored rows lack.
+- **Built:** the three tables are `data`, and `signing_attestations` too ([tables_signing.go](../../internal/meta/postgres/tables_signing.go)); the journal re-applies a removal and a retirement ([store/journal.go](../../internal/signing/store/journal.go)); every replica reads the identities from a snapshot that the change area `signing_identities` refreshes ([store/snapshot.go](../../internal/signing/store/snapshot.go)). Not shown at the integration tier: a full backup restored into a fresh installation; the test shows the sealed key opening under its row's id with the installation's key ring, which a restore keeps. npm's signatures are rows of stage 1's tables, which a backup holds as `data`, and the set of identities the documents serve is `signing_settings.served`; a removal or a retirement the journal re-applies after a restore changes that set, and the job's next run raises the revisions of the packages it concerns (Q-SIG-160), while discovery signs what the restored rows lack.
 
 Acceptance criteria: integration (area `signing`, `TestR_SIG_059_…`, about 3 s): a backup with an uploaded identity, restored into a fresh
 installation with the same key ring, keeps signing with it; a retirement recorded after the backup is re-applied by the journal.
@@ -3658,7 +3640,7 @@ What every leg gains: the unit run under 3 s; the kit milliseconds per format; t
 chart leg about 1 s; `e2e (npm)` about 6 s; `e2e (oci)` about 4 s and the load of the cosign binary in its clients image (not measured).
 No other leg gains anything. With 25 formats: 25 kit cases of milliseconds more, nothing else; no leg loads another format's client.
 
-Measured for package 3 (the attestations; 2026-11-21, a load of 15 to 48): unit in the job's mode (`-race -covermode=atomic
+Measured for the attestations (2026-11-21, a load of 15 to 48): unit in the job's mode (`-race -covermode=atomic
 -coverpkg=./...`) 0.03 s of test time in `internal/signing/statement` and in `internal/signing/bundle`, under 0.01 s in
 `internal/signing/attest` and for the job's new case, each new package about 1.4 s with its binary's start; the kit's attestation question
 over every format's gate cases a few milliseconds; integration area `signing` 5.9 s and 2.8 s for the two new tests (shard `d`), the
@@ -3666,14 +3648,13 @@ checks of the gate's readers and of npm's tab verify within them (a few HTTP cal
 two cases in `e2e (oci)`: R-SIG-052's (numbers there) and the pusher's `cosign sign` in a gated repository of R-SIG-064, 3.2 s on the
 set's fixture (0.4 s for `cosign sign`, the reader served 0.35 s after it; measured 2026-11-22). No new leg.
 
-Measured for package 1 (the identity, its chart, its API; 2026-11-21, the development machine under the load of other builders): unit
+Measured for the identity, its chart and its API (2026-11-21, the development machine under the load of other builders): unit
 about 0.15 s of test time in `internal/signing`, 0.6 s in `internal/signing/job` (two RSA keys for the refusals), 0.6 s in
 `internal/signing/key`, 1.5 s for the API's two tests; chart 0.5 s for `TestR_HA_071` and the four alerts' promtool cases; integration area
 `signing` 11.6 s for its package with two tests (5.8 s the files, 4.4 s the upload, the rest the stack's start), shard `b`; the replay in
-the area `backup` 0.7 s, shard `c`. The integration tests of R-SIG-048's npm half, R-SIG-049's signing of a publish, R-SIG-050 to R-SIG-054
-and the end-to-end cases are the later packages'.
+the area `backup` 0.7 s, shard `c`.
 
-Measured for package 2 (npm's signatures; 2026-11-21, the development machine at a load of about 10): unit, in the job's mode
+Measured for npm's signatures (2026-11-21, the development machine at a load of about 10): unit, in the job's mode
 (`-race -covermode=atomic -coverpkg=./...`), under 0.1 s of test time for the new tests together (`internal/signing` 0.00 s, `internal/signing/job`
 0.00 s, `internal/formats/npm` 0.06 s, the API's subtest 0.00 s, the npm test upstream's control call a few milliseconds of
 `TestControlAPI`), in packages the unit run tests already, so no package's start is added; integration area `signing` 5.3 s for
@@ -3681,7 +3662,7 @@ Measured for package 2 (npm's signatures; 2026-11-21, the development machine at
 the area 16.9 s now, shard `b`; end to end 4.9 s for `TestNPMSignatures_R_SIG_050_…` beside the fixture and the scatter profile that the set
 `e2e (npm)` builds anyway, a package of a few hundred bytes and left-pad's recorded tarball, no new leg and no new client image (the npm test
 upstream gains a control call). The legs gain: the unit leg under 0.1 s, shard `b` of the integration about 5 s, `e2e (npm)` about 5 s. With
-25 formats: nothing more, because no other format signs as a registry in stage 2. Added after the rebase onto the gate per repository: the
+25 formats: nothing more, because no other format signs as a registry in stage 2. Beside it the
 subtest of the same integration test that meets the gate with Quader's real row (0.13 s: two patches of the repository and one refused
 download) and one web unit case of the tab **Signatures** with the fake's issued entry (22 ms, in a spec file the web run starts anyway).
 
@@ -3691,25 +3672,22 @@ the unit run tests already (`internal/signing`: the types and their refusals, a 
 per type; `internal/signing/bundle`: a bundle of P-256, P-384 and RSA 3072 against sigstore-go and sigstore's default verifier;
 `internal/signing/key`; the API's key request), the keys read from 3.8 KiB of testdata, no key generated but P-256; the job's watcher test
 fell from 0.6 s to 0.3 s by reading its RSA key instead of generating one. Integration area `signing` 35.1 s on instance 3, of it
-7.7 s for `TestR_SIG_046_…`, which gained the RSA pair of 3072 bits, its npm keys and a document read (about 2 s more than its 5.8 s of
-package 1, on a loaded machine). Chart 0.23 s for the subtest of the key's values (three renders). Web unit 24 ms and 60 ms for the two
+7.7 s for `TestR_SIG_046_…`, which gained the RSA pair of 3072 bits, its npm keys and a document read (about 2 s more than its first 5.8 s,
+on a loaded machine). Chart 0.23 s for the subtest of the key's values (three renders). Web unit 24 ms and 60 ms for the two
 new cases of [signing-identity.spec.ts](../../web/src/app/features/settings/signing-identity.spec.ts). No new leg, no new set; with 25
 formats nothing more, because only npm signs as a registry. Measured when RSA went (2026-12-25): the unit
 tests 0.02 s for the table of keys and 0.02 s for the bundles, one of them under a CA with RSA keys; area `signing` 32.6 s; no leg gains time.
 
 What only a real client shows and is not tested: `cosign verify-blob-attestation` against a file's bundle (the same verifier library as
-the unit test), Kyverno's and other policy engines' verification in a cluster. Each is measured once by hand when the package that builds
-it lands, and the result written into this requirement. Package 3 did not run either: a file's bundle is verified with sigstore-go's
+the unit test), Kyverno's and other policy engines' verification in a cluster. Neither was run: a file's bundle is verified with sigstore-go's
 verifier in the integration test, not with cosign, and no cluster engine was installed.
 
 ## The gate per repository (stage 3)
 
-Status: packages 1 (the gate), 2 (releases, previews and the API) and 3 (the screens) built. The owner decided it on 2026-11-21 in his working paper, against the development agent's recommendation of no
+Status: built: the gate, releases, previews and the API, and the screens. The owner decided it on 2026-11-21 in his working paper, against the development agent's recommendation of no
 gate for now ([Q-SIG-9](#q-sig-9--display-or-gate), option (b), in the paper's words translated: besides display and alarm, per repository
 a detail setting "only artifacts with a verified signature", optionally of chosen anchors); with his choice of three stages
-([Q-SIG-14](#q-sig-14--the-order-of-the-work)) it is the third. Before he left on 2026-11-21 he was told that the second and the third
-stage are specified and built after the first without asking him, their open points decided by the development agent and documented (the
-plan's standing rules); every decision below that is not his is the development agent's
+([Q-SIG-14](#q-sig-14--the-order-of-the-work)) it is the third. Every decision below that is not his is the development agent's
 ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed)).
 
 **What the gate keeps out, and what it does not.** A repository whose gate is on serves an artifact only when a signature of its publisher
@@ -3721,14 +3699,6 @@ signature made with a stolen key until an administrator blocks the signer
 ([H-1168](../security/artifact-signatures.md#h-1168--a-revoked-certificate-stays-verified-until-an-administrator-blocks-its-signer)), and,
 while the repository accepts any anchor, a signature that any identity of the public Sigstore made
 ([H-1194](../security/artifact-signatures.md#h-1194--a-gate-that-accepts-any-anchor-passes-what-any-identity-of-the-public-sigstore-signed)).
-
-**The build plan**, three packages, each landing after its own gates (rule 10 of the plan):
-
-| Package | Builds | Waits for | Its tests |
-|---|---|---|---|
-| 1 · The gate | the member and its order (R-SIG-061); the decision (R-SIG-062); the contract's `Gate`, every format's classification, `oci_manifests.attachment`, kit check 18's and check 17's cases (R-SIG-063, R-SIG-068); the serve points and OCI's handlers (R-SIG-064); the view and the scope (R-SIG-065); the subtraction and its two columns (R-SIG-066); the reading of stage 1's fetch state, the priority work, the wait and the held fill (R-SIG-067); one decision, one wait (R-SIG-069); the event of a refusal, the table of refusals, the metrics, the alert, the configuration (R-SIG-073, R-SIG-075, R-SIG-076) | stage 1's packages 1 (on `main`), 2 (verification and trust: the trust rows, the anchors and their snapshot, the job and its priorities) and 3 (the background fetch, which writes and works `signature_fetches`); stage 2's column `signatures.identity_id` (package 1, on `main`), by which the gate leaves out Quader's own signatures | unit under 2 s, the kit milliseconds per format, integration about 14 s (R-SIG-061, R-SIG-064 to R-SIG-067) |
-| 2 · Releases, previews and the API | `signature_releases` and its operations (R-SIG-070); the impact and its index (R-SIG-071); the preview (R-SIG-072); the refusals' operation and the members `refused` and `gate` (R-SIG-073); the events of a release and the Bastion's feed (R-SIG-075); backups and replicas (R-SIG-076) | package 1 | integration about 8 s (R-SIG-070 to R-SIG-073) |
-| 3 · The screens | R-SIG-074 | package 2, and stage 1's package 4 (the screens of the signatures) | web unit under a second; the renders of R-SIG-074 |
 
 ### R-SIG-061 · The setting: only artifacts with a verified signature, optionally of chosen anchors
 Priority: **P1** · Covers: BEYOND-019
@@ -3799,7 +3769,7 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   mode** ([Q-SIG-91](#q-sig-91--no-report-mode-the-preview-shows-what-the-gate-would-refuse)): the preview of R-SIG-072 shows what the gate
   would refuse before it is switched on.
 
-Built (package 1): the members `onlyVerified` and `anchors` of `repository.SignatureSettings`, read into the replica's snapshot
+Built: the members `onlyVerified` and `anchors` of `repository.SignatureSettings`, read into the replica's snapshot
 (`Repository.SignatureGate`); the order and the replay in [internal/signatures/gateset](../../internal/signatures/gateset/setting.go); the
 validation (`validateSignatures`, `checkSignatureAnchors` against the anchors of the scope in the write's transaction, only for the
 references a write adds, a timestamping authority with the reason `not_for_kind`), the weakening refusal (`weakenedSignatures`, `403 signature_weakening_refused`), `block: lifted` with
@@ -3860,10 +3830,10 @@ Priority: **P1** · Covers: BEYOND-019
 - The gate does not tell public from internal by itself; chosen anchors do: a repository that accepts only the installation's own signers chooses
   the installation's anchors.
 
-Built (package 1): `gate.Judge` and `judgeRow` ([decide.go](../../internal/signatures/gate/decide.go)) over the rows the store reads
-(`SignatureGateRows`, the roles `publisher` and `provenance` only, so a registry's signature and an attestation are never read). Package 2
+Built: `gate.Judge` and `judgeRow` ([decide.go](../../internal/signatures/gate/decide.go)) over the rows the store reads
+(`SignatureGateRows`, the roles `publisher` and `provenance` only, so a registry's signature and an attestation are never read). It
 reads a release of the gate's repository (`signature_releases`, R-SIG-070) only where the signatures do not pass, so a passing download
-reads no more than before ([Q-SIG-205](#q-sig-205--a-release-is-read-only-where-the-signatures-do-not-pass)). The statement reads whether `signatures.identity_id`
+reads nothing for it ([Q-SIG-205](#q-sig-205--a-release-is-read-only-where-the-signatures-do-not-pass)). The statement reads whether `signatures.identity_id`
 is set (`issued`, stage 2's column), and `Judge` leaves such a row out (`Row.Issued`), so Quader's own signature counts for nothing whatever
 its role or its trust row; the unit table holds one of Quader's own whose chain ends in an anchor (missing), beside a pending one (pending)
 and beside a publisher's (passes). The statement answers beside a project's row the installation's (`Row.Installation`), and `judgeRow`
@@ -3889,9 +3859,8 @@ Priority: **P1** · Covers: quader-only
 
 The gate judges artifacts, never what carries their signatures; which stored item is which is the format's knowledge
 ([Q-SIG-81](#q-sig-81--the-format-names-what-the-gate-judges-and-the-contract-rises-by-one)). The adapter of R-SIG-022 gains a method, and
-`ContractVersion` rises by one in the change that adds it (to 9, as stage 2 was not built then; stage 2's receipt attestations raised it
-to 10, [Q-SIG-132](#q-sig-132--the-contract-rises-to-version-9-and-signatureverdicts-gains-refuse)); the block is written into
-[architecture.md](architecture.md) R-ARCH-008 by that change:
+`ContractVersion` counts it ([Q-SIG-132](#q-sig-132--the-contract-rises-to-version-9-and-signatureverdicts-gains-refuse)); the block is part of
+[architecture.md](architecture.md) R-ARCH-008:
 
 ```go
 // Gate names, for each stored item about to be served or previewed, what the signature gate judges (R-SIG-063).
@@ -3974,7 +3943,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   artifact type" of R-SIG-023 is no attachment here: a Helm chart pushed with a `subject` is an artifact. A subject is not required: the
   older layout's `.sig` and Docker's attestation manifests carry none, and a manifest that passes as an attachment opens nothing its blobs
   fetched by digest would not (H-1196).
-- **A signature file counts by what the verifier read, never by its name** (the security read before the beta): `no_key` passes, because a
+- **A signature file counts by what the verifier read, never by its name**: `no_key` passes, because a
   client of the gate verifies with a key Quader may not hold (a publisher's `.asc`); `invalid` does not, because a signature that does not
   match the file beside it passes no download of that file (a replaced file makes its signatures `invalid`, R-SIG-032, and is refused
   itself), so refusing its signature costs a client nothing; `pending` against a stored file waits, as an artifact's check does
@@ -3982,10 +3951,10 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   [H-1197](../security/artifact-signatures.md#h-1197--a-file-read-as-a-signature-passes-the-gate-as-an-attachment).
 - **What a signature file carries** is what is attached to its item in the repository (the attachment follows the item that holds the
   original, R-SIG-004): the file read whole, or each object located inside it. A PyPI provenance holds one object per attestation, keyed by
-  its own digest (R-PYPI-027), so a match of the file's digest against the objects' alone judged it as an artifact. The other
+  its own digest (R-PYPI-027), so a match of the file's digest against the objects' alone would take it for an artifact. The other
   signature files of the table (npm's `.sigstore`, generic's, Terraform's `SHA256SUMS.sig`, Helm's `.prov`) are read whole and attached to
-  their own item, and pass as before; a byte-identical copy of a read signature beside another file no longer passes on the original's
-  verdict, only on its own.
+  their own item, and pass; a byte-identical copy of a read signature beside another file passes on its own verdict, never on the
+  original's.
 - **An index covers its platform manifests.** A signature over an index commits to the digests of its children, and `cosign sign` of a tag
   signs the digest the tag names, the index of a multi-platform image, and its children only with `--recursive` (cosign's
   `cmd/cosign/cli/sign/sign.go`, read 2026-11-21: the walk skips the children unless `--recursive` is set). A client pulls the index by tag
@@ -3998,15 +3967,14 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   and the covering digests it expects; a format without signatures answers `GateNone` for every content case. The test format's defects
   `GatesAttachment` (an attachment named an artifact) and `PassesArtifact` (an artifact named `GateNone`) fail it.
 
-Built (package 1): `formats.SignatureAdapter.Gate`, `GateKind`, `GateItem`, `GateSubject`, `GateNoneFor`; the contract rises from 8 to
-9, not to 10, because stage 2 was not built then ([Q-SIG-132](#q-sig-132--the-contract-rises-to-version-9-and-signatureverdicts-gains-refuse)).
-Every format on `main` implements it as the table says; NuGet, npm and Ansible Galaxy name what they derive or store as documents
+Built: `formats.SignatureAdapter.Gate`, `GateKind`, `GateItem`, `GateSubject`, `GateNoneFor`.
+Every format implements it as the table says; NuGet, npm and Ansible Galaxy name what they derive or store as documents
 `GateNone` ([Q-SIG-143](#q-sig-143--what-a-format-derives-or-stores-as-a-document-is-gatenone)); OCI records `oci_manifests.attachment` at
 the commit (`oci.IsAttachment`; `oci_manifests.layers_unread` of migration 00429 while its layers wait) and
 reads it with the indexes that list a manifest (`Store.GateFacts`). `Gate` itself settles a manifest that waits, for the request it judges
 ([attachment_layers.go](../../internal/formats/oci/attachment_layers.go)); a judgement without a request, as the preview's, takes it for an artifact. Kit check 18 has
 `Fixture.GateCases` and the defects `GatesAttachment` and `PassesArtifact`; a format without signatures is held to `GateNone` over every
-content case. Every role that holds the gate asks the format, through the format host it has; the role `api` does since 2026-12-27
+content case. Every role that holds the gate asks the format, through the format host it has, the role `api` too
 ([Q-SIG-20770](#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds)).
 
 Acceptance criteria:
@@ -4018,7 +3986,7 @@ Acceptance criteria:
   Helm chart with a `subject` and an index under the tag `sha256-<hex>` that lists images.
 - Unit (`internal/formats/oci`, `TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment`, milliseconds, manifests built by the test): a
   runnable image that marks itself as a signature (cosign's `artifactType`, a simple-signing layer beside its own, a bundle's type, an
-  in-toto layer) with a layer of each of five types the former list of image layers missed is no attachment and an image to scan, as is one
+  in-toto layer) with a layer of each of five further types is no attachment and an image to scan, as is one
   with a layer of an unknown type, a type that only begins like a bundle's and an index whose entry names a platform; the carriers of every
   scheme (Notation JWS and COSE, a bundle, the older `.sig`, `.att` and `.sbom`, cosign's OCI 1.1 referrer, Docker's attestation manifest,
   an SPDX referrer, a referrers tag's index) stay attachments. Kit check 18's OCI cases hold such an image pushed by tag as `GateArtifact`.
@@ -4093,7 +4061,7 @@ Priority: **P1** · Covers: BEYOND-019
   data for OCI and a covering artifact (an index for a platform manifest, a `.nupkg` for its `.snupkg`) cost one statement more, only where
   the item's own signatures do not pass.
 
-Built (package 1): the format host's `itemStore.Serve` (`serveChecks`, [signature_gate.go](../../internal/formathost/signature_gate.go)),
+Built: the format host's `itemStore.Serve` (`serveChecks`, [signature_gate.go](../../internal/formathost/signature_gate.go)),
 `files.Service.Stat`, and the remote OCI tag through `Host.Signatures().Refuse` after `refuseBlockedImage`. Where no gate applies the
 download reads no row: `Gate.Applies` reads the snapshot alone. Where one applies the gate reads its rows in a statement of its own after
 the item lookup, not joined into it ([Q-SIG-131](#q-sig-131--the-gate-reads-its-rows-in-a-statement-of-its-own-where-a-gate-applies)).
@@ -4149,7 +4117,7 @@ Priority: **P1** · Covers: BEYOND-019
 - **The remote miss:** an artifact a gated remote does not hold yet is fetched and stored as any (the fill held, R-SIG-067), then judged.
   Nothing is refused before the fetch: only the stored content shows whether a signature matches it.
 
-Built (package 1): `gate.Download.Members` is, for a virtual addressed repository whose gate is on, its members the caller may read
+Built: `gate.Download.Members` is, for a virtual addressed repository whose gate is on, its members the caller may read
 (`Host.readableMembers`, `MemberUsableOn` on the request's index); the addressed gate reads in its project's scope, the holder's in its own;
 both walks end on the two answers (`errs.IsMemberMiss` and `errs.IsMemberFailure`, which the virtual engine and OCI's walk call, name neither: an answer no rule names ends the walk, Q-OCI-245). The test is the unit tier's
 (`TestR_SIG_065_EachGateJudgesInItsViewAndScope`): the integration test of npm with the private Sigstore is not written
@@ -4227,10 +4195,9 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 - The gate's statement reads of each trust row `state`, `anchor_ids`, `time_anchor_ids` and `anchor_epoch`, and beside a project's row the
   installation's row of the same signature (R-SIG-062); of its signature `key_ids`, the issuer and the identity
   (R-SIG-005); nothing else. `key_ids` holds what the check read and what the trust step learnt of an anchor's key that verified the
-  signature (R-SIG-012); until 2026-11-30 the second was missing, and a block of a key only the trust step knew reached the gate only
-  with the recomputation (the security read before the beta).
+  signature (R-SIG-012), so a block of a key only the trust step knew reaches the gate at once.
 
-Built (package 1): the two columns (migration 00102); `UpdateAnchor` sets `narrowed_epoch` for a switch off or any change of material,
+Built: the two columns (migration 00102); `UpdateAnchor` sets `narrowed_epoch` for a switch off or any change of material,
 and `quader migrate` for a shipped or declared anchor whose material changed
 ([Q-SIG-135](#q-sig-135--any-change-of-an-anchors-material-narrows-it-for-the-gate)); `CreateBlock` sets the block's `anchor_epoch`; the
 replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a minute as safety period) and `Snapshot.Subtract`. Built
@@ -4342,7 +4309,7 @@ line and waits a bounded time.
   pending, answered `503` after the wait and never served. PostgreSQL down fails the download as it does today. The object store takes no
   part in the decision: the verdicts are rows.
 
-Built (package 1): the gate reads `signature_fetches` (`SignatureGateFetches`); the priority work is `SignatureGatePrioritize` (the
+Built: the gate reads `signature_fetches` (`SignatureGateFetches`); the priority work is `SignatureGatePrioritize` (the
 subjects' pending signatures due at priority 0 now, the job `signature-verify` woken), `SignatureGateRaiseFetch` (the waiting job
 `signature-fetch` of a due target at priority 0 now, a running one left alone) and a kick of the queues `signatures` and `index`; the
 signal area `signature_verdict` is raised after the commit of a verdict and after a fetch's run with the subject's digest, and with `*` after
@@ -4386,12 +4353,11 @@ as it writes the malware gate's and the vulnerability block's:
 What each client prints and whether it retries is the malware gate's record of the same shapes ([malware-scanning.md](malware-scanning.md)
 R-MAL-016, Q-MAL-3, read in the clients' sources on 2026-11-20); this stage adds the header of NuGet and the version document of Ansible
 Galaxy, which carry the malware gate's and the vulnerability block's answers too (Q-SIG-241). Measured with the real clients on 2026-11-21
-(R-SIG-078): npm and curl show the text; Docker 29.9.3 shows it for a refusal without the `denied:` prefix the table of R-MAL-016 names;
-`dotnet restore` (NuGet 7.9.0) and `ansible-galaxy` 2.21.6 showed only the status, NuGet retries a 403 and a 503 five times without waiting
-for `Retry-After`, and `ansible-galaxy` does not retry. Measured again on 2026-11-23 with Q-SIG-241 built: `dotnet restore` of the .NET SDK
-10.0.403 prints the refusal's and the pending answer's text as a warning before each attempt; `ansible-galaxy` 2.21.6 prints both from the
-version document and stops there (the pending one after the 25 s wait); Docker 29.9.3 (two `HEAD`s, 50 s) and Podman 5.8.9 (`GET`s, 104 s)
-print only `503 Service Unavailable` for a pending image, and Podman prints a refusal after `denied:`. The kubelet reports the `HEAD`'s
+and 2026-11-23 (R-SIG-078): npm and curl show the text; Docker 29.9.3 shows it for a refusal without the `denied:` prefix the table of
+R-MAL-016 names, Podman after `denied:`; `dotnet restore` (NuGet 7.9.0) retries a 403 and a 503 five times without waiting
+for `Retry-After` and prints the refusal's and the pending answer's text as a warning before each attempt; `ansible-galaxy` 2.21.6 does
+not retry, prints both from the version document and stops there (the pending one after the 25 s wait); Docker 29.9.3 (two `HEAD`s, 50 s)
+and Podman 5.8.9 (`GET`s, 104 s) print only `503 Service Unavailable` for a pending image. The kubelet reports the `HEAD`'s
 status and backs off. None of the three says that a check runs or that a repeat will work; the image's page says **Not checked yet**.
 Another status would show the text and lie about the state (Q-SIG-241 (c)). It is met right after the push of a signature, during a backlog
 of the job `signature-verify` and at a slow fetch of a remote's signatures. Debian answers none of them: its
@@ -4419,11 +4385,11 @@ repositories have no gate (R-SIG-061).
 - **Kit check 17** ([malware-scanning.md](malware-scanning.md) R-MAL-029) holds the two answers for every format as it holds the malware
   gate's: the status, `Cache-Control: no-store`, `Retry-After` for the pending one, no byte of the item.
 
-Built (package 1): `errs.CodeSignatureNotVerified` and `errs.CodeSignatureCheckPending`; the answers of `gate.Gate.refusal` and
+Built: `errs.CodeSignatureNotVerified` and `errs.CodeSignatureCheckPending`; the answers of `gate.Gate.refusal` and
 `pendingError`; kit check 17 renders both for every format. The details link is `<server.base_url>/ui/projects/<project>/repositories/<key>/files/<path>`.
-Repaired after the measurement of 2026-11-21: the texts of Q-SIG-212, and the artifact's name of Q-SIG-213 from the format's
+The texts are Q-SIG-212's, and the artifact's name of Q-SIG-213 comes from the format's
 `SignatureDeclaration.ArtifactName` (OCI, npm, NuGet, Ansible Galaxy; a generic file and `/files/` keep the path), which the format host
-hands to the gate as `Download.Name`. Repaired after the measurement of 2026-11-23 (Q-SIG-241, which replaces Q-SIG-214): NuGet's
+hands to the gate as `Download.Name`. NuGet's
 `WriteError` puts the text of the answers of the three checks (`signature_not_verified`, `signature_check_pending`, `malware_found`,
 `malware_not_checked`, `malware_check_pending`, `vulnerability_blocked`, `vulnerability_data_missing`) into `X-NuGet-Warning` as printable
 ASCII on one line, and no other error's ([errors.go](../../internal/formats/nuget/errors.go)); Ansible Galaxy's version document of every class
@@ -4467,18 +4433,18 @@ Priority: **P1** · Covers: quader-only
   until each has decided or the earliest bound of the pending checks, counted from the arrival, is reached; it then decides again, and a check
   still pending answers its `503`, the malware gate's first. A copy that finds a check pending asks for it as the download does and does
   not wait for it ([storage.md](storage.md) R-STOR-019).
-- At OCI's handlers the image block of the vulnerability scanning is asked before the serve point, as built (R-VULN-037); the signature
+- At OCI's handlers the image block of the vulnerability scanning is asked before the serve point, (R-VULN-037); the signature
   gate follows it there.
 - The malware gate's `Check` is split for this into its decision and its wait; its answers, events and metrics stay as they are.
 
-**A fourth check** (specified on 2026-11-23, not built): a remote repository's delivery rules ([remote-curation.md](remote-curation.md)
+**A fourth check**: a remote repository's delivery rules ([remote-curation.md](remote-curation.md)
 R-CUR-003) decide a stored item at the same serve points, in this order: `malware_found`, `vulnerability_blocked`,
 `not_allowed_in_repository`, `signature_not_verified`, `malware_not_checked`, `vulnerability_data_missing`. A finding in the content holds
 whatever the rules say and comes first; the rules come before every check that is missing or pending, and their refusal never waits
 (Q-CUR-7).
 
-Built (package 1): `gate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), which both serve points build; the malware gate's
-`Check` is `Decide`, `Refuse` and `Begin` with a `Wait` of its own, and its answers, events and metrics stay. The unit test is in
+Built: `gate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), which both serve points build; the malware gate's
+`Check` is `Decide`, `Refuse` and `Begin` with a `Wait` of its own, and its answers, events and metrics are its own. The unit test is in
 `internal/signatures/gate`, where the combination lives ([Q-SIG-136](#q-sig-136--one-decision-one-wait-lives-in-the-gates-package)).
 
 Acceptance criteria:
@@ -4526,7 +4492,7 @@ CREATE TABLE signature_releases (
 - **Recorded:** `signature.release.granted`, not journaled (it widens); `signature.release.withdrawn`, journaled, which reaches the Bastions
   as a feed entry (R-SIG-075).
 
-Built (package 2 of stage 3): the table (migration 00104), the store's `Release`, `Withdraw` and `Releases`
+Built: the table (migration 00104), the store's `Release`, `Withdraw` and `Releases`
 ([store/releases.go](../../internal/signatures/store/releases.go)), the operations of R-SIG-073, and the gate's use of a release at the serve
 point and in every judgement of the API (`Gate.Decide`, `Gate.Assess`). Where it deviates or adds: the gate is judged as if it were on, with
 the stored anchors, so a release can be granted before the gate is switched on
@@ -4576,7 +4542,7 @@ Priority: **P1** · Covers: quader-only
   artifacts too, with **Withdraw these releases**, not chosen.
 - Stage 1's table gains `CREATE INDEX signature_trust_anchors ON signature_trust USING gin (anchor_ids);`.
 
-Built (package 2 of stage 3): `POST /api/v1/signatures/impact` and `Gate.Impact` ([gate/impact.go](../../internal/signatures/gate/impact.go)):
+Built: `POST /api/v1/signatures/impact` and `Gate.Impact` ([gate/impact.go](../../internal/signatures/gate/impact.go)):
 the gate's own decision of each candidate artifact under the snapshot of anchors and blocks of now and under the snapshot the change would
 make, so the count subtracts exactly as the gate does (R-SIG-066)
 ([Q-SIG-202](#q-sig-202--the-impact-is-the-gates-decision-under-two-snapshots-counted-per-signed-artifact-and-repository)); the index replaces
@@ -4627,7 +4593,7 @@ from locking a team out.
 - Permission: whoever may change the member: `repositories:read-config`, or the project's Owner.
 - The section of R-SIG-074 asks before it saves a narrowing whose preview refuses anything, and shows the examples.
 
-Built (package 2 of stage 3): `Gate.Preview` and `Gate.Assess` ([gate/preview.go](../../internal/signatures/gate/preview.go),
+Built: `Gate.Preview` and `Gate.Assess` ([gate/preview.go](../../internal/signatures/gate/preview.go),
 [gate/assess.go](../../internal/signatures/gate/assess.go)) in batches of 500 items, each batch one classification per holding repository
 (the format's `Gate` for many items at once), one read of rows per 1,000 digests, one of fetch states for a remote of the view and one of
 releases for what does not pass. Where it deviates or adds: the items are read in the order of the index of live paths, and the examples
@@ -4709,7 +4675,7 @@ In `api/openapi.yaml` under the tag `signatures`:
   ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
 - **The repository document** carries the member of R-SIG-061, validated as the other members (R-REPO-004).
 
-Built (package 2 of stage 3): the six operations in `api/openapi.yaml` (`previewRepositorySignatureGate`, `countSignatureImpact`,
+Built: the six operations in `api/openapi.yaml` (`previewRepositorySignatureGate`, `countSignatureImpact`,
 `listSignatureRefusals`, `listSignatureReleases`, `createSignatureRelease`, `deleteSignatureRelease`; the seventh, `listAllSignatureReleases`,
 [signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), with [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself);
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go), [signatures_gate_lists.go](../../internal/api/v1/signatures_gate_lists.go)) and
@@ -4808,7 +4774,7 @@ in the main view of a repository; a plain user sees why a download is refused wh
   thousands; a refused version, an image whose index passes and a platform that passes through it; the dashboard's lists empty and with long
   paths; an anchor's removal with its impact.
 
-Built (package 3 of stage 3): the section ([repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts), the order
+Built: the section ([repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts), the order
 of R-SIG-061 in [signature-gate-order.ts](../../web/src/app/features/repositories/signature-gate-order.ts)) on every repository but a system
 one, the fetch of a remote after the gate in the same section and one save; the gate's block above the signatures of a version's tab and a
 file's section ([signature-gate.ts](../../web/src/app/views/signatures/signature-gate.ts)); the banner, "Refused here" and no **Download** at a
@@ -4893,17 +4859,17 @@ must alarm is that clients get `503` because the checks do not keep up:
 `narrows`, `signature.settings.changed`, `signature.signer.blocked`, and
 `signature.trust_root.updated` whose `narrowed` names a document (Q-SIG-8430), yield `content` for every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
 
-Built (package 1): `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
+Built: `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
 answer is recorded with the reason `pending` as the malware gate records its own,
 [Q-SIG-137](#q-sig-137--a-pending-answer-is-recorded-and-counted-as-the-malware-gates)), the two metrics on every role that builds the
-gate, the alert `QuaderSignatureGatePending` with its `promtool` test. Built (package 2): the two release events (`signature.release.granted`
+gate, the alert `QuaderSignatureGatePending` with its `promtool` test. Built: the two release events (`signature.release.granted`
 in the grant's transaction, `signature.release.withdrawn` with its journal entry `{"repoId", "repository", "sha256"}`), and the Bastion's feed
 ([feed.go](../../internal/bastionmain/feed.go)): a withdrawal is `content` of its repository; `signature.anchor.removed` and
 `signature.signer.blocked`, `signature.anchor.created` and `signature.anchor.updated` with `narrows`, and
 `signature.settings.changed` are `content` of every repository whose member `signatures.onlyVerified` is
 true when the feed is read (`BastionGatedRepositories`), and of the virtual repositories above them; with no gated repository the entry is
 dropped. The feed reads the audit event; details that do not read or do not say whether the anchor's event narrows are read as a narrowing.
-Built (the owner's trace of 2026-11-22, Q-SIG-211): `signature.download_by_writer` and `quader_signatures_downloads_by_writer_total`, written
+Built (Q-SIG-211): `signature.download_by_writer` and `quader_signatures_downloads_by_writer_total`, written
 by `Gate.WriterRead` ([gate.go](../../internal/signatures/gate/gate.go)) through the same asynchronous buffer as the refusal's event.
 
 Acceptance criteria:
@@ -4940,9 +4906,9 @@ signatures:
   rows into its statement and, for OCI and a covered item, one statement more; a row of `signature_refusals` per refused artifact and
   repository for 30 days; stage 1's row of `signature_fetches` per queued remote target (some 150 bytes) is not this stage's.
 
-Built (package 1): `config.Signatures.Gate` with its validation; `signature_refusals` registered `transient` and written by the gate
+Built: `config.Signatures.Gate` with its validation; `signature_refusals` registered `transient` and written by the gate
 ([Q-SIG-142](#q-sig-142--every-refusal-is-written-to-the-list-of-refused-downloads)), removed by the job's discovery step after the
-retention; the member travels with the document and its part with the journal. Built (package 2): `signature_releases` registered `data`
+retention; the member travels with the document and its part with the journal. Built: `signature_releases` registered `data`
 and replayed from `signature.release.withdrawn` (`replayReleaseWithdrawn`, by the repository's id); `preview_limit` bounds the preview's items
 and the impact's candidates. Integration (area `backup`, within `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`): a withdrawn release
 is withdrawn again in a restored database.
@@ -4966,8 +4932,8 @@ Priority: **P1** · Covers: quader-only
   carries no decision of the gate: the decision follows the anchors and changes with them, so a signed copy would contradict the screens
   after the next change, as the trust state would (Q-SIG-61). Quader issues no verification summary
   ([Q-SIG-92](#q-sig-92--no-verification-summary-of-the-gates-decision)). Quader's own signatures never pass (R-SIG-062); its attestation
-  referrer is an attachment, which passes as every attachment does (R-SIG-063). npm's registry signature of a local version (built with
-  stage 2's package 2) is out of the gate's rows three times over: its role is `registry`, its subject is the SHA-256 of the signed message
+  referrer is an attachment, which passes as every attachment does (R-SIG-063). npm's registry signature of a local version
+  is out of the gate's rows three times over: its role is `registry`, its subject is the SHA-256 of the signed message
   and not the tarball's, and it carries `identity_id` (`Row.Issued`); the integration area `signing` shows the real row meet the gate: the
   tarball Quader signed is refused as `missing` in a gated local repository while its document keeps the signature
   (`TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories`, its subtest named R-SIG-062).
@@ -5003,20 +4969,20 @@ What every leg gains: the unit run under 2 s; the kit milliseconds per format; t
 chart leg about 0.1 s; the web unit run under a second. No other leg gains anything, and no leg is new. With 25 formats: 25 times two kit
 cases of milliseconds more, nothing else; no leg loads another format's client.
 
-Measured for package 1 (2026-11-21): the gate's unit tests about 0.8 s (`internal/signatures/gate`), the setting's 0.3 s, the repository's
+Measured for the gate (2026-11-21): the gate's unit tests about 0.8 s (`internal/signatures/gate`), the setting's 0.3 s, the repository's
 member 0.3 s, the kit's gate cases milliseconds per format; the integration area `signatures` gains two tests,
 `TestR_SIG_061_TheGateIsARepositorySettingAnOwnerMayNarrow` and `TestR_SIG_064_TheGateAtTheServePointOfFiles` (R-SIG-064, R-SIG-066 to
 R-SIG-068 as subtests; the second web replica and a worker stopped and started again), about 11 s together with files of a kilobyte.
 
-Measured for package 2 (2026-11-21, on the shared development machine at a load of 6 to 15): the gate's three new unit tests milliseconds (the
+Measured for releases, previews and the API (2026-11-21, on the shared development machine at a load of 6 to 15): the gate's three new unit tests milliseconds (the
 package `internal/signatures/gate` stays under a second), the API's two pure tests milliseconds; the integration area `signatures` gains one
 test, `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI` (R-SIG-070 to R-SIG-073 as subtests, one web replica and a worker, two OpenPGP keys of
 the test), 5.6 s with files of a kilobyte, inside the planned 8 s; the area `backup` gains a row and an entry within an existing test,
-nothing measurable. The repair after the measurement with real clients (Q-SIG-211 to Q-SIG-214) adds one unit test of the gate and one per
+nothing measurable. Q-SIG-211 to Q-SIG-214 add one unit test of the gate and one per
 format that names its artifacts (microseconds each), and one subtest of `TestR_SIG_070_…` that pushes an image of a few bytes and reads it as
 the pusher and as a reader (under a second).
 
-Measured for package 3 (2026-11-22, on the shared development machine): the gate's web unit cases about 0.4 s
+Measured for the screens (2026-11-22, on the shared development machine): the gate's web unit cases about 0.4 s
 (`repository-signature-gate.spec.ts`, eleven cases) and two cases of the impact in `signature-settings.spec.ts`, milliseconds; no other tier
 gains anything. The renders of R-SIG-074 add 31 states, 186 pictures, to the job `ui-layout`: about 270 s of a browser, about 90 s at its three
 workers.
@@ -5027,31 +4993,17 @@ coverage): `TestR_SIG_064_AWritersReadIsAuditedAndCounted` reports 0.00 s for it
 
 What only a real client shows and is not tested: `docker pull` of a multi-platform image signed at its index through a gated repository, a
 refused image's `denied:` line in Docker and Kubernetes, and `cosign verify` of a refused image, whose signatures stay fetchable.
-**Measured once on 2026-11-21**, after package 1 landed, with Docker 29.9.3, a kind node v1.37.0, npm 11.20.0, the .NET SDK 10.0.403,
-ansible-core 2.21.6, cosign 3.1.4, Notation 1.3.2 and curl 8.14.1 (the commands, the outputs and the exit codes are in
-[developer/signatures.md](../developer/signatures.md#measured-with-real-clients)):
+**Measured by hand on 2026-11-21 and 2026-11-23** with Docker 29.9.3, Podman 5.8.9, a kind node v1.37.0, npm 11.20.0, the .NET SDK
+10.0.403, ansible-core 2.21.6, cosign 3.1.4, Notation 1.3.2 and curl 8.14.1 (the commands, the outputs and the exit codes are in
+[developer/signatures.md](../developer/signatures.md#measured-with-real-clients)); what each client prints is in R-SIG-068:
 
-- **Verified:** Docker pulls a multi-platform image signed at its index only (cosign without `--recursive`): the platform manifest by digest
+- Docker pulls a multi-platform image signed at its index only (cosign without `--recursive`): the platform manifest by digest
   passes on the index's signature. A refused image's signatures stay fetchable: `cosign verify` by digest passes, by tag it is refused,
-  because the tag is the artifact. Docker prints `Error response from daemon: error from registry: <text>`, without `denied:`; the kubelet's
-  event carries `unexpected status from HEAD request to …: 403 Forbidden` and then `denied: <text>`, and the pod stays in
-  `ImagePullBackOff`. npm prints the text after `E403`, and after `E503` once it has retried twice (146 s); curl gets the problem documents
+  because the tag is the artifact. The pod of a refused image stays in `ImagePullBackOff`.
+- npm retries a pending answer twice (146 s), NuGet at once and not after `Retry-After`; curl gets the problem documents
   with `reason`, `Cache-Control: no-store` and `Retry-After: 30`. A remote's first pull waits for the fetch and is served. Debian's
   repository refuses the member with a 422 and the reason `not_for_kind`.
-- **Falsified:** `dotnet restore` and `ansible-galaxy` print the status and never the text (NuGet also with `-v detailed`, and after six
-  503s it blames the feed); Docker's pending pull asks by `HEAD`, whose 503 has no body, and waits 50 s; NuGet retries at once, not after
-  `Retry-After`. No client can sign an image in a gated repository: cosign and Notation read the manifest before they sign, and the gate
-  refuses that read, so R-SIG-064's "OCI's signatures arrive after the push" does not hold while the gate is on. A NuGet package with an
-  author's signature cannot pass (R-SIG-042's NuGet finding), nor an Ansible version whose signature was posted right after the publish. The
-  text of `missing` says "it has no signature" for an npm package that carries npm's registry signature.
-
-**Measured again on 2026-11-23** against the repairs of 2026-11-21 and Q-SIG-241, with the .NET SDK 10.0.403, ansible-core 2.21.6, Docker
-29.9.3, Podman 5.8.9, cosign 3.1.4, Notation 1.3.2 and npm 11.20.0 ([developer/signatures.md](../developer/signatures.md#defects-found)):
-every falsified line above holds no more but the pending image's, which no OCI client shows
-(R-SIG-068). Q-SIG-241 adds one unit test of NuGet
-(microseconds), two of Ansible Galaxy (milliseconds, the kit's documents and a collection of a few hundred bytes), one of the virtual engine
-(milliseconds) and one subtest in `ansiblelocal` (under a second); the unit run gains under 0.1 s, the shard with `ansiblelocal` under a
-second, no other leg anything, and with 25 formats nothing: a format whose client needs a document of its own adds one unit test.
+- A pending image's pull prints no text in any OCI client.
 
 Acceptance criteria: the coverage generator lists every requirement of stage 3 with a test of the tier this table names.
 
@@ -5060,8 +5012,8 @@ Acceptance criteria: the coverage generator lists every requirement of stage 3 w
 The owner's decision of 2026-12-12 at PyPI ([formats/pypi.md](formats/pypi.md) Q-PYPI-38, "(c) Store and verify"): a publisher's
 attestation is kept, verified against the publisher's identity and shown as a publisher signature (R-SIG-009). By rules.md §5 it holds for
 every format whose protocol names who publishes an artifact apart from the signature. Two do: PyPI's provenance object names its publisher
-(PEP 740), and npm's registry holds a provenance to the package's `repository` [V-doc docs.npmjs.com, read 2026-12-12]. Until this section
-a keyless signature of the public Sigstore read **Verified · public** whatever identity made it (`sigstore-public`'s pattern takes every
+(PEP 740), and npm's registry holds a provenance to the package's `repository` [V-doc docs.npmjs.com, read 2026-12-12]. Without such a statement
+a keyless signature of the public Sigstore reads **Verified · public** whatever identity made it (`sigstore-public`'s pattern takes every
 identity, R-SIG-017; [H-1194](../security/artifact-signatures.md#h-1194--a-gate-that-accepts-any-anchor-passes-what-any-identity-of-the-public-sigstore-signed)).
 Facts marked [V] were read at `e9a22848a` (2026-12-12).
 
@@ -5074,13 +5026,14 @@ attestation ───────────────▶ candidate + publish
                                                        details: Published from GitHub · acme/tools · workflow release.yml
 ```
 
-A format whose protocol names no publisher (OCI, generic files) keeps today's rule until the owner answers the question of
-[pypi-plan.md](../projektplan/plans/pypi-plan.md#questions-for-the-owner).
+A format whose protocol names no publisher (OCI, generic files) has no statement to hold a signature to: a keyless signature of the public
+Sigstore reads **Verified · public** there for any identity, the details name the identity, and a repository that wants a named publisher
+chooses identity anchors at its gate (R-SIG-061).
 
 ### R-SIG-080 · A publisher statement holds a Sigstore attestation to its publisher
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-P4): the conversion and the statement's subject in
+Status: **Built**: the conversion and the statement's subject in
 [pep740.go](../../internal/signatures/scheme/sigstore/pep740.go), the table of kinds in
 [publisher.go](../../internal/signatures/scheme/sigstore/publisher.go), the step last in `checkIntegrity`; the column and the scheme by
 migration 00248, the row's key by [Q-SIG-457](#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key); the member
@@ -5089,7 +5042,7 @@ migration 00248, the row's key by [Q-SIG-457](#q-sig-457--the-publisher-statemen
 [internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) writes the fixtures integration areas commit with it.
 Unit `TestR_SIG_080_*`; integration `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` (area `signatures`). npm hands its
 statement through `SignaturePublishers` after `Detect` (R-SIG-084, ADR-445); PyPI's detector hands the bundle's statement with each
-attestation of a provenance (PY-10, [formats/pypi.md](formats/pypi.md) R-PYPI-027).
+attestation of a provenance ([formats/pypi.md](formats/pypi.md) R-PYPI-027).
 
 - **The statement** is what a format keeps, apart from the signature, about who publishes the subject: PyPI's bundle `publisher`
   ([formats/pypi.md](formats/pypi.md) R-PYPI-027, R-PYPI-029), npm's version `repository` (R-SIG-084). The detector hands it in the
@@ -5127,16 +5080,16 @@ Acceptance criteria:
   bundles of the virtual Sigstore of sigstore-go's testing package whose certificates name another repository, another workflow file, the
   trigger `pull_request_target`, another GitLab path, another e-mail, and an npm repository in another case are `invalid`
   (`publisher_mismatch`); a statement of the kind `ActiveState` is `unsupported`; a statement that names another file is `invalid`
-  (`subject_mismatch`). The generator of these bundles also writes the fixtures that PY-10 and PY-P7 commit.
+  (`subject_mismatch`). The generator of these bundles also writes the fixtures of PyPI's and npm's tests.
 
 ### R-SIG-081 · A publisher's attestation is checked while its upload waits, offline
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-P5): the port in [signatures.go](../../internal/formats/signatures.go) and
+Status: **Built**: the port in [signatures.go](../../internal/formats/signatures.go) and
 [signature_gate.go](../../internal/formathost/signature_gate.go), the check in
 [internal/signatures/upload](../../internal/signatures/upload/upload.go) over `sigstore.CheckUpload`
 ([upload.go](../../internal/signatures/scheme/sigstore/upload.go)), the double `formattest.Attestations`. Unit `TestR_SIG_081_*`
-(`internal/signatures/upload`, `internal/formathost`). PyPI's upload calls it (PY-10, [formats/pypi.md](formats/pypi.md) R-PYPI-026),
+(`internal/signatures/upload`, `internal/formathost`). PyPI's upload calls it ([formats/pypi.md](formats/pypi.md) R-PYPI-026),
 integration `TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored` (area `pypilocal`).
 
 - **The port** (ADR-435, Q-SIG-452): a format whose protocol asks the index to verify an attestation before it accepts the upload (PEP 740)
@@ -5172,7 +5125,7 @@ Acceptance criteria:
 ### R-SIG-082 · The publisher of an upload is the CI job that made it
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-P5): `Statement` of [statement.go](../../internal/signatures/upload/statement.go) from the issuance of the
+Status: **Built**: `Statement` of [statement.go](../../internal/signatures/upload/statement.go) from the issuance of the
 uploading token (`UploadJob` of [upload.go](../../internal/signatures/store/upload.go), the query `CiIssuancePublisher`). Unit
 `TestR_SIG_082_TheStatementsOfTheGitHubAndGitLabTokens`.
 
@@ -5202,10 +5155,10 @@ Acceptance criteria:
 ### R-SIG-083 · What the badge, the details, the API and the audit say of a publisher attestation
 Priority: **P1** · Covers: quader-only
 
-Status: **Built**: the API's member and reasons (PY-P4); the event and the metrics (PY-P5:
-[upload.go](../../internal/signatures/upload/upload.go) `record`, [metrics.go](../../internal/signatures/upload/metrics.go); unit
-`TestR_SIG_083_*` in `internal/signatures/upload` and `internal/audit`); the details' words (PY-P6:
-[publisher-words.ts](../../web/src/app/views/signatures/publisher-words.ts), `entryKind` and `entrySentence` of
+Status: **Built**: the API's member and reasons; the event and the metrics
+([upload.go](../../internal/signatures/upload/upload.go) `record`, [metrics.go](../../internal/signatures/upload/metrics.go); unit
+`TestR_SIG_083_*` in `internal/signatures/upload` and `internal/audit`); the details' words
+([publisher-words.ts](../../web/src/app/views/signatures/publisher-words.ts), `entryKind` and `entrySentence` of
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), [signature-report.html](../../web/src/app/views/signatures/signature-report.html);
 web unit `R-SIG-083 …` in `publisher-words.spec.ts` and `shared/signatures/signatures.spec.ts`; renders `package-version-signatures`,
 `package-version-pypi-signatures`, `files-pypi-attestation`).
@@ -5234,11 +5187,11 @@ web unit `R-SIG-083 …` in `publisher-words.spec.ts` and `shared/signatures/sig
   technical details, never as a label (R-UI-283).
 - **The API** (R-SIG-034): a signature's `publisher` (the read's `signer.publisher`) and the reasons `publisher_mismatch` and
   `publisher_unknown`.
-- **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded once when an upload
+- **The audit event** (R-SIG-039's table): `signature.attestation_refused`, mode A, no journal, recorded once when an upload
   was refused for an attestation (R-SIG-081), with `repository`, `path`, `attestation` (the first refused, counted from 1), `reason`,
   `publisher` (absent when the upload had none) and `identity` (the certificate's, empty when the read found none). A stored
   signature found invalid records `signature.invalid` as before.
-- **The metrics** (R-SIG-039's table, written by PY-P5), in the replica that serves the upload: `quader_signatures_upload_checks_total`
+- **The metrics** (R-SIG-039's table), in the replica that serves the upload: `quader_signatures_upload_checks_total`
   (counter, one per upload's check, `format`, `result`: `valid`, the first refused attestation's reason, or `failed` when the
   check itself failed) and `quader_signatures_upload_check_duration_seconds` (histogram, `format`). No alert:
   a refused upload fails its own CI job, which shows it.
@@ -5252,7 +5205,7 @@ Acceptance criteria:
 ### R-SIG-084 · npm's provenance is held to the package's repository
 Priority: **P1** · Covers: BEYOND-021
 
-Status: **Built** (PY-P7 for a local repository, PY-17 for a remote): the statement in
+Status: **Built** for a local and a remote repository: the statement in
 [signatures.go](../../internal/formats/npm/signatures.go) `Publishers`, the normalization in
 [repository.go](../../internal/formats/npm/manifest/repository.go) `RepositoryURL`, read through the optional interface
 `SignaturePublishers` ([ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)); a remote's
@@ -5618,9 +5571,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). The integrity check uses an upstream's announced key (npm's keys, Debian's upstream keys) to establish the match without
 making it trusted. **Applied in the spec:** R-SIG-003, R-SIG-006, R-SIG-008, R-SIG-020;
 [H-1174](../security/artifact-signatures.md#h-1174--signed--signer-not-trusted-can-stand-for-a-signature-whose-match-was-not-checked).
-**Amended on 2026-12-29** by
-[Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted): the
-four states stay, and a blocked signer's badge reads **Signed · signer blocked**; `no_key` keeps "signer not trusted".
+By [Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted)
+a blocked signer's badge reads **Signed · signer blocked**; `no_key` keeps "signer not trusted".
 
 ### Q-SIG-25 · An artifact's state is the best of its signatures, and an invalid one alone shows "Invalid"
 
@@ -6133,8 +6085,7 @@ owner objects.
 | (b) SLSA's Verification Summary Attestation (`https://slsa.dev/verification_summary/v1`, read 2026-11-21) | A known predicate for "a verifier checked this artifact against a policy": verifier, policy, `PASSED` or `FAILED`, verified levels | Tools know it | Its result needs a policy, which stage 3 brings; its levels are SLSA's; receipt and origin have no field |
 | (c) Also the trust states | | Complete | Recomputed on every anchor change; a signed copy contradicts the screens |
 
-**Choice:** (a). The development agent would revisit (b) at stage 3: a gate that passes an artifact may issue a verification summary beside
-the receipt. Revisited at stage 3 and kept: no verification summary
+**Choice:** (a). The gate of stage 3 issues no verification summary either
 ([Q-SIG-92](#q-sig-92--no-verification-summary-of-the-gates-decision)). Of the origin of an upload the statement holds the kind of account
 alone (Q-SIG-2246). **Applied in the spec:** R-SIG-051.
 
@@ -6207,8 +6158,8 @@ of the publisher fail with "no matching attestations". Notation asks only for it
 | (c) Never a referrer; the API only | | Nothing can break | No cluster engine finds an attestation, against "for an image as a referrer" (Q-SIG-11) |
 | (d) A referrer of a media type of Quader's own, which cosign does not read | | Nothing breaks; always attached | No engine finds it; verifying needs a download and `cosign verify-blob-attestation --digest` |
 
-**Choice:** (b). **Applied in the spec:** R-SIG-044, R-SIG-054, R-SIG-056. The planner's finding was confirmed with the real cosign 3.1.4
-on 2026-11-21 (package 3, R-SIG-054): a bundle referrer beside an older `.sig` tag makes `cosign verify --key` fail, and only the deprecated,
+**Choice:** (b). **Applied in the spec:** R-SIG-044, R-SIG-054, R-SIG-056. Measured with the real cosign 3.1.4
+on 2026-11-21 (R-SIG-054): a bundle referrer beside an older `.sig` tag makes `cosign verify --key` fail, and only the deprecated,
 hidden flag `--new-bundle-format=false` restores the older reading, which a verifier cannot be expected to know.
 
 ### Q-SIG-67 · The format names what Quader attests, and the contract rises to version 10
@@ -6436,12 +6387,9 @@ Context: a signature covers a manifest's digest; `cosign sign` of a tag signs th
 
 **Choice:** (a). **Applied in the spec:** R-SIG-063; [formats/oci.md](formats/oci.md) R-OCI-007, R-OCI-009.
 
-**Revised on 2026-11-30** (the security read before the beta): the content is recognised by what it holds, every layer of a type of
-R-SIG-023, and no longer by the absence of a listed image layer type, under which a runnable image with an uncompressed Docker layer and a
-signature's `artifactType` passed the gate and the image scanning (R-SIG-063's table; migration 00168 recomputed the stored rows).
-
-**Revised on 2027-01-01** by [Q-SIG-96210](#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment): under an
-image's config the layers' first bytes decide beside their types.
+The content is recognised by what it holds, every layer of a type of R-SIG-023, and not by the absence of a listed image layer type
+(R-SIG-063's table); under an image's config the layers' first bytes decide beside their types
+([Q-SIG-96210](#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment)).
 
 ### Q-SIG-83 · A virtual repository: its own gate and the holding member's, each in its own scope
 
@@ -6694,7 +6642,7 @@ attachment tags are cache entries (tag documents) with an alias item of their ma
 ### Q-SIG-102 · A posted Ansible signature is checked without a key and recorded for the job
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: R-SIG-031
-says a posted signature is checked before it is stored; the key of an anchor and the OpenPGP verifier are the trust step's (package 2), and
+says a posted signature is checked before it is stored; the key of an anchor and the OpenPGP verifier are the trust step's, and
 an OpenPGP signature cannot be matched with its content without a key.
 
 | Option | What it means | For | Against |
@@ -6719,16 +6667,16 @@ says a local version with a servable bundle carries `dist.attestations`; a local
 
 **Choice:** (a); revisit with stage 2's signing of local packages. **Applied in the spec:** R-SIG-028.
 
-**Revised on 2026-12-12**: stage 2 is built, and npm fetches a version's attestations only when its document names
-`dist.attestations` (R-SIG-028), so under (a) `npm audit signatures` never checked a local package's provenance, although the endpoint
-served it.
+With stage 2 built the choice is (d) of the table below (2026-12-12): npm fetches a version's attestations only when its document names
+`dist.attestations` (R-SIG-028), so under (a) `npm audit signatures` checks no local package's provenance, although the endpoint
+serves it.
 
 | Option | For | Against |
 |---|---|---|
 | (a) As before: no `dist.attestations` | Nothing to build | npm never verifies a local provenance through Quader |
 | (b) Key the rendition by a verdict epoch the trust step raises | Exact | One more read per document request, the `304` included; a virtual repository's merge, validated by its members' revisions, does not follow |
 | (c) Key the rendition by the servable set itself, read per request | Exact, no writer | A statement per request that grows with the versions that hold a bundle; the virtual's merge does not follow either |
-| (d) The signature job raises the package's revision in the transaction that writes a verdict or trust rows of a local npm provenance; a rendering names what the store vouches for (chosen) | Nothing on the hot path: the rendition, the ETag and a virtual's merge on every replica are keyed by the revision already, as for Quader's own signatures (Q-SIG-160) | A revision and `time.modified` per written verdict, also one that changes nothing: a recompute after an anchor or block change raises every local npm package with a provenance once, and the trust step raises the packages of the held provenances, which have no trust row, once per anchor epoch (H-3345 closed on 2026-12-13) |
+| (d) The signature job raises the package's revision in the transaction that writes a verdict or trust rows of a local npm provenance; a rendering names what the store vouches for (chosen) | Nothing on the hot path: the rendition, the ETag and a virtual's merge on every replica are keyed by the revision already, as for Quader's own signatures (Q-SIG-160) | A revision and `time.modified` per written verdict, also one that changes nothing: a recompute after an anchor or block change raises every local npm package with a provenance once, and the trust step raises the packages of the held provenances, which have no trust row, once per anchor epoch |
 
 ```mermaid
 sequenceDiagram
@@ -6756,7 +6704,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Applied in the spec:** R-SIG-024; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033.
 
-**Revised on 2026-11-30** (the security read before the beta): a subject and a signature's object no longer leave a manifest out, because a
+A subject and a signature's object leave no manifest out, because a
 runnable image can carry a subject and can be named the object of a `.sig` tag's signature; the selection is `oci_manifests.image`, which
 the format records by what the manifest holds ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033), and the carriers this
 decision meant to leave out are attachments by R-SIG-063.
@@ -6767,7 +6715,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `formats.SignatureCoverage` (`Covering(ctx, data, repo, path, sha256)`), read by `CapabilitiesOf`; Debian answers for a remote from `deb_remote_entries` by the file's path and SHA-256 joined to the stored releases; a local or virtual repository covers nothing here, its details name its own key (chosen) | | The API of package 2 asks one capability for every format; the index of entries by path serves it | A package no parsed index lists has no covering release until the parse ran |
+| (a) `formats.SignatureCoverage` (`Covering(ctx, data, repo, path, sha256)`), read by `CapabilitiesOf`; Debian answers for a remote from `deb_remote_entries` by the file's path and SHA-256 joined to the stored releases; a local or virtual repository covers nothing here, its details name its own key (chosen) | | The API asks one capability for every format; the index of entries by path serves it | A package no parsed index lists has no covering release until the parse ran |
 | (b) A method of the data port the API reaches directly | | No contract change | The API would name the Debian format |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-030; [architecture.md](architecture.md) R-ARCH-008.
@@ -6776,7 +6724,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: stage 1's
 background fetch (R-SIG-026) keeps its state per target; stage 3's gate (R-SIG-067) had specified a table of the same name keyed by the
-subject, with `due`, `asked`, `failed` and `not_before`. Two tables of one fact drift; the gate is specified, not built.
+subject, with `due`, `asked`, `failed` and `not_before`. Two tables of one fact drift.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6795,13 +6743,13 @@ spec:** R-SIG-026, R-SIG-067, R-SIG-076.
 ### Q-SIG-107 · Posting and removing an Ansible signature are audit events of the format
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the
-operations of R-SIG-031 change what a version document serves and what the signature store holds; R-SIG-039's events are package 2's and
+operations of R-SIG-031 change what a version document serves and what the signature store holds; R-SIG-039's events
 name no format's write.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `ansible.signature.added` (`name`, `version`, `fingerprint`, `replaced`) and `ansible.signature.removed` (`name`, `version`, `fingerprint`), events of the Ansible format beside `ansible.version.deleted`, transactional, content category, webhooks on, not journaled, written in the transaction of the change; never the signature (chosen) | `internal/audit/events_ansible.go`, the data port's `AddSignature` and `RemoveSignature` | Who signed what, and who took a signature away, is in the audit log; the names follow the format's own events; a restore returns the rows with their snapshot, so nothing needs a replay | Two event types more in the catalog and the UI's labels |
-| (b) Generic `signature.attached` / `signature.detached` of R-SIG-039 | | One pair for every source | Package 2's events, for every detection, millions of rows on a busy remote |
+| (b) Generic `signature.attached` / `signature.detached` of R-SIG-039 | | One pair for every source | Events for every detection, millions of rows on a busy remote |
 | (c) No event: `package.published` covers the version | | Nothing to add | A removed signature leaves no trace |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-031, R-SIG-039; [formats/ansible.md](formats/ansible.md) R-ANS-030.
@@ -6810,16 +6758,16 @@ name no format's write.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Context: the job
 reads `signatures.fetch` from the repository document (default `true`); the document refuses an unknown member (R-REPO-008), and the member
-`signatures` with its schema, its validation and its place in the settings is R-SIG-040's, package 2.
+`signatures` with its schema, its validation and its place in the settings is R-SIG-040's.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Stage 1's package 3 adds no member; until package 2 builds `signatures` every remote fetches, and the manual says nothing of a switch (chosen) | The user manual names the bound of 600 requests an hour instead | No half member that package 2 must reshape; the manual promises nothing an administrator cannot do | A remote with a tight upstream cannot be switched off before package 2 |
-| (b) Add `signatures: {fetch}` to the document now | | The switch works at once | A member whose schema, settings section and UI are another package's, written twice |
+| (a) The fetch adds no member; until R-SIG-040 builds `signatures` every remote fetches, and the manual says nothing of a switch (chosen) | The user manual names the bound of 600 requests an hour instead | No half member that R-SIG-040 must reshape; the manual promises nothing an administrator cannot do | A remote with a tight upstream cannot be switched off before |
+| (b) Add `signatures: {fetch}` to the document now | | The switch works at once | A member whose schema, settings section and UI are R-SIG-040's, written twice |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-026; [manual/formats/container-images.md](../manual/formats/container-images.md).
-**Built with package 2:** the member `signatures: {"fetch": …}` is settable on a remote repository and validated (`not_applicable` on a
-local or a virtual one, R-SIG-040), and the user manual says again that an administrator can switch a remote's fetch off.
+The member `signatures: {"fetch": …}` is settable on a remote repository and validated (`not_applicable` on a
+local or a virtual one, R-SIG-040), and the user manual says that an administrator can switch a remote's fetch off.
 
 ### Q-SIG-109 · The trust step judges the evidence the check stored
 
@@ -7090,8 +7038,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-131 · The gate reads its rows in a statement of its own where a gate applies
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 1
-of stage 3 was built.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-064 asked for the counting signatures and their trust rows to be joined into the item lookup's statement, as the malware
 verdict is. The lookup is one sqlc statement every download of every repository runs; the signatures of an item depend on the view (a
@@ -7110,8 +7057,7 @@ not know.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-SIG-063 said the contract rises to 10 after stage 2's 9; stage 2 is not built, and its package that adds the attestation's
-method may land after this one.
+Context: stage 2 and stage 3 each add a method to the contract, and either may be built first.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7233,7 +7179,7 @@ both need a signing service or a CA chain of the test in the stack.
 | (a) The stack tests the setting, the serve point, the block on another replica and the wait through `/files/` with a release key; the virtual view, the remote's fetch state and the combination at the unit tier (chosen) | | The gate is format-neutral, so one format shows it; about 11 s, files of a kilobyte | No integration test reads a virtual repository's members or a remote's fetch state against PostgreSQL |
 | (b) As R-SIG-065 and R-SIG-067 named them | | The statements of the view and of the fetch run against PostgreSQL | A Sigstore and a CA of the test in the integration area, several seconds more |
 
-**Choice:** (a). The development agent would add (b)'s two cases when package 2's preview reads the same statements. **Applied in the spec:**
+**Choice:** (a). **Applied in the spec:**
 R-SIG-065, R-SIG-067, R-SIG-078.
 
 ### Q-SIG-142 · Every refusal is written to the list of refused downloads
@@ -7259,7 +7205,7 @@ Context: R-SIG-063's table names the artifacts of NuGet, npm and Ansible Galaxy 
 | (b) Every item not named an artifact is judged | | Nothing passes unnamed | npm's attestations a client needs to verify would be refused |
 
 **Choice:** (a). Most of them are generated items, which the gate never asks about. **Applied in the spec:** R-SIG-063.
-**Revised for NuGet's embedded files** by [formats/nuget.md](formats/nuget.md#q-nuget-136--an-embedded-file-is-content-of-its-package-the-checks-of-its-download-decide-and-its-routes-are-metadata-routes)
+NuGet's embedded files follow [formats/nuget.md](formats/nuget.md#q-nuget-136--an-embedded-file-is-content-of-its-package-the-checks-of-its-download-decide-and-its-routes-are-metadata-routes)
 Q-NUGET-136: they are read out of the `.nupkg` when a client asks for them and are no items, so each read decides the checks of a
 download of that `.nupkg`, the signature gate among them.
 
@@ -7510,8 +7456,7 @@ tab for `npm.verify.signatures` and for every client's attestation check.
 
 ### Q-SIG-170 · The section's forms are dialogs; the request stands in the section
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The first half of
-package 4; R-SIG-056 names the controls and leaves their form open.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-056 names the controls and leaves their form open.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7596,7 +7541,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-180 · The format is asked what it attests when the job signs, for stored items, with the host
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Package 3 of stage 2;
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 R-SIG-044 wrote the method as a pure function of a commit's event.
 
 | Option | What it means | For | Against |
@@ -7733,16 +7678,16 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-192 · cosign reaches the set `oci` alone, as its binary copied onto the control-plane node
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Package 3 of stage 2
-first put cosign into the Docker client image, which the sets `oci`, `oci-closing` and `oci-long` all load into kind; only `oci` runs
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The sets
+`oci`, `oci-closing` and `oci-long` all load the Docker client image into kind; only `oci` runs
 cosign (R-SIG-052, and the pusher's signature in a gated repository of R-SIG-064).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A third image of the OCI clients, the official binary alone on `scratch` (`quader-e2e-ociclients-cosign:dev`); for the set `oci` deploy/dev/e2e.sh copies the binary onto the control-plane node, the client pods mount the directory (`hostPath`) and the entrypoint links it as `cosign` (chosen) | | `oci-closing` and `oci-long` load 136 MB less into kind; the binary comes from the clients' cache tar, not from a registry outside; no feature of the cluster is needed | A `hostPath` in the clients' namespace, which is privileged already; `e2e (oci)` still moves the binary's 136 MB per run |
-| (b) cosign in the Docker client image | Package 3's first form | One image | Every OCI set loads it, two of them without an assertion that needs it |
+| (b) cosign in the Docker client image | | One image | Every OCI set loads it, two of them without an assertion that needs it |
 | (c) A Kubernetes image volume of the cosign image | | No copy on the node | The feature's state on every runner's kind node would have to be checked and carried; not checked |
-| (d) cosign on the runner, outside the cluster | | Nothing in kind | A download per run from outside, which the client images' cache exists to avoid (F-158); the clients' network and CA would have to be rebuilt on the runner |
+| (d) cosign on the runner, outside the cluster | | Nothing in kind | A download per run from outside, which the client images' cache exists to avoid; the clients' network and CA would have to be rebuilt on the runner |
 
 **Choice:** (a). No smaller real cosign exists: the release binary is the 136 MB. **Applied in the spec:** R-SIG-052, R-SIG-060. Code:
 [Dockerfile.cosign](../../test/e2e/ociclients/Dockerfile.cosign), [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) `oci_tools_node`,
@@ -7750,8 +7695,7 @@ cosign (R-SIG-052, and the pusher's signature in a gated repository of R-SIG-064
 
 ### Q-SIG-196 · A release is judged as the gate switched on with the stored anchors
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 2
-of stage 3 was built.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-070 releases "an artifact the gate refuses" and answers 409 for one that passes; it does not say what a release on a repository
 whose gate is off is.
@@ -7861,7 +7805,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The gate reads `signature_releases` of its repository after its decision, only when it is not a pass (chosen) | | A passing download reads no more than package 1 did (R-SIG-064's cost) | One statement more for a refused or pending download |
+| (a) The gate reads `signature_releases` of its repository after its decision, only when it is not a pass (chosen) | | A passing download reads no more than R-SIG-064's cost | One statement more for a refused or pending download |
 | (b) Joined into the rows' statement | | One statement for every download | Every gated download pays for the exceptions |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-062, R-SIG-070.
@@ -8005,8 +7949,7 @@ no remote class; a virtual repository shows the union of its members, a remote m
 
 ### Q-SIG-223 · The section reads the preview when it opens and learns from it that the checks are off
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Taken when package 3
-of stage 3 (the screens) was built.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-SIG-074 shows the stored setting's state "when the section opens" and a sentence "while `signatures.enabled` is false"; the switch is
 read with `settings:read`, which a project Owner does not hold, and the preview answers `409 signatures_not_enabled` while the checks are off.
@@ -8060,8 +8003,7 @@ names the signature that passed it, not a decision per platform.
 | (c) The API answers a decision per platform | | Exact | A change of the API for a case the gate decides at the download anyway |
 
 **Choice:** (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. **Applied in the
-spec:** R-SIG-074. **Amended on 2026-12-03** by the development agent under the owner's rule that an error shows all available information:
-(c). The version's answer carries `platforms`, each decided by the server as a pull by digest is (R-SIG-073), and a refused index lists
+spec:** R-SIG-074. Under the owner's rule that an error shows all available information it is (c) (2026-12-03): the version's answer carries `platforms`, each decided by the server as a pull by digest is (R-SIG-073), and a refused index lists
 each platform with its decision; a passing index keeps (a)'s words.
 
 ### Q-SIG-227 · The section Releases lists one repository's releases
@@ -8073,11 +8015,11 @@ digest, not a path.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it (chosen) | | Uses the operation as it is; a release is a repository's decision (Q-SIG-88) | No list of every release at once (H-1239, closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) |
+| (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it (chosen) | | Uses the operation as it is; a release is a repository's decision (Q-SIG-88) | No list of every release at once |
 | (b) A new operation that lists every release the caller reads | | One list | An operation more, which this package does not need to show a release where it acts |
 
 **Choice:** (a). A released row of the refused downloads also says by whom and when, and offers **Withdraw release**. **Applied in the spec:**
-R-SIG-074. **Amended by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself):** (b), for the review after a block: the section lists every release the reader reads, and a
+R-SIG-074. By [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself) it is (b), for the review after a block: the section lists every release the reader reads, and a
 release names its artifact itself.
 
 ### Q-SIG-228 · The client setup's line is read from the full repository document
@@ -8144,9 +8086,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-233 · servedAs is a word, and the reason a member beside it
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The second half of
-package 4 of stage 2; R-SIG-055 names `servedAs` (`referrer` or `api`) and the brief "with the reason for an image where R-SIG-054 gives
-one".
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-SIG-055 names `servedAs` (`referrer` or `api`) and the reason for an image where R-SIG-054 gives one.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8238,7 +8178,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-240 · A writer's HEAD and GET of one manifest within a minute are one event
 
-Status: **Decided by the development agent** when the owner's trace of Q-SIG-211 was built (2026-11-22); it stands until the
+Status: **Decided by the development agent** when the owner's trace of Q-SIG-211 was built; it stands until the
 owner objects.
 
 Context: the owner kept the writer's read of R-SIG-064 with a trace: an audit event and a metric for each such read. `notation sign` `HEAD`s
@@ -8319,12 +8259,12 @@ and the pusher's read in `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI` (integra
 
 ### Q-SIG-423 · The signature has a status badge, in every state
 
-Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 1, the research's open question 3); it stands until
+Status: **Decided by the development agent** on 2026-12-01 ; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A badge **Signature** in every state, **No signature** where the product draws none (chosen) | Three checks, one address scheme | A README shows what the version page shows; the author chooses whether to embed it, the panel of package 2 offers it | A README may advertise **No signature** |
+| (a) A badge **Signature** in every state, **No signature** where the product draws none (chosen) | Three checks, one address scheme | A README shows what the version page shows; the author chooses whether to embed it, the panel offers it | A README may advertise **No signature** |
 | (b) Only while the newest version is verified | The badge vanishes otherwise | Never a negative badge | A badge that turns into **not found** when a signature goes, which reads as an error |
 | (c) None | Two checks | Smaller | The owner's malware and vulnerabilities only; a signature is the third public fact of a version |
 
@@ -8438,7 +8378,7 @@ nothing. The shipped anchor `npmjs` also narrows at an upgrade through `ApplyShi
 The upgrade records what it changed ([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
 **Applied in the spec:** R-SIG-017, R-SIG-066. Code: [roots.go](../../internal/signatures/store/roots.go) `ApplyRelease`,
 `releaseStepOf`, [settings.go](../../internal/signatures/store/settings.go) `settingsOf`,
-[migrate_signatures.go](../../internal/app/migrate_signatures.go). Closes H-2919 (2026-12-10).
+[migrate_signatures.go](../../internal/app/migrate_signatures.go).
 
 ### Q-SIG-440 · Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not
 
@@ -8461,12 +8401,12 @@ served: SHA256SUMS, SHA256SUMS.sig rendered and signed by Quader (generated, nev
 |---|---|---|---|
 | (a) The publisher's signature is detected with the uploaded `SHA256SUMS` as its subject; a zip is an artifact covered by that `SHA256SUMS`; Quader's own signature is not detected (chosen) | Detect on `publisher/…SHA256SUMS.sig`; `Gate` names the covering blob | The gate passes a provider exactly when its publisher's signature passes against a trusted key; the upload already proved that the `SHA256SUMS` names every zip's SHA-256 (Q-TF-28) | A provider uploaded without the publisher's files never passes `onlyVerified` |
 | (b) Detect Quader's own signature as role `registry` | A row for every provider version | Every provider would show a signature | It proves only that the bytes came through Quader, so every provider would pass the gate; Debian's rule is the same (Q-SIG-31) |
-| (c) No signature declared, every item `GateNone` | The format of TF-3 | Nothing to build | The gate of a repository with `onlyVerified` passes everything (H-3006) |
+| (c) No signature declared, every item `GateNone` |  | Nothing to build | The gate of a repository with `onlyVerified` passes everything |
 
 **Choice:** (a). **Rationale:** the gate is worth something only where a key other than Quader's speaks for the bytes, and the covering digest
 reuses the check the upload makes anyway. A module archive becomes an artifact the gate judges, and no signature can pass one, so
 `onlyVerified` refuses modules: what the owner asked for, stated on the setting. **Applied in the spec:** R-SIG-002, R-SIG-044,
-R-SIG-063. Code: [signatures.go](../../internal/formats/terraform/signatures.go). Closes H-3006 (2026-12-10).
+R-SIG-063. Code: [signatures.go](../../internal/formats/terraform/signatures.go).
 
 ### Q-SIG-450 · A publisher statement is held at the integrity check, and a difference is an invalid signature
 
@@ -8665,8 +8605,8 @@ remote read "Signaturen, die dieses Format kennt: publish attestation, provenanc
 
 ### Q-SIG-470 · An OCI chart's provenance layer is a publisher's signature of its manifest
 
-Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Built
-(OC-4, 2026-12-13): [chart_provenance.go](../../internal/formats/oci/chart_provenance.go), the check of
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Built:
+[chart_provenance.go](../../internal/formats/oci/chart_provenance.go), the check of
 [Q-SIG-473](#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator).
 
 Context: `helm push` stores a chart's `.prov` as a layer of the media type `application/vnd.cncf.helm.chart.provenance.v1.prov` beside the
@@ -8684,8 +8624,8 @@ layer's digest. OCI's signatures are judged per manifest (R-SIG-063).
 
 ### Q-SIG-473 · An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator
 
-Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects. Built
-(OC-4): `provenanceText` of [content.go](../../internal/signatures/scheme/openpgp/content.go).
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects. Built:
+`provenanceText` of [content.go](../../internal/signatures/scheme/openpgp/content.go).
 
 Context: Q-SIG-470 makes the provenance valid only when its signed text names the chart layer's SHA-256. The check reads the signature's
 blobs, not the manifest it is held to.
@@ -8814,7 +8754,7 @@ nobody verifies. A verdict belongs to the scheme its check ran under: `unsupport
 rename drops it with its trust rows, and a check in flight that read the old scheme writes nothing over the rename (its deferral loses the
 arrivals' compare of Q-SIG-494, its verdict the scheme's). Where a descriptor lies about a known scheme, the wrong check fails closed:
 nothing reads as more trusted than it is. **Applied in the spec:** R-SIG-011, R-SIG-023, R-SIG-026, Q-SIG-496;
-[security/artifact-signatures.md](../security/artifact-signatures.md) (H-3444 closed).
+[security/artifact-signatures.md](../security/artifact-signatures.md).
 
 ```mermaid
 sequenceDiagram
@@ -8832,8 +8772,8 @@ sequenceDiagram
 ### Q-SIG-498 · A restored signature file's attachment comes back with it; hiding a trashed carrier stays open
 
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
-the owner objects. The restore half is built by the trash's own rows; the hiding half is built since M8-L1
-([storage.md](storage.md) Q-STOR-779), which closed H-3509.
+the owner objects. The restore half is built by the trash's own rows; the hiding half is
+[storage.md](storage.md) Q-STOR-779's.
 
 Context: an attachment row keeps the trashed carrier's `item_id` [V], and the restore of storage.md R-STOR-023 clears the trash fields of
 the same item rows ([trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql) `UntrashItems`), so the attachment needs no
@@ -8842,8 +8782,8 @@ gate, release and view queries) [V, a count of the statements naming the table].
 
 | Option | For | Against |
 |---|---|---|
-| (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own (chosen) | Nothing to undo on restore; the signature and its verdict stay as checked | Until that change a trashed signature file is shown as attached (H-3509) |
-| (b) The readers skip a trashed carrier now, in the restore's package | Closes H-3509 | Every trust and gate query changes in a package about the trash; each needs its own test |
+| (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own (chosen) | Nothing to undo on restore; the signature and its verdict stay as checked | Until that change a trashed signature file is shown as attached |
+| (b) The readers skip a trashed carrier now, in the restore's package | Both halves at once | Every trust and gate query changes in a package about the trash; each needs its own test |
 | (c) The trash removes the attachment and the restore writes it again | No reader changes | The restore re-runs the check, and a verdict that was valid can come back as another |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-004 (the hiding half by Q-STOR-779).
@@ -8854,7 +8794,7 @@ Status: **Decided by the development agent on 2026-12-14**; it stands until the 
 
 Context: a Terraform remote stores a version's download answer, its upstream's `SHA256SUMS` and that file's signature as documents, as
 they came, and holds the zip to them before it is stored (formats/terraform.md R-TF-016). Nothing of the signature was a stored signature:
-a remote version's panel showed none and the gate judged its zips `GateNone` (H-3041 of security/terraform.md). Subject: the rows of
+a remote version's panel would show none and the gate judge its zips `GateNone`. Subject: the rows of
 R-SIG-002 and R-SIG-063 for Terraform, and every Terraform remote with `onlyVerified`.
 
 ```mermaid
@@ -8878,7 +8818,7 @@ flowchart LR
 **Choice:** (a). **Rationale:** the subject of an OpenPGP signature is the bytes it signs, and the coverage is how R-SIG-030 already shows a
 signed index that names a file by its digest. **Applied in the spec:** R-SIG-002, R-SIG-026, R-SIG-063, formats/terraform.md R-TF-016.
 Code: [signatures.go](../../internal/formats/terraform/signatures.go), the upstream keys of
-[checks.go](../../internal/signatures/store/checks.go). Closes H-3041 (2026-12-14). Since 2026-12-27 `Covering` lists the `SHA256SUMS`
+[checks.go](../../internal/signatures/store/checks.go). `Covering` lists the `SHA256SUMS`
 only while it names the zip by its SHA-256
 ([formats/terraform.md Q-TF-15420](formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
 
@@ -8887,7 +8827,7 @@ only while it names the zip by its SHA-256
 Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: `cosign sign` through a virtual repository with a local deploy target stores the signature in the local member, which does not
-hold the image its remote member serves. Measured on chain 29 (`ocivirtual`, the case of R-SIG-027 before this change, the signature
+hold the image its remote member serves. Measured (`ocivirtual`, the case of R-SIG-027, the signature
 trusted, `docker`'s gate on): the referrers through `docker` listed it; `docker`'s entry of the version did not, and its gate there
 answered `refused`, `missing`, while the reader's pull of the tag was served, because the download's gate reads every member the caller
 reads (R-SIG-065) and the entry read the members that hold the version. For the guest, who reads `docker` and `hub-a` and not
@@ -8912,7 +8852,7 @@ R-SIG-004, R-SIG-027, R-SIG-073. Code: `attachedMembers` of [signatures_views.go
 
 Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
-Context: measured on SW-49's case (`ocivirtual`, R-SIG-027, `hub-a`'s fetch on, one replica of the role `all`). The pull's `GET` of the
+Context: measured (`ocivirtual`, R-SIG-027, `hub-a`'s fetch on, one replica of the role `all`). The pull's `GET` of the
 tag is a probe that queues the image's background download (R-REPO-065); the pull's own blob `GET`s take that download's flights over
 (R-REPO-078 rule 1) and raise `mirror_yield`, and the signal keeps every background fetch of `hub-a` from starting for 30 s
 (R-REPO-055). The job `signature-fetch` ran at once and waited inside its run for a background slot: its row stayed queued with 0
@@ -8939,8 +8879,8 @@ The rules that bound the background (`B`, the slots, a waiting client, the pre-e
 
 Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
-Context: measured on LO-5's case (R-SIG-065, area `signatures`): a security-admin who reads `files-all` and `files-b`, and of `files-a` only
-`pub/**`, previewed `files-all` before this change and got 6 items examined, 4 artifacts, 3 passing, and as its example `priv/y.bin` of
+Context: measured (R-SIG-065, area `signatures`): a security-admin who reads `files-all` and `files-b`, and of `files-a` only
+`pub/**`, previewed `files-all` and got 6 items examined, 4 artifacts, 3 passing, and as its example `priv/y.bin` of
 `files-a`, a path her pull answers 404 for. `z.bin` of `files-b` counted as passing by its signature on `priv/` of `files-a`, while her pull
 of it was refused as `missing`. The preview read every item and the attachments of every member she reads in any part; the download's gate
 reads a member for a path only where she may read that path through the virtual repository.
@@ -8961,7 +8901,7 @@ and shows no path the caller cannot read. The auditor reads every repository's m
 
 Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
-Context: measured on LO-5's case: a release at a virtual repository answered 404 `repository_not_found` to every caller, an administrator
+Context: measured in the area `signatures`: a release at a virtual repository answered 404 `repository_not_found` to every caller, an administrator
 included, because the read of the repository was asked as a read of its stored rows, and a virtual repository stores none. Read in the code:
 the check judged the first stored file with the digest by repository and path, whether or not the caller reads it, over every member the
 caller reads in any part; a caller with a path grant could release a file outside the grant and learn its verdict, and could not release an
@@ -9018,7 +8958,7 @@ holds any more (it survives its items, R-SIG-070) is listed, without a name, onl
 it in full (`gateReader.readsAll`), since no path decides for anyone else; and a repository is admitted to the installation's and the
 impact's list as to the repository's own (`readableOf`: a virtual repository by its listing's read), so a release at a virtual repository
 stands in every list it is in. **Applied in the spec:** R-SIG-065, R-SIG-070, R-SIG-073;
-[artifact-signatures.md](../security/artifact-signatures.md) (H-3748 closed). Code: `releaseReps` and `releaseName` of
+[artifact-signatures.md](../security/artifact-signatures.md). Code: `releaseReps` and `releaseName` of
 [signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), `readableOf` of
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go).
 
@@ -9220,7 +9160,7 @@ CentOS's key page says the same of every stable package [V-doc: [centos.org/keys
 
 | Option | For | Against |
 |---|---|---|
-| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's packages built before 2024 do not pass (H-4173), nor did CentOS Stream 9's until Q-RPM-89 |
+| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's packages built before 2024 do not pass (H-4173) |
 | (b) No anchor for `centos-stream` | Ships only what verifies every release | CentOS Stream 10's packages, which the key signs in packets Quader reads, would not pass |
 | (c) Ship AlmaLinux 8's expired key too | AlmaLinux 8's older packages match | A signature received after its key expired is not valid at its time (R-SIG-007), so it would not pass either |
 
@@ -9248,7 +9188,7 @@ read once on 2026-12-18 [V-live]:
 
 | Option | For | Against |
 |---|---|---|
-| (a) The anchor `opensuse-keys`, the preset's key from the same leaf (chosen) | Tumbleweed's packages read **Verified · public** and pass a gate, as the other presets' do; one switch | Leap's packages SUSE signs passed only with [Q-SIG-519](#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor) |
+| (a) The anchor `opensuse-keys`, the preset's key from the same leaf (chosen) | Tumbleweed's packages read **Verified · public** and pass a gate, as the other presets' do; one switch | Leap's packages SUSE signs pass only with [Q-SIG-519](#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor) |
 | (b) No anchor | Ships nothing that verifies only part of the preset | Not one of the preset's packages passes a gate |
 | (c) SUSE's keys in the preset and the anchor too | Leap's packages pass | Keys not fetched or checked in this change; a second publisher's keys in openSUSE's anchor |
 
@@ -9417,7 +9357,7 @@ success; `gaugesOf` of [job.go](../../internal/signatures/job/job.go); the fact 
 
 Context: `quader_signatures_trust_root_age_seconds` was now minus the fetch of the stored root, which a refresh sets only when Sigstore's
 TUF snapshot is newer than the stored one and the release's (R-SIG-017). Sigstore published no newer snapshot from 2026-11-21 (version
-166) to 2026-12-21, so `QuaderSignatureTrustRootStale` fired on the owner's installation while every daily refresh succeeded.
+166) to 2026-12-21, so `QuaderSignatureTrustRootStale` fired while every daily refresh succeeded.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9479,7 +9419,7 @@ Status: **Decided by the development agent on 2026-12-21**; it stands until the 
 
 Context: a Hex registry file's `ETag` names the primary key's PEM, read before the signature
 ([formats/hex.md](formats/hex.md) Q-HEX-117). A promotion between the read and the signature would put another key's signature under the
-`ETag`. Before, the format compared the key it was handed with the PEM.
+`ETag`.
 
 | Option | For | Against |
 |---|---|---|
@@ -9941,7 +9881,7 @@ flowchart LR
 ### Q-SIG-425 · The key request's type is chosen behind More options: P-256 in the field, P-384 to choose
 
 Status: **Decided by the development agent** on 2026-12-09, with [Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-npm-signs-with-p-256-only); it stands until the
-owner objects. **Amended on 2026-12-23** by the owner's answer there: RSA of 3072 bits is no longer among the choices.
+owner objects. By the owner's answer there RSA is not among the choices.
 
 Context: Quader makes the key of a request (Q-SIG-55); a CA whose code-signing profile asks for RSA or for P-384 would otherwise leave only
 the import, which moves the key through a browser.
@@ -9971,7 +9911,7 @@ identity has no RSA key. It was the development agent's of 2026-12-09.
 
 ### Q-SIG-427 · A key of another type is refused with the list of the accepted ones
 
-Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53; it stands until the owner objects. **Amended on 2026-12-25**: the sentence, and a PKCS#1 block.
+Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10186,7 +10126,7 @@ the owner objects.
 
 Context: two formats name accounts of this installation in a version's metadata: Maven, who deployed each earlier build of a snapshot
 (`earlierBuilds[].uploader`), and OCI, whose push replaced each earlier image of a tag (`earlier[].replacedBy`). npm joined with the
-`publisher` of a local version (SRL-ORIGIN-2), whose form without the name is no member at all: a nil value leaves it out.
+`publisher` of a local version, whose form without the name is no member at all: a nil value leaves it out.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10588,8 +10528,8 @@ revisit this with (c) if a second screen needed the set.
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
-the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
-RSA keys of every size within R-SIG-013, and Ed25519 keys added later.
+the owner objects. [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known) adds
+RSA keys of every size within R-SIG-013, and Ed25519 keys.
 
 Context: the integrity check of the Sigstore family used sigstore-go's default verifier, which pairs each curve with one hash. Signers use
 P-384 and P-521 with the curve's hash and with SHA-256, so a genuine signature read `invalid`, while the trust step verified the same one
@@ -10624,7 +10564,7 @@ only. **Applied in the spec:** R-SIG-006. Code:
 ### Q-SIG-8751 · A key Quader does not read is named, not called weak
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
-the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
+the owner objects. By [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known)
 the Sigstore family refuses no RSA key for its size within R-SIG-013; and by [Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone):
 a key that verifies wins over a named key Quader does not read.
 
