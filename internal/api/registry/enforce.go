@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/api/bastionmark"
 	"github.com/guided-traffic/quader/internal/api/registry/route"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -432,7 +433,12 @@ func (e *Enforcer) Check(r *http.Request) error {
 		}
 		return e.insufficient(r, "")
 	}
-	return e.decide(r, g, t)
+	if err := e.decide(r, g, t); err != nil {
+		// The dispatcher, which tells the marking the route of every other request, does not see this one.
+		bastionmark.NoteRepositories(r.Context(), t.Repo)
+		return err
+	}
+	return nil
 }
 
 // Also checks a further coordinate a route needs besides its own target: the source of a cross-repository mount needs pull

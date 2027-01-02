@@ -594,11 +594,11 @@ export interface DocPages {
     | 'which-keys-a-bastion-received';
   'bastion/run-a-bastion':
     | 'alerts'
+    | 'an-attack-passes-through-it'
     | 'disable-or-delete-a-bastion'
-    | 'it-takes-more-than-its-limits-allow'
+    | 'it-behaves-unusually'
     | 'its-metrics'
     | 'its-state-on-the-card'
-    | 'more-is-sent-to-it-than-its-throughput-allows'
     | 'renew-the-token'
     | 'the-traffic-between-the-two-sides'
     | 'when-a-bastion-does-what-no-bastion-does'

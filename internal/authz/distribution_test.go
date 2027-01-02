@@ -210,3 +210,18 @@ func TestR_BAS_010_AnonymousReadsIsTheRegistrations(t *testing.T) {
 		}
 	}
 }
+
+// TestR_AUTHZ_043_WhatABastionDistributesIsAskedByName: the index tells a repository a Bastion distributes, a disabled one included, from one
+// it does not and from a name nobody has; a subject without a Bastion is bound to nothing.
+func TestR_AUTHZ_043_WhatABastionDistributesIsAskedByName(t *testing.T) {
+	f := distributionFixture().repo("npm-off", "local", "npm", `{"disabled":true}`).distribute(bastionPartners, "npm-off")
+	idx := newTestEngine(t, f, nil).Index()
+	for key, want := range map[string]bool{"npm-a": true, "npm-off": true, "npm-b": false, "nobody-has-it": false} {
+		if got := idx.Distributes(bastionPartners, qr(key)); got != want {
+			t.Errorf("%s: distributed %v, want %v", key, got, want)
+		}
+		if !idx.Distributes("", qr(key)) {
+			t.Errorf("%s: a subject without a Bastion is bound", key)
+		}
+	}
+}

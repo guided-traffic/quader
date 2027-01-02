@@ -165,8 +165,8 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | `QuaderBastionCallersPooled` | W | An unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | `QuaderBastionCatalogueFailing` | W | Packages on its web pages stay old | [The workers' log](../bastion/run-a-bastion.md#alerts) |
 | `QuaderBastionForbiddenBehaviour` | C | Its token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
-| `QuaderBastionSuspicious` | W | A Bastion exceeds its limits | [What to do](../bastion/run-a-bastion.md#it-takes-more-than-its-limits-allow) |
-| `QuaderBastionAttackPassing` | W | More is sent to a Bastion than its throughput allows | [What to do](../bastion/run-a-bastion.md#more-is-sent-to-it-than-its-throughput-allows) |
+| `QuaderBastionSuspicious` | W | A Bastion behaves unusually: `over_limits`, `checks_refused`, `address` | [What to do](../bastion/run-a-bastion.md#it-behaves-unusually) |
+| `QuaderBastionAttackPassing` | W | Somebody attacks through it: `over_throughput`, `names_walked`, `credentials_tried` | [What to do](../bastion/run-a-bastion.md#an-attack-passes-through-it) |
 
 [The alerts of `quader-bastion`](../bastion/run-a-bastion.md#alerts).
 

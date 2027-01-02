@@ -4,6 +4,7 @@ package bastioniface
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"testing"
@@ -118,6 +119,24 @@ func TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes(t *testing.T) {
 	if a, _ := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all"); a.Repository != nil {
 		t.Errorf("an invalid subject carries a shape: %+v", a.Repository)
 	}
+	// What the rule checks_refused counts of it (R-BAS-9350): a revoked token is one the installation knows, a token whose row went with its
+	// technical token is not.
+	ctx := context.Background()
+	if _, err := f.tokens.Check(ctx, f.full, token.Request{}); !errors.Is(err, token.ErrRevoked) {
+		t.Errorf("a revoked token: %v", err)
+	}
+	sa := f.serviceAccount("acme-short")
+	gone := f.sat(sa)
+	if _, err := f.tokens.Check(ctx, gone.Secret, token.Request{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.tokens.DeleteTechnical(ctx, admin, sa, f.e.text("SELECT name FROM technical_token WHERE service_account_id = $1::uuid", sa.ID)); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the deletion reaches the token service", 10*time.Second, func() bool {
+		_, err := f.tokens.Check(ctx, gone.Secret, token.Request{})
+		return errors.Is(err, token.ErrUnknown)
+	})
 	if a, _ := f.check(f.bst, nil, "203.0.113.7", "it/npm-all"); a.Subject.Kind != iface.SubjectAnonymousRefused {
 		t.Errorf("no credential, anonymous off: %+v", a.Subject)
 	}

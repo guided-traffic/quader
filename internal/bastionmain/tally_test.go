@@ -22,10 +22,10 @@ type windowBook struct {
 	err  error
 }
 
-func (b *windowBook) AddWindows(_ context.Context, adds []kv.WindowAdd) ([]int64, error) {
+func (b *windowBook) AddWindows(_ context.Context, adds []kv.WindowAdd, reads []kv.WindowRead) (sums, values []int64, err error) {
 	b.sent = append(b.sent, adds...)
 	if b.err != nil {
-		return nil, b.err
+		return nil, nil, b.err
 	}
 	if b.sums == nil {
 		b.sums = map[kv.WindowAdd]int64{}
@@ -37,7 +37,10 @@ func (b *windowBook) AddWindows(_ context.Context, adds []kv.WindowAdd) ([]int64
 		b.sums[a] += n
 		out[i] = b.sums[a]
 	}
-	return out, nil
+	for _, r := range reads {
+		values = append(values, b.sums[kv.WindowAdd{Measure: r.Measure, ID: r.ID, Index: r.Index, Window: windowLength}])
+	}
+	return out, values, nil
 }
 
 // counted is what the watch holds of the fakeTokens' registration in the running window of a measure.
@@ -163,9 +166,11 @@ type limitRig struct {
 	l       iface.Limits
 	changed time.Time
 	off     bool
-	clock   *testClock
-	shared  *windowBook
-	book    *signBook
+	// broken is a registration whose configuration cannot be built: it has no limits.
+	broken bool
+	clock  *testClock
+	shared *windowBook
+	book   *signBook
 }
 
 var partner = Recognition{Bastion: "partners", BastionID: partnersID}
@@ -184,8 +189,8 @@ func newLimitRig(t *testing.T) *limitRig {
 
 func (r *limitRig) replica() *Watch {
 	o := WatchOptions{Signs: r.book, Now: r.clock.now, InFlight: NewInFlight(), Limits: func(id string) (iface.Limits, time.Time, bool) {
-		return r.l, r.changed, id == partnersID && !r.off
-	}}
+		return r.l, r.changed, id == partnersID && !r.off && !r.broken
+	}, Changed: func(id string) (time.Time, bool) { return r.changed, id == partnersID && !r.off }}
 	if r.shared != nil {
 		o.Windows = r.shared
 	}
@@ -194,7 +199,7 @@ func (r *limitRig) replica() *Watch {
 
 // takes lets a replica count n of a measure and judge.
 func (r *limitRig) takes(w *Watch, m measure, n int64) {
-	w.takenOf(partner).adds[m].Add(n)
+	w.takenOf(partner).adds[m][0].Add(n)
 	w.flushTaken(context.Background())
 	w.write(context.Background(), true)
 }
@@ -366,7 +371,7 @@ func TestR_BAS_9350_WhatWaitsCountsWindows(t *testing.T) {
 	r := newLimitRig(t)
 	w, ctx := r.replica(), context.Background()
 	flush := func(m measure, n int64) {
-		w.takenOf(partner).adds[m].Add(n)
+		w.takenOf(partner).adds[m][0].Add(n)
 		w.flushTaken(ctx)
 		r.clock.add(watchFlush)
 	}

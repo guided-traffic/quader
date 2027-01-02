@@ -176,7 +176,7 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 				Bastion: tok.Name, BastionID: tok.BastionID, TokenID: tok.TokenID, TokenExpiresAt: tok.ExpiresAt,
 				Interface: iface.InterfaceVersion, Replica: clip(r.Header.Get(iface.HeaderReplica), maxReplicaName), Route: route,
 			}
-			rec.From, rec.FromEgress = o.fromEgress(tok.BastionID, req.ClientAddr)
+			rec.From, rec.EgressListed, rec.FromEgress = o.egressOf(tok.BastionID, req.ClientAddr)
 			if !route && r.Method == http.MethodGet {
 				// The offer of a handover per blob (R-BAS-072): a value the interface refuses, or more than one, is no offer.
 				rec.Offer, rec.Offered, _ = iface.HandoverOfferFrom(r.Header)
@@ -190,6 +190,7 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			} else {
 				o.Watch.Called(rec)
 			}
+			o.Watch.connected(rec)
 			if !route {
 				o.Watch.Forwarded(rec, withoutCredential(r))
 			}
@@ -422,14 +423,18 @@ func (o RecognizeOptions) serves(path string) bool {
 	return o.Serves == nil || o.Serves(path)
 }
 
-// fromEgress reads the address the request came from, as Source named it, and reports whether it lies in the networks of the
-// registration bastionID (Q-BAS-430).
-func (o RecognizeOptions) fromEgress(bastionID, source string) (netip.Addr, bool) {
-	a, err := netip.ParseAddr(source)
-	if err != nil {
-		return netip.Addr{}, false
+// egressOf reads the address the request came from, as Source named it, and reports whether the registration bastionID lists a network at
+// all and whether the address lies in one of them (Q-BAS-430).
+func (o RecognizeOptions) egressOf(bastionID, source string) (from netip.Addr, listed, inside bool) {
+	var networks []netip.Prefix
+	if o.Egress != nil {
+		networks = o.Egress(bastionID)
 	}
-	return a, o.Egress != nil && InEgress(a, o.Egress(bastionID))
+	from, err := netip.ParseAddr(source)
+	if err != nil {
+		return netip.Addr{}, len(networks) > 0, false
+	}
+	return from, len(networks) > 0, InEgress(from, networks)
 }
 
 func (o RecognizeOptions) problem(w http.ResponseWriter, r *http.Request, err error) {

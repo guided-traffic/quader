@@ -520,6 +520,9 @@ func (s *Stage) byToken(r *http.Request, path string, ep EndpointRules, raw stri
 	}
 	info, err := s.validate(ctx, r, raw)
 	if err != nil {
+		if errors.Is(err, token.ErrUnknown) && typ != token.TypeBST && typ != token.TypeLNK { // those two are never looked up here
+			ep.unknown(r)
+		}
 		return s.mapTokenErr(r, path, method, err)
 	}
 	return s.accept(r, ep, info, Credential{Method: method, BasicUsername: user, ExpiresAt: info.ExpiresAt, SecretSHA256: token.Hash(raw)}, reject)

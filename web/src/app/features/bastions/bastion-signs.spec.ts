@@ -17,7 +17,14 @@ import { BastionList } from './bastion-list';
 import { expectedText, seenText, signRemedy, signSentence } from './bastion-signs';
 
 const WRITER = ['endpoints:read', 'endpoints:write', 'tokens:revoke', 'audit:read'];
-const RULES: readonly BastionSign['rule'][] = ['forbidden_call', 'token_elsewhere', 'no_handshake', 'switched_off', 'over_limits', 'over_throughput'];
+/** Every rule with what its sentence depends on. */
+const SAID: readonly Pick<BastionSign, 'rule' | 'seen'>[] = [
+  ...(['forbidden_call', 'token_elsewhere', 'no_handshake', 'switched_off', 'over_limits', 'over_throughput', 'checks_refused'] as const).map((rule) => ({ rule, seen: {} })),
+  { rule: 'address', seen: { what: 'second' } },
+  { rule: 'address', seen: { what: 'moved' } },
+  { rule: 'names_walked', seen: {} },
+  { rule: 'credentials_tried', seen: {} },
+];
 const elsewhere = (over: Partial<BastionSign> = {}): BastionSign =>
   sampleBastionSign({ rule: 'token_elsewhere', seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', ...over });
 
@@ -41,6 +48,10 @@ const overThroughput = (over: Partial<BastionSign> = {}): BastionSign =>
     expected: { figure: 120e9, perSecond: 200e6, threshold: 308_719_476_736 },
     ...over,
   });
+
+/** A sign of a rule that counts in windows of ten minutes. */
+const inWindows = (rule: BastionSign['rule'], kind: BastionSign['kind'], seen: BastionSign['seen'], threshold?: number, over: Partial<BastionSign> = {}): BastionSign =>
+  overLimits({ rule, kind, seen: { windowSeconds: 600, from: inDays(-1 / 144), ...seen }, expected: threshold ? { threshold } : {}, ...over });
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const blocks = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[data-testid="bastion-sign"]')];
@@ -66,10 +77,10 @@ describe("What a Bastion's signs say (R-BAS-9350)", () => {
     return s === null ? '' : [s.text, s.route].filter((p) => p !== undefined && p !== '').join(' ').replace(/\u00a0/g, ' ');
   };
 
-  it('R-BAS-9350 every rule has a sentence and what helps, no two alike', () => {
-    expect(new Set(RULES.map(signSentence)).size).toBe(RULES.length);
-    expect(new Set(RULES.map(signRemedy)).size).toBe(RULES.length);
-    expect(signSentence('forbidden_call')).toBe('It made a call that no Bastion makes.');
+  it('R-BAS-9350 every rule has a sentence of its own, and says what helps', () => {
+    expect(new Set(SAID.map(signSentence)).size).toBe(SAID.length);
+    expect(new Set(SAID.map(signRemedy)).size).toBe(SAID.length);
+    expect(signSentence(sampleBastionSign())).toBe('It made a call that no Bastion makes.');
   });
 
   it('R-BAS-9350 a forbidden call names its method and where it went, or what about it no Bastion does', () => {
@@ -178,6 +189,50 @@ describe('What a Bastion over its limits or its throughput shows (R-BAS-9350)', 
     expect(await seriousViolations(root)).toEqual([]);
     const once = await openCard(sampleBastion({ signs: [overLimits({ count: 1 })] }));
     expect(text(blocks(once.root)[0]!.querySelector('.often')!)).toBe('Once, 2 minutes ago');
+  });
+});
+
+describe('What a Bastion shows of credentials, addresses and names (R-BAS-9350)', () => {
+  const words = (sign: BastionSign): (string | null)[] =>
+    [seenText(sign, Date.now(), 'en')?.text ?? null, expectedText(sign, 'en')].map((t) => t && t.replace(/\u00a0/g, ' '));
+
+  it('R-BAS-9350 each of the four says what was counted within ten minutes and what stands against it', () => {
+    expect(words(inWindows('checks_refused', 'likely', { value: 140, checks: 150 }, 60))).toEqual([
+      '140 of 150 questions about credentials named one that this installation does not know, within 10 minutes',
+      'almost none: it asks only about credentials that were just accepted',
+    ]);
+    const only = 'only calls from the listed addresses';
+    expect(words(inWindows('address', 'likely', { what: 'second', unlisted: 12, listed: 1480 }))).toEqual([
+      '12 calls from an address that is not listed, 1,480 from listed ones, within 10 minutes',
+      only,
+    ]);
+    expect(words(inWindows('address', 'likely', { what: 'moved', unlisted: 1 }))).toEqual(['1 call from an address that is not listed, none from listed ones, within 10 minutes', only]);
+    expect(words(inWindows('names_walked', 'through', { value: 420 }, 300))).toEqual(['420 names of repositories that it does not distribute, within 10 minutes', 'at most 300']);
+    expect(words(inWindows('credentials_tried', 'through', { value: 900 }, 500))).toEqual(['900 requests with a refused sign-in within 10 minutes', 'at most 500']);
+    // What the sign does not say is left out.
+    for (const rule of ['checks_refused', 'address', 'names_walked', 'credentials_tried'] as const) expect(words(inWindows(rule, 'likely', {}))[0]).toBeNull();
+  });
+
+  it('R-UI-240 the blocks count time windows, name no figure the limits have, and offer neither act; the address stands in the details', async () => {
+    const { fixture, root } = await openCard(
+      sampleBastion({
+        signs: [
+          inWindows('address', 'likely', { what: 'second', unlisted: 12, listed: 480 }, undefined, { address: '2001:db8:7::5' }),
+          inWindows('names_walked', 'through', { value: 420 }, 300),
+        ],
+      }),
+    );
+    const [address, names] = blocks(root);
+    expect(text(address!.querySelector('.what')!)).toBe('warningIt connects from an address that is not listed, while others of its calls still come from listed ones.');
+    expect(text(names!)).toMatch(/^This can come from a client outside\. The Bastion itself need not be the cause\.warningSomebody searches for repositories through it\./);
+    expect(acts(root)).toBeNull();
+    for (const block of [address!, names!]) {
+      expect(text(block.querySelector('.often')!)).toMatch(/^In 4 time windows since .+, most recently 2 minutes ago$/);
+      block.querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+    }
+    await settle(fixture);
+    expect(text(address!.querySelector('dl.facts')!)).toContain('Address2001:db8:7::5');
+    expect(text(root.querySelector('[data-testid="bastion-signs"]')!)).not.toContain('A sign opens above twice the figure');
   });
 });
 

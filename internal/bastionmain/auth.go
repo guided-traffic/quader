@@ -25,6 +25,10 @@ type BastionToken struct {
 // does not tell which (R-AUTH-002); the answer is 401 bastion_token_invalid.
 var ErrTokenInvalid = errors.New("bastionmain: invalid Bastion token")
 
+// ErrCredentialUnknown marks the refusal of a checked credential this installation holds nothing of (auth.EndpointRules.Unknown). It stays
+// in the process: the check answers every credential that is not valid alike (R-BAS-011), and the rule checks_refused counts it (R-BAS-9350).
+var ErrCredentialUnknown = errors.New("bastionmain: a credential this installation does not know")
+
 // ErrThrottled is the error of [TokenAuthenticator.Authenticate] for a token the replica does not hold in its cache
 // while the address that sent it is in throttled mode (R-AUTH-038, Q-BAS-65): the token was not looked up. The
 // answer is 429 rate_limited.

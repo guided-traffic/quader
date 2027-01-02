@@ -14,6 +14,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
+	"github.com/guided-traffic/quader/internal/api/registry/route"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -32,6 +34,15 @@ import (
 	"github.com/guided-traffic/quader/internal/hopmark"
 )
 
+// Watch is what the marking tells of a forward ([bastionmain.Watch]).
+type Watch interface {
+	// BytesOf is where the body bytes of the registration's forwards are added, nil for nowhere.
+	BytesOf(rec bastionmain.Recognition) *atomic.Int64
+	// NotDistributed takes the name of a repository the Bastion does not distribute, CredentialRefused a credential that was refused.
+	NotDistributed(rec bastionmain.Recognition, name qname.Repo)
+	CredentialRefused(rec bastionmain.Recognition)
+}
+
 // Options configure [New].
 type Options struct {
 	// Shapes computes the caller's read shape on the addressed repository (R-BAS-012). Required for a shape in
@@ -39,8 +50,12 @@ type Options struct {
 	Shapes bastionmain.ShapeResolver
 	// Metrics counts the forwarded requests by registration and class; nil counts nothing.
 	Metrics *bastionmain.Metrics
-	// Watch adds up the body bytes of the forwards over the replicas (R-BAS-9350); nil adds up nothing.
-	Watch *bastionmain.Watch
+	// Watch adds up over the replicas the body bytes of the forwards, the names they ask for that the Bastion does not distribute and the
+	// credentials they are refused for (R-BAS-9350); nil adds up nothing.
+	Watch Watch
+	// Distributes reports whether the Bastion of a registration distributes the repository, false for one that does not exist (R-AUTHZ-043,
+	// authz.Index.Distributes); true while nothing can tell. Nil counts no name.
+	Distributes func(bastionID string, key qname.Repo) bool
 	// Log receives what the stage cannot say on the wire; nil discards it.
 	Log *slog.Logger
 	// Limits names what the Bastion charges a signed-in caller against at its place (R-BAS-096, Q-BAS-328): the subject's key and
@@ -73,7 +88,9 @@ func (m *Marker) Stage() func(http.Handler) http.Handler {
 				next.ServeHTTP(&stripWriter{ResponseWriter: w}, r)
 				return
 			}
-			st := &state{m: m, rec: rec, subject: iface.Subject{Kind: iface.SubjectInvalid}, ctx: r.Context()}
+			st := &state{
+				m: m, rec: rec, subject: iface.Subject{Kind: iface.SubjectInvalid}, ctx: r.Context(), presents: bastionmain.PresentsCredential(r),
+			}
 			ctx, absence := bastionmain.WithAbsence(r.Context())
 			st.absence = absence
 			ctx = caller.WithPrincipalNote(ctx, st.noteCaller)
@@ -90,6 +107,8 @@ type state struct {
 	absence *bastionmain.Absence
 	// ctx is the request's context, for the subject's limits (Options.Limits).
 	ctx context.Context
+	// presents says that the forward carries a credential which a 401 can be about.
+	presents bool
 
 	mu sync.Mutex
 	// subject is the caller the main installation accepted: invalid until the authentication stage accepts one, so also on the
@@ -108,6 +127,11 @@ type state struct {
 	// decided holds what Decided was told: the request's context, the subject and the index the request decides on, so that
 	// the package shape is computed at the status line on the same index (R-BAS-082).
 	decided *decision
+	// accepted says that a stage accepted a caller, link that it is a link, whether that opens its file or not, allowed that the decision
+	// allowed the request and its repository resolved; asked holds the repositories the registry root was asked about besides a route's
+	// ([NoteRepositories]).
+	accepted, link, allowed bool
+	asked                   []qname.Repo
 }
 
 // decision is the subject and the index of a request's decision, with the request's context.
@@ -141,7 +165,7 @@ func (s *state) noteCaller(p caller.Principal) {
 		}
 	}
 	s.mu.Lock()
-	s.subject, s.grant = sub, p.Credential.Registry
+	s.subject, s.grant, s.accepted, s.link = sub, p.Credential.Registry, true, p.Kind == caller.KindLink
 	s.mu.Unlock()
 }
 
@@ -155,6 +179,48 @@ func (s *state) noteCaller(p caller.Principal) {
 func NoteCaller(ctx context.Context, p caller.Principal) {
 	if o, ok := bastionmain.ObserverFrom(ctx).(*observer); ok {
 		o.st.noteCaller(p)
+	}
+}
+
+// NoteRepositories tells the marking of a recognized Bastion request which repositories a request below the registry root asks about where
+// no route names them: the scopes of a token request, and the address of a request that the grant of its registry token refuses before the
+// dispatcher (R-OCI-005). They count for the rule names_walked (R-BAS-9350) and change nothing of the marking. It is a no-op on a request
+// that is no recognized Bastion request.
+func NoteRepositories(ctx context.Context, keys ...qname.Repo) {
+	if o, ok := bastionmain.ObserverFrom(ctx).(*observer); ok {
+		o.st.mu.Lock()
+		o.st.asked = append(o.st.asked, keys...)
+		o.st.mu.Unlock()
+	}
+}
+
+// watch counts what the answer to a forward says of somebody who searches for repositories or tries credentials through the Bastion
+// (R-BAS-9350). A name counts when its route was matched, the request was not allowed and the Bastion does not distribute the repository,
+// whether it exists or not: an anonymous caller hears 401 for either (Q-ARCH-1602), so the status alone tells nothing. A 401 counts when
+// the forward carried a credential and no stage accepted a caller for it; the token service's stage accepts the anonymous one before the
+// service reads the credential. A link names no repository and is no credential anybody tries here.
+func (s *state) watch(status int) {
+	watch, distributes := s.m.o.Watch, s.m.o.Distributes
+	if watch == nil {
+		return
+	}
+	s.mu.Lock()
+	subject, match, asked, accepted, searches := s.subject.Kind, s.match, s.asked, s.accepted, !s.allowed && !s.link
+	s.mu.Unlock()
+	token := match != nil && match.Name == route.NameToken
+	if status == http.StatusUnauthorized && s.presents && (!accepted || token && subject == iface.SubjectAnonymous) {
+		watch.CredentialRefused(s.rec)
+	}
+	if distributes == nil {
+		return
+	}
+	if match != nil && searches && (status == http.StatusNotFound || status == http.StatusUnauthorized) {
+		asked = append(slices.Clone(asked), match.Repo)
+	}
+	for _, key := range asked {
+		if !key.IsZero() && !distributes(s.rec.BastionID, key) {
+			watch.NotDistributed(s.rec, key)
+		}
 	}
 }
 
@@ -216,6 +282,9 @@ func (m *Marker) readOnly(bastionmain.RouteMatch) error {
 func (o *observer) Decided(r *http.Request, d bastionmain.RouteDecision) {
 	st := o.st
 	st.setRoute(d.Match)
+	st.mu.Lock()
+	st.allowed = true
+	st.mu.Unlock()
 	if st.m.o.Shapes == nil || d.Index == nil {
 		return
 	}
@@ -398,7 +467,10 @@ func (w *markWriter) mark(code int) {
 		// its engine sees the answer, and no request log keeps a header (R-OPS-010, R-OPS-013).
 		h.Set(iface.HeaderHandover, w.st.handover())
 	}
-	w.taken = w.st.m.o.Watch.BytesOf(w.st.rec)
+	w.st.watch(code)
+	if watch := w.st.m.o.Watch; watch != nil {
+		w.taken = watch.BytesOf(w.st.rec)
+	}
 	if mt := w.st.m.o.Metrics; mt != nil && mt.Forwarded != nil {
 		egress := bastionmain.EgressUnlisted
 		if w.st.rec.FromEgress {

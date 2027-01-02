@@ -52156,13 +52156,18 @@ components:
         signs: []
     BastionSignRule:
       type: string
-      enum: [forbidden_call, token_elsewhere, no_handshake, switched_off, over_limits, over_throughput]
+      enum: [forbidden_call, token_elsewhere, no_handshake, switched_off, over_limits, over_throughput, checks_refused, address, names_walked, credentials_tried]
       description: |
         What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
         ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
         under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
         clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
-        which its clients can cause. Nothing is refused because of either.
+        which its clients can cause. `checks_refused`: most of its questions about credentials are about one this installation does not
+        know. `address`:
+        it calls from an address outside the networks its registration lists. `names_walked`: through it many names of repositories are
+        asked for that it does not distribute. `credentials_tried`: through it many credentials are refused.
+
+        `over_limits` and every rule after it count in time windows, and nothing is refused because of them.
     BastionSign:
       type: object
       description: |
@@ -52191,7 +52196,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: How many calls made it since it opened; of `over_limits` and `over_throughput` in how many time windows it was seen.
+          description: How many calls made it since it opened; of a rule that counts in time windows, in how many of them it was seen.
         seen:
           $ref: "#/components/schemas/BastionSignSeen"
         expected:
@@ -52203,7 +52208,8 @@ components:
         address:
           description: |
             The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
-            names. Null when it is not known.
+            names; of `address` the last one that is not listed. Null when it is not known, and of every other rule that counts in time
+            windows.
           type: [string, "null"]
       example:
         rule: forbidden_call
@@ -52227,13 +52233,15 @@ components:
     BastionSignSeen:
       type: object
       description: |
-        What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
-        each rule sets its own members alone.
+        What the first call of the sign showed; of a rule that counts in time windows the window that held its figure most often, and of
+        `address` the newest. Each rule sets its own members alone.
       properties:
         what:
           type: string
-          enum: [path, method, credential, interfaceRoute, interfaceMethod, checkCredential]
-          description: Of `forbidden_call`, what of the call no Bastion sends.
+          enum: [path, method, credential, interfaceRoute, interfaceMethod, checkCredential, second, moved]
+          description: |
+            Of `forbidden_call`, what of the call no Bastion sends. Of `address`: calls from listed addresses go on beside it (`second`), or
+            do not (`moved`).
         family:
           type: string
           enum: [api, files, registry, link, interface, other]
@@ -52259,6 +52267,21 @@ components:
           format: int64
           minimum: 1
           description: Of `no_handshake`, how many replica names without a handshake called within an hour.
+        listed:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Of `address`, the calls from listed addresses in the time window; absent for none.
+        unlisted:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Of `address`, the calls from any other address in the time window.
+        checks:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Of `checks_refused`, all questions about credentials in the time window, of which `value` were about one this installation does not know.
         measure:
           type: string
           enum: [anon5m, anon1h, bytes10m, flights5m]
@@ -52270,15 +52293,17 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Of `over_limits` and `over_throughput`, how much it came to.
+          description: |
+            How much the time window held: of `over_limits` and `over_throughput` of the `measure`, of `checks_refused` the questions about a
+            credential this installation does not know, of `names_walked` the names, of `credentials_tried` the requests whose credential was refused.
         windowSeconds:
           type: integer
           minimum: 1
-          description: Of `over_limits` and `over_throughput`, the length of the time window.
+          description: Of a rule that counts in time windows, the length of the window.
         from:
           type: string
           format: date-time
-          description: Of `over_limits` and `over_throughput`, when the time window began.
+          description: Of a rule that counts in time windows, when the window began.
     BastionSignExpected:
       type: object
       description: What a healthy Bastion does instead; empty where the rule needs no figure.
@@ -52309,7 +52334,9 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Of `over_limits` and `over_throughput`, what opens the sign once `value` is above it, twice `figure` and a reserve.
+          description: |
+            What opens the sign once `value` is above it; of `over_limits` and `over_throughput` twice `figure` and a reserve. Absent for
+            `address`, of which one call is enough.
     BastionReplicaPresence:
       type: string
       enum: [running, silent, earlier, unlisted]

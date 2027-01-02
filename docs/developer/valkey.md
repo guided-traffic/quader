@@ -240,11 +240,14 @@ The main installation's replicas add up what each of them counted of a Bastion's
 
 ```go
 s := kv.NewWindowStore(vk)           // vk == nil: every call returns ErrUnavailable
-sums, err := s.AddWindows(ctx, []kv.WindowAdd{{Measure: "bytes10m", ID: bastionID, Index: now.Unix() / 600, Window: 10 * time.Minute, N: n}})
+sums, values, err := s.AddWindows(ctx,
+    []kv.WindowAdd{{Measure: "bytes10m", ID: bastionID, Index: now.Unix() / 600, Window: 10 * time.Minute, N: n}},
+    []kv.WindowRead{{Measure: "checks10m", ID: bastionID, Index: now.Unix()/600 - 1}}) // a window that is over
 ```
 
 - **Key.** `<prefix><ks>:bsign:v1:<measure>:<principal ID>:<index>` (family `bsign`), a number that lives two windows from its first addition.
-- **One round trip** for all additions: `MULTI`, per addition `INCRBY` and `EXPIRE NX`, `EXEC`. The answer is each counter after its addition.
+- **One round trip** for everything: `MULTI`, per addition `INCRBY` and `EXPIRE NX`, per read `GET`, `EXEC`. The answer is each counter after
+  its addition, and each counter read, 0 for one that is not there.
 - **A failure** counts `quader_valkey_degraded_total{mechanism="bastion_signs"}`. The caller never repeats an addition, because it may have arrived: a sum can
   miss one and never holds one twice.
 

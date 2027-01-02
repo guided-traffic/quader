@@ -511,6 +511,26 @@ func TestR_BAS_9350_TheSnapshotKnowsSinceWhenASwitchIsOff(t *testing.T) {
 	}
 }
 
+// TestR_BAS_9350_TheSnapshotKnowsWhenARegistrationChanged: also of one whose configuration cannot be built, which has no limits; not of one
+// that is disabled or that it does not hold.
+func TestR_BAS_9350_TheSnapshotKnowsWhenARegistrationChanged(t *testing.T) {
+	s, at := newRegistrationSnapshot(nil, nil, nil), newTestClock().now()
+	s.set([]SnapshotRow{
+		{ID: "healthy", RevisionAt: at},
+		{ID: "broken", RevisionAt: at, ConfigurationErr: errors.New("a value it cannot read")},
+		{ID: "disabled", RevisionAt: at, Disabled: iface.DisableSoft},
+	})
+	for id, want := range map[string]struct{ changed, limits bool }{"healthy": {true, true}, "broken": {true, false}, "disabled": {}, "gone": {}} {
+		got, ok := s.Changed(id)
+		if _, _, limits := s.Limits(id); ok != want.changed || ok && !got.Equal(at) || limits != want.limits {
+			t.Errorf("%s: changed %s (%v), limits %v", id, got, ok, limits)
+		}
+	}
+	if _, ok := (*RegistrationSnapshot)(nil).Changed("healthy"); ok {
+		t.Error("a nil snapshot knows a registration")
+	}
+}
+
 // identifies answers a lookup by the token.
 type identifies func(raw string) (BastionToken, error)
 

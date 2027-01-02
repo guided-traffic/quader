@@ -46,9 +46,12 @@ type WatchOptions struct {
 	OffSince func(bastionID string, sw OffSwitch) (time.Time, bool)
 	// Limits returns a registration's limits and when it was changed last ([RegistrationSnapshot.Limits]).
 	Limits func(bastionID string) (l iface.Limits, changed time.Time, ok bool)
+	// Changed is when a registration was changed last, false for one that is disabled or not known; what its list of networks says is judged
+	// by it, which holds without limits.
+	Changed func(bastionID string) (time.Time, bool)
 	// InFlight holds the forwards in flight on this replica.
 	InFlight *InFlight
-	// Windows adds up over the replicas what a registration takes (kv.WindowStore); without it each replica counts alone.
+	// Windows adds up over the replicas what is counted of a registration (kv.WindowStore); without it each replica counts alone.
 	Windows WindowStore
 	Log     *slog.Logger
 	Now     func() time.Time
@@ -118,7 +121,7 @@ func (w *Watch) Note(c Case) {
 }
 
 // add counts n cases of which c was the first and the last was at last. Of a rule with windows a case of a window that is counted already
-// counts nothing, and the one that held its figure most often is shown.
+// counts nothing, and the one that [replaces] the others is shown.
 func (w *Watch) add(c Case, n int64, last time.Time) {
 	key := signKey{c.BastionID, c.Rule}
 	w.mu.Lock()
@@ -151,8 +154,8 @@ func (t *tally) addWindow(c Case) {
 	case t.n == 1 && c.Window.After(t.c.Window):
 		t.c.Window = c.Window
 	}
-	if multiple(c.Seen, c.Expected) > multiple(t.c.Seen, t.c.Expected) {
-		t.c.Seen, t.c.Expected = c.Seen, c.Expected
+	if replaces(c.Rule, c.Seen, t.c.Seen, c.Expected, t.c.Expected) {
+		t.c.Seen, t.c.Expected, t.c.Address = c.Seen, c.Expected, c.Address
 	}
 }
 

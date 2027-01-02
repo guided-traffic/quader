@@ -57,6 +57,8 @@ type Recognition struct {
 	// the Bastion forwards counts. Only then do the caller's address and host a forward carries count, and the client address of a
 	// check (Q-BAS-430, Q-BAS-432); otherwise the request is the Bastion's own, from the address it came from.
 	FromEgress bool
+	// EgressListed is true when the registration lists a network at all: an address outside an empty list is no finding.
+	EgressListed bool
 	// From is the address the request came from, the one FromEgress was decided on: stage 5's, before anything the Bastion
 	// forwards counts.
 	From netip.Addr

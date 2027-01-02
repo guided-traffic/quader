@@ -11,26 +11,25 @@ A card starts folded: name, host, state, a warning and the actions; "+1" counts 
 
 | Head or warning | Means | Do |
 |---|---|---|
-| **Connected** | A replica made contact within five minutes | Nothing |
-| **No contact yet** | No replica has completed a handshake | Read the replica's log and the metrics below |
+| **Connected** | Contact within five minutes | Nothing |
+| **No contact yet** | No replica has completed a handshake | Read its log and the metrics below |
 | **Contact lost** | No replica heard for five minutes, while not disabled | As for `QuaderBastionMainUnreachable` |
 | "No replica has made contact from a listed address." | It connects from another one | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | "Different versions" | The replicas run different releases | Wait for the rollout to end |
 | "Deployment without contact" | One deployment is silent | Look at it |
 | "Address not listed", "No address listed" | Its callers count as one address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| "Ingress below the flood figures" | The edge refuses before the Bastion's figures | Raise `edgeLimit.requestsPerSecond` |
+| "Ingress below the flood figures" | The edge refuses before the Bastion | Raise `edgeLimit.requestsPerSecond` |
 | "1 of 3 replicas not heard for 12 minutes" | It may still serve | Look at that pod and its network. The warning ends when it is heard or replaced, at the latest after 7 days; while it owes a disable's confirmation, [later](#disable-or-delete-a-bastion) |
 | "1 of 3 replicas has an older configuration" | A change of the card has not reached it within three minutes | Read its log; restart it |
 | "1 of 2 replicas runs", "1 replica runs, at least 2 should" | Fewer than the chart asks for, for ten minutes | Find why: `kubectl get pods` in its namespace |
 | "4 replicas run, the limits are divided by 3: together they admit more than set" | Without a Valkey, more replicas run for ten minutes than the chart names | Set `replicaCount` in the chart, or give it [a Valkey](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
-| "1 of 2 replicas cannot reach Valkey and counts alone", "Valkey of the main installation" | Those replicas hold their own limits and blocks | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
+| "1 of 2 replicas cannot reach Valkey and counts alone", "Valkey of the main installation" | They hold their own limits and blocks | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
 | "Web interface not built" | No base URL reported, one missing from `additional_base_urls`, or no request without a credential admitted | [Switch it on](web-interface.md#switch-it-on) |
 | "Files through the main installation" | A connection the direct reads cannot use, or whose last direct read failed | [What it needs](direct-reads.md#what-it-needs) |
 | "Token expires soon", "Token expired" | Under 30 days left, or none | [Renew the token](#renew-the-token) |
 
-Open, **Replicas** lists the replicas that run or are silent, those to look at first. Each has its address, its version, how it
-differs from the others, and the limits, blocks and cache it holds alone. Replaced ones stand behind one line, "14 earlier
-replicas", for 7 days; `audit:read` adds a link to every contact in the audit log.
+Open, **Replicas** lists those that run or are silent, worst first, each with its address, its version, how it
+differs from the others, and the limits, blocks and cache it holds alone. Replaced ones stand behind "14 earlier replicas" for 7 days; `audit:read` adds a link to every contact in the audit log.
 
 "1 unlisted contact" used this Bastion's token from an address its list does not hold, and counts nowhere. If that is not the
 Bastion's, [renew the token](#renew-the-token).
@@ -43,18 +42,17 @@ The line under **Now** says who counts the callers limited and the addresses blo
 |---|---|
 | "Shared by 2 replicas: limits, blocks and cache." | They count together and share one bucket |
 | "Limits and blocks are shared by 2 replicas; each has its own cache." | They count together; each has a volume |
-| "Each of 2 replicas has its own limits, blocks and cache. …" | No Valkey: each replica counts its share alone, and the figures are the highest of one replica |
+| "Each of 2 replicas has its own limits, blocks and cache. …" | No Valkey: each counts its share alone, and the figures are the highest of one replica |
 | "One replica holds this state." | One replica runs |
 | "1 of 2 replicas cannot reach Valkey and counts alone." | Check the Valkey and that pod's network |
-| "The configured Valkey is the main installation's; this Bastion does not use it." | Configure a Valkey of its own and roll out |
+| "The configured Valkey is the main installation's; this Bastion does not use it." | Configure one of its own and roll out |
 
 "At least 3 addresses blocked" or "not known": not every replica could count them through Valkey; the blocks hold. **Rules of this Bastion** under
-**Details** has the tab **Blocks** with each address. "3 more blocks hold; the replica that set them no longer runs.": each ends at its
-time.
+**Details** has the tab **Blocks** with each address. "3 more blocks hold; the replica that set them no longer runs.": each ends in time.
 
 ### Its metrics
 
-Every replica serves them on the ops listener, port 8081, for the chart's ServiceMonitor:
+Every replica serves them on port 8081, the ops listener, for the chart's ServiceMonitor:
 
 | Series | Healthy | Otherwise |
 |---|---|---|
@@ -82,13 +80,13 @@ secrets:
 A replica sees it so when its handshake or its poll for revocations got no answer for `bastion.main.unreachable_after` (10 seconds),
 and at once when its token or its version is refused. One slow answer changes nothing.
 
-A replica serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
+It serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
 (`bastion.answers.period`, `bastion.answers.grace_period` in [configuration](../reference/configuration.md#bastion)). A token it has not
 seen, and anything not cached, gets `503` with `Retry-After: 30`; one that was rejected before keeps its `401`. After both periods every
 read answers `503`.
 
-The replicas report their downloads and usage afterwards. One that crashes loses them; the
-[cleanup rules](../administer/cleanup-rules.md#with-a-bastion) are told so and hold back.
+The replicas report downloads and usage afterwards; one that crashes loses them, and the
+[cleanup rules](../administer/cleanup-rules.md#with-a-bastion) then hold back.
 
 ## Alerts
 
@@ -97,37 +95,37 @@ thresholds come from the Bastion's gauges, not from chart values.
 
 | Alert | Severity | Cause | Action |
 |---|---|---|---|
-| `QuaderBastionInterfaceMismatch` | critical | One side was upgraded without the other | Upgrade the other side to the same release ([Upgrades](../operate/upgrades.md)) |
+| `QuaderBastionInterfaceMismatch` | critical | One side was upgraded without the other | [Upgrade](../operate/upgrades.md) the other side to the same release |
 | `QuaderBastionMainUnreachable` | critical | No replica reaches the main installation for 2 minutes | Check the main installation, your egress policy, the trust bundle, the token and base URL alerts |
 | `QuaderBastionMainUnreachableSingleReplica` | warning | Some replicas do not reach it | That pod's network or node |
 | `QuaderBastionGraceExhausted` | critical | Unreachable beyond both periods: every read answers `503` | Restore the connection |
 | `QuaderBastionBaseURLMismatch` | critical | The main installation does not write its host | Add the base URL to `server.additional_base_urls`, and list its address |
 | `QuaderBastionTokenExpiresSoon` | warning | Less than `bastion.token.warn_before` left | [Renew the token](#renew-the-token) |
-| `QuaderBastionTokenRefused` | critical | Revoked, expired, or its registration deleted | Issue a token and put it into the Secret |
-| `QuaderBastionFeedStale` | warning | The revocation feed lags over 30 seconds | A revoked token still reads the cache: check the connection and the main installation's load |
+| `QuaderBastionTokenRefused` | critical | Revoked, expired, or its registration deleted | Put a new one into the Secret |
+| `QuaderBastionFeedStale` | warning | The revocation feed lags over 30 seconds | Revoked tokens still read the cache: check the connection and the main installation's load |
 | `QuaderBastionMainBudgetSaturated` | warning | Its slots are used up, clients get `503 busy` | Normal while the cache is cold; check the main installation before you raise the slots under **Details** |
-| `QuaderBastionAuditEventsDropped` | warning | The buffer of download events was full | Those downloads miss the audit trail; raise `bastion.audit.buffer_events` for long outages |
+| `QuaderBastionAuditEventsDropped` | warning | The buffer of download events was full | They miss the audit trail; raise `bastion.audit.buffer_events` for long outages |
 | `QuaderBastionCacheCorrupt` | warning | A cached object failed its check and was fetched again | Check the disk or bucket and its writers |
 | `QuaderBastionHandoverFailing` | warning | Direct reads failed for 15 minutes, none succeeded | [What it needs](direct-reads.md#what-it-needs), or switch them off |
-| `QuaderBastionCatalogueStale` | warning | A replica's catalogue is older than `bastion.gui.stale_after` | As for an unreachable main installation |
+| `QuaderBastionCatalogueStale` | warning | Its catalogue is older than `bastion.gui.stale_after` | As for an unreachable main installation |
 | `QuaderBastionCatalogueMissing` | warning | A replica holds no catalogue for 15 minutes | Its pages answer **Not available right now** ([why](web-interface.md#kept-or-lost-across-a-restart)) |
-| `QuaderBastionCatalogueOverBound` | warning | The catalogue is above `bastion.gui.max_bytes` | Raise it, and `bastion.cache.max_bytes` with it |
+| `QuaderBastionCatalogueOverBound` | warning | The catalogue is above `bastion.gui.max_bytes` | Raise it and `bastion.cache.max_bytes` |
 | `QuaderBastionDocsIndexCut` | warning | The documentation search misses the packages with the largest documentation | [Raise its bound](web-interface.md#the-memory-of-the-documentation-search), or accept it |
 | `QuaderBastionValkeyUnavailable` | warning | Its Valkey does not answer; silent while the next fires | Restore it; limits are per replica meanwhile |
-| `QuaderBastionValkeyRefused` | critical | Its Valkey is the main installation's | Give it its own, and find why the main installation's admits it |
-| `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check the issuer and the mounted Secret; a renewed file loads without a restart |
+| `QuaderBastionValkeyRefused` | critical | Its Valkey is the main installation's | Give it its own; find why that one admits it |
+| `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check issuer and mounted Secret; a renewed file loads without a restart |
 | `QuaderBastionTLSCertificateExpired` | critical | It has ended and is still served | Renew it at once |
-| `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can cut clients off: find why pods are not ready |
+| `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can cut clients off: find why |
 | `QuaderBastionCallersPooled` (chart `quader`) | warning | It connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | `QuaderBastionCatalogueFailing` (chart `quader`) | warning | Packages of its web pages not updated for three hours | The workers log each `unit` with the error |
 | `QuaderBastionForbiddenBehaviour` (chart `quader`) | critical | Its token did what no healthy Bastion does | [What helps](#when-a-bastion-does-what-no-bastion-does) |
-| `QuaderBastionSuspicious` (chart `quader`) | warning | It takes more than its limits allow | [What helps](#it-takes-more-than-its-limits-allow) |
-| `QuaderBastionAttackPassing` (chart `quader`) | warning | More is sent to it than its throughput allows | [What helps](#more-is-sent-to-it-than-its-throughput-allows) |
+| `QuaderBastionSuspicious` (chart `quader`) | warning | It behaves unusually | [What helps](#it-behaves-unusually) |
+| `QuaderBastionAttackPassing` (chart `quader`) | warning | Somebody attacks through it | [What helps](#an-attack-passes-through-it) |
 
 ## When a Bastion does what no Bastion does
 
 The main installation keeps a **sign** when something works with a Bastion's token as no healthy Bastion does. The audit log shows it as
-**Sign on a Bastion opened**, and for the first four below `QuaderBastionForbiddenBehaviour` fires. The folded card says "Does what no
+**Sign on a Bastion opened**, and for the four below `QuaderBastionForbiddenBehaviour` fires. The folded card says "Does what no
 Bastion does"; open, it says what happened, how often and what helps. **Details** holds what was seen and expected, and the first call's
 name and address.
 
@@ -138,40 +136,44 @@ name and address.
 | `forbidden_call` | A call no Bastion makes: another path, method or credential |
 | `token_elsewhere` | The Bastion's token used as an ordinary credential, also by hand |
 | `no_handshake` | Work under a replica name that never introduced itself |
-| `switched_off` | Use that goes on for three minutes of what was switched off more than five minutes ago: the Bastion, its web interface, its documentation or its direct reads |
-| `over_limits` | [More than its limits allow](#it-takes-more-than-its-limits-allow); a warning |
-| `over_throughput` | [More sent to it than its throughput allows](#more-is-sent-to-it-than-its-throughput-allows); a warning |
+| `switched_off` | Three minutes of use of what has been off for more than five: the Bastion, its web interface, documentation or direct reads |
 
-Nothing is switched off by itself. For the first four, unless somebody was testing: disable the Bastion, give it a new token, invalidate
-the old one, rebuild its pods and replace the credentials used through it. **Acknowledge** a sign once you know the cause
-(`endpoints:write`): the alert ends, and the next time opens it again. The two warnings also close
-24 hours after the last time.
+Unless somebody was testing: disable the Bastion, give it a new token, invalidate the old one, rebuild its pods and replace the
+credentials used through it. The two kinds below are warnings and close 24 hours after the last time. No sign slows, refuses
+or switches off anything.
+
+**Acknowledge** a sign once you know the cause (`endpoints:write`): the alert ends until the next time.
 
 API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
-`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the sign's `firstAt` as you read it, `{"firstAt": "…"}`, acknowledges one.
-`409 sign_reopened`: it opened again, read it again.
+`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the `firstAt` you read, `{"firstAt": "…"}`, acknowledges one.
+`409 sign_reopened`: read it again.
 
-### It takes more than its limits allow
+### It behaves unusually
 
-Its replicas together took clearly more than twice a limit of the card: requests without a sign-in in five minutes or an hour, or
-requests at the same time. `QuaderBastionSuspicious` fires, and the folded card says "Behaves unusually". Nothing is slowed or refused.
+`QuaderBastionSuspicious` fires, and the folded card says "Behaves unusually".
 
-| Cause | What helps |
+| Sign | What was seen | Cause | What helps |
+|---|---|---|---|
+| `over_limits` | Its replicas together took clearly more than twice a limit of the card: requests without a sign-in in five minutes or an hour, or at the same time | More replicas than `bastion.replicas` says | Set it to the number that runs |
+| | | Several restarts within an hour | Find out why; a Valkey of its own keeps the counts |
+| | | The slots were lowered while long transfers ran | Nothing: it ends with them |
+| `checks_refused` | This installation does not know most credentials it asks about | A token was deleted just now | Nothing |
+| | | None | [Renew its token](#renew-the-token), invalidate the old one |
+| `address` | Calls from an unlisted address, though others are listed | Its network has a new or a second way out | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| | | You do not know the address | Its token may be in use elsewhere: renew it, invalidate the old one |
+
+Otherwise check that its pods run the release you installed.
+
+### An attack passes through it
+
+`QuaderBastionAttackPassing` fires, and the folded card says so. Any client can cause it; the Bastion may be healthy.
+Do not disable it first, that locks out every client: look at **Blocks** and tighten the flood limits.
+
+| Sign | What was seen within ten minutes |
 |---|---|
-| More replicas than `bastion.replicas` says | Set it to the number that runs |
-| Several restarts within an hour | Find out why; a Valkey of its own keeps the counts |
-| The slots were lowered while long transfers ran | Nothing: it ends with them |
-| None of these | Check that its pods run the release you installed |
-
-### More is sent to it than its throughput allows
-
-In ten minutes the main installation sent clearly more than twice what the card's maximum throughput allows. `QuaderBastionAttackPassing`
-fires, and the folded card says "An attack passes through it". Nothing is slowed or refused.
-
-| Cause | What helps |
-|---|---|
-| Broken-off downloads: they count with everything sent for them | Look at **Blocks** and the card's flood protection |
-| Neither | Check that its pods run the release you installed |
+| `over_throughput` | Clearly more than twice its maximum throughput was sent to it, broken-off downloads included. Without these, check its release |
+| `names_walked` | Many repositories it does not distribute: a search, or clients of a project taken from it |
+| `credentials_tried` | Many refused credentials: somebody tries them, or clients hold a token that ended |
 
 ## The traffic between the two sides
 
@@ -222,13 +224,12 @@ quader admin bastion disable partners --hard
 quader admin bastion enable partners
 ```
 
-While disabled it answers every new request `503` with `Retry-After`, a short outage to clients and search engines. Its
-pods and its cache stay. The head says **Disabling** while downloads run, **Disabled** once every replica confirmed, or
+While disabled it answers every new request `503` with `Retry-After`, a short outage to clients and search engines; its
+pods and cache stay. The head says **Disabling** while downloads run, **Disabled** once every replica confirmed, or
 **Disable not confirmed** when a replica has not confirmed 15 seconds after the disable. **Replicas** names it. Cut off,
-it serves its cache for the grace period and applies the disable at its next contact. Look for its pod in the Bastion's cluster:
+it serves its cache for the grace period and applies the disable at its next contact. Look for its pod:
 if it runs, restore its network or delete it; if it is gone, nothing serves. The state stays until the deployment runs its full number
 of replicas (with autoscaling, the maximum), or until you enable or delete the Bastion. A disable survives a restore to an earlier point.
-**Enable** reverses it.
 
 If it may have been taken over, also **Invalidate** its tokens (a declared one: put a new value into its Secret and roll out) and
 stop its deployment: a Bastion that ignores the disable serves what it holds.

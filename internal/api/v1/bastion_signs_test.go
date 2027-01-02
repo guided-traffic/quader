@@ -84,6 +84,10 @@ func TestR_BAS_9350_TheOpenSignsAreReadWithEndpointsRead(t *testing.T) {
 			Rule: bastionmain.SignSwitchedOff, Kind: bastionmain.SignCertain, FirstAt: at, LastAt: at, Count: 1,
 			Seen: bastionmain.SignSeen{Switch: "gui", Calls: 9}, Expected: bastionmain.SignExpected{Since: &since, WithinSeconds: 300},
 		},
+		{
+			Rule: bastionmain.SignAddress, Kind: bastionmain.SignLikely, FirstAt: at, LastAt: at, Count: 1, Address: "2001:db8:7::5",
+			Seen: bastionmain.SignSeen{What: bastionmain.AddressSecond, Listed: 480, Unlisted: 12, WindowSeconds: 600, From: &since},
+		},
 	}}
 	member := func(v any) string {
 		t.Helper()
@@ -100,7 +104,9 @@ func TestR_BAS_9350_TheOpenSignsAreReadWithEndpointsRead(t *testing.T) {
 	want := `[{"address":"198.51.100.20","count":3,"expected":{},"firstAt":"2026-11-02T10:06:12Z","kind":"certain","lastAt":"2026-11-02T10:06:12Z",` +
 		`"replica":"edge-0","rule":"forbidden_call","seen":{"family":"api","method":"DELETE","what":"method"}},` +
 		`{"address":null,"count":1,"expected":{"since":"2026-11-02T09:00:00Z","withinSeconds":300},"firstAt":"2026-11-02T10:06:12Z","kind":"certain",` +
-		`"lastAt":"2026-11-02T10:06:12Z","replica":"","rule":"switched_off","seen":{"calls":9,"switch":"gui"}}]`
+		`"lastAt":"2026-11-02T10:06:12Z","replica":"","rule":"switched_off","seen":{"calls":9,"switch":"gui"}},` +
+		`{"address":"2001:db8:7::5","count":1,"expected":{},"firstAt":"2026-11-02T10:06:12Z","kind":"likely","lastAt":"2026-11-02T10:06:12Z",` +
+		`"replica":"","rule":"address","seen":{"from":"2026-11-02T09:00:00Z","listed":480,"unlisted":12,"what":"second","windowSeconds":600}}]`
 	if got := member(toBastion(reg)); got != want {
 		t.Errorf("endpoints:read reads\n%s\nwant\n%s", got, want)
 	}

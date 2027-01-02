@@ -143,7 +143,7 @@ func leavesOf(idx *Index, bastion, key string, via []string, depth int) []leaf {
 	}
 	var out []leaf
 	for _, m := range r.members {
-		if !idx.distributes(bastion, m) {
+		if !idx.Distributes(bastion, m) {
 			continue
 		}
 		next := via

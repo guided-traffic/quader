@@ -16,15 +16,17 @@ import { formatBytes } from '../limits/limit-text';
 import { signTone } from './bastion-fold';
 import { judgedAt, megabytesPerSecond } from './bastion-state';
 
-type Rule = BastionSign['rule'];
 type Seen = BastionSign['seen'];
 type Family = NonNullable<Seen['family']>;
 type Switch = NonNullable<Seen['switch']>;
 type Measure = NonNullable<Seen['measure']>;
 
+/** What of a sign its sentence and what helps depend on. */
+type Said = Pick<BastionSign, 'rule' | 'seen'>;
+
 /** What a sign's rule says, one sentence whose "It" is the Bastion (R-BAS-9350). A rule without one does not compile. */
-export function signSentence(rule: Rule): string {
-  switch (rule) {
+export function signSentence(sign: Said): string {
+  switch (sign.rule) {
     case 'forbidden_call':
       return $localize`:@@bastion.sign.forbidden-call:It made a call that no Bastion makes.`;
     case 'token_elsewhere':
@@ -37,12 +39,22 @@ export function signSentence(rule: Rule): string {
       return $localize`:@@bastion.sign.over-limits:It takes more than its limits allow.`;
     case 'over_throughput':
       return $localize`:@@bastion.sign.over-throughput:More is sent to it than its throughput allows.`;
+    case 'checks_refused':
+      return $localize`:@@bastion.sign.checks-refused:It asks about credentials that this installation does not know.`;
+    case 'address':
+      return sign.seen.what === 'second'
+        ? $localize`:@@bastion.sign.address-second:It connects from an address that is not listed, while others of its calls still come from listed ones.`
+        : $localize`:@@bastion.sign.address-moved:It connects from an address that is not listed.`;
+    case 'names_walked':
+      return $localize`:@@bastion.sign.names-walked:Somebody searches for repositories through it.`;
+    case 'credentials_tried':
+      return $localize`:@@bastion.sign.credentials-tried:Somebody tries credentials through it.`;
   }
 }
 
-/** What helps against a rule's sign, one or two sentences. */
-export function signRemedy(rule: Rule): string {
-  switch (rule) {
+/** What helps against a rule's sign, a few short sentences. */
+export function signRemedy(sign: Said): string {
+  switch (sign.rule) {
     case 'forbidden_call':
       return $localize`:@@bastion.sign.forbidden-call.help:If nobody was testing: disable it, rotate its token, invalidate the old one and rebuild its pods.`;
     case 'token_elsewhere':
@@ -55,6 +67,16 @@ export function signRemedy(rule: Rule): string {
       return $localize`:@@bastion.sign.over-limits.help:Does it run more replicas than bastion.replicas says, or did it restart several times within the hour? If neither, check that its pods run the release you installed.`;
     case 'over_throughput':
       return $localize`:@@bastion.sign.over-throughput.help:Downloads that were broken off count with everything that was sent for them. Look at the addresses it blocks and at its flood protection. If that does not explain it, check that its pods run the release you installed.`;
+    case 'checks_refused':
+      return $localize`:@@bastion.sign.checks-refused.help:A healthy Bastion asks only about credentials that were just accepted. Was a token deleted just now? If not, rotate its token, invalidate the old one and check its pods.`;
+    case 'address':
+      return sign.seen.what === 'second'
+        ? $localize`:@@bastion.sign.address-second.help:Is it a second way out of your network? Then add it. If you do not know the address, the token may be in use at a second place: rotate it and invalidate the old one.`
+        : $localize`:@@bastion.sign.address-moved.help:Its network may have changed. If you know the address, add it; until then all its callers share one budget and one block. If you do not know it, rotate its token and invalidate the old one.`;
+    case 'names_walked':
+      return $localize`:@@bastion.sign.names-walked.help:Clients that ask for repositories this Bastion does not distribute count as well: was a project taken from it, or is a client pointed at the wrong address? If not, look at the addresses it blocks and at its flood protection. Disabling it would lock out every client.`;
+    case 'credentials_tried':
+      return $localize`:@@bastion.sign.attack.help:Look at the addresses it blocks and at its flood protection. Disabling it would lock out every client.`;
   }
 }
 
@@ -86,6 +108,27 @@ export function seenText(sign: BastionSign, now: number, locale: string): SeenTe
     case 'over_limits':
     case 'over_throughput':
       return text(s.measure && s.value ? takenText(s.measure, s.value, locale) : null);
+    case 'checks_refused':
+      return text(
+        s.value && s.checks
+          ? $localize`:@@bastion.sign.seen.checks:${formatCount(s.value, locale)}:unknown: of ${formatCount(s.checks, locale)}:checks:\u00a0questions about credentials named one that this installation does not know, within 10\u00a0minutes`
+          : null,
+      );
+    case 'address': {
+      if (!s.unlisted) return null;
+      const calls = s.unlisted === 1 ? $localize`:@@bastion.sign.calls-one:1\u00a0call` : $localize`:@@bastion.sign.calls:${formatCount(s.unlisted, locale)}:count:\u00a0calls`;
+      return text(
+        s.listed
+          ? $localize`:@@bastion.sign.seen.address-second:${calls}:calls: from an address that is not listed, ${formatCount(s.listed, locale)}:listed: from listed ones, within 10\u00a0minutes`
+          : $localize`:@@bastion.sign.seen.address-moved:${calls}:calls: from an address that is not listed, none from listed ones, within 10\u00a0minutes`,
+      );
+    }
+    case 'names_walked':
+      return text(
+        s.value ? $localize`:@@bastion.sign.seen.names-walked:${formatCount(s.value, locale)}:count:\u00a0names of repositories that it does not distribute, within 10\u00a0minutes` : null,
+      );
+    case 'credentials_tried':
+      return text(s.value ? $localize`:@@bastion.sign.seen.credentials:${formatCount(s.value, locale)}:count:\u00a0requests with a refused sign-in within 10\u00a0minutes` : null);
   }
 }
 
@@ -113,6 +156,15 @@ export function expectedText(sign: BastionSign, locale: string): string | null {
     case 'over_throughput': {
       const { figure, perSecond } = sign.expected;
       return sign.seen.measure && figure ? allowedText(sign.seen.measure, figure, perSecond, locale) : null;
+    }
+    case 'checks_refused':
+      return $localize`:@@bastion.sign.expected.checks:almost none: it asks only about credentials that were just accepted`;
+    case 'address':
+      return $localize`:@@bastion.sign.expected.address:only calls from the listed addresses`;
+    case 'names_walked':
+    case 'credentials_tried': {
+      const most = sign.expected.threshold;
+      return most ? $localize`:@@bastion.sign.expected.at-most:at most ${formatCount(most, locale)}:count:` : null;
     }
   }
 }
@@ -169,6 +221,9 @@ function callText(s: Seen): string | null {
       return $localize`:@@bastion.sign.seen.credential:a session or an API key on a passed-on request`;
     case 'checkCredential':
       return $localize`:@@bastion.sign.seen.check:a question about a value that is no token of a client`;
+    case 'second':
+    case 'moved':
+      return null; // of an address, not of a call
   }
 }
 
@@ -283,7 +338,7 @@ function rangeStart(iso: string): string {
                     <dt i18n="@@bastion.sign.expected">Expected</dt>
                     <dd data-testid="bastion-sign-expected">
                       {{ expected }}
-                      @if (b.windows) {
+                      @if (b.reserve) {
                         <p class="reserve" i18n="@@bastion.sign.reserve">A sign opens above twice the figure and a reserve.</p>
                       }
                     </dd>
@@ -435,11 +490,13 @@ export class BastionSigns {
     return (b.signs ?? []).map((sign) => ({
       sign,
       tone: signTone(sign.kind),
-      sentence: signSentence(sign.rule),
-      remedy: signRemedy(sign.rule),
+      sentence: signSentence(sign),
+      remedy: signRemedy(sign),
       count: formatCount(sign.count, this.locale),
-      // The count of these two is of time windows, every other's of calls.
-      windows: sign.rule === 'over_limits' || sign.rule === 'over_throughput',
+      // Which of them count time windows is the API's: each of these says how long its own is. Every other counts calls.
+      windows: sign.seen.windowSeconds !== undefined,
+      // The bound of these two lies above the figure that is shown.
+      reserve: sign.rule === 'over_limits' || sign.rule === 'over_throughput',
       since: sinceMoment(sign.firstAt, now),
       firstTitle: formatTime(sign.firstAt),
       seen: seenText(sign, now, this.locale),

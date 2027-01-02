@@ -25236,10 +25236,15 @@ export interface components {
          *     ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
          *     under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
          *     clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
-         *     which its clients can cause. Nothing is refused because of either.
+         *     which its clients can cause. `checks_refused`: most of its questions about credentials are about one this installation does not
+         *     know. `address`:
+         *     it calls from an address outside the networks its registration lists. `names_walked`: through it many names of repositories are
+         *     asked for that it does not distribute. `credentials_tried`: through it many credentials are refused.
+         *
+         *     `over_limits` and every rule after it count in time windows, and nothing is refused because of them.
          * @enum {string}
          */
-        BastionSignRule: "forbidden_call" | "token_elsewhere" | "no_handshake" | "switched_off" | "over_limits" | "over_throughput";
+        BastionSignRule: "forbidden_call" | "token_elsewhere" | "no_handshake" | "switched_off" | "over_limits" | "over_throughput" | "checks_refused" | "address" | "names_walked" | "credentials_tried";
         /**
          * @description An open sign on a Bastion's registration (R-BAS-9350), one per rule. It names no path, package or repository and no credential.
          *     An administrator closes it with `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge`; one of the kinds `likely` and `through`
@@ -25280,7 +25285,7 @@ export interface components {
             lastAt: string;
             /**
              * Format: int64
-             * @description How many calls made it since it opened; of `over_limits` and `over_throughput` in how many time windows it was seen.
+             * @description How many calls made it since it opened; of a rule that counts in time windows, in how many of them it was seen.
              */
             count: number;
             seen: components["schemas"]["BastionSignSeen"];
@@ -25289,7 +25294,8 @@ export interface components {
             replica: string;
             /**
              * @description The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
-             *     names. Null when it is not known.
+             *     names; of `address` the last one that is not listed. Null when it is not known, and of every other rule that counts in time
+             *     windows.
              */
             address: string | null;
         };
@@ -25301,15 +25307,16 @@ export interface components {
             firstAt: string;
         };
         /**
-         * @description What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
-         *     each rule sets its own members alone.
+         * @description What the first call of the sign showed; of a rule that counts in time windows the window that held its figure most often, and of
+         *     `address` the newest. Each rule sets its own members alone.
          */
         BastionSignSeen: {
             /**
-             * @description Of `forbidden_call`, what of the call no Bastion sends.
+             * @description Of `forbidden_call`, what of the call no Bastion sends. Of `address`: calls from listed addresses go on beside it (`second`), or
+             *     do not (`moved`).
              * @enum {string}
              */
-            what?: "path" | "method" | "credential" | "interfaceRoute" | "interfaceMethod" | "checkCredential";
+            what?: "path" | "method" | "credential" | "interfaceRoute" | "interfaceMethod" | "checkCredential" | "second" | "moved";
             /**
              * @description Of `forbidden_call`, the family of the path.
              * @enum {string}
@@ -25338,6 +25345,21 @@ export interface components {
              */
             names?: number;
             /**
+             * Format: int64
+             * @description Of `address`, the calls from listed addresses in the time window; absent for none.
+             */
+            listed?: number;
+            /**
+             * Format: int64
+             * @description Of `address`, the calls from any other address in the time window.
+             */
+            unlisted?: number;
+            /**
+             * Format: int64
+             * @description Of `checks_refused`, all questions about credentials in the time window, of which `value` were about one this installation does not know.
+             */
+            checks?: number;
+            /**
              * @description What was counted. Of `over_limits`: the requests without a credential in five minutes (`anon5m`) or in an hour (`anon1h`), or
              *     the requests at the same time as a mean over five minutes (`flights5m`). Of `over_throughput`: the bytes the main
              *     installation sent in ten minutes (`bytes10m`).
@@ -25346,14 +25368,15 @@ export interface components {
             measure?: "anon5m" | "anon1h" | "bytes10m" | "flights5m";
             /**
              * Format: int64
-             * @description Of `over_limits` and `over_throughput`, how much it came to.
+             * @description How much the time window held: of `over_limits` and `over_throughput` of the `measure`, of `checks_refused` the questions about a
+             *     credential this installation does not know, of `names_walked` the names, of `credentials_tried` the requests whose credential was refused.
              */
             value?: number;
-            /** @description Of `over_limits` and `over_throughput`, the length of the time window. */
+            /** @description Of a rule that counts in time windows, the length of the window. */
             windowSeconds?: number;
             /**
              * Format: date-time
-             * @description Of `over_limits` and `over_throughput`, when the time window began.
+             * @description Of a rule that counts in time windows, when the window began.
              */
             from?: string;
         };
@@ -25380,7 +25403,8 @@ export interface components {
             perSecond?: number;
             /**
              * Format: int64
-             * @description Of `over_limits` and `over_throughput`, what opens the sign once `value` is above it, twice `figure` and a reserve.
+             * @description What opens the sign once `value` is above it; of `over_limits` and `over_throughput` twice `figure` and a reserve. Absent for
+             *     `address`, of which one call is enough.
              */
             threshold?: number;
         };

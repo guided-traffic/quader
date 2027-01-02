@@ -3,9 +3,11 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -148,6 +150,55 @@ func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
 		}
 		if w.Code != before.Code || w.Body.String() != before.Body.String() {
 			t.Errorf("%s: answered %d %s, want %d %s", name, w.Code, w.Body, before.Code, before.Body)
+		}
+	}
+}
+
+// TestR_BAS_9350_ACheckTellsWhetherItsCredentialIsKnown: every check that is answered counts, one about a credential this installation does
+// not know as such and one about a token that ended or whose account is disabled as any other. Both are answered alike. A caller that is held
+// back, a body that is refused and a store that fails count nothing.
+func TestR_BAS_9350_ACheckTellsWhetherItsCredentialIsKnown(t *testing.T) {
+	refused := func(kind errs.Kind, code string) func(*http.Request) (httpcaller.Principal, error) {
+		return func(*http.Request) (httpcaller.Principal, error) {
+			return httpcaller.Principal{}, errs.E(kind, code, "x")
+		}
+	}
+	unknown := func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{}, errors.Join(bastionmain.ErrCredentialUnknown, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "x"))
+	}
+	const named = `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repository":"it/npm-all"}`
+	for name, c := range map[string]struct {
+		authn func(*http.Request) (httpcaller.Principal, error)
+		body  string
+		holds bool
+		want  []bool // whether each check that counted was about a credential that is not known
+	}{
+		"a token that is valid":     {authn: checkedCaller(nil), body: named, want: []bool{false}},
+		"a token nobody issued":     {authn: unknown, body: named, want: []bool{true}},
+		"a token that ended":        {authn: refused(errs.Unauthenticated, errs.CodeInvalidToken), body: named, want: []bool{false}},
+		"a disabled account":        {authn: refused(errs.Unauthenticated, errs.CodePrincipalDisabled), body: named, want: []bool{false}},
+		"the anonymous caller":      {authn: refused(errs.Unauthenticated, errs.CodeCredentialsRequired), body: named, want: []bool{false}},
+		"an address held back":      {authn: refused(errs.RateLimited, errs.CodeRateLimited), body: named},
+		"a caller held back":        {authn: checkedCaller(nil), body: named, holds: true},
+		"a body that is refused":    {authn: checkedCaller(nil), body: `{}`},
+		"a store that does not run": {authn: refused(errs.Unavailable, errs.CodeUnavailable), body: named},
+	} {
+		var got []bool
+		rp := newCheckSetupWith(t, c.authn, func(b *BastionServices) {
+			b.Checked = func(rec bastionmain.Recognition, unknown bool) {
+				if rec.Bastion == "partners" {
+					got = append(got, unknown)
+				}
+			}
+			b.Holds = func(context.Context, httpcaller.Principal, []qname.Repo) (time.Duration, bool) {
+				return time.Second, c.holds
+			}
+		}).post(iface.PathCheck, c.body)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: told %v, want %v", name, got, c.want)
+		}
+		if b := rp.Body.String(); slices.Equal(c.want, []bool{true}) && strings.TrimSpace(b) != `{"subject":{"kind":"invalid"}}` {
+			t.Errorf("%s: answered %s, which tells it from a token that ended", name, b)
 		}
 	}
 }

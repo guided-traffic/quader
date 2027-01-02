@@ -280,6 +280,31 @@ func TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas(t *testing.T) {
 	raise(a, 1, time.Minute, "anon5m", 65_000, 32_000)
 	want("a window that began after the closing", 1, "anon5m", 65_000, 32_000)
 
+	// An address shows the newest window, and the address with it.
+	address := func(r *replica, ago time.Duration, what, addr string) {
+		t.Helper()
+		from := time.Now().Add(-ago)
+		if err := bastionmain.NewSigns(r.db, r.writer).Raise(ctx, bastionmain.Cases{
+			Case: bastionmain.Case{
+				Bastion: "edge", BastionID: reg.ID, Rule: bastionmain.SignAddress, Window: from, Address: netip.MustParseAddr(addr),
+				Seen: bastionmain.SignSeen{What: what, Listed: 3, Unlisted: 1, WindowSeconds: 600, From: &from},
+			},
+			Count: 1, WindowAge: ago, LastAge: ago - 9*time.Minute, FirstAge: ago - 9*time.Minute,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	address(a, 21*time.Minute, bastionmain.AddressSecond, "2001:db8:7::5")
+	address(a, 11*time.Minute, bastionmain.AddressMoved, "203.0.113.9")
+	got, err := a.regs.Get(ctx, "edge")
+	if err != nil || len(got.Signs) != 2 {
+		t.Fatalf("the signs = %+v, %v, want two", got.Signs, err)
+	}
+	i := slices.IndexFunc(got.Signs, func(s bastionmain.Sign) bool { return s.Rule == bastionmain.SignAddress })
+	if i < 0 || got.Signs[i].Count != 2 || got.Signs[i].Address != "203.0.113.9" || got.Signs[i].Seen.What != bastionmain.AddressMoved {
+		t.Fatalf("the signs = %+v, want two windows that show the last address", got.Signs)
+	}
+
 	// What the rule judges by: the limits and when the registration was changed last, as a replica reads them at its start.
 	snapshot := func() (iface.Limits, time.Time, bool) {
 		t.Helper()

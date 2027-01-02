@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -84,7 +85,7 @@ func (a *App) bastionStages(rt *endpointRuntime) (bastionmain.Stages, error) {
 	if shapes := a.bastionShapes(); shapes != nil {
 		st.Mark = bastionmark.New(bastionmark.Options{
 			Shapes: shapes, Metrics: a.bastionMetrics(), Log: a.log.With("component", "bastion"), Limits: a.bastionSubjectLimits(),
-			HopMark: &a.hop, Watch: a.bastionWatch(),
+			HopMark: &a.hop, Watch: a.bastionWatch(), Distributes: a.distributesThrough,
 		}).Stage()
 	}
 	// <<< package 3
@@ -336,6 +337,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		},
 		CheckCredential: a.bastionWatch().CheckCredential,
 		AnonymousCheck:  a.bastionWatch().AnonymousCheck,
+		Checked:         a.bastionWatch().Checked,
 		SubjectLimits:   a.bastionSubjectLimits(),
 		Holds:           a.bastionHolds(),
 	}
@@ -376,7 +378,7 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 			return
 		}
 		o := bastionmain.WatchOptions{
-			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Limits: a.bastionSnapshot().Limits, Log: a.log.With("component", "bastion"),
+			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Limits: a.bastionSnapshot().Limits, Changed: a.bastionSnapshot().Changed, Log: a.log.With("component", "bastion"),
 			Known: bastionmain.ReplicasKnown(in.db), InFlight: a.bastionInFlight(), Windows: kv.NewWindowStore(in.vk),
 			Replicas: func(ctx context.Context) (out []cluster.ReplicaInfo, err error) {
 				err = in.db.Read(ctx, func(tx q.DBTX) error {
@@ -676,13 +678,19 @@ func (a *App) bastionSnapshot() *bastionmain.RegistrationSnapshot {
 // decided as the Bastion's forward of the caller's request is decided by a replica that serves the package families; on a
 // replica of the role api, which serves the interface but not those families, the rule of Q-ARCH-302 would otherwise read
 // the path as unknown, and the stage verifies a registry token only on a path below /v2/.
+// Its refusal of a credential the installation does not know is marked with bastionmain.ErrCredentialUnknown (R-BAS-9350).
 func (a *App) bastionCheckStage(rt *endpointRuntime) func(*http.Request) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
 	rules.Served = nil // every family is served: the check's paths are no routes of this process
 	stage := a.authStage().stage
 	return withMinEpoch(func(r *http.Request) (caller.Principal, error) {
-		res, err := stage.Authenticate(r, rules)
+		unknown, asked := false, rules
+		asked.Unknown = func(*http.Request) { unknown = true }
+		res, err := stage.Authenticate(r, asked)
 		if err != nil {
+			if unknown {
+				err = errors.Join(bastionmain.ErrCredentialUnknown, err)
+			}
 			return caller.Principal{}, err
 		}
 		return principalFromResult(res), nil

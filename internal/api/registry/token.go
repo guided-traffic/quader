@@ -289,6 +289,8 @@ func (h *Token) grant(r *http.Request, g *Grantor, scopes []registrytoken.Scope)
 			names = append(names, s.Repo)
 		}
 	}
+	// The answer does not say which names the grant leaves out.
+	bastionmark.NoteRepositories(r.Context(), names...)
 	acc, err := edge.Begin(r.Context(), h.o.Decider, edge.SubjectFrom(r), names...)
 	if err != nil {
 		return registrytoken.Grant{}, err

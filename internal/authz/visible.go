@@ -165,7 +165,7 @@ func (e *Engine) ReadScopeOn(_ context.Context, idx *Index, sub Subject, address
 	st := e.newEvalState(idx, sub)
 	rs.st = st
 	for _, k := range keys {
-		if !idx.addressedReaches(addressed, k) || (!addressed.IsZero() && !idx.distributes(sub.Bastion, addressed)) {
+		if !idx.addressedReaches(addressed, k) || (!addressed.IsZero() && !idx.Distributes(sub.Bastion, addressed)) {
 			// Through a Bastion the addressed repository must be distributed as well (R-AUTHZ-043): none of its members reads then.
 			rs.shapes[k] = ReadNone
 			continue

@@ -9944,12 +9944,17 @@ registration.
 | `switched_off` | It goes on using, for three minutes, what was switched off more than five minutes ago: the Bastion itself, its web interface, its documentation or its direct reads |
 | `over_limits` | It takes more than its limits allow, counted at the main installation over all its replicas: requests without a credential in five minutes or an hour, or requests at the same time as a mean over five minutes. The bound is twice the configured figure, for the slots plus 32, for the requests plus 1,000. An unlimited figure is not judged; after a change of the registration only a window that began two minutes later. **It is noticed and not enforced** ([Q-BAS-167130](#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there)) |
 | `over_throughput` | More is sent to it than its throughput allows: the bytes the main installation sent in ten minutes, counted over all its replicas, are above twice the configured figure and 1 GiB for each slot. An unlimited throughput is not judged; after a change of the registration only a window that began two minutes later. **It is noticed and not enforced** ([Q-BAS-167130](#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there)) |
+| `checks_refused` | More than 60 of its checks within ten minutes, and more than half of them, ask about a credential that this installation does not know. A healthy Bastion asks only about one that was just accepted; one that ended since is not counted |
+| `address` | The registration lists networks, and calls come from an address in none of them. The sign says whether calls from listed addresses go on beside them (`second`) or not (`moved`). The calls are served as before (R-BAS-017, [Q-BAS-182390](#q-bas-182390--a-bastion-at-an-address-its-registration-does-not-list-is-served-and-a-sign-says-so)). After a change of the registration only a window that began two minutes later is judged |
+| `names_walked` | Through it more than 300 different repository names were asked for within ten minutes that the registration does not distribute, whether they exist or not |
+| `credentials_tried` | More than 500 of its forwards within ten minutes carried a credential that was refused |
 
-The first four are of the kind `certain`, `over_limits` is `likely`, `over_throughput` is `through`. A call of another interface version is
+The first four are of the kind `certain`; `over_limits`, `checks_refused` and `address` are `likely`; `over_throughput`, `names_walked` and
+`credentials_tried` are `through` ([Q-BAS-182400](#q-bas-182400--an-attack-that-passes-through-a-bastion-is-a-kind-of-its-own)). A call of another interface version is
 counted (`quader_bastion_refused_requests_total{reason="version"}`) and never a sign, since every upgrade makes one. **A healthy Bastion opens
 no `certain` sign while something else is wrong**: a rollout of either side, a restart, an outage, a database that does not answer or a wrong
 address in its configuration. `over_limits` can open for one that runs more replicas than `bastion.replicas` says, that restarts several times
-within an hour, or whose slots were lowered while long transfers ran: it is `likely`.
+within an hour, or whose slots were lowered while long transfers ran, `address` for one whose network changed: they are `likely`.
 
 **How `over_limits` and `over_throughput` count.** What the replicas of the main installation count is added in Valkey (R-ARCH-030); without it each replica
 judges its own part, so a sign can be missed and none is invented. A request counts as one without a credential by what it carries, as the
@@ -9957,6 +9962,19 @@ Bastion counts it, not by the caller the main installation accepted. The bytes a
 download that is broken off counts with all that was sent for it, which can be more than the Bastion read, so the bytes are a sign of their own
 that never says the Bastion caused them. A sign's count is the number of time windows, one for a window whichever replica judges it, and it
 shows the measure that passed its figure most often. An acknowledged window does not open it again.
+
+**How the other four count:** in windows of ten minutes, added up over the replicas in the same way, a call in the window it came in.
+
+| Rule | Counts | Judged |
+|---|---|---|
+| `checks_refused` | the checks that are answered, but those of a caller that is held back, and of them those about a credential this installation does not know: none was issued, or its token was deleted, also with its account or repository. A token that was revoked or has expired, one whose owner is disabled and a registry token this installation signed are checks like any other | once, 90 seconds after the window ended, when every replica has added its part |
+| `address` | every recognized call, by whether it came from a listed network, one from an address that cannot be read as not listed; nothing while none is listed | the same; `second` only when a listed address called in the window after it too, so a Bastion that moved is `moved` |
+| `names_walked` | a name the request was not allowed for, or that a registry token was asked for, while the registration does not distribute it. An anonymous caller counts as one with a credential does, although it hears `401` for every name it may not read | while the window runs |
+| `credentials_tried` | a `401` to a forward that carried a credential no caller was accepted for. A missing scope, a limit and an outage are none | while the window runs |
+
+A name counts by a hash that only the replica's memory holds, once in a window and replica, and a replica holds a bounded number of them. What
+a sign of the kind `through` counts, any client can cause; it never says that the Bastion does it. A link counts in none of the two. `address`
+shows the newest window and the last address that is not listed.
 
 ```mermaid
 flowchart LR
@@ -9969,7 +9987,7 @@ flowchart LR
 ```
 
 One row per registration and rule (`bastion_sign`) keeps the first and the last time, the count, what was seen and what was expected. It names no
-path, package or credential. The times are the database's: a replica hands over how long ago a case was. A case older than the acknowledgement
+path, package, repository or credential. The times are the database's: a replica hands over how long ago a case was. A case older than the acknowledgement
 does not open the sign again, a later one does. The row and its event are one transaction; the events
 ([R-OPS-016](operations-and-observability.md)) are not journaled and reach no Bastion's feed.
 
@@ -9979,7 +9997,7 @@ warnings ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 
 **An administrator reads and acknowledges it.** The registration's document (`GET /api/v1/bastions/{name}`, the list as well) names the open
 signs in `signs` for a holder of `endpoints:read`: the rule, the kind, the first and the last time, the count, `seen`, `expected`, the replica
-name and the address of the first call (of `token_elsewhere` inside a forward from a listed network the address the forwarding Bastion names). A holder of `limits:read` alone does not read them. A sign does not raise the `ETag`.
+name and the address of the first call (of `token_elsewhere` inside a forward from a listed network the address the forwarding Bastion names, of `address` the last one that is not listed). A holder of `limits:read` alone does not read them. A sign does not raise the `ETag`.
 `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` (`endpoints:write`) closes it and ends the alert; a CI token never does
 ([Q-AUTHZ-448](authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes)). The body names the
 opening that was read by its `firstAt`: a sign that was closed and opened again since answers `409 sign_reopened` and stays open, so nobody
@@ -9994,9 +10012,10 @@ handshake's contact either.
 
 **Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
 [watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
-[watch_rules.go](../../internal/bastionmain/watch_rules.go) (the rules of a call), [tally.go](../../internal/bastionmain/tally.go) (`over_limits`
-and `over_throughput`: the measures with their rules, windows and bounds) over [valkey_bastion_watch.go](../../internal/cluster/kv/valkey_bastion_watch.go), called by
-[recognize.go](../../internal/bastionmain/recognize.go), [mark.go](../../internal/api/bastionmark/mark.go), by the check, the catalogue's handlers and
+[watch_rules.go](../../internal/bastionmain/watch_rules.go) (the rules of a call), [tally.go](../../internal/bastionmain/tally.go) (the rules
+with windows: the measures with their rules, windows and bounds) over [valkey_bastion_watch.go](../../internal/cluster/kv/valkey_bastion_watch.go), called by
+[recognize.go](../../internal/bastionmain/recognize.go), [mark.go](../../internal/api/bastionmark/mark.go) (`watch`, with
+`authz.Index.Distributes`; the registry root tells it its names by `NoteRepositories`), by the check, the catalogue's handlers and
 [stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [bastion_signs_api.go](../../internal/api/v1/bastion_signs_api.go);
 [sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
@@ -10011,6 +10030,17 @@ and `over_throughput`: the measures with their rules, windows and bounds) over [
 `TestR_BAS_9350_AForwardWithoutACredentialIsCountedByWhatItCarries`, `TestR_BAS_9350_WhatABastionTakesIsAddedUpOverTheReplicas`,
 `TestR_BAS_9350_ABastionOverItsLimitsIsASign`, `TestR_BAS_9350_AHealthyBastionStaysBelowItsBounds`,
 `TestR_BAS_9350_TheReplicasJudgeTheirSumTogether`, `TestR_BAS_9350_WhatWaitsCountsWindows`;
+([tally_rules_test.go](../../internal/bastionmain/tally_rules_test.go)) `TestR_BAS_9350_ChecksAboutCredentialsNobodyKnowsAreASign`,
+`TestR_BAS_9350_WhatManyClientsCanCauseIsASignOfAnAttackThroughABastion`, `TestR_BAS_9350_WhatComesBetweenTwoFlushesCountsInItsOwnWindow`,
+`TestR_BAS_9350_ACallFromAnAddressThatIsNotListedIsASign`, `TestR_BAS_9350_TheReplicaThatHeardTheAddressSaysIt`,
+`TestR_BAS_9350_ASignOfAnAddressShowsTheNewest`, `TestR_BAS_9350_AnAddressIsKeptOnce`,
+`TestR_BAS_9350_EveryRecognizedCallTellsItsAddress`, `TestR_BAS_9350_TheSnapshotKnowsWhenARegistrationChanged`;
+([watch_mark_test.go](../../internal/api/bastionmark/watch_mark_test.go)) `TestR_BAS_9350_ANameThatIsNotDistributedCountsForAnAnonymousCallerToo`,
+`TestR_BAS_9350_ARefusedCredentialCounts`, `TestR_BAS_9350_WhatTheRegistryRootAsksAboutCountsOnce`;
+`TestR_BAS_9350_ANameAskedBelowFilesCounts` (`internal/api/rawfiles`); `TestR_BAS_9350_ANameAskedWithARegistryTokenThatDoesNotCoverItCounts`
+and `TestR_BAS_9350_ATokenRequestCountsWhatItAsksFor` (`internal/api/registry`);
+`TestR_BAS_9350_ACheckTellsWhetherItsCredentialIsKnown` (`internal/api/v1`), `TestR_BAS_9350_TheStageTellsACredentialItDoesNotKnow`
+(`internal/auth`), `TestR_BAS_9350_TheCheckHandsOnThatACredentialIsNotKnown` (`internal/app`);
 `TestR_BAS_9350_AdditionsThatFailAreCountedAsDegraded` (`internal/cluster/kv`); `TestR_BAS_9350_AStageReportsABastionToken` (`internal/auth`),
 `TestR_BAS_9350_ABastionTokenOnAnOrdinaryRouteIsAnsweredBeforeItsLookup` and
 `TestR_BAS_9350_AMissOnAnOrdinaryRouteHoldsBackNoBastion` (`internal/app`),
@@ -10029,7 +10059,7 @@ a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRo
 | Host-root bindings at the Bastion | *Superseded on 2026-11-22.* The registry root `/v2/` is served at the Bastion's own host root (R-BAS-051), and a host the main installation binds to one repository is served by a Bastion whose base URL is that host (R-BAS-057, Q-BAS-178). A format's declared bound paths (Terraform's discovery) and Ollama's bound `/v2/` are served since 2026-12-14 ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). |
 | Several base URLs per Bastion | One `server.base_url` per Bastion; a second host is a second release of the chart. |
 | A Bastion in front of a Bastion | Not supported: a Bastion's upstream is a main installation, which alone has the interface. |
-| An address binding of the Bastion token | The main installation accepts the token from any address (H-386); a list of allowed client addresses on the registration is not specified. |
+| An address binding of the Bastion token | The main installation accepts the token from any address (H-386). Where the registration lists networks, a call from another address opens the sign `address` and is served ([Q-BAS-182390](#q-bas-182390--a-bastion-at-an-address-its-registration-does-not-list-is-served-and-a-sign-says-so)). |
 | Prefetching | The cache fills only on demand; warming it from the main installation's download statistics is not specified. |
 | Properties, source-absence display, transitive search, parallel chunked transfer | RMT-042, RMT-043, RMT-045 and RMT-046 stay P2 (Q-BAS-47). |
 | A ceiling for several registrations together | The division of R-BAS-138 one level up, and a figure for all Bastions on the Bastions page ([Q-BAS-539](#q-bas-539--the-quota-of-several-bastions-the-replicas-share-through-their-valkey-the-deployments-of-a-registration-through-the-main-installation), reading b). |
@@ -21899,6 +21929,57 @@ main installation.
 **Applied in the spec:** R-BAS-9350, R-BAS-025, R-BAS-094, R-BAS-097, [architecture.md](architecture.md) R-ARCH-030. Code:
 [tally.go](../../internal/bastionmain/tally.go) (`measureTable`, `judgeTaken`), [sign.go](../../internal/bastionmain/sign.go) (`Cases.adds`).
 
+### Q-BAS-182390 · A Bastion at an address its registration does not list is served, and a sign says so
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-BASTIONWATCH-W5) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-017, R-BAS-9350. A registration can list the networks its Bastion connects from. They decide whether the client addresses it
+names count. The token itself is accepted from any address.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Serve the call and open a sign (chosen)** | A network's exit changes without anybody's fault, and the clients go on; the card names the address and offers to add it | A token used at a second place works until somebody acts |
+| (b) Refuse the call | The token is worth nothing elsewhere | One change of a network's exit cuts every client off |
+| (c) The metric alone | Nothing to build | It says neither the address nor whether the listed ones go on |
+
+**Choice:** (a).
+
+- *Two forms:* `second` while listed addresses go on calling, `moved` otherwise. Every replica of a Bastion calls once a minute, so after a
+  move no listed address calls in the next window.
+- *A list that was just corrected opens nothing:* a window counts only if it began two minutes after the registration's last change.
+- *The address in the sign is the Bastion's own,* the one the call came from, never one it names.
+
+**Applied in the spec:** R-BAS-9350, R-BAS-017. Code: [tally.go](../../internal/bastionmain/tally.go) (`connected`, `judgeEnded`),
+[sign.go](../../internal/bastionmain/sign.go) (`replaces`).
+
+### Q-BAS-182400 · An attack that passes through a Bastion is a kind of its own
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-BASTIONWATCH-W5) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-9350. The main installation sees a forward and not who caused it. Clients can search for repositories through a Bastion
+(`names_walked`), try credentials (`credentials_tried`) and break downloads off (`over_throughput`), and so can a Bastion that does not run
+its own code.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A kind of its own, `through` (chosen)** | The card and the alert say what happens and blame nobody; the help is at the Bastion's blocks and limits | One more word to learn |
+| (b) The kind of a Bastion's own unusual behaviour, `likely` | Two kinds | It names the wrong culprit, and whoever believes it disables the Bastion and with it every client |
+| (c) No sign | Nothing to build | Nobody hears of an attack that stays below the limits of each address |
+
+**Choice:** (a).
+
+- *What counts as a search:* a name the registration does not distribute, whether it exists or not. The status says nothing, since an
+  anonymous caller hears `401` for every name it may not read. A distributed repository never counts: a build without a permission asks
+  for it, and a member of the installation chose to distribute it.
+- *The bounds* are those of [the measurement](../developer/bastion.md#the-thresholds): 300 names and 500 refused credentials within ten
+  minutes.
+- *No answer changes,* and nothing in one says whether it was counted.
+
+**Applied in the spec:** R-BAS-9350. Code: [tally.go](../../internal/bastionmain/tally.go) (`NotDistributed`, `CredentialRefused`),
+[mark.go](../../internal/api/bastionmark/mark.go) (`watch`), [distribution.go](../../internal/authz/distribution.go) (`Distributes`).
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -21967,6 +22048,7 @@ configuration the handshake delivers
 ([H-2307](../security/bastion.md#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). What makes it
 real: a compromised Bastion pod or a leaked Secret; revoking the token ends it, and the last contact on the screen of R-BAS-007 shows
 unknown addresses (of a registration's 256 rows, the rows of listed networks go last, R-BAS-010); a use that no Bastion makes opens a sign (R-BAS-9350).
+A Bastion that asks mostly about credentials this installation does not know opens the sign `checks_refused` (R-BAS-9350).
 
 ### H-387 · The signing key and write access to the Bastion's Valkey or bucket together forge answers and entries
 

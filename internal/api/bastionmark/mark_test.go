@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
+	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -186,12 +188,25 @@ type rig struct {
 	reached []string
 	chain   http.Handler
 	metrics *bastionmain.Metrics
-	watch   *bastionmain.Watch
+	watch   *watched
 	// effects of the handler of the mk format, set by a test
 	status  int
 	notes   func(ctx context.Context)
 	respond func(w http.ResponseWriter)
 }
+
+// watched records what the marking tells its watch besides the bytes: the names, and how many credentials were refused.
+type watched struct {
+	*bastionmain.Watch
+	names   []string
+	refused int
+}
+
+func (w *watched) NotDistributed(_ bastionmain.Recognition, name qname.Repo) {
+	w.names = append(w.names, name.String())
+}
+
+func (w *watched) CredentialRefused(bastionmain.Recognition) { w.refused++ }
 
 func newRig(t *testing.T, fs ...formats.Format) *rig {
 	t.Helper()
@@ -208,7 +223,7 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 		return nil
 	}}
 	if len(fs) == 0 {
-		fs = []formats.Format{m}
+		fs = []formats.Format{m, oci.New()}
 	}
 	d, err := dispatch.New(dispatch.Options{
 		Host: fakeHost{}, Decider: r.decider, Formats: func() []formats.Format { return fs },
@@ -218,6 +233,9 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 			"web/nuget-v3":  {ID: "3", Name: qr("nuget-v3"), Class: repository.Local, Format: "nuget"},
 			"data/mk-local": {ID: "4", Name: qname.Repo{Project: "data", Key: "mk-local"}, Class: repository.Local, Format: "mk"},
 			"web/hf-local":  {ID: "5", Name: qr("hf-local"), Class: repository.Local, Format: "huggingface"},
+
+			"web/docker-local":  {ID: "6", Name: qr("docker-local"), Class: repository.Local, Format: "oci"},
+			"data/docker-local": {ID: "7", Name: qname.Repo{Project: "data", Key: "docker-local"}, Class: repository.Local, Format: "oci"},
 		}},
 	})
 	if err != nil {
@@ -225,14 +243,27 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 	}
 	router := httpserver.NewClientRouter()
 	d.Register(router)
+	if core := http.NotFoundHandler(); slices.ContainsFunc(fs, func(f formats.Format) bool { return f.Descriptor().RegistryRoot }) {
+		root, err := d.RegistryHandler(dispatch.CoreRoutes{Version: core, Catalog: core, Token: core})
+		if err != nil {
+			t.Fatal(err)
+		}
+		router.Handle("/v2/{rest...}", root)
+	}
 	r.metrics, err = bastionmain.NewMetrics(prometheus.NewRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}
 	hop := new(hopmark.Self)
 	hop.Set(ownMark)
-	r.watch = bastionmain.NewWatch(bastionmain.WatchOptions{})
-	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics, Watch: r.watch, Limits: rigLimits, HopMark: hop})
+	r.watch = &watched{Watch: bastionmain.NewWatch(bastionmain.WatchOptions{})}
+	marker := New(Options{
+		Shapes: r.shapes, Metrics: r.metrics, Watch: r.watch, Limits: rigLimits, HopMark: hop,
+		// The Bastion distributes every repository of web that exists but nuget-v3, and none of data.
+		Distributes: func(_ string, key qname.Repo) bool {
+			return slices.Contains([]string{"web/mk-local", "web/npm-all", "web/hf-local", "web/docker-local"}, key.String())
+		},
+	})
 	recognize := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			switch req.Header.Get(hRecognize) {

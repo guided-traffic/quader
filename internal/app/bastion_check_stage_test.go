@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -48,6 +50,41 @@ func TestR_BAS_052_TheCheckDecidesItsPathsAsAReplicaThatServesThePackageFamilies
 	}
 	if asked.Served == nil || asked.Served(httptest.NewRequest(http.MethodGet, "/v2/bastion-check", nil)) {
 		t.Fatal("the chain's stage of a replica that serves no package family serves /v2/")
+	}
+}
+
+// unknownStage refuses every credential, as one it does not know where a request says so.
+type unknownStage struct{}
+
+func (unknownStage) Authenticate(r *http.Request, ep auth.EndpointRules) (auth.Result, error) {
+	if r.URL.Query().Has("unknown") && ep.Unknown != nil {
+		ep.Unknown(r)
+	}
+	return auth.Result{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
+}
+
+// TestR_BAS_9350_TheCheckHandsOnThatACredentialIsNotKnown: the check's stage marks the refusal of a credential the stage does not know, each
+// request on its own, and the refusal stays what it was; the chain's own stage asks for nothing.
+func TestR_BAS_9350_TheCheckHandsOnThatACredentialIsNotKnown(t *testing.T) {
+	a := &App{cfg: &config.Config{}, parts: &wiring{}}
+	a.parts.put(reflect.ValueOf(authArea{stage: unknownStage{}}))
+	ep, err := httpserver.NewEndpoint(config.ResolvedEndpoint{Name: "default", Default: true, Surface: []string{config.SurfaceAPI}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &endpointRuntime{cfg: config.ResolvedEndpoint{Name: "default", Default: true}, ep: ep}
+	check := a.bastionCheckStage(rt)
+	for _, c := range []struct {
+		path string
+		want bool
+	}{{"/api/bastion-check?unknown", true}, {"/api/bastion-check", false}} {
+		_, err := check(httptest.NewRequest(http.MethodGet, c.path, nil))
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidToken || errors.Is(err, bastionmain.ErrCredentialUnknown) != c.want {
+			t.Errorf("%s: %v, want it marked %v", c.path, err, c.want)
+		}
+	}
+	if _, err := a.credentialStage(rt)(httptest.NewRequest(http.MethodGet, "/api/npm/web/npm-all/lodash?unknown", nil)); errors.Is(err, bastionmain.ErrCredentialUnknown) {
+		t.Errorf("the chain's stage marks its refusal: %v", err)
 	}
 }
 

@@ -98,8 +98,10 @@ bastion_disabled` for a forward, the check and the catalogue: the Bastion learns
 ([H-2443](#h-2443--a-disabled-bastions-token-still-answers-the-handshake-the-feed-and-the-download-intake)).
 
 A call that no Bastion makes, the token used as an ordinary credential, work under a name without a handshake and use of what was switched
-off open a sign on the registration, with an audit event and a critical alert; so does, with a warning, taking clearly more than its limits
-allow or being sent clearly more than its throughput allows ([bastion.md](../spec/bastion.md) R-BAS-9350). List the
+off open a sign on the registration, with an audit event and a critical alert. With a warning so do taking clearly more than its limits
+allow, asking mostly about credentials this installation does not know and a call from an address that is not listed; and, as an attack that passes through
+it, being sent clearly more than its throughput allows, many names it does not distribute and many refused credentials
+([bastion.md](../spec/bastion.md) R-BAS-9350). List the
 networks the Bastion connects from, and after a suspicion replace the token **and** the credentials of the callers who used the Bastion
 meanwhile: they went through it.
 
@@ -1132,7 +1134,8 @@ cloud NAT, a new node). Every caller through it then counts as the Bastion's add
 throttle, one block, and the audit log names the Bastion's address. Narrowed: the card warns and offers to add the address (Q-UI-1482),
 and the main chart's alert `QuaderBastionCallersPooled` fires after 15 minutes of forwards counted
 `quader_bastion_forwarded_requests_total{egress="unlisted"}`; the list is each registration's, so an address trusted for one Bastion never
-speaks for another. What is left: the pooling lasts until an administrator adds the address, and a list that is too wide - one node range
+speaks for another. What is left: the pooling lasts until an administrator adds the address; while the registration itself is changed
+every few minutes, no time window is judged and the sign `address` does not open; and a list that is too wide - one node range
 in two registrations, or a wide prefix in one - lets the token forward any client address from anywhere in it, which is H-386's power
 within the range.
 
@@ -1831,7 +1834,8 @@ while it lists none, a holder of the token who handshakes by another base URL th
 one's figures are divided by one more. Bounded by the number of base URLs the holder reaches. What closes it is the list, which the card
 asks for while it is empty. What makes it real: a stolen Bastion token
 ([H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events)),
-and a main installation with more than one base URL.
+and a main installation with more than one base URL. Where networks are listed, a call from any other address opens the sign `address`
+(R-BAS-9350); where none is, nothing tells it.
 
 ### H-2455 · For about one feed poll after a deployment joins, the registration's figures may be passed by its share
 
@@ -1896,7 +1900,7 @@ Stage: the signs of R-BAS-9350. Subject: the rights of
 [H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events). Live
 for a registration that lists no networks, as a new one does. A holder of the token who introduces itself like a replica is a replica to the
 main installation; the card shows its name and address. What it does not reach: what H-386 names as out of reach. What holds: the list of the
-replicas on the card, the networks once listed. What would close it: a proof of the pod beside the token. What makes it real: a leaked Secret
+replicas on the card, and the networks once listed: a call from elsewhere then opens the sign `address`. What would close it: a proof of the pod beside the token. What makes it real: a leaked Secret
 of the Bastion's namespace.
 
 ### H-5261 · What a Bastion does towards others is not seen at the main installation
@@ -1917,6 +1921,17 @@ is counted. A direct read (R-BAS-074) is a forward whose bytes are not counted.
 What it does not reach: what a caller may read. What holds: the caller's own limits at the main installation (each forward is its caller's
 request there) and the installation's own. What would close it: a cap at the main installation, not chosen
 ([H-2289](#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)). What makes it real: a Bastion that does not run its own code.
+
+### H-5298 · An attack through a Bastion and one by the Bastion look the same
+
+Stage: the signs `names_walked`, `credentials_tried` and `over_throughput` of R-BAS-9350. Subject: the names of repositories, the callers'
+credentials and the bytes sent. Live for every Bastion. The main installation sees the forward, not who caused it; the client address a
+Bastion names is its own word. So these signs say that something passes through and never whose act it is
+([Q-BAS-182400](../spec/bastion.md#q-bas-182400--an-attack-that-passes-through-a-bastion-is-a-kind-of-its-own)). A pace below the bounds, a
+credential that is valid, and a link that opens nothing are not counted. What it does not reach: what the caller's own rights do not reach; a
+name that is not distributed answers as one that does not exist. What holds: the flood limits and blocks at the Bastion (R-BAS-035 to
+R-BAS-037), the failed-credential throttle at the main installation. What would close it: nothing at the main installation. What makes it
+real: a client that searches, or a Bastion that does not run its own code.
 
 ### H-5267 · A Bastion reports a read of metadata alone that it answers from a counted entry as a download
 

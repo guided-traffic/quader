@@ -242,6 +242,11 @@ type EndpointRules struct {
 	// records token.rejected with reason endpoint_not_accepted (R-EP-009). The
 	// answer is the 401 of an unknown token or of a missing credential either way.
 	Refused func(r *http.Request, f Refusal)
+	// Unknown, when set, is told of a request that presents a token in quader's form of which this installation holds nothing: it never
+	// issued it, or the token's row is gone. A token that was revoked or has expired, one whose owner is disabled, the token behind a
+	// registry token, which this installation signed, and a Bastion's token or a link's secret are none of these. The answer is the same
+	// 401 either way and names no reason (R-AUTH-002); only the check of the Bastion interface asks (R-BAS-9350).
+	Unknown func(*http.Request)
 	// ScanOnly marks the endpoint of the scan listener (R-ARCH-037, R-EP-010): it accepts a scan token of an image below /v2/, a
 	// blob token on the blob route and the malware scanner's certificate on the database routes, and nothing else, the anonymous
 	// request included, with 401 and no challenge, and counts nothing towards the failed-credential throttle (R-AUTH-038). scan.go.
@@ -289,6 +294,12 @@ type Refusal struct {
 func (ep EndpointRules) refused(r *http.Request, f Refusal) {
 	if ep.Refused != nil {
 		ep.Refused(r, f)
+	}
+}
+
+func (ep EndpointRules) unknown(r *http.Request) {
+	if ep.Unknown != nil {
+		ep.Unknown(r)
 	}
 }
 

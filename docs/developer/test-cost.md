@@ -16313,3 +16313,21 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 The run by hand is no test of a CI leg: the stack's own object store has no such limit, so it would need a container of its own. With 25
 formats the same: no format is part of it.
+
+## 1108. What four signs of credentials, names and addresses add (SRF-BASTIONWATCH-W5, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs, with the race detector [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | eight cases of `tally_rules_test.go` and one of `watch_rules_test.go`, a clock that is set | below 0.02 s | numbers | none measurable |
+| Unit, `internal/api/bastionmark`, `internal/api/rawfiles` | `TestR_BAS_9350_ANameThatIsNotDistributedCountsForAnAnonymousCallerToo`, `TestR_BAS_9350_ARefusedCredentialCounts`, `TestR_BAS_9350_WhatTheRegistryRootAsksAboutCountsOnce`, `TestR_BAS_9350_ANameAskedBelowFilesCounts` | below 0.05 s | requests without a body | none measurable |
+| Unit, `internal/api/registry` | `TestR_BAS_9350_ATokenRequestCountsWhatItAsksFor`, `TestR_BAS_9350_ANameAskedWithARegistryTokenThatDoesNotCoverItCounts` | 0.5 s, most of it a signing key | requests without a body | 0.5 s of the unit job |
+| Unit, `internal/api/v1`, `internal/authz` | `TestR_BAS_9350_ACheckTellsWhetherItsCredentialIsKnown`, `TestR_AUTHZ_043_WhatABastionDistributesIsAskedByName` | 0.1 s | nine checks | none measurable |
+| Unit, `internal/auth`, `internal/app` | `TestR_BAS_9350_TheStageTellsACredentialItDoesNotKnow`, `TestR_BAS_9350_TheCheckHandsOnThatACredentialIsNotKnown` | below 0.05 s | eighteen requests without a body | none measurable |
+| Integration, `bastioniface` | a revoked and a deleted token, in `TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes` | below 1 s | one account with one token | its own area |
+| Integration, `valkey` | the ended window read back, in `TestR_BAS_9350_ReplicasAddUpWhatABastionTakes` | milliseconds | two reads | its own area |
+| Integration, `bastionreg` | one sign more in an existing case | milliseconds | one row | its own area |
+| Web unit | three cases of `bastion-signs.spec.ts` | below 1 s, most of it axe | fixtures of the fake API | none measurable |
+
+With 25 formats the same: a name comes from the dispatcher, not from a format.

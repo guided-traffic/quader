@@ -13468,7 +13468,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **Signs** ([bastion.md](bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350,
   [Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)), only while one is open,
   before the main settings: one block per sign in the API's order, a line at its start in the tone's colour. It says what happened, how often
-  ("41 times since 14:05, most recently 2 minutes ago", a time of another day with its date; of `over_limits` and `over_throughput` "In 4
+  ("41 times since 14:05, most recently 2 minutes ago", a time of another day with its date; of a sign that is judged over a time window "In 4
   time windows since 14:05, …"), what helps, and holds **Acknowledge**, which closes the sign without a dialog. A closed **Details** holds
   **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not say it, and for a holder of `audit:read` the
   link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown as code. Under the blocks stand

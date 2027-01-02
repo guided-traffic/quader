@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,10 +49,15 @@ func markedChain(t *testing.T, tok *Token, cat *Catalog) http.Handler {
 // markedChainWith is markedChain with the chain's authentication stage authenticate.
 func markedChainWith(t *testing.T, tok *Token, cat *Catalog, authenticate func(*http.Request) (httpcaller.Principal, error)) http.Handler {
 	t.Helper()
+	return markedChainOf(tok, cat, authenticate, bastionmark.Options{})
+}
+
+// markedChainOf is markedChainWith with the options o of the marking.
+func markedChainOf(tok *Token, cat *Catalog, authenticate func(*http.Request) (httpcaller.Principal, error), o bastionmark.Options) http.Handler {
 	router := httpserver.NewClientRouter()
 	router.Handle("/v2/_token", tok)
 	router.Handle("/v2/_catalog", cat)
-	marker := bastionmark.New(bastionmark.Options{})
+	marker := bastionmark.New(o)
 	return httpserver.Chain{
 		Router:       router,
 		Authenticate: httpcaller.Stage(authenticate),
@@ -278,5 +285,61 @@ func TestR_BAS_051_ABastionsHostReachesTheTokenServicesServiceCheck(t *testing.T
 	}
 	if w := token("packages.example.com", false); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "serves quader.example.com") {
 		t.Fatalf("the forwarded host without a Bastion token: %d %s", w.Code, w.Body)
+	}
+}
+
+// countedForwards records what the marking counts of the forwards: the names of repositories and how many credentials were refused.
+type countedForwards struct {
+	names   []string
+	refused int
+}
+
+func (*countedForwards) BytesOf(bastionmain.Recognition) *atomic.Int64 { return nil }
+func (c *countedForwards) CredentialRefused(bastionmain.Recognition)   { c.refused++ }
+func (c *countedForwards) NotDistributed(_ bastionmain.Recognition, name qname.Repo) {
+	c.names = append(c.names, name.String())
+}
+
+// TestR_BAS_9350_ATokenRequestCountsWhatItAsksFor: the token service answers 200 for a scope it leaves out of the grant, so the names of the
+// scopes count by what the Bastion distributes and not by the answer. A login it refuses counts as a refused credential, with Basic and with
+// the form; a request without one is challenged and counts nothing.
+func TestR_BAS_9350_ATokenRequestCountsWhatItAsksFor(t *testing.T) {
+	f := newFixture(t, false)
+	counted := &countedForwards{}
+	h := markedChainOf(f.h, catalogOf(t), func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }, bastionmark.Options{
+		Watch: counted, Distributes: func(_ string, key qname.Repo) bool { return key == local },
+	})
+	scopes := "?scope=" + url.QueryEscape("repository:web/nope/app:pull repository:web/docker-local/app:pull registry:catalog:*")
+	form := func(password string) io.Reader {
+		return strings.NewReader(url.Values{"grant_type": {"password"}, "username": {"ci"}, "password": {password}}.Encode())
+	}
+	for name, c := range map[string]struct {
+		method, query, authorization string
+		body                         io.Reader
+		code, refused                int
+		names                        []string
+	}{
+		"a login that is accepted":  {method: http.MethodGet, query: scopes, authorization: basic(f.pat), code: 200, names: []string{"web/nope"}},
+		"a login that is refused":   {method: http.MethodGet, query: scopes, authorization: basic("qdr_pat_nottheone"), code: 401, refused: 1},
+		"a request without a login": {method: http.MethodGet, query: scopes, code: 401},
+		"a form that is accepted":   {method: http.MethodPost, body: form(f.pat), code: 200},
+		"a form that is refused":    {method: http.MethodPost, body: form("qdr_pat_nottheone"), code: 401, refused: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			*counted = countedForwards{}
+			r := httptest.NewRequest(c.method, "/v2/_token"+c.query, c.body)
+			r.Header.Set("X-Test-Forward", "1")
+			if c.authorization != "" {
+				r.Header.Set("Authorization", c.authorization)
+			}
+			if c.body != nil {
+				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != c.code || counted.refused != c.refused || !slices.Equal(counted.names, c.names) {
+				t.Fatalf("%d, counted %+v, want %d, %d refused and %v", w.Code, *counted, c.code, c.refused, c.names)
+			}
+		})
 	}
 }

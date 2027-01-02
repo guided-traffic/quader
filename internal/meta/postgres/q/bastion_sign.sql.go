@@ -37,11 +37,12 @@ UPDATE bastion_sign s
        last_at = greatest(s.last_at, now() - make_interval(secs => $2::float8)),
        seen = CASE WHEN $3::boolean THEN $4::text::jsonb ELSE s.seen END,
        expected = CASE WHEN $3::boolean THEN $5::text::jsonb ELSE s.expected END,
-       event_at = CASE WHEN $6::boolean THEN now() ELSE s.event_at END,
-       event_count = CASE WHEN $6::boolean THEN s.count + $1::bigint ELSE s.event_count END
+       address = CASE WHEN $3::boolean THEN NULLIF($6::text, '')::inet ELSE s.address END,
+       event_at = CASE WHEN $7::boolean THEN now() ELSE s.event_at END,
+       event_count = CASE WHEN $7::boolean THEN s.count + $1::bigint ELSE s.event_count END
   FROM (SELECT o.event_count FROM bastion_sign o
-         WHERE o.bastion_id = $7::text::uuid AND o.rule = $8::text) before
- WHERE s.bastion_id = $7::text::uuid AND s.rule = $8::text
+         WHERE o.bastion_id = $8::text::uuid AND o.rule = $9::text) before
+ WHERE s.bastion_id = $8::text::uuid AND s.rule = $9::text
 RETURNING (s.count - before.event_count)::bigint AS since_event, s.last_at
 `
 
@@ -51,6 +52,7 @@ type BastionSignAddParams struct {
 	Replace     bool
 	Seen        string
 	Expected    string
+	Address     string
 	EventDue    bool
 	BastionID   string
 	Rule        string
@@ -61,7 +63,7 @@ type BastionSignAddRow struct {
 	LastAt     pgtype.Timestamptz
 }
 
-// Add cases to an open sign, with replace also what it shows. With event_due the row remembers the event the caller writes; since_event is
+// Add cases to an open sign, with replace also what it shows and the address that belongs to it. With event_due the row remembers the event the caller writes; since_event is
 // the count that event tells.
 func (q *Queries) BastionSignAdd(ctx context.Context, arg BastionSignAddParams) (BastionSignAddRow, error) {
 	row := q.db.QueryRow(ctx, bastionSignAdd,
@@ -70,6 +72,7 @@ func (q *Queries) BastionSignAdd(ctx context.Context, arg BastionSignAddParams) 
 		arg.Replace,
 		arg.Seen,
 		arg.Expected,
+		arg.Address,
 		arg.EventDue,
 		arg.BastionID,
 		arg.Rule,

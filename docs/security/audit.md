@@ -173,7 +173,7 @@ installation writes two events about its dealings with Bastions itself. All thre
 - `bastion.contact` records the first report of a replica and a change of what it reports; the actor is the registration.
 - `bastion.deployments.changed` records a contact that raised a registration's live deployments above one (R-BAS-138); it carries
   the counts, the base URL and the replica the Bastion reported, so it is the Bastion's word as `bastion.contact` is.
-- `bastion.sign.opened`, `.continued` (once an hour) and `.closed` record what a Bastion's token did that no Bastion does, or that it took more than its limits or was sent more than its throughput allows (R-BAS-9350). Their
+- `bastion.sign.opened`, `.continued` (once an hour) and `.closed` record what a Bastion's token did that no Bastion does, what is unusual for one, or that an attack passes through it (the rules of R-BAS-9350); a sign names no repository and no credential. Their
   details name no path, package or credential; `replica` is the caller's word, `address` the one the call came from, of
   `token_elsewhere` inside a forward the one the forwarding Bastion names.
 

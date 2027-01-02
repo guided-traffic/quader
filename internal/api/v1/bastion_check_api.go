@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -72,22 +73,32 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	if req.Credential == nil && b.AnonymousCheck != nil {
 		b.AnonymousCheck(rec)
 	}
+	unknown := false
+	answer := func(a iface.CheckAnswer) {
+		// A caller that is held back says nothing of its credential, so it does not count beside the ones that are not known.
+		if b.Checked != nil && a.Subject.Kind != iface.SubjectThrottled {
+			b.Checked(rec, unknown)
+		}
+		writeInterface(w, r, http.StatusOK, a)
+	}
 
-	subject, p, err := s.checkSubject(r, req, addr)
+	subject, p, refused, err := s.checkSubject(r, req, addr)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	if subject.Kind != iface.SubjectToken && subject.Kind != iface.SubjectAnonymous {
-		// A subject that cannot be used carries no shape; the Bastion answers its caller from the kind.
-		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: subject})
+		// A subject that cannot be used carries no shape; the Bastion answers its caller from the kind. Why the stage refused it is
+		// counted and not said (R-BAS-9350).
+		unknown = errors.Is(refused, bastionmain.ErrCredentialUnknown)
+		answer(iface.CheckAnswer{Subject: subject})
 		return
 	}
 	// The caller of a check is decided as a caller of a forward is: as the same caller at the main installation's own door
 	// (R-BAS-011, R-AUTHZ-030), within what the Bastion distributes (R-AUTHZ-043).
 	cctx := httpcaller.WithBastion(httpcaller.WithPrincipal(ctx, p), rec.BastionID)
 	if held, ok := s.checkHeld(cctx, subject, p, name); ok {
-		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: held})
+		answer(iface.CheckAnswer{Subject: held})
 		return
 	}
 	acc, err := begin.Begin(cctx, "", name)
@@ -104,7 +115,7 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	// A registry token's grant is a ceiling the decision point does not see: its shape is at most partial (R-BAS-052).
 	sh.Read = bastionmain.CapRegistryShape(sh.Read, p.Credential.Registry != nil)
 	read := repositoryRead(sh, subject.Kind == iface.SubjectAnonymous)
-	writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: subject, Repository: &read})
+	answer(iface.CheckAnswer{Subject: subject, Repository: &read})
 }
 
 // bastionChecks reports whether a Bastion asks about a credential (R-BAS-019): it answers its caller itself for a value that is no Quader
@@ -158,8 +169,8 @@ func checkedBody(req iface.CheckRequest) (netip.Addr, qname.Repo, error) {
 // throttle and the token.rejected event apply to that address (R-AUTH-038). Only a failure of the stage's own
 // stores is an error of the operation. A registry token is presented on a path below the registry root, the one
 // place the stage accepts it; its subject is the token it was issued for, with the registry token's own expiry
-// (R-BAS-052).
-func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr netip.Addr) (iface.Subject, httpcaller.Principal, error) {
+// (R-BAS-052). refused is the stage's error behind a subject that cannot be used; no answer says more of it than the kind.
+func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr netip.Addr) (sub iface.Subject, p httpcaller.Principal, refused, err error) {
 	cr := r.Clone(httpserver.WithClient(r.Context(), addr))
 	cr.Method, cr.URL.Path, cr.URL.RawPath, cr.URL.RawQuery = http.MethodGet, bastionCheckPath, "", ""
 	cr.Header, cr.Body = http.Header{}, http.NoBody
@@ -169,12 +180,12 @@ func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr neti
 			cr.URL.Path = bastionRegistryCheckPath
 		}
 	}
-	p, err := s.o.Bastion.Authenticate(cr)
+	p, err = s.o.Bastion.Authenticate(cr)
 	if err == nil {
 		if p.Anonymous {
-			return iface.Subject{Kind: iface.SubjectAnonymous}, p, nil
+			return iface.Subject{Kind: iface.SubjectAnonymous}, p, nil, nil
 		}
-		sub := iface.Subject{Kind: iface.SubjectToken, TokenID: p.Credential.TokenID, PrincipalID: p.ID}
+		sub = iface.Subject{Kind: iface.SubjectToken, TokenID: p.Credential.TokenID, PrincipalID: p.ID}
 		if e := p.Credential.ExpiresAt; e != nil {
 			t := e.UTC()
 			sub.ExpiresAt = &t
@@ -183,22 +194,22 @@ func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr neti
 		if rec, ok := bastionmain.RecognitionFrom(r.Context()); ok && s.o.Bastion.SubjectLimits != nil {
 			sub.Limits = s.o.Bastion.SubjectLimits(cr.Context(), p, rec.BastionID)
 		}
-		return sub, p, nil
+		return sub, p, nil, nil
 	}
 	e, ok := errs.As(err)
 	if !ok {
-		return iface.Subject{}, p, err
+		return iface.Subject{}, p, nil, err
 	}
 	switch e.Code {
 	case errs.CodeInvalidToken, errs.CodePrincipalDisabled:
-		return iface.Subject{Kind: iface.SubjectInvalid}, p, nil
+		return iface.Subject{Kind: iface.SubjectInvalid}, p, err, nil
 	case errs.CodeCredentialsRequired:
-		return iface.Subject{Kind: iface.SubjectAnonymousRefused}, p, nil
+		return iface.Subject{Kind: iface.SubjectAnonymousRefused}, p, err, nil
 	case errs.CodeRateLimited:
 		secs := int((e.RetryAfter + time.Second - 1) / time.Second)
-		return iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}, p, nil
+		return iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}, p, err, nil
 	}
-	return iface.Subject{}, p, err
+	return iface.Subject{}, p, nil, err
 }
 
 // repositoryRead converts a resolved shape to the wire form: a none always names the status the caller

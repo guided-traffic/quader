@@ -23,13 +23,14 @@ SELECT (closed_at IS NULL)::boolean AS open,
    FOR UPDATE;
 
 -- name: BastionSignAdd :one
--- Add cases to an open sign, with replace also what it shows. With event_due the row remembers the event the caller writes; since_event is
+-- Add cases to an open sign, with replace also what it shows and the address that belongs to it. With event_due the row remembers the event the caller writes; since_event is
 -- the count that event tells.
 UPDATE bastion_sign s
    SET count = s.count + sqlc.arg(count)::bigint,
        last_at = greatest(s.last_at, now() - make_interval(secs => sqlc.arg(last_age_secs)::float8)),
        seen = CASE WHEN sqlc.arg(replace)::boolean THEN sqlc.arg(seen)::text::jsonb ELSE s.seen END,
        expected = CASE WHEN sqlc.arg(replace)::boolean THEN sqlc.arg(expected)::text::jsonb ELSE s.expected END,
+       address = CASE WHEN sqlc.arg(replace)::boolean THEN NULLIF(sqlc.arg(address)::text, '')::inet ELSE s.address END,
        event_at = CASE WHEN sqlc.arg(event_due)::boolean THEN now() ELSE s.event_at END,
        event_count = CASE WHEN sqlc.arg(event_due)::boolean THEN s.count + sqlc.arg(count)::bigint ELSE s.event_count END
   FROM (SELECT o.event_count FROM bastion_sign o

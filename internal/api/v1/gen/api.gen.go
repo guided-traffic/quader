@@ -921,18 +921,30 @@ func (e BastionSignKind) Valid() bool {
 
 // Defines values for BastionSignRule.
 const (
-	BastionSignRuleForbiddenCall  BastionSignRule = "forbidden_call"
-	BastionSignRuleNoHandshake    BastionSignRule = "no_handshake"
-	BastionSignRuleOverLimits     BastionSignRule = "over_limits"
-	BastionSignRuleOverThroughput BastionSignRule = "over_throughput"
-	BastionSignRuleSwitchedOff    BastionSignRule = "switched_off"
-	BastionSignRuleTokenElsewhere BastionSignRule = "token_elsewhere"
+	BastionSignRuleAddress          BastionSignRule = "address"
+	BastionSignRuleChecksRefused    BastionSignRule = "checks_refused"
+	BastionSignRuleCredentialsTried BastionSignRule = "credentials_tried"
+	BastionSignRuleForbiddenCall    BastionSignRule = "forbidden_call"
+	BastionSignRuleNamesWalked      BastionSignRule = "names_walked"
+	BastionSignRuleNoHandshake      BastionSignRule = "no_handshake"
+	BastionSignRuleOverLimits       BastionSignRule = "over_limits"
+	BastionSignRuleOverThroughput   BastionSignRule = "over_throughput"
+	BastionSignRuleSwitchedOff      BastionSignRule = "switched_off"
+	BastionSignRuleTokenElsewhere   BastionSignRule = "token_elsewhere"
 )
 
 // Valid indicates whether the value is a known member of the BastionSignRule enum.
 func (e BastionSignRule) Valid() bool {
 	switch e {
+	case BastionSignRuleAddress:
+		return true
+	case BastionSignRuleChecksRefused:
+		return true
+	case BastionSignRuleCredentialsTried:
+		return true
 	case BastionSignRuleForbiddenCall:
+		return true
+	case BastionSignRuleNamesWalked:
 		return true
 	case BastionSignRuleNoHandshake:
 		return true
@@ -1076,7 +1088,9 @@ const (
 	BastionSignSeenWhatInterfaceMethod BastionSignSeenWhat = "interfaceMethod"
 	BastionSignSeenWhatInterfaceRoute  BastionSignSeenWhat = "interfaceRoute"
 	BastionSignSeenWhatMethod          BastionSignSeenWhat = "method"
+	BastionSignSeenWhatMoved           BastionSignSeenWhat = "moved"
 	BastionSignSeenWhatPath            BastionSignSeenWhat = "path"
+	BastionSignSeenWhatSecond          BastionSignSeenWhat = "second"
 )
 
 // Valid indicates whether the value is a known member of the BastionSignSeenWhat enum.
@@ -1092,7 +1106,11 @@ func (e BastionSignSeenWhat) Valid() bool {
 		return true
 	case BastionSignSeenWhatMethod:
 		return true
+	case BastionSignSeenWhatMoved:
+		return true
 	case BastionSignSeenWhatPath:
+		return true
+	case BastionSignSeenWhatSecond:
 		return true
 	default:
 		return false
@@ -18004,10 +18022,11 @@ type BastionRepositoryReadStatus int
 // also closes 24 hours after it was last seen.
 type BastionSign struct {
 	// Address The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
-	// names. Null when it is not known.
+	// names; of `address` the last one that is not listed. Null when it is not known, and of every other rule that counts in time
+	// windows.
 	Address *string `json:"address"`
 
-	// Count How many calls made it since it opened; of `over_limits` and `over_throughput` in how many time windows it was seen.
+	// Count How many calls made it since it opened; of a rule that counts in time windows, in how many of them it was seen.
 	Count int64 `json:"count"`
 
 	// Expected What a healthy Bastion does instead; empty where the rule needs no figure.
@@ -18030,11 +18049,16 @@ type BastionSign struct {
 	// ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
 	// under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
 	// clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
-	// which its clients can cause. Nothing is refused because of either.
+	// which its clients can cause. `checks_refused`: most of its questions about credentials are about one this installation does not
+	// know. `address`:
+	// it calls from an address outside the networks its registration lists. `names_walked`: through it many names of repositories are
+	// asked for that it does not distribute. `credentials_tried`: through it many credentials are refused.
+	//
+	// `over_limits` and every rule after it count in time windows, and nothing is refused because of them.
 	Rule BastionSignRule `json:"rule"`
 
-	// Seen What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
-	// each rule sets its own members alone.
+	// Seen What the first call of the sign showed; of a rule that counts in time windows the window that held its figure most often, and of
+	// `address` the newest. Each rule sets its own members alone.
 	Seen BastionSignSeen `json:"seen"`
 }
 
@@ -18062,7 +18086,8 @@ type BastionSignExpected struct {
 	// Since Of `switched_off`, since when it is off, as the replica that saw the call knows it.
 	Since *time.Time `json:"since,omitempty"`
 
-	// Threshold Of `over_limits` and `over_throughput`, what opens the sign once `value` is above it, twice `figure` and a reserve.
+	// Threshold What opens the sign once `value` is above it; of `over_limits` and `over_throughput` twice `figure` and a reserve. Absent for
+	// `address`, of which one call is enough.
 	Threshold *int64 `json:"threshold,omitempty"`
 
 	// WithinSeconds Of `switched_off`, how long a Bastion may go on using it.
@@ -18073,20 +18098,31 @@ type BastionSignExpected struct {
 // ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
 // under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
 // clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
-// which its clients can cause. Nothing is refused because of either.
+// which its clients can cause. `checks_refused`: most of its questions about credentials are about one this installation does not
+// know. `address`:
+// it calls from an address outside the networks its registration lists. `names_walked`: through it many names of repositories are
+// asked for that it does not distribute. `credentials_tried`: through it many credentials are refused.
+//
+// `over_limits` and every rule after it count in time windows, and nothing is refused because of them.
 type BastionSignRule string
 
-// BastionSignSeen What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
-// each rule sets its own members alone.
+// BastionSignSeen What the first call of the sign showed; of a rule that counts in time windows the window that held its figure most often, and of
+// `address` the newest. Each rule sets its own members alone.
 type BastionSignSeen struct {
 	// Calls Of `no_handshake` and `switched_off`, the calls that made the sign.
 	Calls *int64 `json:"calls,omitempty"`
 
+	// Checks Of `checks_refused`, all questions about credentials in the time window, of which `value` were about one this installation does not know.
+	Checks *int64 `json:"checks,omitempty"`
+
 	// Family Of `forbidden_call`, the family of the path.
 	Family *BastionSignSeenFamily `json:"family,omitempty"`
 
-	// From Of `over_limits` and `over_throughput`, when the time window began.
+	// From Of a rule that counts in time windows, when the window began.
 	From *time.Time `json:"from,omitempty"`
+
+	// Listed Of `address`, the calls from listed addresses in the time window; absent for none.
+	Listed *int64 `json:"listed,omitempty"`
 
 	// Measure What was counted. Of `over_limits`: the requests without a credential in five minutes (`anon5m`) or in an hour (`anon1h`), or
 	// the requests at the same time as a mean over five minutes (`flights5m`). Of `over_throughput`: the bytes the main
@@ -18105,13 +18141,18 @@ type BastionSignSeen struct {
 	// Switch Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
 	Switch *BastionSignSeenSwitch `json:"switch,omitempty"`
 
-	// Value Of `over_limits` and `over_throughput`, how much it came to.
+	// Unlisted Of `address`, the calls from any other address in the time window.
+	Unlisted *int64 `json:"unlisted,omitempty"`
+
+	// Value How much the time window held: of `over_limits` and `over_throughput` of the `measure`, of `checks_refused` the questions about a
+	// credential this installation does not know, of `names_walked` the names, of `credentials_tried` the requests whose credential was refused.
 	Value *int64 `json:"value,omitempty"`
 
-	// What Of `forbidden_call`, what of the call no Bastion sends.
+	// What Of `forbidden_call`, what of the call no Bastion sends. Of `address`: calls from listed addresses go on beside it (`second`), or
+	// do not (`moved`).
 	What *BastionSignSeenWhat `json:"what,omitempty"`
 
-	// WindowSeconds Of `over_limits` and `over_throughput`, the length of the time window.
+	// WindowSeconds Of a rule that counts in time windows, the length of the window.
 	WindowSeconds *int `json:"windowSeconds,omitempty"`
 }
 
@@ -18129,7 +18170,8 @@ type BastionSignSeenMethod string
 // BastionSignSeenSwitch Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
 type BastionSignSeenSwitch string
 
-// BastionSignSeenWhat Of `forbidden_call`, what of the call no Bastion sends.
+// BastionSignSeenWhat Of `forbidden_call`, what of the call no Bastion sends. Of `address`: calls from listed addresses go on beside it (`second`), or
+// do not (`moved`).
 type BastionSignSeenWhat string
 
 // BastionSlots The requests in flight to the main installation across the Bastion's replicas (R-BAS-025).

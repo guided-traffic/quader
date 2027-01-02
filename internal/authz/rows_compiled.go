@@ -90,7 +90,7 @@ func (s *readScope) allowedRows(key qname.Repo) (alts [][]factor, ok bool) {
 	case r.Class == repository.Virtual:
 		// A virtual repository holds no rows; MayRead decides a question about one.
 		return nil, false
-	case sub.Bastion != "" && (!s.idx.distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.distributes(sub.Bastion, s.addressed))):
+	case sub.Bastion != "" && (!s.idx.Distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.Distributes(sub.Bastion, s.addressed))):
 		return nil, true
 	case fixedSubject(sub):
 		return nil, false

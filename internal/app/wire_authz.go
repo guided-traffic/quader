@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/project"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/visibility"
 )
 
@@ -116,6 +117,17 @@ func (a *App) anonymousReadsThrough(bastionID string) bool {
 	}
 	idx := e.Index()
 	return idx != nil && idx.PublicDistributed(bastionID)
+}
+
+// distributesThrough reports whether the Bastion registration (its principal ID) distributes the repository on the grant index: what tells
+// a name somebody searches for from one the Bastion serves (R-BAS-9350). True while this replica has no index, so that nothing counts.
+func (a *App) distributesThrough(bastionID string, key qname.Repo) bool {
+	e := part[authzArea](a.parts).engine
+	if e == nil {
+		return true
+	}
+	idx := e.Index()
+	return idx == nil || idx.Distributes(bastionID, key)
 }
 
 // decider returns the decision point the request paths decide through, nil on a

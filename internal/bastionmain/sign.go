@@ -52,13 +52,28 @@ const (
 	// SignOverThroughput is being sent more than the registration's throughput allows, over all its replicas. The main installation counts
 	// what it sent and cannot tell who caused it.
 	SignOverThroughput SignRule = "over_throughput"
+	// SignChecksRefused is asking mostly about credentials this installation does not know.
+	SignChecksRefused SignRule = "checks_refused"
+	// SignAddress is calling from an address the registration does not list while it lists one.
+	SignAddress SignRule = "address"
+	// SignNamesWalked is being asked through for many repositories the registration does not distribute, SignCredentialsTried for many
+	// credentials that are refused. The main installation sees the forward and not who caused it.
+	SignNamesWalked      SignRule = "names_walked"
+	SignCredentialsTried SignRule = "credentials_tried"
+)
+
+// What of SignAddress: an address beside the listed ones, which go on calling, or one in their place.
+const (
+	AddressSecond = "second"
+	AddressMoved  = "moved"
 )
 
 // signKinds are the rules with their kinds.
 func signKinds() map[SignRule]SignKind {
 	return map[SignRule]SignKind{
 		SignForbiddenCall: SignCertain, SignTokenElsewhere: SignCertain, SignNoHandshake: SignCertain, SignSwitchedOff: SignCertain,
-		SignOverLimits: SignLikely, SignOverThroughput: SignThrough,
+		SignOverLimits: SignLikely, SignChecksRefused: SignLikely, SignAddress: SignLikely,
+		SignOverThroughput: SignThrough, SignNamesWalked: SignThrough, SignCredentialsTried: SignThrough,
 	}
 }
 
@@ -71,7 +86,8 @@ func (r SignRule) Kind() SignKind { return signKinds()[r] }
 // SignSeen is what a sign saw, as the row and the API hold it: it names no path, no package or repository and no credential. A rule sets
 // its own members alone.
 type SignSeen struct {
-	// What, Family and Method are of a forbidden call: what of it no Bastion sends, the family of its path and its method.
+	// What, Family and Method are of a forbidden call: what of it no Bastion sends, the family of its path and its method. What is of an
+	// address too: whether listed addresses go on calling beside it (AddressSecond, AddressMoved).
 	What   string `json:"what,omitempty"`
 	Family string `json:"family,omitempty"`
 	Method string `json:"method,omitempty"`
@@ -82,8 +98,13 @@ type SignSeen struct {
 	// Calls counts the calls, Names the replica names, that together made the case.
 	Calls int64 `json:"calls,omitempty"`
 	Names int64 `json:"names,omitempty"`
-	// Measure is what was counted in a window (measureTable), Value how much it came to, WindowSeconds the window's length and From its
-	// start.
+	// Listed and Unlisted count the calls of a window from the addresses the registration lists and from any other.
+	Listed   int64 `json:"listed,omitempty"`
+	Unlisted int64 `json:"unlisted,omitempty"`
+	// Checks counts all checks of a window, of which Value were about a credential this installation does not know.
+	Checks int64 `json:"checks,omitempty"`
+	// Measure is what was counted in a window against the registration's limits (measureTable), Value how much it came to, WindowSeconds the
+	// window's length and From its start.
 	Measure       string     `json:"measure,omitempty"`
 	Value         int64      `json:"value,omitempty"`
 	WindowSeconds int        `json:"windowSeconds,omitempty"`
@@ -118,6 +139,21 @@ type Case struct {
 	// Window is the start of the window of time a case stands for, zero for a rule that counts calls. The cases of one window are one,
 	// whichever replica sees them and however often.
 	Window time.Time
+}
+
+// replaces reports whether a sign of the rule shows a case of a window instead of the one it shows: of an address the newest, and of two
+// that saw one window the one that saw a listed address go on; of every other rule the one that holds its figure most often.
+func replaces(rule SignRule, c, shown SignSeen, expected, shownExpected SignExpected) bool {
+	if rule != SignAddress {
+		return multiple(c, expected) > multiple(shown, shownExpected)
+	}
+	switch {
+	case c.From == nil || shown.From == nil:
+		return c.From != nil
+	case c.From.Equal(*shown.From):
+		return c.What == AddressSecond && shown.What != AddressSecond
+	}
+	return c.From.After(*shown.From)
 }
 
 // multiple is how often a case holds its own figure, by which the cases of different measures compare.
@@ -205,8 +241,8 @@ func NewSigns(db SignDatabase, rec audit.Recorder) *Signs {
 
 // Raise writes cases of a rule. The first case of a rule, and the first one younger than the sign's closing, opens the sign; one
 // older than the closing changes nothing; any other adds to the open sign, with one event an hour. Of a rule with windows the window's start
-// is compared with the closing, a window the sign was seen in already is not counted again, and the sign shows the case that held its figure
-// most often. A registration deleted meanwhile is no error.
+// is compared with the closing, a window the sign was seen in already is not counted again, and the sign shows the case that [replaces] what
+// it shows. A registration deleted meanwhile is no error.
 func (s *Signs) Raise(ctx context.Context, c Cases) error {
 	kind := c.Rule.Kind()
 	if kind == "" || c.Count < 1 {
@@ -247,7 +283,7 @@ func (s *Signs) Raise(ctx context.Context, c Cases) error {
 		}
 		count, replace := c.adds(rows[0])
 		added, err := qs.BastionSignAdd(ctx, q.BastionSignAddParams{
-			Count: count, LastAgeSecs: c.LastAge.Seconds(), Replace: replace, Seen: seen, Expected: expected, EventDue: rows[0].EventDue,
+			Count: count, LastAgeSecs: c.LastAge.Seconds(), Replace: replace, Seen: seen, Expected: expected, Address: addr, EventDue: rows[0].EventDue,
 			BastionID: c.BastionID, Rule: string(c.Rule),
 		})
 		if err != nil || !rows[0].EventDue {
@@ -275,7 +311,7 @@ func (c Cases) adds(row q.BastionSignLockRow) (count int64, replace bool) {
 	if row.SeenSince {
 		count--
 	}
-	return count, multiple(c.Seen, c.Expected) > multiple(seen, expected)
+	return count, replaces(c.Rule, c.Seen, seen, c.Expected, expected)
 }
 
 func (s *Signs) opened(ctx context.Context, tx meta.Tx, c Cases, kind SignKind, addr string, first time.Time) error {

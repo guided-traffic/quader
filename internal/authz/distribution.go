@@ -43,9 +43,9 @@ func (r *repoInfo) distributedThrough(bastion string) bool {
 	return bastion == "" || slices.Contains(r.bastions, bastion)
 }
 
-// distributes reports whether the Bastion distributes the repository key: true for no Bastion, false for a key the index does
+// Distributes reports whether the Bastion distributes the repository key: true for no Bastion, false for a key the index does
 // not know.
-func (x *Index) distributes(bastion string, key qname.Repo) bool {
+func (x *Index) Distributes(bastion string, key qname.Repo) bool {
 	if bastion == "" {
 		return true
 	}
@@ -66,7 +66,7 @@ func (e *Engine) distributionRefuses(idx *Index, sub Subject, c Coordinate, acti
 	if sub.Bastion == "" {
 		return Decision{}, false
 	}
-	refused := !idx.distributes(sub.Bastion, c.Repository) || (!c.Addressed.IsZero() && !idx.distributes(sub.Bastion, c.Addressed))
+	refused := !idx.Distributes(sub.Bastion, c.Repository) || (!c.Addressed.IsZero() && !idx.Distributes(sub.Bastion, c.Addressed))
 	missing := Read
 	for _, a := range actions {
 		if a != Read {
@@ -89,7 +89,7 @@ func (idx *Index) distributedKeys(sub Subject, keys []qname.Repo) []qname.Repo {
 	}
 	out := make([]qname.Repo, 0, len(keys))
 	for _, k := range keys {
-		if idx.distributes(sub.Bastion, k) {
+		if idx.Distributes(sub.Bastion, k) {
 			out = append(out, k)
 		}
 	}

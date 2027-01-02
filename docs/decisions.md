@@ -19845,10 +19845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-572 questions on [spec/bastion.md](spec/bastion.md).
+574 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 572 questions</summary>
+<summary>Q-BAS: 574 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20424,6 +20424,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-167140](spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget) | A request the Bastion answers with its own challenge counts in a class of its own and in no budget | Decided by the development agent on 2027-01-01 (package SRF-SIGNEDINBURST-1) | (a) A class `challenge` with a bucket of its own and the figures of `limits.flood.authenticated`, and no request of a budget | — |
 | [Q-BAS-167280](spec/bastion.md#q-bas-167280--what-the-public-set-lost-is-stored-at-the-start-of-a-run-what-it-gained-at-its-end) | What the public set lost is stored at the start of a run, what it gained at its end | Decided by the development agent on 2027-01-02 (package SRF-PUBLICSETFIRST-1) | (a) The start stores what the old and the new set share, the end stores the new one | — |
 | [Q-BAS-182330](spec/bastion.md#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up) | The caller that leads a fill pays every byte it reads, and none starts for a caller whose byte figure is used up | Decided by the development agent on 2027-01-01 (package SRF-FILLPAYER-1) | (a) The leader pays the bytes the fill reads, as it reads them; the byte figures are asked before the fill starts | — |
+| [Q-BAS-182390](spec/bastion.md#q-bas-182390--a-bastion-at-an-address-its-registration-does-not-list-is-served-and-a-sign-says-so) | A Bastion at an address its registration does not list is served, and a sign says so | Decided by the development agent on 2027-01-02 | (a). | — |
+| [Q-BAS-182400](spec/bastion.md#q-bas-182400--an-attack-that-passes-through-a-bastion-is-a-kind-of-its-own) | An attack that passes through a Bastion is a kind of its own | Decided by the development agent on 2027-01-02 | (a). | — |
 
 </details>
 

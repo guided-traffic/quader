@@ -251,8 +251,19 @@ func (s *RegistrationSnapshot) Limits(bastionID string) (l iface.Limits, changed
 	if s == nil {
 		return iface.Limits{}, time.Time{}, false
 	}
+	changed, ok = s.Changed(bastionID)
+	row := s.state.Load().configuration[bastionID]
+	return row.Configuration.Limits, changed, ok && row.ConfigurationErr == nil
+}
+
+// Changed returns when the registration bastionID was changed last; false for one that is disabled or that the snapshot does not hold. It
+// holds for a registration whose configuration could not be built, too.
+func (s *RegistrationSnapshot) Changed(bastionID string) (time.Time, bool) {
+	if s == nil {
+		return time.Time{}, false
+	}
 	row, ok := s.state.Load().configuration[bastionID]
-	return row.Configuration.Limits, row.RevisionAt, ok && row.ConfigurationErr == nil && row.Disabled == ""
+	return row.RevisionAt, ok && row.Disabled == ""
 }
 
 // RuleFigures are the effective figures of rules of the registration bastionID's place, the most generous of them as the Bastion
