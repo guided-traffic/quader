@@ -15683,8 +15683,8 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   values (below 36 rem of content) the lists keep that layout. Where: a signature report (the origin, every signature's and receipt's
   facts), on a file's page and a version's tab Signatures, at the main installation and a Bastion; a version's tab Details in every
   format (an image's facts, its chart's, the package details, a definitions file's); a file's Details (its checksums and its
-  downloads). A signature's Download starts its
-  label at the section's edge, its button's padding in the gutter. The check `facts-lines` compares the lists of one element and, inside
+  downloads); the section Signing identity of Settings › Signatures (the identity in use, an announced one, a key request). A signature's
+  Download starts its label at the section's edge, its button's padding in the gutter. The check `facts-lines` compares the lists of one element and, inside
   a `.fact-groups`, the lists of its blocks; a list in a table row of the group (an image's platform opened in its row) is its own, as a
   fold's is.
 
@@ -15704,7 +15704,8 @@ went. *Lists of facts in a signature report, built on 2026-12-04:* `.fact-groups
 built on 2026-12-04:* `.fact-groups` around the tab Details of
 [package-version-view.html](../../web/src/app/views/packages/package-version-view.html) and the fold Details of
 [file-view.ts](../../web/src/app/views/files/file-view.ts); `facts-lines` found the image's facts at 101 px beside the package details at
-73 px.
+73 px. *Signing identity, built on 2027-01-02:* `.fact-groups` in
+[signing-identity.html](../../web/src/app/features/settings/signing-identity.html); the render `admin-settings-signing`, state `replace`.
 
 Acceptance criteria:
 

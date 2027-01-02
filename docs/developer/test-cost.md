@@ -16278,5 +16278,6 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | `ASettingNamesWhoKeepsItToInternalCallersOnly`: fourteen answers for four callers; `AProjectsLimitNamesItsWriterToItsOwner`: four answers for the same callers as Owner of no, another and that project; `ANoteThatIsWithheldOutlivesAWrite` | 0.02 s | literals | none measurable |
 | Unit, web | `limit-rules.spec.ts`: one rule whose note is withheld, its dialog and a save | 31 ms | literals | none measurable |
+| Renders (SRF-SIGNINGFACTS-1) | The state `replace` of `admin-settings-signing`: a key request beside the identity it replaces, one reload and its pictures more for two kinds of user | one reload per kind, not timed alone | none | the legs `ui-layout` as much |
 
 With 25 formats the same: a setting of the installation has no format.

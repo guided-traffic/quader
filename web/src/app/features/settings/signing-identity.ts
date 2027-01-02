@@ -69,7 +69,7 @@ import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent
       display: block;
     }
     p,
-    dl.facts {
+    dl.facts dd {
       max-inline-size: var(--quader-settings-measure);
     }
     dl.facts {
@@ -77,6 +77,10 @@ import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent
     }
     /* On a phone the facts stand under their names: beside a name as long as "Fingerprint (SHA-256)" a subject broke every few letters. */
     @media (max-width: 40rem) {
+      .fact-groups,
+      .fact-groups > dl.facts {
+        grid-template-columns: minmax(0, 1fr);
+      }
       dl.facts {
         grid-template-columns: minmax(0, 1fr);
         row-gap: 0;
@@ -95,6 +99,13 @@ import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent
     }
     .row-actions {
       margin-block: var(--quader-space-3);
+    }
+    /* In the grid of fact-groups a margin does not collapse into the one before it. */
+    .fact-groups > .row-actions {
+      margin-block-start: 0;
+    }
+    .fact-groups > h3 {
+      margin-block-start: calc(var(--quader-space-4) - var(--quader-space-3));
     }
     .refused {
       display: flex;

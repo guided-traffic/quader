@@ -106,6 +106,8 @@
     <quader-error-notice [error]="e" />
   }
 
+  <!-- The facts of the identity in use, of an announced one and of a key request share one term column (`fact-groups`). -->
+  <div class="fact-groups">
   @if (ov.current; as cur) {
     <p data-testid="signing-source">
       <strong>{{ sourceText(cur) }}</strong>
@@ -210,6 +212,7 @@
       <button class="btn btn-confirm" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="fixedReason()" (click)="createKey(false)" i18n="@@signing.key.heading">Create signing key</button>
     </div>
   }
+  </div>
 
   @if (canImport()) {
     <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options">

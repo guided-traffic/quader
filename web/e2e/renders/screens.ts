@@ -6264,7 +6264,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
 /**
  * The section **Signing identity** of **Settings › Signatures** (R-SIG-056): the page without an identity is the real answer and
  * `admin-settings-signatures`' first picture; here, for the holder of `security-settings:write`, the form of **Create signing key**
- * with its More options; then, for both kinds, a key request shown, an upload that expires in 12 days with two previous identities
+ * with its More options; then, for both kinds, a key request shown, one beside the identity it replaces (their values at one x), an upload that expires in 12 days with two previous identities
  * (the section opened), the Helm values' identity of a P-384 key that signs no npm package, and the Helm values with a refused pair of an RSA key; signing off, with an identity and without one. The states are answered in the browser
  * (renders/signing.ts); nothing is saved. The walk finds its controls by their message IDs, so the German pass renders the same states.
  */
@@ -6285,6 +6285,10 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
   await reloadWith<'SigningOverview'>(page, url, signingAnswer('pending'));
   await expect(section.locator('quader-code-window')).toBeVisible();
   yield 'pending';
+  await reloadWith<'SigningOverview'>(page, url, signingAnswer('replace'));
+  await expect(section.locator('[data-testid="signing-facts-current"]')).toBeVisible();
+  await expect(section.locator('[data-testid="signing-pending"]')).toBeVisible();
+  yield 'replace';
   await reloadWith<'SigningOverview'>(page, url, signingAnswer('upload'));
   const { toggle } = sectionHeaded(page, ui('signing.prev', locale));
   await toggle.click();

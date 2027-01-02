@@ -103,7 +103,7 @@ const busyBacklog = (): Schema<'SigningBacklog'>[] => [
 ];
 
 /** The states the walk renders, each as a change of the real answer. */
-export type SigningState = 'pending' | 'upload' | 'helm' | 'helm-refused';
+export type SigningState = 'pending' | 'replace' | 'upload' | 'helm' | 'helm-refused';
 
 export function signingAnswer(state: SigningState): (body: Schema<'SigningOverview'>) => Schema<'SigningOverview'> {
   return (body) => {
@@ -127,6 +127,9 @@ export function signingAnswer(state: SigningState): (body: Schema<'SigningOvervi
             currentAt: null,
           }),
         };
+      case 'replace':
+        // After **Replace**: the identity in use signs on beside the request of its successor.
+        return { ...signingAnswer('upload')(body), pending: signingAnswer('pending')(body).pending };
       case 'upload':
         return { ...base, state: 'upload', current: identity({}), previous: previous(), backlog: busyBacklog() };
       case 'helm':
