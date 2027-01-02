@@ -1,6 +1,6 @@
 // Package hfstub is the counting test upstream of quader's remote Hugging Face repositories (formats/huggingface.md R-HF-017, R-HF-051):
 // a stub of the Hub's read API for models and datasets and a second host for the CDN the Hub redirects an LFS file to. Its answers are
-// those huggingface.co gave on 2026-12-11, a dataset's those of 2026-12-19 (Q-HF-33); where a defect of Quader would otherwise pass unseen
+// those huggingface.co gave on 2026-12-11, 2026-12-19 and 2027-01-02 (Q-HF-33); where a defect of Quader would otherwise pass unseen
 // it sends more than the Hub did: xetHash in the siblings of an info with blobs=true, X-Xet-Refresh-Route beside the Link of a redirect,
 // and a CDN that refuses a request carrying a credential. The models and datasets are generated in code (corpus.go), every digest
 // computed as git and Git LFS compute it, so every byte is the same on every run. It answers over TLS only, counts every request
@@ -34,10 +34,12 @@
 //
 // Access, as the Hub answers it: a request without Authorization is anonymous; "Bearer " + Config.Token is the account; any other
 // credential answers 401 "Invalid credentials in Authorization header". An anonymous request for an unknown or private model answers 401
-// "Invalid username or password." without X-Error-Code; the account's request for an unknown model 404 RepoNotFound. The files of
-// ModelGated and DatasetGated but a card answer an anonymous request 401 GatedRepo and the account 403 GatedRepo while Mode.Unaccepted
-// names it. A former name answers anyone 307, text/plain, "Temporary Redirect. Redirecting to <path>", its Location a relative reference
-// with an absolute path, as the Hub did on 2026-12-26 (R-HF-002). Every answer of the
+// "Invalid username or password." without X-Error-Code, for a private one as is expected of the Hub, not seen; the account's request for an
+// unknown model 404 RepoNotFound. The files of ModelGated and DatasetGated but a card, and their refs, answer an anonymous request 401
+// GatedRepo and the account 403 GatedRepo while Mode.Unaccepted names it, by a former name too; a file in git they do serve comes from
+// resolve itself, without the redirect to resolve-cache. A former name answers anyone 307, text/plain, "Temporary Redirect. Redirecting
+// to <path>", its Location a relative reference with an absolute path (R-HF-002), but a file of a model by a former name of one segment,
+// which resolve serves as the current name's. Every answer of the
 // Hub but resolve-cache carries RateLimit and RateLimit-Policy of its bucket ("api" or "resolvers"); the throttle's mode
 // ThrottleRateLimit answers 429 with RateLimit r=0 and the throttle's wait as t, as the Hub limits.
 //
@@ -70,10 +72,12 @@ const (
 	DefaultToken = "hf_quaderstubaccountreadtoken" //nolint:gosec // the stub's made-up account, the same in every test
 	// Account is the name whoami-v2 answers for the account.
 	Account = "quader-stub"
-	// PageSize is how many entries a page of the tree holds when the request names no limit: small, so ModelPaged spans three pages.
+	// PageSize is how many entries a page of the tree holds when the request names no limit: small, so ModelPaged spans three pages; the
+	// Hub's holds 1,000, and 50 with expand=true.
 	PageSize = 4
-	// MaxPageSize bounds a request's limit.
-	MaxPageSize = 1000
+	// MaxPageSize bounds a request's limit, MaxExpandedPageSize that of a request with expand=true, as the Hub does.
+	MaxPageSize         = 1000
+	MaxExpandedPageSize = 100
 )
 
 // Config configures a Server; the zero value serves the corpus without a control API.

@@ -97,7 +97,7 @@ func (e *tenv) replayParts(t *testing.T, repo string, seq []ranged, commit strin
 // TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers replays the recorded sequences through a remote: transformers' loading of a
 // model, whose absent optional files answer 404 EntryNotFound with the commit and whose listing is fetched once; huggingface_hub's
 // download of a gated model, which ends with 403 GatedRepo whether the upstream refused an anonymous remote (401 GatedRepo) or an account
-// that has not accepted (403 GatedRepo, the stub's answer where the Hub's is not verified); and an unknown model of an anonymous remote,
+// that has not accepted (403 GatedRepo, the Hub's answer on 2027-01-02); and an unknown model of an anonymous remote,
 // which the live Hub answers 401 without X-Error-Code and Quader 404 RepoNotFound. Integration, shard c; four files of a few hundred
 // bytes.
 func TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers(t *testing.T) {

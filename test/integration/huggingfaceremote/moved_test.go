@@ -63,7 +63,8 @@ func (e *tenv) expire(repo string) {
 // the same route under the current name at the repository's own address, the query kept; the remote stores the name and nothing else under
 // the former one, the second request asks the upstream nothing, and a client that follows gets the file, which is the current name's; a
 // block of the former name refuses without naming the current one, a block of the current name and a remote that delivers the former name
-// alone refuse the followed request; a model moved while its documents are stored redirects once the period ends (R-HF-002, R-REPO-029).
+// alone refuse the followed request; a model moved while its documents are stored redirects once the period ends (R-HF-002, R-REPO-029); a file
+// the upstream serves by a former name without a redirect, as the Hub does for a model's name of one segment, redirects as well.
 // Integration, shard c; about 1.5 s with its installation, documents of a few hundred bytes and one file of 777.
 func TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne(t *testing.T) {
 	e := newEnv(t, nil)
@@ -103,6 +104,19 @@ func TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne(t *testing.T) {
 		}
 		if got, want := e.packagesOf(repo), hfstub.DatasetTickets+"@"+c.SHA; got != want {
 			t.Errorf("packages %q, want %q", got, want)
+		}
+	})
+
+	t.Run("a file the upstream serves by a model's former name is not stored under it", func(t *testing.T) {
+		e := e.at(t)
+		repo, c := e.fresh(), e.commit(hfstub.ModelTiny, hfstub.DefaultBranch)
+		for _, p := range []string{"/resolve/" + c.SHA + "/config.json", "/resolve/main/config.json"} {
+			if status, _, loc := e.first(r, http.MethodGet, repo, hfstub.MovedModel+p); status != http.StatusTemporaryRedirect || loc != base(repo)+hfstub.ModelTiny+p {
+				t.Errorf("%s by the former name: %d %q", p, status, loc)
+			}
+		}
+		if got := e.documents(repo, hfstub.MovedModel); got != "names/models/"+hfstub.MovedModel {
+			t.Errorf("stored under the former name: %q, want the name alone", got)
 		}
 	})
 

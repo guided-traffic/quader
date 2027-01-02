@@ -34,16 +34,18 @@ const (
 	KindOther        = "other"
 )
 
-// The answers the Hub gave on 2026-12-11 to a request it refuses ([V-live]; Q-HF-33).
+// The answers the Hub gave on 2026-12-11 and 2027-01-02 to a request it refuses ([V-live]; Q-HF-33).
 const (
 	// MsgLogin is the 401 of an anonymous request for an unknown or private model, and of whoami-v2 without a token: no X-Error-Code.
 	MsgLogin = "Invalid username or password."
 	// MsgBadToken is the 401 of a credential the Hub does not know; huggingface_hub tells it from MsgLogin by this text.
 	MsgBadToken = "Invalid credentials in Authorization header" //nolint:gosec // the Hub's error message, not a credential
-	// MsgRepoNotFound is the 404 RepoNotFound of an unknown model to a known account [NV: the text].
+	// MsgRepoNotFound is the 404 RepoNotFound of an unknown model or dataset to a known account.
 	MsgRepoNotFound = "Repository not found"
 	// MsgEntryNotFound is the 404 EntryNotFound of resolve for a path the commit lacks.
 	MsgEntryNotFound = "Entry not found"
+	// MsgInvalidLimit is the 400 of a tree's limit above the largest page; X-Error-Message writes its first character as "*".
+	MsgInvalidLimit = "✖ Invalid limit for index tree pagination"
 )
 
 // casURL is the Xet CAS the stub's Xet signals name: a host that never resolves, so a client that followed a signal fails at once.
@@ -61,6 +63,8 @@ type route struct {
 	rev    string
 	path   string
 	seg    []string // the CDN's path segments
+	// legacy marks a file asked of a model by its former name of one segment, which resolve answers itself.
+	legacy bool
 }
 
 // caller is who a request is to the Hub.
@@ -106,8 +110,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if to := s.movedTo(rt.model); to != "" && rt.kind != KindResolveCache && who != invalidCredential {
-		serveMoved(cw, r, rt.model, to)
-		return
+		if rt.kind != KindResolve || strings.Contains(rt.model, "/") {
+			if m, _ := s.lookup(to, rt.rev); m == nil || !s.refuseGated(cw, rt, m, who) {
+				serveMoved(cw, r, rt.model, to)
+			}
+			return
+		}
+		rt.model, rt.legacy = to, true
 	}
 	switch rt.kind {
 	case KindModelInfo:
@@ -184,7 +193,9 @@ func cutID(seg []string) (id string, tail []string) {
 	return seg[0] + "/" + seg[1], seg[2:]
 }
 
-// serveMoved answers a request by a former name as the Hub does: 307 to the same path and query under the current one.
+// serveMoved answers a request by a former name as the Hub does: 307 to the same path and query under the current one. Two requests by a
+// former name do not come here: one a gated repository refuses (refuseGated), and a file of a model whose former name has one segment,
+// which resolve serves in place, with nothing that tells of the move but the Xet links of an LFS file.
 func serveMoved(w http.ResponseWriter, r *http.Request, former, current string) {
 	loc := strings.Replace(r.URL.EscapedPath(), "/"+former, "/"+current, 1)
 	if r.URL.RawQuery != "" {
@@ -274,7 +285,7 @@ func (s *Server) rateHeaders(w http.ResponseWriter, bucket string, who caller) {
 // {"error": msg} as JSON, resolve's the message as text.
 func writeError(w http.ResponseWriter, api bool, status int, code, msg, commit string) {
 	h := w.Header()
-	h.Set("X-Error-Message", msg)
+	h.Set("X-Error-Message", strings.ReplaceAll(msg, "✖", "*"))
 	if code != "" {
 		h.Set("X-Error-Code", code)
 	}
@@ -316,17 +327,39 @@ func cmpOr(a, b string) string {
 	return b
 }
 
+// refuseGated writes the refusal of a gated repository to a caller that has not accepted its conditions and reports whether it did: on
+// the routes of its files, its Xet token and its refs, whether the file exists or not; the infos, the tree and the card answer anyone.
+func (s *Server) refuseGated(w http.ResponseWriter, rt route, m *model, who caller) bool {
+	switch rt.kind {
+	case KindResolve, KindResolveCache, KindXetToken, KindRefs:
+	default:
+		return false
+	}
+	switch {
+	case !m.gated || rt.path == cardFile:
+		return false
+	case who == anonymous:
+		challenge(w)
+		writeError(w, rt.api, http.StatusUnauthorized, "GatedRepo",
+			"Access to "+m.word()+" "+m.id+" is restricted. You must have access to it and be authenticated to access it. Please log in.", "")
+		return true
+	case listed(s.Mode().Unaccepted, m.pkg()):
+		writeError(w, rt.api, http.StatusForbidden, "GatedRepo",
+			"Access to "+m.word()+" "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.pkg()+" to ask for access.", "")
+		return true
+	}
+	return false
+}
+
 // open finds the model and the commit of a request as the Hub lets the caller see them, or writes the refusal and reports false.
-// files marks a route that serves a file's bytes or its Xet token, which a gated model refuses without its acceptance.
-func (s *Server) open(w http.ResponseWriter, rt route, who caller, files bool) (*model, *Commit, bool) {
+func (s *Server) open(w http.ResponseWriter, rt route, who caller) (*model, *Commit, bool) {
 	if who == invalidCredential {
 		challenge(w)
 		writeError(w, rt.api, http.StatusUnauthorized, "", MsgBadToken, "")
 		return nil, nil, false
 	}
 	m, c := s.lookup(rt.model, rt.rev)
-	mode := s.Mode()
-	if m == nil || listed(mode.Gone, m.pkg()) || m.private && who != account {
+	if m == nil || listed(s.Mode().Gone, m.pkg()) || m.private && who != account {
 		if who == anonymous {
 			challenge(w)
 			writeError(w, rt.api, http.StatusUnauthorized, "", MsgLogin, "")
@@ -335,19 +368,8 @@ func (s *Server) open(w http.ResponseWriter, rt route, who caller, files bool) (
 		}
 		return nil, nil, false
 	}
-	// The card of a gated repository answers anyone, as a gated dataset's README.md did on 2026-12-19; no gated model of the corpus has one.
-	if files && m.gated && rt.path != cardFile {
-		switch {
-		case who == anonymous:
-			challenge(w)
-			writeError(w, rt.api, http.StatusUnauthorized, "GatedRepo",
-				"Access to "+m.word()+" "+m.id+" is restricted. You must have access to it and be authenticated to access it. Please log in.", "")
-			return nil, nil, false
-		case listed(mode.Unaccepted, m.pkg()):
-			writeError(w, rt.api, http.StatusForbidden, "GatedRepo",
-				"Access to "+m.word()+" "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.pkg()+" to ask for access.", "")
-			return nil, nil, false
-		}
+	if s.refuseGated(w, rt, m, who) {
+		return nil, nil, false
 	}
 	if rt.kind != KindRefs && c == nil {
 		writeError(w, rt.api, http.StatusNotFound, "RevisionNotFound", "Invalid rev id: "+rt.rev, "")
@@ -430,7 +452,7 @@ const hubTime = "2006-01-02T15:04:05.000Z"
 const cardFile = "README.md"
 
 func (s *Server) serveInfo(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, c, ok := s.open(w, rt, who, false)
+	m, c, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
@@ -549,62 +571,74 @@ func (s *Server) withLastCommit(m *model, c *Commit, entries []treeEntry) {
 	}
 }
 
-// The cursor of a tree page has the Hub's form: base64 of "<base64 of {"file_name": last path}>:<page>".
-func encodeCursor(last string, page int) string {
-	doc, _ := json.Marshal(map[string]string{"file_name": last})
-	return base64.StdEncoding.EncodeToString(fmt.Appendf(nil, "%s:%d", base64.StdEncoding.EncodeToString(doc), page))
+// treeCursor is what the cursor of a tree page names: the last entry before the page, and the git tree of the folder that is listed.
+type treeCursor struct {
+	FileName string `json:"file_name"`
+	TreeOID  string `json:"tree_oid"`
 }
 
-// decodeCursor returns the offset after the entry the cursor names and the page it starts.
-func decodeCursor(cursor string, entries []treeEntry) (offset, page int, ok bool) {
+// encodeCursor writes a cursor in the Hub's form: base64 of "<base64 of the treeCursor>:<entries listed so far>".
+func encodeCursor(c treeCursor, listed int) string {
+	doc, _ := json.Marshal(c)
+	return base64.StdEncoding.EncodeToString(fmt.Appendf(nil, "%s:%d", base64.StdEncoding.EncodeToString(doc), listed))
+}
+
+// decodeCursor returns the offset of the page a cursor starts: it must name the folder's tree and the entry before that offset.
+func decodeCursor(cursor, treeOID string, entries []treeEntry) (int, bool) {
 	outer, err := base64.StdEncoding.DecodeString(cursor)
 	if err != nil {
-		return 0, 0, false
+		return 0, false
 	}
 	i := bytes.LastIndexByte(outer, ':')
 	if i < 0 {
-		return 0, 0, false
+		return 0, false
 	}
-	if page, err = strconv.Atoi(string(outer[i+1:])); err != nil {
-		return 0, 0, false
+	offset, err := strconv.Atoi(string(outer[i+1:]))
+	if err != nil || offset < 1 || offset > len(entries) {
+		return 0, false
 	}
 	inner, err := base64.StdEncoding.DecodeString(string(outer[:i]))
 	if err != nil {
-		return 0, 0, false
+		return 0, false
 	}
-	var c struct {
-		FileName string `json:"file_name"`
+	var c treeCursor
+	if json.Unmarshal(inner, &c) != nil || c.TreeOID != treeOID || entries[offset-1].Path != c.FileName {
+		return 0, false
 	}
-	if json.Unmarshal(inner, &c) != nil {
-		return 0, 0, false
-	}
-	at := slices.IndexFunc(entries, func(e treeEntry) bool { return e.Path == c.FileName })
-	return at + 1, page, at >= 0
+	return offset, true
 }
 
 func (s *Server) serveTree(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, c, ok := s.open(w, rt, who, false)
+	m, c, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
-	entries, found := listing(c, rt.path, strings.EqualFold(q.Get("recursive"), "true"))
+	recursive, expand := strings.EqualFold(q.Get("recursive"), "true"), strings.EqualFold(q.Get("expand"), "true")
+	entries, found := listing(c, rt.path, recursive)
 	if !found {
 		writeError(w, true, http.StatusNotFound, "EntryNotFound", fmt.Sprintf("%s does not exist on %q", rt.path, rt.rev), "")
 		return
 	}
-	limit := PageSize
+	limit, most := PageSize, MaxPageSize
+	if expand {
+		most = MaxExpandedPageSize
+	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > MaxPageSize {
-			writeError(w, true, http.StatusBadRequest, "", "Invalid limit", "")
+		if err != nil || n < 1 || n > most {
+			writeError(w, true, http.StatusBadRequest, "", MsgInvalidLimit, "")
 			return
 		}
 		limit = n
 	}
-	offset, page := 0, 0
+	treeOID := c.Tree
+	if d := c.dir(rt.path); d != nil {
+		treeOID = d.OID
+	}
+	offset := 0
 	if cur := q.Get("cursor"); cur != "" {
-		if offset, page, ok = decodeCursor(cur, entries); !ok {
+		if offset, ok = decodeCursor(cur, treeOID, entries); !ok {
 			writeError(w, true, http.StatusBadRequest, "", "Invalid cursor", "")
 			return
 		}
@@ -612,10 +646,11 @@ func (s *Server) serveTree(w http.ResponseWriter, r *http.Request, rt route, who
 	end := min(offset+limit, len(entries))
 	out := slices.Clone(entries[offset:end])
 	if end < len(entries) {
-		q.Set("cursor", encodeCursor(out[len(out)-1].Path, page+1))
-		w.Header().Set("Link", fmt.Sprintf(`<https://%s%s?%s>; rel="next"`, r.Host, r.URL.EscapedPath(), q.Encode()))
+		next := url.QueryEscape(encodeCursor(treeCursor{FileName: out[len(out)-1].Path, TreeOID: treeOID}, end))
+		w.Header().Set("Link", fmt.Sprintf(`<https://%s%s?expand=%t&recursive=%t&limit=%d&cursor=%s>; rel="next"`,
+			r.Host, r.URL.EscapedPath(), expand, recursive, limit, next))
 	}
-	if strings.EqualFold(q.Get("expand"), "true") {
+	if expand {
 		s.withLastCommit(m, c, out)
 	}
 	if out == nil {
@@ -628,7 +663,7 @@ func (s *Server) serveTree(w http.ResponseWriter, r *http.Request, rt route, who
 const maxForm = 1 << 20
 
 func (s *Server) servePathsInfo(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, c, ok := s.open(w, rt, who, false)
+	m, c, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
@@ -659,7 +694,7 @@ type gitRef struct {
 }
 
 func (s *Server) serveRefs(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, _, ok := s.open(w, rt, who, false)
+	m, _, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
@@ -686,7 +721,7 @@ func (s *Server) serveRefs(w http.ResponseWriter, r *http.Request, rt route, who
 }
 
 func (s *Server) serveXetToken(w http.ResponseWriter, rt route, who caller) {
-	if _, _, ok := s.open(w, rt, who, true); !ok {
+	if _, _, ok := s.open(w, rt, who); !ok {
 		return
 	}
 	exp := s.cfg.Now().Add(time.Hour).Unix()
@@ -734,9 +769,11 @@ func escapePath(p string) string {
 }
 
 // serveResolve answers HEAD and GET of resolve as the Hub does: a file in git by a 307 to resolve-cache on the same host, an LFS file
-// by a 302 to the CDN with every Xet signal; both with X-Repo-Commit and the file's identity and size in X-Linked-*.
+// by a 302 to the CDN with every Xet signal; both with X-Repo-Commit and the file's identity and size in X-Linked-*. A file in git of a
+// gated repository, its card included, and of a model asked by a former name of one segment is served in place: 200 with its ETag and
+// X-Linked-Size, without X-Linked-Etag.
 func (s *Server) serveResolve(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, c, ok := s.open(w, rt, who, true)
+	m, c, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
@@ -750,8 +787,12 @@ func (s *Server) serveResolve(w http.ResponseWriter, r *http.Request, rt route, 
 	h.Set("X-Repo-Commit", c.SHA)
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("X-Linked-Size", strconv.FormatInt(f.Size, 10))
-	h.Set("X-Linked-Etag", strconv.Quote(f.ETag()))
 	h.Set("Content-Type", "text/plain; charset=utf-8")
+	if f.LFS == nil && (m.gated || rt.legacy) {
+		s.serveGitFile(w, r, m, f)
+		return
+	}
+	h.Set("X-Linked-Etag", strconv.Quote(f.ETag()))
 	var status int
 	var loc string
 	if f.LFS == nil {
@@ -776,7 +817,7 @@ func (s *Server) serveResolve(w http.ResponseWriter, r *http.Request, rt route, 
 
 // serveResolveCache serves a file in git by its commit, as the target of resolve's 307.
 func (s *Server) serveResolveCache(w http.ResponseWriter, r *http.Request, rt route, who caller) {
-	m, c, ok := s.open(w, rt, who, true)
+	m, c, ok := s.open(w, rt, who)
 	if !ok {
 		return
 	}
@@ -787,9 +828,15 @@ func (s *Server) serveResolveCache(w http.ResponseWriter, r *http.Request, rt ro
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
-	h.Set("ETag", strconv.Quote(f.OID))
 	h.Set("X-Repo-Commit", c.SHA)
 	h.Set("Accept-Ranges", "bytes")
+	s.serveGitFile(w, r, m, f)
+}
+
+// serveGitFile writes the bytes of a file in git, its ETag the git blob SHA-1, a Range honoured.
+func (s *Server) serveGitFile(w http.ResponseWriter, r *http.Request, m *model, f *File) {
+	h := w.Header()
+	h.Set("ETag", strconv.Quote(f.OID))
 	h.Set("Content-Disposition", disposition(f.Path))
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(s.body(m, f)))
 }

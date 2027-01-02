@@ -27,7 +27,7 @@ const (
 	ModelLarge = "t/large"
 	// ModelPaged is the tree of three pages: three directories and six files, PageSize entries a page.
 	ModelPaged = "t/paged"
-	// ModelGated is gated ("manual"): its model info, tree and refs are public, its files need the account's token (Config.Token).
+	// ModelGated is gated ("manual"): its model info and tree are public, its files and refs need the account's token (Config.Token).
 	ModelGated = "t/gated"
 	// ModelPrivate answers only to the account's token, on every route.
 	ModelPrivate = "t/private"
@@ -41,11 +41,11 @@ const (
 	// and TicketsTrain and TicketsTest, Parquet files in LFS; its convert ref ConvertParquet names a commit of the same rows below
 	// default/: .gitattributes, ConvertTrain and ConvertTest.
 	DatasetTickets = datasetPrefix + "t/tickets"
-	// DatasetGated is gated ("auto"): its info, tree, refs and card answer anyone, its data file TicketsTrain needs the account's token.
+	// DatasetGated is gated ("auto"): its info, tree and card answer anyone, its data file TicketsTrain and its refs need the account's token.
 	DatasetGated = datasetPrefix + "t/gated-tickets"
 
 	// MovedModel and MovedDataset are former names, of ModelTiny and of DatasetTickets: names of one segment, as the Hub's oldest models
-	// and datasets had, which every route answers with a redirect to the current name.
+	// and datasets had, which every route answers with a redirect to the current name but resolve of a model, which serves the file.
 	MovedModel   = "tiny-legacy"
 	MovedDataset = datasetPrefix + "tickets-legacy"
 
@@ -126,9 +126,10 @@ type Dir struct {
 	OID  string `json:"oid"`
 }
 
-// Commit is one commit of a model: its git commit SHA-1, its files and directories sorted by path.
+// Commit is one commit of a model: its git commit SHA-1, the SHA-1 of its root tree, its files and directories sorted by path.
 type Commit struct {
 	SHA   string    `json:"sha"`
+	Tree  string    `json:"tree"`
 	Title string    `json:"title"`
 	Date  time.Time `json:"date"`
 	Files []File    `json:"files"`
@@ -343,11 +344,11 @@ func buildCommit(specs []fileSpec, parent string, date time.Time, title string) 
 		c.Files = append(c.Files, f)
 	}
 	slices.SortFunc(c.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
-	root := hashTree("", c.Files, &c.Dirs)
+	c.Tree = hashTree("", c.Files, &c.Dirs)
 	slices.SortFunc(c.Dirs, func(a, b Dir) int { return strings.Compare(a.Path, b.Path) })
 
 	var body bytes.Buffer
-	fmt.Fprintf(&body, "tree %s\n", root)
+	fmt.Fprintf(&body, "tree %s\n", c.Tree)
 	if parent != "" {
 		fmt.Fprintf(&body, "parent %s\n", parent)
 	}

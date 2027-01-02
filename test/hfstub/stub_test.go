@@ -3,6 +3,7 @@ package hfstub
 import (
 	"crypto/sha1" //nolint:gosec // git's object names
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -155,7 +156,11 @@ func TestR_HF_017_TheStubsFilesAreWhatItsListingsSay(t *testing.T) {
 						t.Errorf("%s: the oid %s is not the git blob of its pointer", e.Path, e.OID)
 					}
 				}
-				if head.header.Get("X-Repo-Commit") != doc.SHA || head.header.Get("X-Linked-Etag") != strconv.Quote(wantETag) ||
+				named := "X-Linked-Etag"
+				if id == ModelGated && e.LFS == nil {
+					named = "ETag" // served in place
+				}
+				if head.header.Get("X-Repo-Commit") != doc.SHA || head.header.Get(named) != strconv.Quote(wantETag) ||
 					head.header.Get("X-Linked-Size") != strconv.FormatInt(e.Size, 10) {
 					t.Errorf("%s: resolve's headers %v", e.Path, head.header)
 				}
@@ -185,8 +190,9 @@ func TestR_HF_017_TheStubsFilesAreWhatItsListingsSay(t *testing.T) {
 }
 
 // TestR_HF_017_TheTreeOfThreePages: ModelPaged lists its nine entries over three pages linked by Link rel="next", directories first; a
-// non-recursive listing names a directory's children; additional_chat_templates and an unknown cursor are refused as the Hub refuses
-// them; paths-info names the paths it has and leaves out the rest.
+// non-recursive listing names a directory's children and pages by the directory's own tree; the Link and the cursor have the form the Hub
+// gave on 2027-01-02; additional_chat_templates, an unknown cursor and a limit above the largest page are refused as the Hub refuses them;
+// paths-info names the paths it has and leaves out the rest.
 func TestR_HF_017_TheTreeOfThreePages(t *testing.T) {
 	h := start(t)
 	next := "/api/models/" + ModelPaged + "/tree/main?recursive=true&expand=false"
@@ -229,7 +235,28 @@ func TestR_HF_017_TheTreeOfThreePages(t *testing.T) {
 	if a = h.get("/api/models/" + ModelPaged + "/tree/main?recursive=true&cursor=bm8="); a.status != http.StatusBadRequest {
 		t.Errorf("an unknown cursor: %d", a.status)
 	}
-	a = h.get("/api/models/" + ModelPaged + "/tree/main?recursive=true&expand=true&limit=1000")
+	c, _ := h.stub.Commit(ModelPaged, "main")
+	for _, tc := range []struct{ target, last, tree, query string }{
+		{"/tree/main?recursive=true&limit=2", "a/b", c.Tree, "expand=false&recursive=true&limit=2&cursor="},
+		{"/tree/main/a?expand=true&limit=1", "a/b", c.dir("a").OID, "expand=true&recursive=false&limit=1&cursor="},
+	} {
+		path, _, _ := strings.Cut(tc.target, "?")
+		inner := base64.StdEncoding.EncodeToString([]byte(`{"file_name":"` + tc.last + `","tree_oid":"` + tc.tree + `"}`))
+		_, limit, _ := strings.Cut(tc.target, "limit=")
+		want := "<" + h.run.URL + "/api/models/" + ModelPaged + path + "?" + tc.query +
+			url.QueryEscape(base64.StdEncoding.EncodeToString([]byte(inner+":"+limit))) + `>; rel="next"`
+		if got := h.get("/api/models/" + ModelPaged + tc.target).header.Get("Link"); got != want {
+			t.Errorf("%s: Link %q, want %q", tc.target, got, want)
+		}
+	}
+	for _, query := range []string{"limit=1001", "expand=true&limit=101"} {
+		a := h.get("/api/models/" + ModelPaged + "/tree/main?" + query)
+		if a.status != http.StatusBadRequest || a.header.Get("X-Error-Message") != "* Invalid limit for index tree pagination" ||
+			string(a.body) != `{"error":"✖ Invalid limit for index tree pagination"}` {
+			t.Errorf("%s: %d %v %s", query, a.status, a.header, a.body)
+		}
+	}
+	a = h.get("/api/models/" + ModelPaged + "/tree/main?recursive=true&expand=true&limit=100")
 	var expanded []treeEntry
 	if err := json.Unmarshal(a.body, &expanded); err != nil || len(expanded) != 9 || expanded[3].LastCommit == nil || len(expanded[3].LastCommit.ID) != 40 {
 		t.Errorf("expand: %s", a.body)
@@ -332,7 +359,7 @@ func TestR_HF_017_TheLargeFileDeclaresGigabytesAndStreamsKilobytes(t *testing.T)
 	}
 }
 
-// TestR_HF_017_TheStubRefusesAsTheHubRefuses: the answers of 2026-12-11 for an unknown, private and gated model, a revision and a file
+// TestR_HF_017_TheStubRefusesAsTheHubRefuses: the answers of 2026-12-11 and 2027-01-02 for an unknown, private and gated model, a revision and a file
 // the commit lacks, and a credential the Hub does not know; Mode.Gone, Unaccepted and Corrupt; the throttle's 429 with RateLimit.
 func TestR_HF_017_TheStubRefusesAsTheHubRefuses(t *testing.T) {
 	h := start(t)
@@ -342,6 +369,9 @@ func TestR_HF_017_TheStubRefusesAsTheHubRefuses(t *testing.T) {
 		code, message string
 	}
 	gatedLogin := "Access to model t/gated is restricted. You must have access to it and be authenticated to access it. Please log in."
+	gatedAsk := "Access to model t/gated is restricted and you are not in the authorized list. Visit https://huggingface.co/t/gated to ask for access."
+	notAccepted := Mode{Unaccepted: []string{ModelGated}}
+	gatedMoved := Mode{Unaccepted: []string{ModelGated}, Moved: map[string]string{"t/gated-old": ModelGated}}
 	cases := []struct {
 		name   string
 		mode   Mode
@@ -355,12 +385,21 @@ func TestR_HF_017_TheStubRefusesAsTheHubRefuses(t *testing.T) {
 		{"a private model, the account", Mode{}, "/" + ModelPrivate + "/resolve/main/config.json", auth, want{http.StatusTemporaryRedirect, "", ""}},
 		{"a gated model's info, anonymous", Mode{}, "/api/models/" + ModelGated, nil, want{http.StatusOK, "", ""}},
 		{"a gated model's file, anonymous", Mode{}, "/" + ModelGated + "/resolve/main/config.json", nil, want{http.StatusUnauthorized, "GatedRepo", gatedLogin}},
-		{"a gated model's file, the account", Mode{}, "/" + ModelGated + "/resolve/main/model.safetensors", auth, want{http.StatusFound, "", ""}},
+		{"a gated model's weights, the account", Mode{}, "/" + ModelGated + "/resolve/main/model.safetensors", auth, want{http.StatusFound, "", ""}},
+		{"a gated model's file in git, the account", Mode{}, "/" + ModelGated + "/resolve/main/config.json", auth, want{http.StatusOK, "", ""}},
+		{"a gated model's tree, anonymous", Mode{}, "/api/models/" + ModelGated + "/tree/main", nil, want{http.StatusOK, "", ""}},
+		{"a gated model's refs, anonymous", Mode{}, "/api/models/" + ModelGated + "/refs", nil, want{http.StatusUnauthorized, "GatedRepo", gatedLogin}},
+		{"a gated model's refs, the account", Mode{}, "/api/models/" + ModelGated + "/refs", auth, want{http.StatusOK, "", ""}},
+		{"the refs of a gated model not accepted", notAccepted, "/api/models/" + ModelGated + "/refs", auth, want{http.StatusForbidden, "GatedRepo", gatedAsk}},
+		{"a file a gated model not accepted lacks", notAccepted, "/" + ModelGated + "/resolve/main/nope", auth, want{http.StatusForbidden, "GatedRepo", gatedAsk}},
+		{"the Xet token of a gated model not accepted", notAccepted, "/api/models/" + ModelGated + "/xet-read-token/main", auth, want{http.StatusForbidden, "GatedRepo", gatedAsk}},
+		{"a file of it by a former name", gatedMoved, "/t/gated-old/resolve/main/config.json", auth, want{http.StatusForbidden, "GatedRepo", gatedAsk}},
+		{"its info by a former name", gatedMoved, "/api/models/t/gated-old", auth, want{http.StatusTemporaryRedirect, "", ""}},
 		{
 			"a gated model the account has not accepted",
-			Mode{Unaccepted: []string{ModelGated}},
+			notAccepted,
 			"/" + ModelGated + "/resolve/main/config.json", auth,
-			want{http.StatusForbidden, "GatedRepo", "Access to model t/gated is restricted and you are not in the authorized list. Visit https://huggingface.co/t/gated to ask for access."},
+			want{http.StatusForbidden, "GatedRepo", gatedAsk},
 		},
 		{"a credential the Hub does not know", Mode{}, "/api/models/" + ModelTiny, []string{"Authorization", "Bearer hf_wrong"}, want{http.StatusUnauthorized, "", MsgBadToken}},
 		{"an unknown revision", Mode{}, "/api/models/" + ModelTiny + "/revision/nope", nil, want{http.StatusNotFound, "RevisionNotFound", "Invalid rev id: nope"}},
@@ -514,7 +553,7 @@ func TestR_HF_051_TheStubsDatasets(t *testing.T) {
 					e.LFS != nil && sha256Hex(body.body) != e.LFS.OID || e.LFS == nil && gitBlob(body.body) != e.OID {
 					t.Errorf("%s: %d %v, %d bytes not of the listing's digest", e.Path, first.status, first.header, len(body.body))
 				}
-				if loc := first.header.Get("Location"); e.LFS == nil && !strings.HasPrefix(loc, "/api/resolve-cache/datasets/"+id+"/"+doc.SHA+"/") ||
+				if loc := first.header.Get("Location"); e.LFS == nil && pkg != DatasetGated && !strings.HasPrefix(loc, "/api/resolve-cache/datasets/"+id+"/"+doc.SHA+"/") ||
 					e.LFS != nil && first.header.Get("X-Xet-Refresh-Route") != h.run.URL+"/api/datasets/"+id+"/xet-read-token/"+doc.SHA {
 					t.Errorf("%s: the redirect of a dataset's file %v", e.Path, first.header)
 				}
@@ -566,7 +605,7 @@ func TestR_HF_051_TheStubsDatasets(t *testing.T) {
 		status       int
 		message      string
 	}{
-		{"the gated card, anonymous", "/" + DatasetGated + "/resolve/main/README.md", nil, Mode{}, http.StatusTemporaryRedirect, ""},
+		{"the gated card, anonymous", "/" + DatasetGated + "/resolve/main/README.md", nil, Mode{}, http.StatusOK, ""},
 		{"the gated data file, anonymous", "/" + DatasetGated + "/resolve/main/" + TicketsTrain, nil, Mode{}, http.StatusUnauthorized, gatedLogin},
 		{"the gated data file, the account", "/" + DatasetGated + "/resolve/main/" + TicketsTrain, auth, Mode{}, http.StatusFound, ""},
 		{
@@ -595,9 +634,9 @@ func TestR_HF_051_TheStubsDatasets(t *testing.T) {
 	}
 }
 
-// TestR_HF_002_TheStubsFormerNamesRedirect: a request by a former name answers as the Hub did on 2026-12-26: 307 with a relative Location of
-// the same path and query under the current name and a text that names it, by GET and by HEAD, on the API's routes and on resolve; a
-// credential the Hub does not know is refused first; Mode.Moved renames a repository between two requests, whose commits its new name
+// TestR_HF_002_TheStubsFormerNamesRedirect: a request by a former name answers as the Hub did on 2026-12-26 and 2027-01-02: 307 with a relative Location of
+// the same path and query under the current name and a text that names it, by GET and by HEAD, on the API's routes and on resolve, but
+// a file of a model by a former name of one segment, which resolve serves as the current name's file; a credential the Hub does not know is refused first; Mode.Moved renames a repository between two requests, whose commits its new name
 // serves.
 func TestR_HF_002_TheStubsFormerNamesRedirect(t *testing.T) {
 	h := start(t)
@@ -607,7 +646,6 @@ func TestR_HF_002_TheStubsFormerNamesRedirect(t *testing.T) {
 		"/api/datasets/tickets-legacy/tree/main?recursive=true&expand=false":  "/api/datasets/t/tickets/tree/main?recursive=true&expand=false",
 		"/api/datasets/tickets-legacy/refs":                                   "/api/datasets/t/tickets/refs",
 		"/datasets/tickets-legacy/resolve/main/README.md":                     "/datasets/t/tickets/resolve/main/README.md",
-		"/tiny-legacy/resolve/main/config.json":                               "/t/tiny/resolve/main/config.json",
 		"/api/datasets/tickets-legacy/revision/" + url.PathEscape("refs/a b"): "/api/datasets/t/tickets/revision/refs%2Fa%20b",
 	} {
 		a := h.get(path)
@@ -621,6 +659,17 @@ func TestR_HF_002_TheStubsFormerNamesRedirect(t *testing.T) {
 	}
 	if a := h.get("/api/models/"+MovedModel, "Authorization", "Bearer unknown"); a.status != http.StatusUnauthorized {
 		t.Errorf("an unknown credential: %d, want 401", a.status)
+	}
+
+	tiny, _ := h.stub.Commit(ModelTiny, DefaultBranch)
+	cfg := tiny.file("config.json")
+	if a := h.get("/" + MovedModel + "/resolve/main/config.json"); a.status != http.StatusOK || string(a.body) != string(cfg.Body) ||
+		a.header.Get("ETag") != strconv.Quote(cfg.OID) || a.header.Get("X-Repo-Commit") != tiny.SHA || a.header.Get("X-Linked-Etag") != "" {
+		t.Errorf("a file by the model's former name of one segment: %d %v", a.status, a.header)
+	}
+	if a := h.do(http.MethodHead, "/"+MovedModel+"/resolve/main/model.safetensors"); a.status != http.StatusFound ||
+		!strings.Contains(a.header.Get("Link"), "/api/models/"+ModelTiny+"/xet-read-token/"+tiny.SHA) {
+		t.Errorf("the weights by that name: %d %v", a.status, a.header)
 	}
 
 	was, _ := h.stub.Commit(ModelPaged, DefaultBranch)
