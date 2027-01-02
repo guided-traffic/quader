@@ -412,7 +412,7 @@ func entryCodes() []string {
 		errs.CodeAlreadyExists, errs.CodeRepositoryReferenced, errs.CodeManagedByProduct, errs.CodeManagedByConfig,
 		errs.CodeUpstreamRetired, errs.CodeUpstreamTermsRequired, errs.CodePreconditionRequired, errs.CodeNoDeployTarget,
 		errs.CodeNotApplicable, errs.CodeInvalidPath, errs.CodeVulnerabilityWeakeningRefused, errs.CodeSignatureWeakeningRefused,
-		errs.CodeMalwareWeakeningRefused, errs.CodeRepositoryLimitReached,
+		errs.CodeMalwareWeakeningRefused, errs.CodeRepositoryLimitReached, errs.CodeForbidden,
 	}
 }
 

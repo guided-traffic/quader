@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -144,7 +146,11 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	var res DeleteResult
 	if Lifecycle(row.Lifecycle) == Active {
 		// >>> M2 virtual
-		base, sc, err := s.deleteBaseline(ctx, tx, qs, c, row)
+		claims, err := claimsOfDelete(ctx, qs, c, row)
+		if err != nil {
+			return DeleteResult{}, err
+		}
+		base, sc, err := s.deleteBaseline(ctx, tx, qs, c, row, claims)
 		if err != nil {
 			return DeleteResult{}, err
 		}
@@ -196,22 +202,55 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 
 // >>> M2 virtual
 
-// deleteBaseline is the routing before the delete of a local repository with claims: the delete takes them out of every virtual
+// claimsOfDelete reads the claims that end with the delete of the row's repository, under the lock of the row, and refuses the delete of one
+// of scope global to a caller whose right does not reach beyond the project (Caller.Restricted): the claim holds in every project, and
+// removing it needs repositories:write-config (R-REPO-023, Q-REPO-105, Q-AUTHZ-15370). It stands before the references and the
+// shadowing check of the delete.
+func claimsOfDelete(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) ([]q.ListRepositoryClaimsRow, error) {
+	if Class(row.Class) != Local {
+		return nil, nil
+	}
+	claims, err := qs.ListRepositoryClaims(ctx, row.ID)
+	if err != nil || !c.Restricted {
+		return claims, err
+	}
+	var global []string
+	for _, cl := range claims {
+		if cl.Scope == ScopeGlobal {
+			global = append(global, cl.Pattern)
+		}
+	}
+	if len(global) > 0 {
+		return nil, globalClaimDelete(global)
+	}
+	return claims, nil
+}
+
+// namedGlobalClaims is how many patterns the refusal of globalClaimDelete names.
+const namedGlobalClaims = 5
+
+func globalClaimDelete(patterns []string) error {
+	more := ""
+	if n := len(patterns) - namedGlobalClaims; n > 0 {
+		patterns, more = patterns[:namedGlobalClaims], fmt.Sprintf(" and %d more", n)
+	}
+	return errs.E(errs.Forbidden, errs.CodeForbidden, "The repository holds claims of scope global ("+strings.Join(patterns, ", ")+more+
+		"). They keep those names to it in every virtual repository of the format and at every remote repository. Deleting it ends them, "+
+		"which needs the permission repositories:write-config for every project; the role Owner and a pipeline limited to some projects do "+
+		"not give it. An administrator can delete the repository, or narrow the claims to members; then you can delete it.")
+}
+
+// deleteBaseline is the routing before the delete of a local repository with claims, existing: the delete takes them out of every virtual
 // repository, those of scope members with its membership, as removing them would (claimsBaseline), so the names they kept to it
 // can fall to another member (R-REPO-048 "Configuration changes", Q-REPO-530). The virtual repositories that list the repository
 // are named in the scope: the detach takes it out of their member lists, so the snapshot after the delete no longer names them.
 // Nil for a write of the product, a repository without claims, or one whose claims are in effect in no virtual repository. A virtual
 // repository holds no claims, but those of its members reach the virtual repositories that list it through it (deleteVirtualBaseline).
-func (s *Service) deleteBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
-	if Class(row.Class) == Virtual {
-		return s.deleteVirtualBaseline(ctx, tx, qs, c, row)
-	}
-	if c.product.on || Class(row.Class) != Local {
+func (s *Service) deleteBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository,
+	existing []q.ListRepositoryClaimsRow,
+) (*shadowBase, shadowScope, error) {
+	if c.product.on || len(existing) == 0 {
 		return nil, shadowScope{}, nil
-	}
-	existing, err := qs.ListRepositoryClaims(ctx, row.ID)
-	if err != nil || len(existing) == 0 {
-		return nil, shadowScope{}, err
 	}
 	base, sc, err := s.claimsBaseline(ctx, tx, qs, row, existing, nil, patternsOf(existing))
 	if err != nil || base == nil {
@@ -250,7 +289,7 @@ func (s *Service) deleteVirtualBaseline(ctx context.Context, tx meta.Tx, qs *q.Q
 func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
 	locked lockedDelete,
 ) error {
-	base, sc, err := s.deleteBaseline(ctx, tx, qs, c, row)
+	base, sc, err := s.deleteVirtualBaseline(ctx, tx, qs, c, row)
 	if err != nil {
 		return err
 	}

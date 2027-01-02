@@ -124,6 +124,17 @@ func (s *Server) writeCaller(r *http.Request) (repository.Caller, error) {
 	return c, nil
 }
 
+// deleteCaller is the writeCaller of a delete. A delete ends the repository's claims, and one of scope global holds in every project: a
+// provisioning choice narrowed to projects, which has repositories:write-config within them, is Restricted there as an Owner is
+// (Q-AUTHZ-15370).
+func (s *Server) deleteCaller(r *http.Request) (repository.Caller, error) {
+	c, err := s.writeCaller(r)
+	if prov, ok := provisioningOf(httpcaller.PrincipalFrom(r.Context())); ok && !prov.All {
+		c.Restricted = true
+	}
+	return c, err
+}
+
 // repositoryRep is the representation of a repository: the configuration document
 // and the members the server adds. The request type is the response type, so a
 // body obtained by GET can be sent back; the read-only members are ignored on the
@@ -1449,6 +1460,10 @@ func (s *Server) DeleteRepository(w http.ResponseWriter, r *http.Request, projec
 	if err == nil {
 		pre, err = ParseIfMatch(r)
 	}
+	var caller repository.Caller
+	if err == nil {
+		caller, err = s.deleteCaller(r)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -1459,7 +1474,6 @@ func (s *Server) DeleteRepository(w http.ResponseWriter, r *http.Request, projec
 		cond = &c
 	}
 	detach := params.Detach != nil && *params.Detach
-	caller := repositoryCaller(r)
 	caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
 	// A delete whose shadowing check asks the remote members runs again once they answered (R-REPO-048, Q-REPO-530): the run that
 	// asked rolled back, the Idempotency-Key included.

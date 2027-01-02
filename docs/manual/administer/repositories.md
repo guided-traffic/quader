@@ -128,8 +128,8 @@ upstream address or host, and a looser malware, signature or vulnerability setti
 A disabled remote keeps its cache: **Delete cache** empties it in a background job and needs `delete`
 ([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone.
 Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
-the list's row menu offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
-content goes in a background job.
+the list's row menu offers **Also remove it from the virtual repositories that include it**. Its content goes in
+a background job. Only an administrator deletes a repository that reserves names installation-wide.
 
 ## File operations
 

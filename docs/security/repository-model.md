@@ -115,7 +115,7 @@ therefore which source a client's `npm install` trusts. It has four properties t
   in the routing of a virtual repository as well (Q-NUGET-266, Q-NUGET-13580). Writing one needs `repositories:write-config`; `manage` on the
   repository is enough for `members` claims. The claim set is one resource replaced under `If-Match` on `claims_version`
   (428 and 412), and a request that narrows or drops a global claim needs the permission as well, so a manager cannot reopen a
-  name by omission (Q-REPO-105). The check runs inside the write transaction, after the revision compare, and a refusal changes
+  name by omission (Q-REPO-105), and an Owner cannot by deleting the repository (Q-AUTHZ-15370). The check runs inside the write transaction, after the revision compare, and a refusal changes
   nothing ([claims.go](../../internal/repository/claims.go) `PutClaims`, [claims_api.go](../../internal/api/v1/claims_api.go)).
 - **Every name a local repository takes can be claimed.** A first publish claims its name whatever its length (Q-REPO-746), so no long
   private name is left open to a public package of the same name; only a repository at its 10,000 automatic claims goes on without

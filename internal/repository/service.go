@@ -267,7 +267,8 @@ type Caller struct {
 	Endpoint string
 	// Restricted is set by the API layer for a write that is allowed by the role owner of the repository's project and not by
 	// repositories:write-config (R-AUTHZ-026): the upstream rules of Q-REPO-127, Q-REPO-128, Q-REPO-142 and Q-REPO-193 apply
-	// (remoteWriteRules), and the member vulnerabilities may not be weakened (Q-VULN-69) unless MayWeakenVulnerabilities.
+	// (remoteWriteRules), and the member vulnerabilities may not be weakened (Q-VULN-69) unless MayWeakenVulnerabilities. For a delete it
+	// is set for a provisioning choice narrowed to projects too: a claim of scope global holds in every project (claimsOfDelete).
 	Restricted bool
 	// MayWeakenVulnerabilities is set for a caller who holds vulnerabilities:triage (Q-VULN-69).
 	MayWeakenVulnerabilities bool

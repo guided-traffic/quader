@@ -12578,7 +12578,8 @@ paths:
         R-REPO-013 in a savepoint of one transaction, and a refused key is rolled back alone (R-REPO-014, R-API-023, Q-REPO-576).
         The answer is `202` with one result per key in request order: `202` and the deletion job of a local or remote repository,
         `204` for a virtual repository that is gone, or the refusal's status and problem (`404`, `409 repository_referenced`,
-        `409 shadowing_unconfirmed` with its `confirmation`, which `confirmShadowing` takes under the key). `detach` acts as on the
+        `409 shadowing_unconfirmed` with its `confirmation`, which `confirmShadowing` takes under the key, `403 forbidden` where the
+        repository holds a claim of scope `global` and the caller may not remove it, as on the single delete). `detach` acts as on the
         single delete. As the single delete, the job removes the items for good and bypasses the trash can (storage.md R-STOR-018).
         More keys than `repositories.batch_limit` answer `400 batch_too_large`.
       x-quader-recent-auth: true
@@ -12946,6 +12947,9 @@ paths:
         or a pin-rule member answers `409 repository_referenced` naming those repositories; with
         `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
         project again once the job has removed the row.
+        A repository that holds a claim of scope `global` is deleted with `repositories:write-config` for every project, as removing the
+        claim needs it: an Owner without it, and a provisioning choice narrowed to projects, get `403 forbidden` with the patterns
+        before a referencing repository or a name is named and before a remote repository is asked (Q-AUTHZ-15370).
         A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
         virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
         repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,

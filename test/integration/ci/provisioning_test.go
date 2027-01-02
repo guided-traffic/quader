@@ -153,6 +153,27 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 		wantStatus(t, e.as(m, teams, "GET", "/api/v1/projects/infra-made/service-accounts", nil), 403, "ci_token_restricted")
 		wantStatus(t, e.as(m, teams, "POST", mappingsOf(xIssuer), readOnlyMapping("by-teams", 60, eq("project_id", "4243"), "it/npm-internal")), 403, "ci_token_restricted")
 	})
+	t.Run("a claim of scope global is ended by a choice of every project alone", func(t *testing.T) {
+		e := e.at(t)
+		for _, k := range []string{"held", "free"} {
+			e.stack.Repository("team-g/"+k, "local", "npm", `{"local":{"autoClaim":false}}`)
+		}
+		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT r.id, '@corp/**', 'manual', 'global' FROM repositories r
+		        JOIN project p ON p.id = r.project_id WHERE p.key = 'team-g' AND r.key = 'held'`)
+		e.bump("authz", nil)
+		e.settled()
+		teams := e.admin(teamsJob).Token
+		repos := "/api/v1/projects/team-g/repositories/"
+		// The claims themselves are written with manage on the repository, which no CI token holds (R-CI-013).
+		for _, t2 := range []string{teams, tok} {
+			if a := e.as(m, t2, "PUT", repos+"held/claims", map[string]any{"claims": []any{}}, "If-Match", "*"); a.Status != 403 && a.Status != 404 {
+				t.Errorf("a pipeline's write of the claims answers %d %s", a.Status, a.Body)
+			}
+		}
+		wantStatus(t, e.as(m, teams, "DELETE", repos+"held", nil), 403, "forbidden")
+		wantStatus(t, e.as(m, teams, "DELETE", repos+"free", nil), 202, "")
+		wantStatus(t, e.as(m, tok, "DELETE", repos+"held", nil), 202, "")
+	})
 }
 
 func TestR_CI_040_DeletingTheChoiceEndsItsTokens(t *testing.T) {

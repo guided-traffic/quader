@@ -210,3 +210,104 @@ func TestR_REPO_013_AVirtualRepositoryThatAnotherListsIsDetachedOrRefused(t *tes
 		}
 	})
 }
+
+// TestR_REPO_013_AGlobalClaimIsDeletedWithTheRightThatRemovesIt: a repository with a claim of scope global is deleted by who may remove the
+// claim (R-REPO-023, Q-AUTHZ-15370). A caller whose right ends at the project (Caller.Restricted) is refused before a
+// reference or a name is told: with the patterns, without a name of another repository or a reference. The other caller is asked as for
+// every claim. Seven rows, two one-version names.
+func TestR_REPO_013_AGlobalClaimIsDeletedWithTheRightThatRemovesIt(t *testing.T) {
+	e := newEnv(t)
+	remote := vt.NewRemote()
+	a := e.newReplica("virt-global", replicaOpts{grants: standardGrants(), remote: remote})
+	a.create("upstream", "remote", "")
+	remote.Register(a.repo("upstream"))
+	for _, k := range []string{"reserve", "owner", "team", "plain"} {
+		a.create(k, "local", `"local":{"autoClaim":false}`)
+	}
+	a.create("all", "virtual", `"virtual":{"members":["owner","team","plain","upstream"]}`)
+	a.publish("team", "acme-b", "1.0.0")
+	a.publish("team", "lodash", "1.0.0")
+	global := func(patterns ...string) (out []repository.ClaimEntry) {
+		for _, p := range patterns {
+			out = append(out, repository.ClaimEntry{Pattern: p, Scope: repository.ScopeGlobal})
+		}
+		return out
+	}
+	for k, claims := range map[string][]repository.ClaimEntry{
+		"reserve": global("corp-1", "corp-2", "corp-3", "corp-4", "corp-5", "corp-6", "corp-7"),
+		"owner":   append(global("acme-*"), repository.ClaimEntry{Pattern: "lodash"}),
+		"plain":   {{Pattern: "lodash"}},
+	} {
+		if err := a.putClaims(k, "", claims...); err != nil {
+			t.Fatal(k, err)
+		}
+	}
+	restricted := caller
+	restricted.Restricted = true
+	refused := func(t *testing.T, err error, key, patterns string) {
+		t.Helper()
+		a := a.at(t)
+		ee, ok := errs.As(err)
+		if !ok || ee.Status() != 403 || ee.Code != errs.CodeForbidden || len(ee.Extensions) != 0 {
+			t.Fatalf("err = %v, want 403 forbidden", err)
+		}
+		if !strings.Contains(ee.Detail, patterns) || strings.Contains(ee.Detail, "acme-b") || strings.Contains(ee.Detail, "it/") {
+			t.Fatalf("detail %q, want %s and no name of another repository", ee.Detail, patterns)
+		}
+		if got := a.lifecycle(key); got != string(repository.Active) || len(a.claimPatterns(key)) == 0 {
+			t.Fatalf("%s is %s with the claims %v", key, got, a.claimPatterns(key))
+		}
+	}
+	ctx := context.Background()
+
+	t.Run("a claim nobody else holds a name of", func(t *testing.T) {
+		_, err := a.at(t).svc.Delete(ctx, restricted, qr("reserve"), false)
+		refused(t, err, "reserve", "(corp-1, corp-2, corp-3, corp-4, corp-5 and 2 more)")
+	})
+	t.Run("the refusal comes before a reference and before the names that would move", func(t *testing.T) {
+		for _, detach := range []bool{false, true} {
+			_, err := a.at(t).svc.Delete(ctx, restricted, qr("owner"), detach)
+			refused(t, err, "owner", "(acme-*)")
+		}
+	})
+	t.Run("claims of scope members ask that caller as every other", func(t *testing.T) {
+		a := a.at(t)
+		_, err := a.svc.Delete(ctx, restricted, qr("plain"), true)
+		// owner's claim of the name stays in effect, so nothing moves.
+		if err != nil || a.lifecycle("plain") != string(repository.Deleting) {
+			t.Fatalf("err %v, lifecycle %s", err, a.lifecycle("plain"))
+		}
+	})
+	t.Run("in a batch the key has its own refusal and the others go on", func(t *testing.T) {
+		a := a.at(t)
+		a.create("more", "local", "")
+		var out []repository.BatchDeleted
+		if err := a.db.InTx(ctx, func(tx meta.Tx) error {
+			var err error
+			out, err = a.svc.BatchDeleteTx(ctx, tx, restricted, "it", []string{"reserve", "more"}, false, nil)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if out[0].Err == nil {
+			t.Fatal("the key with a global claim is deleted")
+		}
+		refused(t, out[0].Err, "reserve", "corp-1")
+		if out[1].Err != nil || a.lifecycle("more") != string(repository.Deleting) {
+			t.Fatalf("the other key: %v, lifecycle %s", out[1].Err, a.lifecycle("more"))
+		}
+	})
+	t.Run("a caller who may remove the claim is shown the names and confirms them", func(t *testing.T) {
+		a := a.at(t)
+		err := a.deleteRepo("owner", "")
+		if shadowed, _ := unconfirmed(t, err); !slices.Equal(shadowed, []string{"acme-b", "lodash"}) {
+			t.Fatalf("shadowed %v", shadowed)
+		}
+		if err := a.deleteRepo("owner", errToken(t, err)); err != nil || a.lifecycle("owner") != string(repository.Deleting) {
+			t.Fatalf("err %v, lifecycle %s", err, a.lifecycle("owner"))
+		}
+		if err := a.deleteRepo("reserve", ""); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

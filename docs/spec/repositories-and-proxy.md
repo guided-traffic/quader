@@ -811,8 +811,8 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 |---|---|
 | Request | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}?detach=true\|false&confirmShadowing=<confirmation>` |
 | Success | 204 for a virtual repository (no content); 202 with a job reference for local and remote repositories; repeated while the job runs: 202 with the same job |
-| Errors | 401; 403; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069); 503 `repository_busy` or `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
-| Permission | as create (R-REPO-009) |
+| Errors | 401; 403, also `forbidden` to a caller without `repositories:write-config` for every project where the repository holds a claim of scope `global`, with the patterns, before `repository_referenced` and before the names of the shadowing check; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069); 503 `repository_busy` or `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
+| Permission | as create (R-REPO-009); a repository that holds a claim of scope `global` needs `repositories:write-config` for every project (R-REPO-023, [Q-AUTHZ-15370](authorization.md#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)) |
 
 - A repository is listed only by virtual repositories of its own project, and a repository of the project `upstream` by those of
   any project (R-REPO-017, R-REPO-071). Well-known repositories are never deleted (R-REPO-069), so `detach` edits virtual
@@ -1151,6 +1151,7 @@ flowchart LR
 - **Every entry is its single call** ([Q-REPO-574](#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction)): the
   same checks, audit event and change-log row, each in a savepoint of the batch's one transaction. The local and remote repositories
   of a batch-create are created before its virtual ones. A batch-delete bypasses the trash can as the single delete does (R-REPO-013).
+  A key whose repository holds a `global` claim answers its own 403 to a caller who may not remove the claim, and the other keys go on.
 - **A batch of updates or deletes takes the locks of all its entries before the first one runs**
   ([Q-REPO-102370](#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs)), in this order: the lock of
   virtual membership, the repository locks, the project, the settings' locks, the rows in id order. The first two are taken where an entry
@@ -1858,6 +1859,8 @@ patterns.
   through remote refusal, in every remote repository of the format. The claims of a repository are
   replaced as one set, so a request that narrows a `global` claim to `members` or leaves it out of the set
   needs `repositories:write-config` as well ([Q-REPO-105](#q-repo-105--a-global-claim-is-changed-only-with-repositorieswrite-config-also-when-it-is-narrowed-or-dropped)).
+  The delete of the repository ends its claims and needs the same permission, for every project, where one of them is `global`
+  ([Q-AUTHZ-15370](authorization.md#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)).
   A request that removes or narrows a claim while a local member holds a name it kept asks first (R-REPO-048 "Configuration
   changes").
   Where a claim is in effect also decides for which stored versions its names are internal, so that no public advisory is matched

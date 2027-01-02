@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -65,5 +67,44 @@ func TestR_REPO_048_ADeleteThatLeavesAClaimedNameToAnotherMemberAsksFirst(t *tes
 	if n := e.scalar(`SELECT count(*) FROM quader.audit_event WHERE action = 'repository.remote_package_shadowed'
 	                  AND repository = 'it/del-team' AND details->>'change' = 'it/del-owner'`); n != 1 {
 		t.Fatalf("%d events for the shadowed name", n)
+	}
+}
+
+// TestR_REPO_013_AnOwnerDeletesNoRepositoryWithAGlobalClaim: the delete and the batch delete of a repository that holds a claim of scope
+// global ask for repositories:write-config besides the role Owner (Q-AUTHZ-15370): an Owner gets 403 with the patterns, a repository-admin
+// deletes. Rows only, no payloads.
+func TestR_REPO_013_AnOwnerDeletesNoRepositoryWithAGlobalClaim(t *testing.T) {
+	e := newEnv(t, false)
+	for _, k := range []string{"gcl-one", "gcl-two", "gcl-none"} {
+		e.stack.Repository(k, "local", "npm", `{"local":{"autoClaim":false}}`)
+	}
+	e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, '@' || key || '/**', 'manual', 'global' FROM repositories WHERE key IN ('gcl-one', 'gcl-two')`)
+	e.stack.Member("it", e.alice.Person, "owner")
+	e.stack.Bind("repository-admin", e.bob.Person)
+	owner := e.stack.Token(e.alice.Person, scope.Scope{Inherit: true, Admin: true})
+	admin := e.stack.Token(e.bob.Person, scope.Scope{Inherit: true, System: []string{"repositories:write-config"}})
+	r := e.stack.Start(t, testenv.ReplicaOptions{Name: "gcl", Role: "api"})
+	path := "/api/v1/projects/it/repositories/"
+	lifecycle := func(key string) string { return e.stack.Text(`SELECT lifecycle FROM repositories WHERE key = $1`, key) }
+
+	a := e.stack.Do(r, http.MethodDelete, path+"gcl-one", owner, nil)
+	if detail, _ := a.JSON(t)["detail"].(string); a.Status != http.StatusForbidden || a.Code(t) != "forbidden" || !strings.Contains(detail, "(@gcl-one/**)") {
+		t.Fatalf("the Owner's delete: %d %s, want 403 with the pattern", a.Status, a.Body)
+	}
+	b := e.stack.Do(r, http.MethodPost, path+"batch-delete", owner, map[string]any{"keys": []string{"gcl-two", "gcl-none"}})
+	results, _ := b.JSON(t)["results"].([]any)
+	if b.Status != http.StatusAccepted || len(results) != 2 {
+		t.Fatalf("the Owner's batch delete: %d %s", b.Status, b.Body)
+	}
+	for i, want := range []float64{403, 202} {
+		if got := results[i].(map[string]any)["status"]; got != want {
+			t.Errorf("key %d answers %v, want %v: %s", i, got, want, b.Body)
+		}
+	}
+	if one, two := lifecycle("gcl-one"), lifecycle("gcl-two"); one != "active" || two != "active" {
+		t.Fatalf("lifecycles %s and %s after the refusals", one, two)
+	}
+	if a := e.stack.Do(r, http.MethodDelete, path+"gcl-one", admin, nil); a.Status != http.StatusAccepted {
+		t.Fatalf("the repository administrator's delete: %d %s", a.Status, a.Body)
 	}
 }

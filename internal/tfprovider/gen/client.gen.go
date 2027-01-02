@@ -5930,6 +5930,9 @@ type ClientInterface interface {
 	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 	// project again once the job has removed the row.
+	// A repository that holds a claim of scope `global` is deleted with `repositories:write-config` for every project, as removing the
+	// claim needs it: an Owner without it, and a provisioning choice narrowed to projects, get `403 forbidden` with the patterns
+	// before a referencing repository or a name is named and before a remote repository is asked (Q-AUTHZ-15370).
 	// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
@@ -7028,6 +7031,9 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 // `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 // project again once the job has removed the row.
+// A repository that holds a claim of scope `global` is deleted with `repositories:write-config` for every project, as removing the
+// claim needs it: an Owner without it, and a provisioning choice narrowed to projects, get `403 forbidden` with the patterns
+// before a referencing repository or a name is named and before a remote repository is asked (Q-AUTHZ-15370).
 // A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
@@ -10019,6 +10025,9 @@ type ClientWithResponsesInterface interface {
 	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 	// project again once the job has removed the row.
+	// A repository that holds a claim of scope `global` is deleted with `repositories:write-config` for every project, as removing the
+	// claim needs it: an Owner without it, and a provisioning choice narrowed to projects, get `403 forbidden` with the patterns
+	// before a referencing repository or a name is named and before a remote repository is asked (Q-AUTHZ-15370).
 	// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
@@ -15694,6 +15703,9 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // or a pin-rule member answers `409 repository_referenced` naming those repositories; with
 // `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
 // project again once the job has removed the row.
+// A repository that holds a claim of scope `global` is deleted with `repositories:write-config` for every project, as removing the
+// claim needs it: an Owner without it, and a provisioning choice narrowed to projects, get `403 forbidden` with the patterns
+// before a referencing repository or a name is named and before a remote repository is asked (Q-AUTHZ-15370).
 // A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,

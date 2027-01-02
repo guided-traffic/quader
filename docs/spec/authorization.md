@@ -3025,6 +3025,8 @@ a project beyond what its role there allows, create or delete projects, create u
 project, or change the project's level (R-AUTHZ-033). Delegation of CI mappings to a user or a group
 outside projects is R-CI-023's, an administrator's grant on a CI issuer; a project's Maintainers write its mappings themselves
 ([Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)).
+An Owner does not delete a repository that holds a claim of scope `global`: the claim holds for every project
+([Q-AUTHZ-15370](#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)).
 
 **Project policies.**
 
@@ -9889,6 +9891,38 @@ check of a remote with `cacheFillAction: deploy` asks for `read` and for `deploy
 | A write of the client | Stays under both ceilings: `endpoint_read_only`, and through a Bastion the refusal of R-AUTHZ-043 |
 
 **Applied in the spec:** R-AUTHZ-008, R-AUTHZ-043; [endpoints.md](endpoints.md) R-EP-013, R-EP-019, Q-EP-9.
+
+### Q-AUTHZ-15370 · The delete of a repository that holds a global claim needs the right that removing the claim needs
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-GLOBALCLAIMDELETE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `claimsOfDelete` of [delete.go](../../internal/repository/delete.go), `deleteCaller` of
+[repositories_api.go](../../internal/api/v1/repositories_api.go). Tests, integration:
+[shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go),
+[repository_delete_shadowing_test.go](../../test/integration/api/repository_delete_shadowing_test.go),
+[provisioning_test.go](../../test/integration/ci/provisioning_test.go).
+
+Context: a claim of scope `global` keeps its names in every virtual repository of the format and at every remote repository, whichever
+project they belong to. Removing it needs `repositories:write-config`
+([Q-REPO-105](repositories-and-proxy.md#q-repo-105--a-global-claim-is-changed-only-with-repositorieswrite-config-also-when-it-is-narrowed-or-dropped)).
+The delete of its repository ends it too, and the role Owner may delete the repositories of its project.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The role Owner is enough | One right for every delete | A reservation for the whole installation ends by the act of one project |
+| **(b) The delete needs the right that removing the claim needs (chosen)** | One rule for the end of a `global` claim, whichever way it ends | An Owner asks an administrator for this one delete |
+| (c) The claim outlives its repository | The names stay kept | A claim without a repository: names that resolve to nothing until somebody removes it, and another table |
+| (d) A `409` that names the patterns and takes a confirmation | The Owner knows what ends | The Owner still lifts what an administrator set |
+
+**Choice:** (b), for the reason of Q-REPO-105.
+
+| Question | Answer |
+|---|---|
+| Who deletes it | A holder of `repositories:write-config` for every project. A provisioning choice narrowed to projects (Q-AUTHZ-445) holds it within them and is refused as an Owner is |
+| The answer | `403 forbidden` with the patterns, five at most and the number of the rest. It comes before a referencing repository or a name is named and before a remote repository is asked. The patterns are the repository's own: its Owner reads them, and a provisioning choice administers the repository |
+| The way out | An administrator deletes the repository, or narrows the claims to `members`; then the Owner deletes it |
+| Where it is decided | In the delete's transaction, under the repository's row, on the claims read there. In a batch the refusal is the key's own result |
+
+**Applied in the spec:** R-AUTHZ-026; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-014, R-REPO-023.
 
 ## What this does not cover
 

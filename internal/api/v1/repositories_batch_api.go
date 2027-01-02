@@ -383,11 +383,14 @@ func (s *Server) BatchDeleteRepositories(w http.ResponseWriter, r *http.Request,
 	if err == nil {
 		err = svc.CheckBatchSize("keys", len(in.Keys))
 	}
+	var caller repository.Caller
+	if err == nil {
+		caller, err = s.deleteCaller(r)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	caller := repositoryCaller(r)
 	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
 		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			res, err := svc.BatchDeleteTx(ctx, tx, caller, projectKey, in.Keys, in.Detach, in.ConfirmShadowing)

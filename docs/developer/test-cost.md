@@ -16603,3 +16603,15 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/authz` | eight callers on three ways in, the fixed subjects, the explanation, the acts that stay refused, the reach through a Bastion | under 0.05 s | an index of three repositories | none measurable |
 
 With 25 formats: the same.
+
+## 1132. What the cases of a deleted global claim add (SRF-GLOBALCLAIMDELETE-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `virtual` | `TestR_REPO_013_AGlobalClaimIsDeletedWithTheRightThatRemovesIt`: alone, beside a sibling, the unrestricted caller, `members` claims, a batch of two keys | 0.5 s | a few repositories, one package each of bytes | the `integration` leg the same |
+| Integration, `api` | `TestR_REPO_013_AnOwnerDeletesNoRepositoryWithAGlobalClaim`: an Owner and a `repository-admin` | 2.5 s with its stack | two users, one repository | the `integration` leg the same |
+| Integration, `ci` | one subtest of `TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard`: a narrowed choice and a choice of every project | 0.5 s | two repositories, two tokens | the `integration` leg the same |
+
+With 25 formats the same: a claim's scope is every format's.
