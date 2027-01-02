@@ -120,13 +120,20 @@ func (e *venv) cachedInAnotherSuite(name string) {
 }
 
 // withoutTools builds the virtual repository of the remote member alone until its index lacks quader-tools, which the upstream dropped
-// last: the remote member then holds the release that lacks both packages.
+// last: the remote member then holds the release that lacks both packages. The names it answers a first upload with are those of its
+// parsed rows, which a job of their own renews after the build (R-DEB-023): it waits for them too.
 func (e *venv) withoutTools() {
 	e.t.Helper()
 	e.rebuild(rNoDeploy)
 	testenv.WaitFor(e.t, "the virtual index without quader-tools", hung, func() bool {
 		_, tools := find(e.packages(rNoDeploy, "stable", e.admin), "quader-tools", "")
 		return !tools
+	})
+	testenv.WaitFor(e.t, "the remote member's rows without quader-tools", hung, func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_remote_entries n
+			  JOIN deb_remote_indexes x ON x.repo_id = n.repo_id AND x.dir = n.dir AND x.path = n.index_path AND x.generation = n.generation
+			  JOIN repositories r ON r.id = n.repo_id
+			 WHERE r.key = $1 AND n.dir = 'dists/stable' AND n.package = 'quader-tools'`, rRemote) == 0
 	})
 }
 
