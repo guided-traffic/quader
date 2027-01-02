@@ -336,19 +336,23 @@ func (s *Server) refuseGated(w http.ResponseWriter, rt route, m *model, who call
 		return false
 	}
 	switch {
-	case !m.gated || rt.path == cardFile:
+	case rt.path == cardFile || !s.lacksAccess(m, who):
 		return false
 	case who == anonymous:
 		challenge(w)
 		writeError(w, rt.api, http.StatusUnauthorized, "GatedRepo",
 			"Access to "+m.word()+" "+m.id+" is restricted. You must have access to it and be authenticated to access it. Please log in.", "")
 		return true
-	case listed(s.Mode().Unaccepted, m.pkg()):
-		writeError(w, rt.api, http.StatusForbidden, "GatedRepo",
-			"Access to "+m.word()+" "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.pkg()+" to ask for access.", "")
-		return true
 	}
-	return false
+	writeError(w, rt.api, http.StatusForbidden, "GatedRepo",
+		"Access to "+m.word()+" "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.pkg()+" to ask for access.", "")
+	return true
+}
+
+// lacksAccess reports whether m is gated and who has not accepted its conditions: an anonymous caller, and the account while
+// Mode.Unaccepted names m.
+func (s *Server) lacksAccess(m *model, who caller) bool {
+	return m.gated && (who == anonymous || listed(s.Mode().Unaccepted, m.pkg()))
 }
 
 // open finds the model and the commit of a request as the Hub lets the caller see them, or writes the refusal and reports false.
@@ -527,6 +531,21 @@ func fileEntry(f File) treeEntry {
 	return e
 }
 
+// Masked is what the Hub's tree holds in the place of an LFS file's SHA-256 and Xet hash for a caller without access to a gated model or
+// dataset, seen on 2027-01-02: 64 asterisks. The git object ids, the sizes and the paths are the real ones.
+const Masked = "****************************************************************"
+
+// mask puts Masked in the place of the digests of the LFS files among entries.
+func mask(entries []treeEntry) {
+	for i := range entries {
+		if e := &entries[i]; e.LFS != nil {
+			lfs := *e.LFS
+			lfs.OID = Masked
+			e.LFS, e.XetHash = &lfs, Masked
+		}
+	}
+}
+
 func dirEntry(d Dir) treeEntry { return treeEntry{Type: "directory", OID: d.OID, Path: d.Path} }
 
 // listing is the tree below dir ("" is the root) as the Hub lists it: the directories, then the files, each sorted by path; with
@@ -652,6 +671,9 @@ func (s *Server) serveTree(w http.ResponseWriter, r *http.Request, rt route, who
 	}
 	if expand {
 		s.withLastCommit(m, c, out)
+	}
+	if s.lacksAccess(m, who) {
+		mask(out)
 	}
 	if out == nil {
 		out = []treeEntry{}

@@ -5981,7 +5981,9 @@ sequenceDiagram
    the refusal is not cached. Without the reader, or when it reads nothing, a 401 or 403 stays 502 `upstream_auth_failed` (R-REPO-029,
    `classifyStatusSniffed` of [classify.go](../../internal/proxy/classify.go)). The reader answers an artifact's GET and HEAD and the
    shadowing check's probe (R-REPO-048: missing is not served, a refusal decides nothing); a query passed to the upstream
-   (R-ARCH-032) keeps the 502.
+   (R-ARCH-032) keeps the 502. A format may find the same refusal in a document the upstream sent with a success (the Hub's listing with
+   masked digests, [R-HF-010](formats/huggingface.md#r-hf-010--errors-in-the-hubs-shape)): its reader ends the body with an error of the
+   kind `forbidden`, which is answered, recorded and not remembered as the refusal by status.
 4. **The wait of a rate limit is read from the field `RateLimit` too**
    ([Q-REPO-513](#q-repo-513--the-wait-of-a-rate-limit-is-read-from-the-t-of-the-field-ratelimit-too)). Besides `Retry-After`,
    `RateLimit-Reset` and `X-RateLimit-Reset` (`RateLimitOf` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go)), the wait is

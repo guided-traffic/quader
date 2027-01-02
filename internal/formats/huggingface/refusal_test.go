@@ -1,13 +1,18 @@
 package huggingface
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/test/hfstub"
 )
 
 // TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer: the Hub's 401 or 403 with GatedRepo is the format's own 403 GatedRepo, rendered in
@@ -93,5 +98,66 @@ func TestR_HF_011_AFileOfACommitIsAddressedByItsDigest(t *testing.T) {
 	}
 	if _, ok := ra.(formats.RefusalReader); !ok {
 		t.Error("the remote adapter reads no refusal")
+	}
+}
+
+// TestR_HF_010_AMaskedListingIsARefusalOfAccess: the Hub lists a gated model or dataset to an account without access with 64 asterisks for
+// each lfs.oid; such a page is the format's 403 GatedRepo naming the package, no page is written of it, and the same page with its
+// digests is taken. Only the exact mask is read so: any other oid that is no SHA-256 stays the 502 of R-HF-016. Unit tier, milliseconds,
+// the test upstream's listings of a few entries.
+func TestR_HF_010_AMaskedListingIsARefusalOfAccess(t *testing.T) {
+	stub, err := hfstub.New(hfstub.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(pkg, commit string, body []byte) (string, error) {
+		rq := httptest.NewRequest(http.MethodGet, "https://hub.localhost/"+ListingPath(pkg, commit), nil)
+		resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body)), Request: rq}
+		if err := (remoteAdapter{}).AcceptResponse(formats.Path{Path: ListingPath(pkg, commit)}, resp); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		page, err := io.ReadAll(resp.Body)
+		return string(page), err
+	}
+	for pkg, name := range map[string]string{hfstub.ModelGated: `the model "t/gated"`, hfstub.DatasetGated: `the dataset "t/gated-tickets"`} {
+		c, err := stub.Commit(pkg, hfstub.DefaultBranch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := upstreamURL(mustURL(t, "https://hub.localhost/"), formats.Path{Path: ListingPath(pkg, c.SHA)}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed := func(hdr ...string) []byte {
+			t.Helper()
+			rq := httptest.NewRequest(http.MethodGet, u.String(), nil)
+			for i := 0; i+1 < len(hdr); i += 2 {
+				rq.Header.Set(hdr[i], hdr[i+1])
+			}
+			w := httptest.NewRecorder()
+			stub.ServeHTTP(w, rq)
+			if w.Code != http.StatusOK {
+				t.Fatalf("the upstream's page of %s: %d %s", pkg, w.Code, w.Body)
+			}
+			return w.Body.Bytes()
+		}
+		masked := listed()
+		page, err := read(pkg, c.SHA, masked)
+		var e *errs.Error
+		if !isGated(err) || page != "" || !errors.As(err, &e) || !strings.Contains(e.Detail, name) {
+			t.Errorf("the masked listing of %s: %q, %v", pkg, page, err)
+		}
+		if page, err := read(pkg, c.SHA, listed("Authorization", "Bearer "+hfstub.DefaultToken)); err != nil || strings.Contains(page, "*") {
+			t.Errorf("the listing of %s with access: %q, %v", pkg, page, err)
+		}
+		for what, oid := range map[string]string{
+			"63 asterisks": hfstub.Masked[1:], "65 asterisks": hfstub.Masked + "*", "a mask with a digit": hfstub.Masked[1:] + "0", "none": "",
+		} {
+			bad := bytes.ReplaceAll(masked, []byte(`"oid":"`+hfstub.Masked+`"`), []byte(`"oid":"`+oid+`"`))
+			if page, err := read(pkg, c.SHA, bad); errs.KindOf(err) != errs.UpstreamFailed || page != "" {
+				t.Errorf("%s, %s: %q, %v; want the 502", pkg, what, page, err)
+			}
+		}
 	}
 }

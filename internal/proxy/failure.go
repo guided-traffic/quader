@@ -353,6 +353,14 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
 		answerFacts(f, last)
 		refusedExcerpt(f, last)
+	case ee.Kind == errs.Forbidden && ee.Code == errs.CodeForbidden && !exchanged && seen:
+		// A format read a refusal of access in the answer, from its status or from its document, and answers it as its own 403
+		// (R-REPO-078 rule 3): the upstream gives the repository's account no access, and another attempt ends the same.
+		f.Class, f.Step = remotecuration.ClassUpstreamAuth, remotecuration.StepStatus
+		if last.Success() {
+			f.Step = remotecuration.StepParse
+		}
+		answerFacts(f, last)
 	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeUpstreamMoved && seen,
 		ee.Code == errs.CodeUpstreamPackageRenamed && seen:
 		answerFacts(f, last)

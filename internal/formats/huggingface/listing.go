@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"iter"
@@ -139,9 +140,11 @@ type upstreamLFS struct {
 
 // pageBody turns the body of an upstream tree page into the stored page as the engine spools it: it reads the page whole (at most
 // MaxDocumentBytes), keeps the members of R-HF-005 and adds the cursor of the next page from the Link header, which must name the same
-// origin and path as the page itself (R-HF-016). A page it cannot read fails the read with a 502. m is charged for both texts until the
-// body is closed.
+// origin and path as the page itself (R-HF-016). A page it cannot read fails the read with a 502, and one whose digests the upstream
+// masks with the 403 GatedRepo of the package id, as the refusal of a file does (R-HF-010); the engine stores neither. m is charged for
+// both texts until the body is closed.
 type pageBody struct {
+	id   string
 	rc   io.ReadCloser
 	link []string
 	self *url.URL
@@ -162,6 +165,9 @@ func (b *pageBody) Read(p []byte) (int, error) {
 			return 0, err
 		}
 		page, err := convertPage(b.m, raw, b.link, b.self)
+		if errors.Is(err, errMasked) {
+			return 0, gatedRepo(b.id)
+		}
 		if err != nil {
 			return 0, err
 		}
@@ -240,8 +246,18 @@ func tooManyListed() error {
 	return tooManyEntries(fmt.Sprintf("a listing of more than %d entries", maxRemoteEntries), maxRemoteEntries)
 }
 
-// entry checks an upstream entry against R-HF-016 and keeps its members of R-HF-005.
+// maskedOID is the lfs.oid of every LFS file in the listing of a gated model or dataset for an account without access, as the Hub answers
+// it (2027-01-02): 64 asterisks, beside the real path, git object id and size.
+const maskedOID = "****************************************************************"
+
+// errMasked says that the upstream lists a file with maskedOID: the account the remote asks with may not read the package (R-HF-010).
+var errMasked = errors.New("huggingface: the upstream masks the digests of a listing")
+
+// entry checks an upstream entry against R-HF-016 and keeps its members of R-HF-005; errMasked for a file whose SHA-256 is masked.
 func (u upstreamEntry) entry() (Entry, error) {
+	if u.Type == entryFile && u.LFS != nil && u.LFS.OID == maskedOID {
+		return Entry{}, errMasked
+	}
 	e := Entry{Type: u.Type, OID: u.OID, Path: u.Path}
 	size, err := sizeOf(u.Size)
 	if err != nil {

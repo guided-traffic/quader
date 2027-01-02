@@ -202,6 +202,12 @@ func TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp(t *tes
 			}
 		})
 	}
+	t.Run("a refusal of access the format read keeps the format's words", func(t *testing.T) {
+		d := remotecuration.Failure{Class: remotecuration.ClassUpstreamAuth, Code: errs.CodeForbidden, Status: 403}
+		if got := copyFetchWords(d, errs.E(errs.Forbidden, errs.CodeForbidden, "The account must accept the conditions."), ""); got != "The account must accept the conditions." {
+			t.Errorf("the words are %q", got)
+		}
+	})
 	t.Run("a bound of Quader's own", func(t *testing.T) {
 		_, err := copyFetch(t, t.Context(), answers(errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "x", errs.WithBound(errs.BoundInstallationDocumentBytes, 10, 20))), holdingEngine{})
 		refused := (*files.CopyFetchRefused)(nil)

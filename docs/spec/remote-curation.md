@@ -2907,6 +2907,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   | `deb_index_mismatch`, `terraform_upstream_unverified` | `upstream_error`, retried | `integrity`, not retried |
   | `terraform_module_source_refused` | `upstream_error`, retried | `content_refused`, not retried |
   | `content_refused` | step `verify` | step `parse` |
+  | a format's own 403 for an upstream that gives the account no access (R-REPO-078 rule 3), code `forbidden` | `internal`, step `plan`, retried | `upstream_auth`, `status` (`parse` where a success says it), not retried |
   | `preempted` | `upstream_rate_limited`, side `upstream` | `internal`, side `quader` |
   | a reader's refusal under `upstream_package_mismatch` or an unspecific code | the wrapper's class | `content_refused`, `parse`, not retried |
   | `quota_exceeded` | `storage`, retried | `storage`, not retried |

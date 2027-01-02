@@ -127,6 +127,27 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 		}
 	})
 
+	// R-REPO-078 rule 3: a format answers a gated model as its own 403, read from the status or from a success whose document says it.
+	t.Run("a refusal of access the format reads is the upstream's, not retried", func(t *testing.T) {
+		for status, step := range map[int]remotecuration.FailureStep{
+			http.StatusForbidden: remotecuration.StepStatus, http.StatusOK: remotecuration.StepParse,
+		} {
+			srv := serve(t, status, "application/json", "[]")
+			ctx := WithAttemptLog(context.Background())
+			if err := fetchRecorded(ctx, t, srv.URL+"/tree"); err != nil {
+				t.Fatal(err)
+			}
+			got := Describe(ctx, errs.E(errs.Forbidden, errs.CodeForbidden, "The model is gated."))
+			if got.Class != remotecuration.ClassUpstreamAuth || got.Side != remotecuration.SideUpstream || got.Step != step || got.Status != status ||
+				got.Recourse(false) != remotecuration.RetryRepeats || !strings.Contains(got.Detail, "The model is gated.") {
+				t.Errorf("status %d: %+v", status, got)
+			}
+		}
+		if got := Describe(WithAttemptLog(context.Background()), errs.E(errs.Forbidden, errs.CodeForbidden, "x")); got.Class == remotecuration.ClassUpstreamAuth {
+			t.Errorf("a refusal without an answer of the upstream is the upstream's: %+v", got)
+		}
+	})
+
 	// architecture.md Q-ARCH-1597: the reader refuses an archive with an entry below a link, and the format's answer gives it a code
 	// that names the upstream.
 	t.Run("an archive a client would write through its own link is Quader's refusal", func(t *testing.T) {

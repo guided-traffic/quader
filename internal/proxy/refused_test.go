@@ -229,6 +229,9 @@ func TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest(t *testing.T) {
 			"a refusal that is no 502", hook(errs.E(errs.Unprocessable, "manifest_invalid", "No manifest.")), false, 7, 7,
 			remotecuration.ClassUpstreamInvalid, upstreams,
 		},
+		{"a format's reader finds that the account has no access", func(rq *Request) {
+			rq.Adapter = refusingAdapter{read: errs.E(errs.Forbidden, errs.CodeForbidden, "The model is gated.")}
+		}, false, 7, 7, remotecuration.ClassUpstreamAuth, upstreams},
 		{"an error inside Quader", hook(errs.E(errs.Internal, errs.CodeInternal, "x")), false, 7, 7, remotecuration.ClassInternal, quader},
 		{"a fill hook cannot read the spool", hook(fmt.Errorf("read: %w", &fs.PathError{Op: "read", Path: "spool", Err: syscall.EIO})), false, 7, 7, remotecuration.ClassInternal, quader},
 		{"a replica without room", hook(errs.E(errs.Unavailable, errs.CodeServerBusy, "Busy.")), false, 7, 0, "", ""},

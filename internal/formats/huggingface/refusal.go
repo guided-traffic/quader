@@ -60,7 +60,8 @@ func packageOf(p formats.Path) string {
 }
 
 // gatedRepo is the 403 of a gated model or dataset the remote's Hub account has not accepted (R-HF-010, R-HF-043, Q-HF-15), named by
-// its type: what to do is the administrator's, on the Hub.
+// its type: what to do is the administrator's, on the Hub. The Hub says so with a status and its code (ReadRefusal), and in a listing
+// with masked digests (pageBody).
 func gatedRepo(pkg string) *errs.Error {
 	what := "this model or dataset"
 	if pkg != "" {

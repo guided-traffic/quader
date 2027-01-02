@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -680,5 +681,55 @@ func TestR_HF_002_TheStubsFormerNamesRedirect(t *testing.T) {
 	var info modelInfo
 	if a := h.get("/api/models/t/paged-new"); a.status != http.StatusOK || json.Unmarshal(a.body, &info) != nil || info.ID != "t/paged-new" || info.SHA != was.SHA {
 		t.Errorf("the current name: %d %s", a.status, a.body)
+	}
+}
+
+// TestR_HF_017_TheTreeOfAGatedRepositoryMasksItsDigests: a caller without access to a gated model or dataset gets the tree with every
+// path, git object id and size, and Masked for the SHA-256 and the Xet hash of each LFS file; a caller with access gets the real ones, and
+// so does the next request once the account has accepted (the Hub's answers of 2027-01-02). Unit tier, milliseconds, two listings.
+func TestR_HF_017_TheTreeOfAGatedRepositoryMasksItsDigests(t *testing.T) {
+	h := start(t)
+	auth := []string{"Authorization", "Bearer " + DefaultToken}
+	tree := func(pkg string, hdr ...string) []treeEntry {
+		t.Helper()
+		api := "/api/models/" + pkg
+		if strings.HasPrefix(pkg, datasetPrefix) {
+			api = "/api/" + pkg
+		}
+		a := h.get(api+"/tree/main?recursive=true&limit=1000", hdr...)
+		var out []treeEntry
+		if err := json.Unmarshal(a.body, &out); a.status != http.StatusOK || err != nil || len(out) == 0 {
+			t.Fatalf("the tree of %s: %d %v %s", pkg, a.status, err, a.body)
+		}
+		return out
+	}
+	for _, pkg := range []string{ModelGated, DatasetGated} {
+		open := tree(pkg, auth...)
+		h.stub.SetMode(Mode{Unaccepted: []string{pkg}})
+		closed := map[string][]treeEntry{"anonymous": tree(pkg), "not accepted": tree(pkg, auth...)}
+		h.stub.SetMode(Mode{})
+		for who, got := range closed {
+			lfs := 0
+			for i, e := range got {
+				want := open[i]
+				if want.LFS != nil {
+					lfs++
+					if want.LFS.OID == Masked || want.XetHash == Masked || len(Masked) != 64 {
+						t.Errorf("%s: %s is masked for the account with access", pkg, want.Path)
+					}
+					want.LFS = &treeLFS{OID: Masked, Size: want.LFS.Size, PointerSize: want.LFS.PointerSize}
+					want.XetHash = Masked
+				}
+				if !reflect.DeepEqual(e, want) {
+					t.Errorf("%s, %s: %+v, want %+v", pkg, who, e, want)
+				}
+			}
+			if lfs == 0 || len(got) != len(open) {
+				t.Errorf("%s, %s: %d entries of %d, %d in LFS", pkg, who, len(got), len(open), lfs)
+			}
+		}
+		if again := tree(pkg, auth...); !reflect.DeepEqual(again, open) {
+			t.Errorf("%s after the account accepted: %+v", pkg, again)
+		}
 	}
 }

@@ -75,7 +75,7 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | `huggingface_hub` waits 10 s to connect or read, for the `HEAD` and for a download (`HF_HUB_ETAG_TIMEOUT`, `HF_HUB_DOWNLOAD_TIMEOUT`). A download's `GET` is sent again on 408 and 429 and up to five times after a failed connection, a timeout or a cut answer, not on a 5xx; a `HEAD` is sent once, and where no local file stands in for it again with 60 s, then also on 408, 429, 500, 502, 503 and 504 | [V-code] `constants.py`, `http_get` and `_hf_hub_download_to_cache_dir` of `file_download.py`, `utils/_http.py` at 2.7.0 (2027-01-02) | R-HF-007, R-HF-010 |
 | Plain HTTP refuses a file over 50,000,000,000 bytes (`MAX_HTTP_DOWNLOAD_SIZE`) and asks for `hf_xet` | [V-code] file_download.py, constants.py (§2.2) | R-HF-011, R-HF-033 |
 | Errors are typed by `X-Error-Code`: `RepoNotFound`, `RevisionNotFound`, `EntryNotFound`, `GatedRepo`, `EgressLimitReached`; a gated model without a token answers 401 `GatedRepo`; a missing file answers 404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence | [V-code] `hf_raise_for_status`; [V-live] (§2.2) | R-HF-010 |
-| An account that has not accepted a gated model gets 403 `GatedRepo`, a request without an account 401 `GatedRepo`: on `resolve` (by `GET` and `HEAD`, also for a file the commit lacks) and on `refs`; the same for the account on `xet-read-token`, for an anonymous request on `commits`, and for a former name in another case. The info and the tree answer anyone, and so does `README.md`. What `resolve` serves of a gated repository in git comes as a 200 with `ETag` and `X-Linked-Size`, without the redirect to `resolve-cache` and without `X-Linked-Etag`; weights redirect to the CDN as elsewhere. The tree a caller without access gets names every file, but each `lfs.oid` and `xetHash` is 64 asterisks | [V-live 2027-01-02] two gated models, one accepted by the account, and the refs and card of a gated dataset without an account | R-HF-009, R-HF-010, R-HF-043 |
+| An account that has not accepted a gated model gets 403 `GatedRepo`, a request without an account 401 `GatedRepo`: on `resolve` (by `GET` and `HEAD`, also for a file the commit lacks) and on `refs`; the same for the account on `xet-read-token`, for an anonymous request on `commits`, and for a former name in another case. The info and the tree answer anyone, and so does `README.md`. What `resolve` serves of a gated repository in git comes as a 200 with `ETag` and `X-Linked-Size`, without the redirect to `resolve-cache` and without `X-Linked-Etag`; weights redirect to the CDN as elsewhere. The tree a caller without access gets names every file, but each `lfs.oid` and `xetHash` is 64 asterisks | [V-live 2027-01-02] two gated models, one accepted by the account, and the refs, the card and the tree (30 of 30 files in LFS masked) of a gated dataset without an account | R-HF-009, R-HF-010, R-HF-043 |
 | An unknown name asked with an account answers 404 `RepoNotFound`, "Repository not found", on the info, a revision, the tree, the refs and `resolve`, a dataset's info too | [V-live 2027-01-02] | R-HF-010 |
 | A page of a tree holds 1,000 entries where the request names no `limit`, of a model and of a dataset; with `expand=true` 50. `limit` goes to 1,000, with `expand=true` to 100; above, 400 "Invalid limit for index tree pagination". The next page is `Link: <https://huggingface.co/api/…/tree/{rev}?expand=false&recursive=true&limit=1000&cursor=…>; rel="next"`, the cursor the base64 of `<base64 of {"file_name": the last path, "tree_oid": the listed folder's tree}>:<entries so far>` | [V-live 2027-01-02] a model and a dataset of several thousand files | R-HF-005, R-HF-016 |
 | With `hf_xet` installed the client uses Xet for a file only when the answer carries `X-Xet-Hash` and `Link rel="xet-auth"` or `X-Xet-Refresh-Route`; `snapshot_download` skips the `HEAD` of a tree entry with `xetHash` and asks `xet-read-token` | [V-code] `parse_xet_file_data_from_response`, `_xet_file_metadata_from_tree_cache` (§2.3) | R-HF-008 |
@@ -580,17 +580,28 @@ message repeats at most 255 bytes of a name, the longest a branch may have (unit
 | The upstream answers 401 to a model route without `X-Error-Code` and with a message other than `Invalid credentials in Authorization header`: an anonymous request for an unknown model, answered `Invalid username or password.` [V-live 2026-12-11]; for a private one the same is expected [NV] | 404 | `RepoNotFound` |
 | No such revision | 404 | `RevisionNotFound` |
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
-| The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message names the model or the dataset by its type and says that the remote's Hub account must accept its conditions on the Hub | `GatedRepo` |
+| The upstream answers 401 or 403 with `X-Error-Code: GatedRepo`, or a listing whose `lfs.oid` is masked (below) | 403; the message names the model or the dataset by its type and says that the remote's Hub account must accept its conditions on the Hub | `GatedRepo` |
 | The upstream or Quader limits the rate (R-REPO-029; the engine's 503 `upstream_rate_limited` included, whose wait is the upstream's `Retry-After` or the `t` of its `RateLimit`, R-REPO-078 rule 4) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
 | A file above the limit, or above the spool where it is held whole (R-HF-011) | 502 `upstream_item_too_large` | — |
 | Every other answer of the engine (R-REPO-029) | its status | — |
 
-**Not so yet: a gated model with a file in LFS whose conditions the remote's account has not accepted answers 502 without a code**
-[V-live 2027-01-02], not the 403 of the table. Quader reads the commit's listing before the file, and the Hub's listing has 64 asterisks
-for each `lfs.oid` there; the reader refuses them as no SHA-256 (`checkEntry` of
-[listing.go](../../../internal/formats/huggingface/listing.go), R-HF-016), so the file, whose answer names `GatedRepo`, is never asked for.
-The message, "an entry of a listing whose lfs oid is no SHA-256", does not say that the conditions are to be accepted. The test upstream
-lists the digests to anyone, so no test shows it. Whether the Hub's listing of a gated dataset does the same was not asked.
+**A listing with masked digests is such a refusal.** To an account without access the Hub answers the tree of a gated model or dataset with
+200 and every path, and puts 64 asterisks in the place of each `lfs.oid` [V-live 2027-01-02]. Quader reads the commit's listing before a
+file, so it meets the mask first, and answers what the file would have answered: 403 `GatedRepo`, for the tree, `paths-info`, the Xet
+token's file and every file of `resolve`, by `GET` and `HEAD`, in LFS or in git. The card is among them: the Hub gives `README.md` to
+anyone, a client of Quader reads it once the account has access. The info answers 200, and its probe downloads nothing. A download a person
+starts on the tab **Upstream** ends with the same refusal and is not retried
+([R-CUR-034](../remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)).
+
+- The page is not stored, no negative entry is written and the circuit does not count it: once the account has accepted the conditions, the
+  next request reads the real listing.
+- A listing stored before stays, since a commit's listing is never asked for again; it and the stored files are served under Quader's
+  permissions alone (Q-HF-15).
+- Only the exact mask of a file is read so (`maskedOID` of [listing.go](../../../internal/formats/huggingface/listing.go)). Any other
+  `lfs.oid` that is no SHA-256 stays the 502 of R-HF-016. A gated model without a file in LFS has no mask: its listing is served, and its
+  files answer with the Hub's own refusal.
+
+Unit `TestR_HF_010_AMaskedListingIsARefusalOfAccess`, integration `TestR_HF_010_AGatedModelWhoseListingIsMaskedIsRefusedUntilAccepted`.
 
 The three `404`s say "The resource does not exist." and keep their cause in the log, so the code alone tells them apart. A `404` that names
 no code of its own is `RepoNotFound` on a route that names a model or a dataset and `EntryNotFound` on any other, read from the route the
@@ -603,7 +614,8 @@ An upstream refusal that the format reads as an answer of its own is neither cou
 (R-REPO-078 rule 3). The Quader 401 of a protected repository keeps its `WWW-Authenticate` challenge.
 
 Acceptance criteria (unit, the table from stub answers; integration, `huggingfaceremote`: `huggingface_hub`'s request sequence for a
-gated model, recorded in the test, ends with 403 `GatedRepo`).
+gated model, recorded in the test, is answered 403 `GatedRepo` from its first `HEAD`; a gated model with a masked listing stores nothing
+and is read by the next request once the account has accepted).
 
 ### R-HF-011 · Large files
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012
@@ -2030,7 +2042,8 @@ limits; the Xet reads above the threshold of R-HF-033 and R-HF-034. A screen of 
   restrictions end where the data is stored). The Hub answers a gated dataset's info and card to anyone and its data files `401 GatedRepo`
   without an account that accepted its conditions [V-live]. The remote reads them with its one Hub account; once a file is stored, Quader's
   members, visibility and permissions alone decide who reads it. Without an account that accepted, the answer is R-HF-010's 403
-  `GatedRepo`, whose message names the dataset's conditions. A dataset's licence is shown on its version (R-HF-047) and enforced by
+  `GatedRepo`, whose message names the dataset: for its data files, and for its listing and its card too where it has a file in LFS, since
+  the Hub masks that listing [V-live 2027-01-02]. A dataset's licence is shown on its version (R-HF-047) and enforced by
   nothing, as a model's.
 - **The absences `datasets` asks for:** a `HEAD` of `{name}.py`, `.huggingface.yaml` and `dataset_infos.json` that the commit lacks answers
   404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence [V-run]; a dataset script in a commit is refused by
@@ -2627,8 +2640,8 @@ holds for every remote (`CLAUDE.md`, "Product").
 **Choice:** (a).
 
 **Seen with the Hub** [V-live 2027-01-02]: a remote with an account's token read a gated model the account had accepted, and the store
-served it by Quader's permissions alone, also after the token was taken away (R-HF-009). For a gated model the account had not accepted
-Quader answered 502 instead of 403 `GatedRepo` (R-HF-010).
+served it by Quader's permissions alone, also after the token was taken away (R-HF-009). The listing of a gated model the account has not
+accepted has its digests masked; Quader answers 403 `GatedRepo` and stores nothing of it (R-HF-010).
 
 **Applied in the spec:** R-HF-009, R-HF-010, [Deferred](#deferred); to a gated dataset R-HF-043 (2026-12-19).
 
@@ -2753,7 +2766,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** what the Hub does unasked (the 307 of a file in git, the 401 that names no code) is what a stub written from Quader's
 side would miss. Where the Hub showed nothing or less, the stub is stricter, so that a missed removal fails: every LFS file carries every
 Xet signal (`X-Xet-Hash`, `X-Xet-Refresh-Route`, `Link rel="xet-auth"`), `siblings` with `blobs=true` name `xetHash` too, the CDN refuses a
-request that carries `Authorization` (400), and an account that has not accepted a gated model gets 403 `GatedRepo`.
+request that carries `Authorization` (400), and an account that has not accepted a gated model gets 403 `GatedRepo`. The tree of a gated
+model or dataset masks its digests for a caller without access, as the Hub's did on 2027-01-02.
 
 **Applied in the spec:** R-HF-017; R-HF-010's row of an anonymous 401; the client table.
 

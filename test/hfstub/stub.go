@@ -37,7 +37,8 @@
 // "Invalid username or password." without X-Error-Code, for a private one as is expected of the Hub, not seen; the account's request for an
 // unknown model 404 RepoNotFound. The files of ModelGated and DatasetGated but a card, and their refs, answer an anonymous request 401
 // GatedRepo and the account 403 GatedRepo while Mode.Unaccepted names it, by a former name too; a file in git they do serve comes from
-// resolve itself, without the redirect to resolve-cache. A former name answers anyone 307, text/plain, "Temporary Redirect. Redirecting
+// resolve itself, without the redirect to resolve-cache. Their tree answers the same callers 200 with Masked in the place of every LFS
+// file's SHA-256 and Xet hash; what paths-info and an info with blobs say there was not seen, and the stub masks nothing in them. A former name answers anyone 307, text/plain, "Temporary Redirect. Redirecting
 // to <path>", its Location a relative reference with an absolute path (R-HF-002), but a file of a model by a former name of one segment,
 // which resolve serves as the current name's. Every answer of the
 // Hub but resolve-cache carries RateLimit and RateLimit-Policy of its bucket ("api" or "resolvers"); the throttle's mode
@@ -100,7 +101,8 @@ type Mode struct {
 	// Gone answers every route of the models as a model the Hub does not have: 401 to an anonymous request, 404 RepoNotFound to the
 	// account's.
 	Gone []string `json:"gone,omitempty"`
-	// Unaccepted names gated models whose conditions the account has not accepted: their files answer the account 403 GatedRepo.
+	// Unaccepted names gated models and datasets whose conditions the account has not accepted: their files answer the account 403 GatedRepo
+	// and their tree has Masked for every digest.
 	Unaccepted []string `json:"unaccepted,omitempty"`
 	// Corrupt serves the files with their last byte changed, so their bytes no longer match the listing's digest.
 	Corrupt []string `json:"corrupt,omitempty"`

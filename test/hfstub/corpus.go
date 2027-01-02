@@ -27,7 +27,8 @@ const (
 	ModelLarge = "t/large"
 	// ModelPaged is the tree of three pages: three directories and six files, PageSize entries a page.
 	ModelPaged = "t/paged"
-	// ModelGated is gated ("manual"): its model info and tree are public, its files and refs need the account's token (Config.Token).
+	// ModelGated is gated ("manual"): its model info is public, and its tree with masked digests; its files and refs need the account's
+	// token (Config.Token).
 	ModelGated = "t/gated"
 	// ModelPrivate answers only to the account's token, on every route.
 	ModelPrivate = "t/private"
@@ -41,7 +42,8 @@ const (
 	// and TicketsTrain and TicketsTest, Parquet files in LFS; its convert ref ConvertParquet names a commit of the same rows below
 	// default/: .gitattributes, ConvertTrain and ConvertTest.
 	DatasetTickets = datasetPrefix + "t/tickets"
-	// DatasetGated is gated ("auto"): its info, tree and card answer anyone, its data file TicketsTrain and its refs need the account's token.
+	// DatasetGated is gated ("auto"): its info and card answer anyone, and its tree with masked digests; its data file TicketsTrain and its
+	// refs need the account's token.
 	DatasetGated = datasetPrefix + "t/gated-tickets"
 	// DatasetLongPaths has an ID of two segments of 96 characters and two files, LongPath and README.md: its first page of PageSize
 	// entries ends on LongPath, and the cursor of its second page is LongCursor bytes long.

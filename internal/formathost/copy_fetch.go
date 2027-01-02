@@ -139,7 +139,11 @@ func copyFetchWords(d remotecuration.Failure, err error, upstream string) string
 		return "The upstream named a cleartext address, and an https upstream is never left for cleartext."
 	}
 	switch d.Class {
-	case remotecuration.ClassUpstreamAuth, remotecuration.ClassTLS, remotecuration.ClassEgressDenied, remotecuration.ClassConfiguration:
+	case remotecuration.ClassUpstreamAuth:
+		if d.Code != errs.CodeForbidden { // a refusal the format read says itself what is to be done at the upstream
+			return d.What()
+		}
+	case remotecuration.ClassTLS, remotecuration.ClassEgressDenied, remotecuration.ClassConfiguration:
 		return d.What()
 	case remotecuration.ClassBound:
 		if d.Bound != nil {

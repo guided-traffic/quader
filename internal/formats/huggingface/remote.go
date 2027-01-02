@@ -123,7 +123,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if resp.Request != nil {
 		ctx, self = resp.Request.Context(), resp.Request.URL
 	}
-	resp.Body = &pageBody{rc: resp.Body, link: resp.Header.Values("Link"), self: self, m: readMeter(ctx)}
+	resp.Body = &pageBody{id: s.id, rc: resp.Body, link: resp.Header.Values("Link"), self: self, m: readMeter(ctx)}
 	resp.ContentLength = -1
 	resp.Header.Del("Content-Length")
 	return nil

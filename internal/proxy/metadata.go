@@ -838,6 +838,11 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 		if ee.Kind == errs.UpstreamFailed {
 			return f.refuse(ctx, err, f.read.sum(), 0) // a format's reader
 		}
+		if ee.Kind == errs.Forbidden {
+			// A format's reader found in the body that the upstream gives the account no access: as the 401 or 403 a format reads
+			// ([fetcher.refused]), a client's failed download, neither remembered nor counted toward the circuit.
+			f.clientFailure(ctx, err)
+		}
 		return flightResult{err: err} // the spool's own refusal (R-STOR-004)
 	}
 	f.slowedByClient = f.slowedByLeader()

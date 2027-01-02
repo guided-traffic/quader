@@ -61,8 +61,9 @@ func (e *tenv) refsOf(r *testenv.Replica, repo string) (branches, converts []str
 
 // TestR_HF_043_ARemoteServesTheHubsDatasets reads the stub's datasets through remotes: a model and a dataset of one ID are two
 // packages with files of their own (R-HF-040); the refs name the convert ref, and a remote whose delivery rule refuses the convert's
-// commit leaves the convert out and does not serve its revision; a gated dataset's card is read by an anonymous remote and its data
-// file refused with 403 GatedRepo naming the dataset, while the remote with the Hub account stores it; a probe of the dataset's info on
+// commit leaves the convert out and does not serve its revision; a gated dataset's card and
+// data file are refused to an anonymous remote with 403 GatedRepo naming the dataset, since the Hub masks its listing, while the remote with
+// the Hub account stores the file; a probe of the dataset's info on
 // a remote that downloads on probes stores the card alone and asks the upstream for no data file (R-HF-044), and the version's page shows
 // that card and its licence while an older copy holds the commit without it (Q-UI-2411). Integration, shard c; the stub's datasets,
 // files of 46 bytes to 825 bytes.
@@ -129,12 +130,11 @@ func TestR_HF_043_ARemoteServesTheHubsDatasets(t *testing.T) {
 		e := e.at(t)
 		gated := e.commit(hfstub.DatasetGated, hfstub.DefaultBranch)
 		repo := e.fresh()
-		if a := e.fetch(t, r, repo, hfstub.DatasetGated, "README.md"); a.Status != http.StatusOK || !bytes.Equal(a.Body, file(gated, "README.md").Body) {
-			t.Errorf("the gated dataset's card, anonymous remote: %d %s", a.Status, a.Body)
-		}
-		a := e.fetch(t, r, repo, hfstub.DatasetGated, hfstub.TicketsTrain)
-		if a.Status != http.StatusForbidden || errorCode(a) != "GatedRepo" || !strings.Contains(hubError(a.Body), `the dataset "t/gated-tickets"`) {
-			t.Errorf("the gated data file, anonymous remote: %d %q %s", a.Status, errorCode(a), a.Body)
+		for _, p := range []string{"README.md", hfstub.TicketsTrain} {
+			a := e.get(r, repo, hfstub.DatasetGated+"/resolve/main/"+p)
+			if a.Status != http.StatusForbidden || errorCode(a) != "GatedRepo" || !strings.Contains(hubError(a.Body), `the dataset "t/gated-tickets"`) {
+				t.Errorf("%s of the gated dataset, anonymous remote: %d %q %s", p, a.Status, errorCode(a), a.Body)
+			}
 		}
 		if a := e.fetch(t, r, rToken, hfstub.DatasetGated, hfstub.TicketsTrain); a.Status != http.StatusOK ||
 			!bytes.Equal(a.Body, file(gated, hfstub.TicketsTrain).Body) {
