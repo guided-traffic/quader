@@ -18305,10 +18305,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-301 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+302 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 301 questions</summary>
+<summary>Q-API: 302 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18613,6 +18613,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-94810](spec/api-and-ui.md#q-api-94810--a-list-of-packages-carries-at-most-500-characters-of-a-description) | A list of packages carries at most 500 characters of a description | Decided by the development agent on 2026-12-30 (SRF-APKVERSIONTEXT-1) | (a). 500 characters are more than the two lines of a row, and **Show more** still opens something. | — |
 | [Q-API-109330](spec/api-and-ui.md#q-api-109330--a-command-leaves-the-example-for-a-name-that-starts-with-a-dash) | A command leaves the example for a name that starts with a dash | Decided by the development agent on 2027-01-01 (package SRF-TEXTCODE-1) | (a) In a command the template's example stands in the name's place, as for a name that is not plain | — |
 | [Q-API-109820](spec/api-and-ui.md#q-api-109820--a-versions-sort-key-has-one-bound-held-once-for-every-format) | A version's sort key has one bound, held once for every format | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-API-125340](spec/api-and-ui.md#q-api-125340--a-filter-by-a-virtual-repository-asks-for-the-right-to-read-it) | A filter by a virtual repository asks for the right to read it | Decided by the development agent on 2027-01-02 (package SRF-VIRTUALFILTER-1) | (a). | — |
 
 </details>
 

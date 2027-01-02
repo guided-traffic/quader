@@ -77,7 +77,7 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	}
 	var only []int64
 	if f.HasRepositories {
-		only = sc.topo.Expand(sc.topo.IDs(f.Repositories))
+		only = sc.expand(f.Repositories)
 	}
 	w, err := s.newWalk(sc, a, hs, name, withheld, f, only, true, after)
 	if err != nil {
@@ -341,7 +341,7 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 	}
 	var only []int64
 	if f.HasRepositories {
-		only = sc.topo.Expand(sc.topo.IDs(f.Repositories))
+		only = sc.expand(f.Repositories)
 	}
 	out := make([]VersionSummary, 0, len(entries))
 	for _, e := range entries {

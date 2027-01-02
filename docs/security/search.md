@@ -89,7 +89,9 @@ format. Subject: the names, paths, sizes, digests and times of files, which the 
   whose path he knows but must not learn the others; the search would have listed them (Q-API-502,
   `TestR_API_028_TheFileSearch`).
 - **A virtual repository** named in `repository` stands for its members only when the caller may read the virtual repository itself,
-  and each member's files are decided as reads through it (the addressed repository of R-AUTHZ-009).
+  and each member's files are decided as reads through it (the addressed repository of R-AUTHZ-009). The package list, a version list
+  and the images of a package read the filter by the same rule (`Topology.ExpandFor`,
+  [Q-API-125340](../spec/api-and-ui.md#q-api-125340--a-filter-by-a-virtual-repository-asks-for-the-right-to-read-it)).
 - **Nothing depends on an unreadable file.** No total is answered; a file the caller may not list is skipped before the page is cut,
   and adding one leaves the answer byte for byte the same (tested), but for the words the similar rung follows (below). `more` of the
   suggestions is true only when a listable file was left out.

@@ -170,25 +170,17 @@ func (t Topology) Expand(ids []int64) []int64 {
 	return slices.Compact(out)
 }
 
-// InProject turns the project of a filter into a repository filter: the physical repositories of the project,
-// intersected with the repositories the filter names (a virtual repository standing for its members). A filter
-// without a project is returned as it is. A project whose repositories the filter excludes lists nothing.
-func (t Topology) InProject(f Filter) Filter {
-	if f.Project == "" {
-		return f
-	}
-	physical := t.physical
-	if f.HasRepositories {
-		physical = t.Expand(t.IDs(f.Repositories))
-	}
-	var in []qname.Repo
-	for _, id := range physical {
-		if n := t.Name(id); n.Project == f.Project {
-			in = append(in, n)
+// ExpandFor is [Topology.Expand] of repositories a caller named. A virtual repository the caller does not read stands for nothing, like a
+// name the topology does not know: which members it has is not theirs to learn (R-AUTHZ-016). A physical repository stands for itself,
+// and the caller's scope decides it. readable says whether the caller reads a virtual repository.
+func (t Topology) ExpandFor(ids []int64, readable func(virtual int64) bool) []int64 {
+	allowed := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if class, _ := t.Class(id); class != repository.Virtual || readable(id) {
+			allowed = append(allowed, id)
 		}
 	}
-	f.Repositories, f.HasRepositories, f.Project = in, true, ""
-	return f
+	return t.Expand(allowed)
 }
 
 // Containers returns the virtual repositories that contain a physical one, sorted by name.

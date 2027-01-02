@@ -40,12 +40,7 @@ func (s *Service) fillCurrent(ctx context.Context, sc Scope, a Adapter, format, 
 	}
 	from := held
 	if f.HasRepositories {
-		from = nil
-		for _, id := range sc.topo.IDs(f.Repositories) {
-			if m, ok := answering(sc.topo, id, held, sc.Repos(), current); ok {
-				from = append(from, m)
-			}
-		}
+		from = answeringFilter(sc, f, held, current)
 	}
 	for i := range page {
 		page[i].State, page[i].CurrentIn = currentState(sc.topo, groupOf[page[i].Version].rows, from, current)
@@ -81,17 +76,34 @@ func (s *Service) addLocals(ctx context.Context, sc Scope, a Adapter, key string
 func remotesOf(sc Scope, held []int64, f VersionFilter) []Repo {
 	out := []Repo{}
 	for _, id := range sc.Repos() {
-		if class, _ := sc.topo.Class(id); class == repository.Remote && (slices.Contains(held, id) || behindFilter(sc.topo, f, id)) {
+		if class, _ := sc.topo.Class(id); class == repository.Remote && (slices.Contains(held, id) || behindFilter(sc, f, id)) {
 			out = append(out, Repo{ID: id, Name: sc.topo.Name(id), Class: class})
 		}
 	}
 	return out
 }
 
-// behindFilter reports whether the repository is a member of a virtual one the list is narrowed to: its index may list the name before
-// a member that holds it.
-func behindFilter(topo Topology, f VersionFilter, id int64) bool {
-	return slices.ContainsFunc(topo.IDs(f.Repositories), func(v int64) bool { return slices.Contains(topo.Members(v), id) })
+// behindFilter reports whether the repository is a member of a virtual one the caller reads and the list is narrowed to: its index may
+// list the name before a member that holds it.
+func behindFilter(sc Scope, f VersionFilter, id int64) bool {
+	return slices.ContainsFunc(sc.topo.IDs(f.Repositories), func(v int64) bool {
+		return sc.virtualReadable[v] && slices.Contains(sc.topo.Members(v), id)
+	})
+}
+
+// answeringFilter are the repositories whose copies a request through each repository the list is narrowed to is answered from; a virtual
+// repository the caller does not read stands for nothing, as in [Topology.ExpandFor].
+func answeringFilter(sc Scope, f VersionFilter, held []int64, current map[int64]string) []int64 {
+	var from []int64
+	for _, id := range sc.topo.IDs(f.Repositories) {
+		if class, _ := sc.topo.Class(id); class == repository.Virtual && !sc.virtualReadable[id] {
+			continue
+		}
+		if m, ok := answering(sc.topo, id, held, sc.Repos(), current); ok {
+			from = append(from, m)
+		}
+	}
+	return from
 }
 
 // answering is the repository whose copies a request for the package through id is answered from: a local or a remote repository

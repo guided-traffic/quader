@@ -1910,7 +1910,9 @@ remain as their owners define them.)
   artifacts level ([authorization.md](authorization.md) R-AUTHZ-035), with the package-name narrowing of INV-9 applied. A package is listed when at least one version is
   visible, and `latestVersion` is computed from visible versions only, so a hidden newer version
   leaks neither its number nor its existence. The filter runs in SQL.
-- A virtual repository in the `repository` filter expands to its members. Remote repositories
+- A virtual repository in the `repository` filter stands for its members when the caller may read the virtual repository itself. One they may
+  not read is answered like a name that does not exist, in the list, in a version list and in the images of a package, also with `project`
+  ([Q-API-125340](#q-api-125340--a-filter-by-a-virtual-repository-asks-for-the-right-to-read-it)). Remote repositories
   contribute only cached versions; this endpoint never queries an upstream.
 - Version details contain `packageId`, `format`, `name`, `version`, `prerelease`, `publishedAt`, `licenses`
   (declared SPDX identifiers or expression, `[]` when none), `keywords` (the version's keywords or tags: npm's `keywords`, NuGet's
@@ -21190,7 +21192,7 @@ listed, and what becomes of the administration an Owner had in the admin area.
 - **The projects of the caller** are `GET /api/v1/projects`; the recently visited keys (five) are kept per signed-in principal
   in browser storage (R-UI-043, R-UI-046), a convenience only. With exactly one project the start route redirects into it.
 - **The packages of a project** are `GET /api/v1/packages?project=<key>`: the filter is the physical repositories of the project,
-  intersected with `repository=`, in the view service (`Topology.InProject`) so the visibility rules of R-API-029 apply
+  intersected with `repository=`, in the view service (`Scope.inProject`) so the visibility rules of R-API-029 apply
   unchanged. The package page itself (`/projects/:project/packages/:format/:name…`) is the package across the repositories the
   caller may read, as the lookup returns it; its repositories tab names the project of each repository.
 - **The vulnerability report** is the project's (`project=` of the findings, summary and trend); the advisory page lists the
@@ -47597,6 +47599,24 @@ bits rpm keeps ([Q-RPM-209](formats/rpm.md#q-rpm-209--what-the-rows-of-a-primary
 [checks_view.go](../../internal/formats/formattest/checks_view.go), migration
 [00442](../../internal/meta/postgres/migrations/00442_version_sort_key_bytes.sql). Tests: `TestR_ARCH_010_Check11ViewAdapter`, every format's
 conformance test, `TestR_STOR_003_EveryKeyHoldsItsLongestTexts`.
+
+### Q-API-125340 · A filter by a virtual repository asks for the right to read it
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-VIRTUALFILTER-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a virtual repository has a level and grants of its own, apart from its members' ([authorization.md](authorization.md) R-AUTHZ-009),
+and which members it has is part of its configuration. The lists and reports take it in a filter by repository, where it stands for them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One the caller may not read stands for nothing, like a name that does not exist (chosen)** | The answer R-AUTHZ-016 gives for everything the caller may not read; one helper serves every report | A mistyped name and a missing right read alike, as everywhere |
+| (b) `403` or `404` for the request | Says that something is wrong | Needs the same answer for an unknown name, which a filter with several names does not refuse |
+
+**Choice:** (a). `ExpandFor` of the topology expands the names of a request for the package view and for the vulnerability report; a
+physical repository stands for itself, and the caller's scope decides it. **Applied in the spec:** R-API-029. Code:
+[topology.go](../../internal/packages/view/topology.go), `Scope.expand` of [service.go](../../internal/packages/view/service.go). Test:
+`TestR_AUTHZ_016_AVirtualTheCallerDoesNotReadStandsForNothingInAFilter`.
 
 ## What this does not cover
 

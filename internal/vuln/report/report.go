@@ -411,14 +411,7 @@ func (s *Service) virtualsOf(ctx context.Context, sc Scope, repo int64, name str
 // cannot read stands for nothing: expanding it would tell the caller, by the findings that come back or not, which members
 // it has (R-AUTHZ-016); a repository that is no virtual repository of the snapshot is left to the scope, which narrows it.
 func (sn *Snapshot) ExpandFor(c Caller, ids []int64) []int64 {
-	allowed := make([]int64, 0, len(ids))
-	for _, id := range ids {
-		if class, _ := sn.Topo.Class(id); class == repository.Virtual && !slices.Contains(c.VirtualReadable, id) {
-			continue
-		}
-		allowed = append(allowed, id)
-	}
-	return sn.Topo.Expand(allowed)
+	return sn.Topo.ExpandFor(ids, func(v int64) bool { return slices.Contains(c.VirtualReadable, v) })
 }
 
 // policy returns the download policy of a repository (R-VULN-015).

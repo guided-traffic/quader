@@ -7134,8 +7134,9 @@ export interface paths {
          *     listed when at least one of its versions is visible to the caller, and every member of an
          *     entry (`latestVersion`, `repositories`, `versionCount`, `downloadCount`, `createdAt`,
          *     `updatedAt`) is computed from the visible versions only, so a hidden version leaks neither its
-         *     number nor its existence. `format` and `repository` repeat for OR; a virtual repository
-         *     expands to its members; a remote repository contributes only cached versions (an OCI remote: the tags
+         *     number nor its existence. `format` and `repository` repeat for OR; a virtual repository the caller may read
+         *     stands for its members, and one they may not read stands for nothing, like a name that does not exist; a remote
+         *     repository contributes only cached versions (an OCI remote: the tags
          *     whose document the cache holds, R-OCI-036). `q` matches the name case-insensitively and what the format searches: the
          *     description and the keywords (an Ansible Galaxy collection: every word a prefix of a word of its namespace and name, its tags
          *     or its description, R-ANS-057) and, where the format finds by it, the wiki text of a version whose wiki the caller may read
@@ -7362,8 +7363,8 @@ export interface paths {
          * @description The versions of a package that are visible to the caller (R-API-029), with cursor pagination.
          *     `prerelease` keeps pre-releases (`true`) or stable versions (`false`) by the format's version
          *     rules (SemVer pre-release tags for npm, SemVer 2.0 labels for NuGet) and, for a format whose data flags one
-         *     (Open VSX's `preRelease`), by that flag as well; without it both are listed. `repository` (repeated) keeps the versions a repository holds; a virtual repository
-         *     expands to its members. `sort=-version`, the default, orders by the format's version precedence, newest
+         *     (Open VSX's `preRelease`), by that flag as well; without it both are listed. `repository` (repeated) keeps the versions a repository holds; a virtual repository the
+         *     caller may read stands for its members, one they may not read for nothing, like a name that does not exist. `sort=-version`, the default, orders by the format's version precedence, newest
          *     first; a string the format does not rank (an image tag such as `latest`, `main` or `sha-5ccfd1a`) comes after
          *     every version, newest first by its time (push or fetch), and a cursor after it carries that time (Q-API-431);
          *     `version` is the reverse. `-publishedAt` and `publishedAt` order by publication. `include=digest` also reads each version's `digest` from

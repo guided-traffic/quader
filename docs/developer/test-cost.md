@@ -16716,3 +16716,11 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Web unit | one case of `audit-log.spec.ts` with four events | 0.2 s | fixtures of the fake API | none measurable |
 
 With 25 formats the same: no format is part of a sign-in.
+
+## 1140. What a filter by a virtual repository adds to the package view (SRF-VIRTUALFILTER-1, 2027-01-02)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/view` | `TestR_AUTHZ_016_AVirtualTheCallerDoesNotReadStandsForNothingInAFilter`: five places of the view, four names each | microseconds | four repositories in memory | none measurable |
+
+With 25 formats the same: the view reads the filter before any format is asked.

@@ -144,6 +144,57 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 	}
 }
 
+// TestR_AUTHZ_016_AVirtualTheCallerDoesNotReadStandsForNothingInAFilter: each place of the package view that takes a repository from a
+// request (the list, the list of a project, the version list and the images, the remotes whose index a list asks, the repositories a
+// version's state is of) reads a virtual repository the caller does not read as a name that does not exist, one they read as its members
+// and a physical repository as itself. Values only.
+func TestR_AUTHZ_016_AVirtualTheCallerDoesNotReadStandsForNothingInAFilter(t *testing.T) {
+	a, c := repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)
+	read := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, c}, nil, 0)
+	unread := repository.Assemble(repoOf("npm-secret", repository.Virtual), []repository.Repository{a, c}, nil, 0)
+	topo := NewTopology([]repository.Repository{a, c, read, unread})
+	local, remote := idOf(topo, "npm-a"), idOf(topo, "npm-remote")
+	sc := Scope{topo: topo, whole: []int64{local, remote}, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true}}
+	held := []int64{local}
+	places := map[string]func([]qname.Repo) []int64{
+		"list": func(names []qname.Repo) []int64 {
+			return sc.reposOf(Filter{Repositories: names, HasRepositories: true})
+		},
+		"list of a project": func(names []qname.Repo) []int64 {
+			return sc.reposOf(sc.inProject(Filter{Repositories: names, HasRepositories: true, Project: a.Name.Project}))
+		},
+		"version list and images": sc.expand,
+		"index asked": func(names []qname.Repo) []int64 {
+			var out []int64
+			for _, r := range remotesOf(sc, held, VersionFilter{Repositories: names, HasRepositories: true}) {
+				out = append(out, r.ID)
+			}
+			return out
+		},
+		"state": func(names []qname.Repo) []int64 {
+			return answeringFilter(sc, VersionFilter{Repositories: names, HasRepositories: true}, held, map[int64]string{local: "1.0.0"})
+		},
+	}
+	for place, ask := range places {
+		members, own := []int64{local, remote}, []int64{local}
+		switch place {
+		case "index asked":
+			members, own = []int64{remote}, nil
+		case "state":
+			members = []int64{local} // the one member a request through the virtual is answered from
+		}
+		unknown := qname.Repo{Project: a.Name.Project, Key: "npm-none"}
+		for _, tc := range []struct {
+			name qname.Repo
+			want []int64
+		}{{unread.Name, nil}, {unknown, nil}, {read.Name, members}, {a.Name, own}} {
+			if got := ask([]qname.Repo{tc.name}); !slices.Equal(got, tc.want) {
+				t.Errorf("%s by %s: %v, want %v", place, tc.name, got, tc.want)
+			}
+		}
+	}
+}
+
 func heldBy(t *testing.T, sc Scope, name string, physical []int64) []int64 {
 	t.Helper()
 	got, err := sc.holders(context.Background(), name, physical)
@@ -692,6 +743,7 @@ func TestR_API_029_ProjectNarrowsToThePhysicalRepositoriesOfTheProject(t *testin
 	v := repository.Assemble(repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "npm-all"}, Class: repository.Virtual, Format: "npm"},
 		[]repository.Repository{a, b}, nil, 0)
 	topo := NewTopology([]repository.Repository{a, b, v})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{3: true}}
 	for _, tc := range []struct {
 		name string
 		in   Filter
@@ -703,12 +755,12 @@ func TestR_API_029_ProjectNarrowsToThePhysicalRepositoriesOfTheProject(t *testin
 		{"a virtual repository stands for its members, cut to the project", Filter{Project: "it", HasRepositories: true, Repositories: []qname.Repo{v.Name}}, []qname.Repo{a.Name}},
 		{"excluded by the repository filter", Filter{Project: "it", HasRepositories: true, Repositories: []qname.Repo{b.Name}}, nil},
 	} {
-		got := topo.InProject(tc.in)
+		got := sc.inProject(tc.in)
 		if !got.HasRepositories || got.Project != "" || !slices.Equal(got.Repositories, tc.want) {
 			t.Errorf("%s: %+v, want %v", tc.name, got, tc.want)
 		}
 	}
-	if got := topo.InProject(Filter{Q: "x"}); got.HasRepositories || got.Q != "x" {
+	if got := sc.inProject(Filter{Q: "x"}); got.HasRepositories || got.Q != "x" {
 		t.Errorf("no project must leave the filter alone: %+v", got)
 	}
 }

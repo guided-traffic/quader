@@ -625,12 +625,39 @@ func stamp(t *time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
+// expand maps the repositories a request names to the physical ones they stand for, a virtual repository the caller does not read to
+// none ([Topology.ExpandFor]). Every filter by repository of the package view goes through it.
+func (sc Scope) expand(names []qname.Repo) []int64 {
+	return sc.topo.ExpandFor(sc.topo.IDs(names), func(v int64) bool { return sc.virtualReadable[v] })
+}
+
 // reposOf expands the repository filter to physical repositories.
 func (sc Scope) reposOf(f Filter) []int64 {
 	if !f.HasRepositories {
 		return nil
 	}
-	return sc.topo.Expand(sc.topo.IDs(f.Repositories))
+	return sc.expand(f.Repositories)
+}
+
+// inProject turns the project of a filter into a repository filter: the physical repositories of the project,
+// intersected with the repositories the filter names (a virtual repository the caller reads standing for its members). A filter
+// without a project is returned as it is. A project whose repositories the filter excludes lists nothing.
+func (sc Scope) inProject(f Filter) Filter {
+	if f.Project == "" {
+		return f
+	}
+	physical := sc.topo.physical
+	if f.HasRepositories {
+		physical = sc.expand(f.Repositories)
+	}
+	var in []qname.Repo
+	for _, id := range physical {
+		if n := sc.topo.Name(id); n.Project == f.Project {
+			in = append(in, n)
+		}
+	}
+	f.Repositories, f.HasRepositories, f.Project = in, true, ""
+	return f
 }
 
 // List returns at most limit+1 packages after the position, in the order, so that
@@ -641,17 +668,16 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 	if len(formats) == 0 || (f.HasNames && len(f.Names) == 0) {
 		return nil, nil
 	}
-	f = sc.topo.InProject(f)
-	repos := sc.reposOf(f)
-	universe := intersectOrAll(sc.Repos(), repos, f.HasRepositories)
+	f = sc.inProject(f)
+	repos := intersectOrAll(sc.Repos(), sc.reposOf(f), f.HasRepositories)
 	var qIDs, kwIDs []int64
 	var qRanks []int32
 	var err error
 	if f.Q != "" {
-		if qIDs, qRanks, err = s.findRanked(ctx, formats, Find{Repos: sc.topo.Texts(universe), Text: f.Q}); err != nil {
+		if qIDs, qRanks, err = s.findRanked(ctx, formats, Find{Repos: sc.topo.Texts(repos), Text: f.Q}); err != nil {
 			return nil, err
 		}
-		wiki, err := s.findWiki(ctx, sc, formats, Find{Repos: sc.topo.Texts(universe), Text: f.Q})
+		wiki, err := s.findWiki(ctx, sc, formats, Find{Repos: sc.topo.Texts(repos), Text: f.Q})
 		if err != nil {
 			return nil, err
 		}
@@ -660,23 +686,23 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		}
 	}
 	if f.Keyword != "" {
-		if kwIDs, err = s.find(ctx, formats, Find{Repos: sc.topo.Texts(universe), Keyword: f.Keyword}); err != nil {
+		if kwIDs, err = s.find(ctx, formats, Find{Repos: sc.topo.Texts(repos), Keyword: f.Keyword}); err != nil {
 			return nil, err
 		}
 	}
 	var depIDs []int64
 	if f.Deprecated {
-		if depIDs, err = s.deprecated(ctx, formats, sc.topo.Texts(universe)); err != nil {
+		if depIDs, err = s.deprecated(ctx, formats, sc.topo.Texts(repos)); err != nil {
 			return nil, err
 		}
 	}
 	var dependIDs []int64
 	if f.DependsOn != "" {
-		if dependIDs, err = s.dependentVersions(ctx, sc, f.DependsOn, sc.ofFormats(universe, formats)); err != nil {
+		if dependIDs, err = s.dependentVersions(ctx, sc, f.DependsOn, sc.ofFormats(repos, formats)); err != nil {
 			return nil, err
 		}
 	}
-	withheld, err := s.withheld(ctx, sc, formats, universe)
+	withheld, err := s.withheld(ctx, sc, formats, repos)
 	if err != nil {
 		return nil, err
 	}
@@ -692,7 +718,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 	walk := walks(f, o)
 	var walkRepos []int64
 	if walk {
-		if walkRepos = sc.ofFormats(universe, formats); len(walkRepos) == 0 {
+		if walkRepos = sc.ofFormats(repos, formats); len(walkRepos) == 0 {
 			return nil, nil
 		}
 	}
@@ -1453,7 +1479,7 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 	}
 	var only []int64
 	if f.HasRepositories {
-		only = sc.topo.Expand(sc.topo.IDs(f.Repositories))
+		only = sc.expand(f.Repositories)
 	}
 	pre, err := s.prereleaseOf(ctx, a, packageIDs(hs))
 	if err != nil {
