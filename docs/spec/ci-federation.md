@@ -7,7 +7,7 @@ provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by
 (R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; R-CI-027's snippets of GitLab, GitHub and Bitbucket are built (P1), its snippet for the delegate who owns a mapping on 2026-12-14 (RS-19). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040, the pipeline that provisions the installation,
-is built in its server and API on 2026-12-10 (package TFP-1) and its screen the same day (package TFP-2); R-CI-041, the pipeline that provisions a project, is
+is built in its server and API on 2026-12-10 and its screen the same day; R-CI-041, the pipeline that provisions a project, is
 built on 2026-12-14 (RS-19).
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
@@ -3460,7 +3460,7 @@ instance reads a set of repositories named once, without a grant per repository.
 ### R-CI-040 · A pipeline an administrator chooses provisions the installation
 Priority: **P1** · Covers: quader-only
 
-Built in its server and API on 2026-12-10 (package TFP-1), its screen the same day (package TFP-2). Specified 2026-12-10 for the Terraform provider
+Built in its server and API on 2026-12-10, its screen the same day. Specified 2026-12-10 for the Terraform provider
 ([terraform-provider.md](terraform-provider.md)). The owner, 2026-12-10: "… es soll auch wieder möglich sein, die Provisionierung
 Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden." Without it a CI token is refused on every
 management operation but its own token's read and revocation (R-CI-013, Q-CI-18), so a pipeline provisions only with a stored token
@@ -7059,7 +7059,7 @@ Q-VSX-105. Code: `bindPackageIn` in [exchange_scope.go](../../internal/ci/exchan
 
 ### Q-CI-150 · What a provisioning choice administers is compared as a set of texts
 
-Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1, SR-039) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1) — selected from the options below; it stands until the
 owner objects.
 
 Context: the comparator of R-CI-020 did not read `options.provisioning` (Q-CI-127). A restore reported a narrowed choice as `already in
@@ -7097,7 +7097,7 @@ choice may have none (R-CI-040), so every update of such a choice, a new descrip
 
 ### Q-CI-260 · A CI issuer's lifetime is compared in seconds
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-325) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `buildIssuer` of [issuers_validate.go](../../internal/ci/issuers_validate.go), the one check of the API, the declared issuers and a
 restore's replay.
 
@@ -7113,7 +7113,7 @@ into the bounds was stored and shown. The tokens kept the installation's limit.
 
 ### Q-CI-200 · The anchor of a repositories template is judged within its part
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-173) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 R-CI-014 asks for literal text beside a claim substitution within its own part of `<project>/<key>`. The save counted the `/` as that text,
@@ -7128,7 +7128,7 @@ so `web/{{ … }}` and `{{ … }}/npm-releases` were saved and a claim alone cho
 
 ### Q-CI-201 · A CI snippet quotes every stored value
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-175) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 The branch and the environment a mapping pins and the issuer's audience are free text and stood in the snippet's YAML as they are stored. A
@@ -7145,7 +7145,7 @@ branch stands in the quotes its name does not hold; a name with both kinds is le
 
 ### Q-CI-250 · The record of a used ID token outlives the largest clock skew
 
-Status: **Decided by the development agent on 2026-12-24** (SRI-CIREPLAY-1, SR-296) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** (SRI-CIREPLAY-1) — selected from the options below; it stands until
 the owner objects.
 
 Context: the clean-up added the issuer's `clock_skew` as it is when the task runs, the exchange accepts a token until `exp` plus the skew
@@ -7167,7 +7167,7 @@ uses it up. Recreating an issuer with its mappings inside an ID token's last min
 
 ### Q-CI-770 · An RSA key of an issuer or a provider has at most 8192 bits
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-JWK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `MaxRSABits` of [verify.go](../../internal/auth/jws/verify.go) and `rsaKey` of [jwk.go](../../internal/auth/jws/jwk.go), which
@@ -7190,7 +7190,7 @@ repository keys, of signatures and of apk indexes stop at 8192 bits.
 
 ### Q-CI-850 · A leaf that ignores case pins nothing
 
-Status: **Decided by the development agent on 2026-12-24** (SRI-CIPIN-1, SR-295) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** (SRI-CIPIN-1) — selected from the options below; it stands until
 the owner objects. **Built:** `Node.exact` of [condition.go](../../internal/ci/claims/condition.go), asked by `Pins`, `PinsEquals` and
 `pinsWithin`; the editor's `pinsProject`, `missingWritePins`, `withPin` and `foldedPins` of
 [ci-model.ts](../../web/src/app/features/ci/ci-model.ts). Tests: a row each in `TestR_CI_010_TopLevelFacts`,
@@ -7210,7 +7210,7 @@ still names a pipeline by such a leaf (R-CI-036); nothing is decided there. **Ap
 
 ### Q-CI-7080 · The usage of an issuance counts the audited requests and says so
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: the detail of an issued token said "12 requests, last used …". The number was the token's audit events: a request that wrote two
@@ -7234,7 +7234,7 @@ continues the clients' traces (`tracing.incoming_context`), the requests of one 
 
 ### Q-CI-22090 · The repository of a CI identity has one bound wherever it is named
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: the exchange takes a repository claim of at most 1,024 bytes (R-CI-004). The same ID names the owner of a package (R-CI-015), an
@@ -7262,7 +7262,7 @@ because its documents are written without the escapes JSON does not need.
 
 ### Q-CI-22310 · The lists of a delegation are bounded together
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-DELEGATIONAUDIT-1); it stands until the owner objects.
+Status: **Decided by the development agent on 2027-01-02**; it stands until the owner objects.
 
 Context: a change of a delegation writes one audit event with the whole record before and after (R-CI-023), and the details of an event have at
 most 1 MiB ([Q-REPO-5220](repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).

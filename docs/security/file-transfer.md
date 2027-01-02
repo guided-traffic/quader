@@ -516,7 +516,7 @@ to it, whose stated dependencies differ from those in the archive; the target th
 
 ### H-3508 · A deleted file stays stored until the trash can's retention passed
 
-Component: the trash can (storage.md R-STOR-022, package M8-P1). Subject: a file deleted because it must not be kept, such as a pushed
+Component: the trash can (storage.md R-STOR-022). Subject: a file deleted because it must not be kept, such as a pushed
 credential or a file pulled for legal reasons. Live from M8-P1 in every local repository while the trash can is on (the default, 14 days):
 the delete hides the file from every read at once, but its row, its blob and its copies in the object store and in the backups stay until
 a collection run purges it after `retentionDays`, and `storage.gc.grace_period` after that the blob. A holder of `delete` or `manage` on

@@ -4168,10 +4168,10 @@ sentence that the clients get no index and what serves such readers: a repositor
 exposure selects the packages (R-EP-018; RPM's R-RPM-029). A format that filters its documents of many names by name (Helm, Conda,
 Cargo, an Ansible remote, Q-AUTHZ-456) is not warned.
 
-*Built on 2026-12-18 (package NAME-INDEX):* `hidesIndex` in [validate.go](../../internal/authz/validate.go), the fact in
+*Built:* `hidesIndex` in [validate.go](../../internal/authz/validate.go), the fact in
 [catalog.go](../../internal/formats/catalog/catalog.go), the sentence in
 [policy-model.ts](../../web/src/app/features/permissions/policy-model.ts) and [policy.go](../../internal/tfprovider/policy.go).
-*Built on 2026-12-18 (package NAME-WARN):* the rule moved to [index_warning.go](../../internal/authz/index_warning.go) with
+*Built:* the rule moved to [index_warning.go](../../internal/authz/index_warning.go) with
 `Engine.HidesIndexFor` for a grant named by selector text; `scopeWarnings` in [tokens_api.go](../../internal/api/v1/tokens_api.go) and
 `savedMappingOut` in [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go); the sentences in
 [token-secret.ts](../../web/src/app/shared/access/token-secret.ts) and [ci-common.ts](../../web/src/app/features/ci/ci-common.ts);
@@ -7845,7 +7845,7 @@ to revert here as well.
 
 ### Q-AUTHZ-9160 · A lowered default level and a restricted level are journaled and replayed
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-1b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Code: [journal_replay.go](../../internal/visibility/journal_replay.go). Tests:
 `TestR_AUTHZ_036_OnlyWhatNarrowsTheVisibilitySettingsIsJournaled`, `TestR_AUTHZ_036_AReplayedVisibilitySettingOnlyNarrows` (unit),
 `TestR_AUTHZ_036_ANarrowedVisibilitySettingStaysNarrowAfterARestore` (integration area `backup`).
@@ -7870,8 +7870,7 @@ Status: **Decided by the development agent** — selected from the options below
 [section-draft.ts](../../web/src/app/shared/section-draft.ts). Tests: `TestR_AUTHZ_033_AnUpdateThatWidensIsToldFromOneThatDoesNot` (unit),
 `TestR_AUTHZ_033_AWriteThatWidensAsksForARecentSignInBeforeItStores` (integration area `repository`), a case in each section's spec.
 
-Context: a session left open could point a remote repository at another upstream, lower one of its gates or send it out through a Bastion
-(SR-251), while the same move of a well-known repository, and a raised level, asked for a recent sign-in.
+Context: a session left open could point a remote repository at another upstream, lower one of its gates or send it out through a Bastion, while the same move of a well-known repository, and a raised level, asked for a recent sign-in.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9116,7 +9115,7 @@ Code: `virtualPatternFields` and `resolvedPolicy.virtualOnly` of [validate.go](.
 
 ### Q-AUTHZ-454 · The assistant's usage per user is read with usage:read
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. `GET /api/v1/agent/usage` ([agent.md](agent.md) R-AGENT-009) answers what each named user asked the assistant how often, how
 many tokens and when last: personal data about a person's work, as the download usage is.
 
@@ -9132,7 +9131,7 @@ Code: `x-quader-permission` of `listAgentUsage` in [api/openapi.yaml](../../api/
 
 ### Q-AUTHZ-455 · A repository-level coordinate matches a resource set whatever its patterns
 
-Status: **Decided by the development agent on 2026-12-18** (package CONDA-14) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-18** — selected from the options below; it stands until the
 owner objects. R-AUTHZ-005 said that a repository-level operation never matches a resource set whose `packages.include` is non-empty,
 while `resourceSet.matches` of [pattern.go](../../internal/authz/pattern.go) answers every repository-level coordinate with a match, the
 check without package and path asks "anywhere in this repository"
@@ -9152,7 +9151,7 @@ index's path and allowed at the repository level.
 
 ### Q-AUTHZ-456 · A virtual's member is decided anywhere in it for a document the format filters by name
 
-Status: **Decided by the development agent on 2026-12-18** (package CONDA-VN) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-18** — selected from the options below; it stands until the
 owner objects. R-AUTHZ-009 rule 2 decides a member on the request's coordinate. For a document of many names (a Conda subdir's index, a
 Cargo search) that coordinate is a path in no package, which a grant by name never matches (Q-AUTHZ-160), so a caller whose grants name
 packages lost every member of a Conda virtual and of a Cargo virtual's search, though each member serves that caller the names it reads
@@ -9167,7 +9166,7 @@ directly (measured 2026-12-18, integration `condavirtual` and `cargovirtual`).
 **Choice:** (a). A caller who reads every package of a member is decided as before; one who reads nothing of a member is refused at the
 repository level too, so the member takes no part and its upstream is not asked. Built for Conda (formats/conda.md
 [Q-CONDA-74](formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member))
-and Cargo's search (formats/cargo.md R-CARGO-014); *since 2026-12-18 (package NAME-INDEX)* for Helm's index
+and Cargo's search (formats/cargo.md R-CARGO-014); *since 2026-12-18* for Helm's index
 ([formats/helm.md](formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) Q-HELM-43) and an Ansible
 remote's API root, role lookup and role search
 ([formats/ansible.md](formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168),
@@ -9180,7 +9179,7 @@ of [resolution_descriptor_test.go](../../internal/api/v1/resolution_descriptor_t
 
 ### Q-AUTHZ-457 · A signed index of a whole repository stays refused to a caller whose read depends on the package
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../security/permissions.md)
+Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../security/permissions.md)
 H-4174 narrowed) — selected from the options below; it stands until the owner objects. Q-AUTHZ-456 let a format serve a document of many
 names to a caller whose grants name packages where the format filters it by name. Debian's `dists/` (`InRelease`, `Release`,
 `Release.gpg`, the `Packages` indexes), RPM's `repodata/` and apk's `APKINDEX.tar.gz` and `Packages.adb` are signed by the repository's
@@ -9208,7 +9207,7 @@ a reader of one package: `TestR_AUTHZ_007_DebActionMap` (integration `deblocal`)
 
 ### Q-AUTHZ-458 · The warning of a package pattern that leaves a client without its index
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, R-AUTHZ-045) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-18** (R-AUTHZ-045) — selected from the options below; it
 stands until the owner objects. Q-AUTHZ-457 keeps a signed index of a whole repository from a caller whose read depends on the package,
 so a policy with a package pattern over a Debian, RPM or apk repository gives its readers files that no client finds. What fires the
 warning, and what it tells the administrator?
@@ -9227,7 +9226,7 @@ virtual repository is left out: its members decide its content, and a pattern on
 [permissions.md](../security/permissions.md).
 ### Q-AUTHZ-460 · A path that names nothing the repository holds matches every grant of the repository
 
-Status: **Decided by the development agent on 2026-12-18** (package EP-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-18** — selected from the options below; it stands until the
 owner objects. Built: `repoInfo.ofRepository` of [index.go](../../internal/authz/index.go), read by `resourceSet.matchesIn` of
 [pattern.go](../../internal/authz/pattern.go), where a policy's grant, a token's scope and a CI mapping's grant all match. Tests:
 `TestR_AUTHZ_005_APathTheFormatAnswersForTheRepositoryMatchesEveryGrantOfIt` (unit, `internal/authz`, microseconds),
@@ -9252,7 +9251,7 @@ spec:** R-AUTHZ-005; [formats/go.md](formats/go.md) R-GO-014.
 
 ### Q-AUTHZ-459 · A token scope's warnings stand in its form and in the answer of its create
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-WARN, R-AUTHZ-045) — (a) selected from the options below;
+Status: **Decided by the development agent on 2026-12-18** (R-AUTHZ-045) — (a) selected from the options below;
 **(b) added by the planner of the package the same day**, so that the warning is read before the token exists. It stands until the
 owner objects. A token scope and a CI mapping's inline grant name packages as a policy does, but a token had no warnings at all and
 its scope cannot change after the create. Where does a token's `package_patterns_hide_index` stand, and how do both writers reach the
@@ -9281,7 +9280,7 @@ decision point sees it ([Q-AUTHZ-467](#q-authz-467--a-selector-that-does-not-par
 
 ### Q-AUTHZ-461 · The warning of a token scope or a CI mapping counts only what its owner or saver may read
 
-Status: **Decided by the planner of the package on 2026-12-18** (package NAME-WARN, R-AUTHZ-045, Q-AUTHZ-459) — selected from the
+Status: **Decided by the planner of the package on 2026-12-18** (R-AUTHZ-045, Q-AUTHZ-459) — selected from the
 options below; it stands until the owner objects. `validate-token-scope` answers any signed-in caller, and the rule covers every
 repository a selector names in the installed index. A caller could ask about `web/apt-*` with a package pattern and learn from the
 warning that a Debian repository it may not read exists; a holder of `ci:write` could learn the same from a mapping's save. Whose
@@ -9308,7 +9307,7 @@ that does not exist. **Applied in the spec:** R-AUTHZ-045, `TokenScopeCheck`, H-
 
 ### Q-AUTHZ-465 · The role-holder guard counts the local administrator
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `IdentityHoldsRole` of [identity.sql](../../internal/meta/postgres/queries/identity.sql).
 
 Context: `guardRoleHolder` (Q-AUTHZ-69) asks whether a principal holds a role and read the role bindings alone. The local
@@ -9323,7 +9322,7 @@ administrator is administrator by its kind (R-AUTHZ-010) and has none, so every 
 
 ### Q-AUTHZ-466 · A path pattern that is wrong only for a hidden repository is taken and names nothing
 
-Status: Decided by the development agent on 2026-12-23 (SR-008); **confirmed by the owner on 2026-12-23** ("Fix so
+Status: Decided by the development agent on 2026-12-23; **confirmed by the owner on 2026-12-23** ("Fix so
 lassen"). Built: `Engine.PathPatternProblems` of [path_patterns.go](../../internal/authz/path_patterns.go).
 
 Context: a token scope and a CI inline grant are refused where a path pattern cannot work on a repository their selectors cover
@@ -9352,7 +9351,7 @@ Q-AUTHZ-461.
 
 ### Q-AUTHZ-467 · A selector that does not parse is never kept, and a scope is validated before it is judged
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-007) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `patternCache` of [decide.go](../../internal/authz/decide.go), `coveredOn` of
 [index_warning.go](../../internal/authz/index_warning.go), `Service.ParseScope` of [service.go](../../internal/auth/token/service.go).
 
@@ -9374,7 +9373,7 @@ they refuse without warnings, the create with their 422. **Applied in the spec:*
 
 ### Q-AUTHZ-468 · The refusal of a token's path pattern counts what its owner or the caller reads
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-008) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `scopeReaders` of [tokens_api.go](../../internal/api/v1/tokens_api.go).
 
 Context: Q-AUTHZ-466 counts what "the writer" may read. A service account's token has two: who issues it and who owns it.
@@ -9391,7 +9390,7 @@ the reader is its saver. Who may issue or save is decided before the pattern is 
 
 ### Q-AUTHZ-469 · No project key is told to a caller without a credential while nothing is public
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-071) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `projectInSight` of [projects_api.go](../../internal/api/v1/projects_api.go), which `getProject` and
 `getProjectStorageQuota` share.
 
@@ -9415,7 +9414,7 @@ while nothing was `public` a stored key answered `401` and a missing one `404`. 
 
 ### Q-AUTHZ-470 · A project names its people to an internal caller and to its members
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-079) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `projectReads.people` and `toProject` of [projects_api.go](../../internal/api/v1/projects_api.go).
 
 Context: a `public` project carried the sign-in names of its Owners, its creator and its last editor, and the pipeline that manages it, to
@@ -9436,7 +9435,7 @@ R-UI-020, Q-UI-323; [terraform-provider.md](terraform-provider.md) R-TFP-013.
 
 ### Q-AUTHZ-472 · The endpoint an explanation is asked on decides whether the repository exists
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-073) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `Engine.explains` and `Engine.shows` of [explain_service.go](../../internal/authz/explain_service.go),
 `Engine.traceHidden` and `Engine.hideTarget` of [explain.go](../../internal/authz/explain.go).
 
@@ -9465,7 +9464,7 @@ and a deployment target the endpoint hides is not named
 
 ### Q-AUTHZ-473 · A Wiki route decides the wiki of the package it serves, and the kit serves it to a caller without the wiki
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-074) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `embeddedIn` of [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) and check 15
 ([checks_wiki.go](../../internal/formats/formattest/checks_wiki.go)).
 
@@ -9492,14 +9491,14 @@ Check 15 left out the routes declared `Wiki`, so nothing showed it.
 
 ### Q-AUTHZ-550 · Another login on an account in use needs roles:write
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-IDLINK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. It extends [Q-AUTHZ-69](#q-authz-69--what-identitieswrite-may-change-on-a-principal-that-holds-a-system-role). Built:
 `guardNewLogin` of [guards.go](../../internal/auth/principal/guards.go), `Caller.NewLogins` set in
 [auth_services.go](../../internal/api/v1/auth_services.go). Test: `TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite`
 (integration, area `identity`).
 
 Context: Q-AUTHZ-69 protects the holders of a system role. Everybody else, a project's Owner for example, could be given a second login
-identity by a holder of `identities:write` who then signed in as that person (SR-254). The same went for the subject of a pending link,
+identity by a holder of `identities:write` who then signed in as that person. The same went for the subject of a pending link,
 and for the e-mail address a pending link at a public issuer is claimed by.
 
 | Option | For | Against |
@@ -9523,7 +9522,7 @@ manages identities ([H-2881](../security/login-and-sessions.md#h-2881--at-a-priv
 
 ### Q-AUTHZ-1180 · A role holder becomes external or internal through a group only by roles:write
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-GROUPGUARD-1, SR-070) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. It extends [Q-AUTHZ-69](#q-authz-69--what-identitieswrite-may-change-on-a-principal-that-holds-a-system-role).
 
 Context: a user is external through its own flag or through a group that marks its members external (R-AUTH-044). The flag of a user who
@@ -9553,7 +9552,7 @@ auto-join reaches new users only. The sign-in's group synchronization has no cal
 
 ### Q-AUTHZ-540 · While public is unavailable, the default level counts as at most internal
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-VISDEFAULT-1, SR-076) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `Rules.CreateDefault` of [visibility.go](../../internal/visibility/visibility.go), `createLevel` of
 [internal/project](../../internal/project/visibility.go), `levelChoice.decide` of [internal/repository](../../internal/repository/visibility.go).
 
@@ -9571,7 +9570,7 @@ repositories, and public projects for an API create without a level. The dialog,
 
 ### Q-AUTHZ-541 · A CI subject without its bundle is not internal, and an unreadable repository document is disabled and hidden
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTHZ-1, SR-266) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `Subject.Internal` of [visibility.go](../../internal/authz/visibility.go), `addRepositories` of
 [index.go](../../internal/authz/index.go). Tests: `TestR_AUTHZ_030_WhoReadsByEachLevel`,
 `TestR_AUTHZ_015_AnUnreadableRepositoryDocumentIsDisabledAndHidden` (unit).
@@ -9590,7 +9589,7 @@ spec:** R-AUTHZ-030, [Q-AUTHZ-155](#q-authz-155--the-ownership-settings-of-a-rep
 
 ### Q-AUTHZ-1140 · An account of another project is named only to who may list the accounts
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-072) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. **Built:** `refuseAccountElsewhere` of [ownership.go](../../internal/authz/ownership.go), asked by
 `AddOwnerTx` and `ReservationOwners`. Tests: `TestR_AUTHZ_019_OwnershipOperationsOverHTTP` (integration, `authz`), `TestClaimsAPI`
 (integration, `repository`).
@@ -9609,7 +9608,7 @@ spec:** R-AUTHZ-019, R-AUTHZ-039.
 
 ### Q-AUTHZ-1141 · The guard of role holders does not reach a project's roles
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-075) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. No code.
 
 Context: a holder of `identities:write` can add itself to a group that is Owner of a project. The guard of
@@ -9625,7 +9624,7 @@ Context: a holder of `identities:write` can add itself to a group that is Owner 
 
 ### Q-AUTHZ-1142 · Who added an owner is named to an internal caller
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-OWNERS-1, SR-313) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `packageOwnerOf` of [ownership_api.go](../../internal/api/v1/ownership_api.go). Tests:
 `TestR_AUTHZ_019_WhoAddedAnOwnerIsNamedToInternalCallers`.
 
@@ -9642,7 +9641,7 @@ owner, manage the name or hold `policies:read`. **Applied in the spec:** R-AUTHZ
 
 ### Q-AUTHZ-1220 · A project holds at most 500 policies and 5,000 patterns
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-POLICYCOUNT-1, SR-233) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. **Built:** `maxProjectPolicies` and `maxProjectPatterns` of
 [pattern.go](../../internal/authz/pattern.go), `checkProjectBounds` of [store.go](../../internal/authz/store.go). Test:
 `TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns` (integration, area `authz`).
@@ -9663,7 +9662,7 @@ pass a bound by their number, which does no harm. The numbers were chosen, not m
 
 ### Q-AUTHZ-9100 · An owner's ID, display name and avatar are told to whom a project names its people
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. **Built:** `packageOwnerOf` and `toldPeople` of [ownership_api.go](../../internal/api/v1/ownership_api.go), the claims'
 owners in [claims_api.go](../../internal/api/v1/claims_api.go). Tests: `TestR_AUTHZ_019_AUserAmongTheOwnersIsDescribedToWhoIsToldThePeople`,
 `TestR_AUTHZ_019_WhoIsToldTheOwnersPeople` (unit), a subtest of the integration area `authz`.
@@ -9683,7 +9682,7 @@ answers are not stored, so a changed picture does not move the `ETag` of the nam
 
 ### Q-AUTHZ-17000 · A CI mapping is an owner through the CI projects its jobs can come from
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. **Built:** `ownerIdentitiesOf` of [effective.go](../../internal/authz/effective.go), `Node.MayAdmit` of
 [condition.go](../../internal/ci/claims/condition.go). Tests: `TestR_AUTHZ_024_ThePublishVerdict`,
 `TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects`, `TestR_CI_010_MayAdmitJudgesTheOneClaimItKnows` (unit), a subtest of the integration area `ci`.
@@ -9731,7 +9730,7 @@ listing asks for. The database learns nothing new: "no row" is a filter its func
 
 ### Q-AUTHZ-33690 · The removal of a repository clears its ownership rows after the row has gone
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-DELETELATEOWNER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `RemovedHooks` of [service.go](../../internal/repository/service.go), called by `finishDelete` and
 `deleteNow` of [delete.go](../../internal/repository/delete.go); `OwnershipHook.OnRemoved` of
 [ownership.go](../../internal/authz/ownership.go); `HoldForWrite` of [busy.go](../../internal/repository/busy.go), called by
@@ -9758,7 +9757,7 @@ waits for it too. **Applied in the spec:** R-AUTHZ-018 (rule 8).
 
 ### Q-AUTHZ-42960 · A download is counted for a caller who may download the item
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-TAGMANIFESTREAD-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects. **Built:** `Host.countsDownload` and `requestState.readOf` of [state.go](../../internal/formathost/state.go), asked by
 `Serve` and `RecordDownload` of [ingest.go](../../internal/formathost/ingest.go) and by the remote's `Artifact` of
 [remote.go](../../internal/formathost/remote.go). Tests: `TestR_STOR_015_ADownloadIsCountedForACallerWhoMayDownload` (unit),
@@ -9783,7 +9782,7 @@ Context: some documents count as a download when they are served: the manifest o
 
 ### Q-AUTHZ-52950 · A read asks for `manage` as a question, and a refused act records its refusal once
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-MANAGEASK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `Access.Manages`, `Access.Hides` and `Access.Sees` of [access.go](../../internal/api/edge/access.go);
 `Caller.quietly` of [copy_source.go](../../internal/files/copy_source.go);
 `manages`, `mustManage` and `refuseHidden` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go); `mayValidate` of
@@ -9813,7 +9812,7 @@ The architecture test refuses `Decide(…).Allowed()` and `Decide(…).Outcome` 
 
 ### Q-AUTHZ-53040 · Inside an exposed repository an explanation tells what the endpoint it is asked on shows
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-EXPLAINEP-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. **Built:** `Engine.shows` of [explain_service.go](../../internal/authz/explain_service.go), `Engine.traceHidden` and
 `Engine.hideTarget` of [explain.go](../../internal/authz/explain.go). Tests, unit:
 `TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows`,
@@ -9841,7 +9840,7 @@ name holds versions, for whatever the question names.
 
 ### Q-AUTHZ-66410 · A reservation and an owner hold for every spelling a format takes as one name
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-NAMEFOLD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built:** `catalog.NameFold`, `readOtherSpelling` and `coveringPattern` of
 [reservation.go](../../internal/authz/reservation.go), `namesOwned` of [reservations.go](../../internal/repository/reservations.go),
 migration `00432_package_ownership_fold`. Tests, unit: `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`,
@@ -9874,7 +9873,7 @@ Context: a local repository of six formats holds one spelling of a name. Whoever
 
 ### Q-AUTHZ-15390 · The action of `cacheFillAction` is asked of what the caller holds
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-POPULATERULES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects. **Built:** `populate` and `Subject.withoutCeilings` of [populate.go](../../internal/authz/populate.go). Tests, unit:
 [populate_ceiling_test.go](../../internal/authz/populate_ceiling_test.go).
 
@@ -9899,7 +9898,7 @@ check of a remote with `cacheFillAction: deploy` asks for `read` and for `deploy
 
 ### Q-AUTHZ-15370 · The delete of a repository that holds a global claim needs the right that removing the claim needs
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-GLOBALCLAIMDELETE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects. **Built:** `claimsOfDelete` of [delete.go](../../internal/repository/delete.go), `deleteCaller` of
 [repositories_api.go](../../internal/api/v1/repositories_api.go). Tests, integration:
 [shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go),

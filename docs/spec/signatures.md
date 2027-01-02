@@ -2989,8 +2989,8 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
 
 - **Built:** the frame ([job/job.go](../../internal/signing/job/job.go)): the table `signing_work`, `store.Enqueue` (in the commit's transaction, waking the job), the job `signing` on the queue `signing` with its task, the order by priority and time, the attempts with their back-off and the daily retry, `signing.failed`, the metrics, and `job.Kind` that a package registers ([Q-SIG-150](#q-sig-150--the-jobs-frame-kinds-the-packages-register-one-discovery-step-per-run-a-job-that-only-switches-without-a-kind)). Only the roles worker and all build the holder and the job; `internal/archtest` holds the importers of `internal/signing/key` and `internal/signing/job` (`CheckSigningKey`).
 - **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
-- **Built** (package SIG-FOLLOW): a key that does not open is an error of the run (Q-SIG-522).
-- **Built** (package SIG-HELD): a worker whose files lack the current identity's key fails the run while the job has attempts left, and
+- **Built**: a key that does not open is an error of the run (Q-SIG-522).
+- **Built**: a worker whose files lack the current identity's key fails the run while the job has attempts left, and
   every run of the job, woken or scheduled, has the task's 3 attempts (Q-SIG-523).
 
 Acceptance criteria:
@@ -4348,7 +4348,7 @@ subjects' pending signatures due at priority 0 now, the job `signature-verify` w
 signal area `signature_verdict` is raised after the commit of a verdict and after a fetch's run with the subject's digest, and with `*` after
 a batch of the trust step ([Q-SIG-139](#q-sig-139--the-trust-step-signals-every-waiting-download)). The held fill is `holdFill`; a body the
 remote engine would pass unstored because the object store is unavailable or full answers pending where a gate applies
-([Q-SIG-140](#q-sig-140--an-unstored-body-through-a-gated-remote-answers-pending)). Built 2026-12-15 (package SW-50, [Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)): the job's
+([Q-SIG-140](#q-sig-140--an-unstored-body-through-a-gated-remote-answers-pending)). Built 2026-12-15 ([Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)): the job's
 upstream is `MirrorHost.BackgroundIgnoringYield`, whose requests carry `proxy.Request.IgnoresYield`, which the background slots
 (`slots.acquireBackgroundJoined`, `yieldRuns`) read.
 
@@ -5988,7 +5988,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-SIG-53 · The signing key is ECDSA P-256 or P-384; npm signs with P-256 only
 
-Status: **Decided by the owner on 2026-12-23** (package SRL-SIGNKEY-1, SR-145): "Option A passt für mich", from the three options of
+Status: **Decided by the owner on 2026-12-23**: "Option A passt für mich", from the three options of
 that day below. It reverses the RSA part of the development agent's decision of 2026-12-09, which had followed the owner's remark: "Das hier
 ist OpenSource, Free 4 all, es gibt keine "Firma", aber ich hoffe natürlich dass es andere Firmen nutzen werden. Diese können dann ggf.
 auch interne Zertifikate ausstellen."
@@ -6719,7 +6719,7 @@ says a local version with a servable bundle carries `dist.attestations`; a local
 
 **Choice:** (a); revisit with stage 2's signing of local packages. **Applied in the spec:** R-SIG-028.
 
-**Revised on 2026-12-12** (package PY-20): stage 2 is built, and npm fetches a version's attestations only when its document names
+**Revised on 2026-12-12**: stage 2 is built, and npm fetches a version's attestations only when its document names
 `dist.attestations` (R-SIG-028), so under (a) `npm audit signatures` never checked a local package's provenance, although the endpoint
 served it.
 
@@ -8442,7 +8442,7 @@ The upgrade records what it changed ([Q-SIG-109500](#q-sig-109500--an-upgrades-c
 
 ### Q-SIG-440 · Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not
 
-Status: **Decided by the development agent on 2026-12-10** (package TF-4); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
 
 Context: a local Terraform repository signs every provider version's `SHA256SUMS` with its own key, and the clients verify that signature
 (formats/terraform.md R-TF-008, Q-TF-8). A publisher may upload its own `SHA256SUMS` and signature with the version; they are kept and
@@ -8470,7 +8470,7 @@ R-SIG-063. Code: [signatures.go](../../internal/formats/terraform/signatures.go)
 
 ### Q-SIG-450 · A publisher statement is held at the integrity check, and a difference is an invalid signature
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P4), specifying the owner's Q-PYPI-38; it stands until the owner
+Status: **Decided by the development agent on 2026-12-12**, specifying the owner's Q-PYPI-38; it stands until the owner
 objects.
 
 Context: PyPI's provenance names its publisher beside its attestations, and npm's registry holds a provenance to the package's
@@ -8488,7 +8488,7 @@ the digest is compared, and the trust step keeps judging only who the signer is.
 
 ### Q-SIG-451 · The publisher of a local upload is the CI job that uploaded it, and there is no list of trusted publishers
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P5), under the owner's rule "simple by default, details on demand";
+Status: **Decided by the development agent on 2026-12-12**, under the owner's rule "simple by default, details on demand";
 it stands until the owner objects.
 
 Context: the owner's option (c) of Q-PYPI-38 named "a policy of trusted identities per repository". An upload carries attestations and no
@@ -8509,7 +8509,7 @@ Q-PYPI-38.
 
 ### Q-SIG-452 · An upload's attestations are checked in the replica that serves the upload, while it waits
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects. It narrows Q-SIG-5 (the
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects. It narrows Q-SIG-5 (the
 worker verifies) for this one check: [ADR-435](../decisions.md#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier).
 
 Context: PEP 740: "If the index fails to verify any attestation in attestations, it MUST reject the upload." Every other verification runs
@@ -8528,7 +8528,7 @@ and DER that the upload's process already holds. **Applied in the spec:** R-SIG-
 
 ### Q-SIG-453 · The upload's check is offline and needs a verified log entry
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: a Fulcio certificate is valid for ten minutes (sampleproject's: 2024-11-06 22:37:07 to 22:47:07 [V-live]); a verifier "may" check
 the transparency entries "under its own policy" [V-doc]. Subject: every attested upload, in installations with and without internet.
@@ -8543,7 +8543,7 @@ the transparency entries "under its own policy" [V-doc]. Subject: every attested
 
 ### Q-SIG-454 · PEP 740's attestation is a scheme of its own, read by converting it into a Sigstore bundle
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P4); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8555,7 +8555,7 @@ Status: **Decided by the development agent on 2026-12-12** (package PY-P4); it s
 
 ### Q-SIG-455 · npm's provenance is held to the package's repository, and what npm's clients get does not change
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P7); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: registry.npmjs.org refuses a publish whose provenance names another repository than the package [V-doc]. Quader's local publish
 keeps every provenance and offers it to npm when the public Sigstore verifies it (Q-SIG-35); `npm audit signatures` checks the bundle
@@ -8573,7 +8573,7 @@ package refused switches its gate on (R-SIG-061). **Applied in the spec:** R-SIG
 
 ### Q-SIG-456 · The details name a publisher in words and keep identities and digests in the technical details
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8584,7 +8584,7 @@ Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it s
 
 ### Q-SIG-457 · The publisher statement is part of its signature row's key
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P4); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: a row is one signature against one subject (Q-SIG-21), checked once and shown in every repository that attaches it. The statement
 is not in the signed bytes: two repositories, or a re-uploaded provenance, can hold the same attestation of the same file under two
@@ -8600,7 +8600,7 @@ statements, and the verdict depends on which one (R-SIG-080).
 
 ### Q-SIG-459 · With signatures switched off, an upload's attestations are not checked
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: `signatures.enabled: false` means no signature is detected, checked or shown (R-SIG-040), and the replica then has no store to read
 roots from. A PEP 740 upload still carries attestations where its uploader attaches them. PyPA's publishing action makes and uploads them
@@ -8618,7 +8618,7 @@ off.
 
 ### Q-SIG-460 · A signature document stored before its file is detected again by the run its fill queues
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-18); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: a remote's document is detected when it is stored, and a candidate that names its file by path is kept only when that file is
 stored (`candidateOf`). A client that reads a PyPI provenance or npm's attestations before the file stored the document with nothing
@@ -8635,7 +8635,7 @@ waits for it.
 
 ### Q-SIG-463 · The sentence of a statement's verdict names what the statement names
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: R-SIG-083 gave two sentences, "Signed by the workflow its publisher names." and the difference's. A Google statement names an
 account and npm's a repository, not a workflow; `publisher_unknown` is the state `unsupported`, whose sentence "Scheme not supported."
@@ -8651,7 +8651,7 @@ blames the scheme Quader reads.
 
 ### Q-SIG-464 · A kind's name is worded by the screen, keyed by the descriptor's English name
 
-Status: **Decided by the development agent on 2026-12-12** (package PY-19); it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12**; it stands until the owner objects.
 
 Context: the sentence of R-SIG-009 listed the kinds by the names of the formats' declarations, which are English: a German page of a PyPI
 remote read "Signaturen, die dieses Format kennt: publish attestation, provenance attestation."
@@ -8700,7 +8700,7 @@ blobs, not the manifest it is held to.
 
 ### Q-SIG-474 · A signature layer's commit finds its signature through the manifests that name it
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-10 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until
 the owner objects. Built: `Carriers` of [signatures.go](../../internal/formats/oci/signatures.go) (`formats.SignatureCarriers`), the
 commit hook's `BlobArrived` of [hooks.go](../../internal/formathost/hooks.go).
 
@@ -8720,7 +8720,7 @@ integration case read `malformed` before, and stayed `pending` without this step
 
 ### Q-SIG-494 · A check in flight never undoes the arrival it waited for
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-12 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until
 the owner objects. Built: `signatures.arrivals`, `SignatureBlobArrived` and `SignatureDefer` of
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `transient` and `one` of
 [job.go](../../internal/signatures/job/job.go).
@@ -8746,7 +8746,7 @@ the row it wrote. **Applied in the spec:** R-SIG-011; [formats/oci.md](formats/o
 
 ### Q-SIG-496 · An object recorded before it is stored is a check that could not run
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-11 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until
 the owner objects. Built: `object_stored` of `SignatureDueRows` in
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `waitsForObject` of
 [job.go](../../internal/signatures/job/job.go), `descriptorKind` of [signatures.go](../../internal/formats/oci/signatures.go).
@@ -8787,7 +8787,7 @@ flowchart LR
 
 ### Q-SIG-497 · A record that names an object's scheme more exactly renames it and checks it anew
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-13 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until
 the owner objects. Built: `SignatureInsertObjects`, `SignatureRecheckRenamed`, `SignatureInsertRows` and `SignatureSetResult` of
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `insert` of [store.go](../../internal/signatures/store/store.go),
 `WriteCheck` of [checks.go](../../internal/signatures/store/checks.go).
@@ -8831,7 +8831,7 @@ sequenceDiagram
 
 ### Q-SIG-498 · A restored signature file's attachment comes back with it; hiding a trashed carrier stays open
 
-Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
 the owner objects. The restore half is built by the trash's own rows; the hiding half is built since M8-L1
 ([storage.md](storage.md) Q-STOR-779), which closed H-3509.
 
@@ -8850,7 +8850,7 @@ gate, release and view queries) [V, a count of the statements naming the table].
 
 ### Q-SIG-499 · Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips
 
-Status: **Decided by the development agent on 2026-12-14** in building package FC-25; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14**; it stands until the owner objects.
 
 Context: a Terraform remote stores a version's download answer, its upstream's `SHA256SUMS` and that file's signature as documents, as
 they came, and holds the zip to them before it is stored (formats/terraform.md R-TF-016). Nothing of the signature was a stored signature:
@@ -8884,7 +8884,7 @@ only while it names the zip by its SHA-256
 
 ### Q-SIG-500 · A virtual repository reads the attachments of every member the caller reads
 
-Status: **Decided by the development agent on 2026-12-15** in building package SW-49; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: `cosign sign` through a virtual repository with a local deploy target stores the signature in the local member, which does not
 hold the image its remote member serves. Measured on chain 29 (`ocivirtual`, the case of R-SIG-027 before this change, the signature
@@ -8910,7 +8910,7 @@ R-SIG-004, R-SIG-027, R-SIG-073. Code: `attachedMembers` of [signatures_views.go
 
 ### Q-SIG-501 · The fetch of a remote's signatures ignores the signal `mirror_yield`
 
-Status: **Decided by the development agent on 2026-12-15** in building package SW-50; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: measured on SW-49's case (`ocivirtual`, R-SIG-027, `hub-a`'s fetch on, one replica of the role `all`). The pull's `GET` of the
 tag is a probe that queues the image's background download (R-REPO-065); the pull's own blob `GET`s take that download's flights over
@@ -8937,7 +8937,7 @@ The rules that bound the background (`B`, the slots, a waiting client, the pre-e
 
 ### Q-SIG-502 · The preview of a virtual repository reads a member where the caller pulls through it
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-5; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: measured on LO-5's case (R-SIG-065, area `signatures`): a security-admin who reads `files-all` and `files-b`, and of `files-a` only
 `pub/**`, previewed `files-all` before this change and got 6 items examined, 4 artifacts, 3 passing, and as its example `priv/y.bin` of
@@ -8959,7 +8959,7 @@ and shows no path the caller cannot read. The auditor reads every repository's m
 
 ### Q-SIG-503 · A release judges the stored files of the artifact that the caller reads
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-5; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: measured on LO-5's case: a release at a virtual repository answered 404 `repository_not_found` to every caller, an administrator
 included, because the read of the repository was asked as a read of its stored rows, and a virtual repository stores none. Read in the code:
@@ -8977,7 +8977,7 @@ caller's pull reads; the bound keeps one request small. **Applied in the spec:**
 
 ### Q-SIG-504 · Every repository's preview counts only what the caller may read
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-129; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: Q-SIG-502 made a virtual repository's preview ask the pull's question per item; a local or remote repository's preview still
 judged every stored item. Measured on R-SIG-065's case extended to `files-a` (local, area `signatures`): a security-admin who reads
@@ -8998,7 +8998,7 @@ withholds. A writer who must judge the effect on the content asks for a read of 
 
 ### Q-SIG-505 · A list of releases names a release by a file the caller reads, and leaves out the others
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-130; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: the lists of releases (the repository's, `GET /api/v1/signatures/releases` and the impact's `released`) admitted a repository the
 caller reads in full or in part and named each release by the first stored file with its bytes, read by the caller or not. Measured on
@@ -9024,7 +9024,7 @@ stands in every list it is in. **Applied in the spec:** R-SIG-065, R-SIG-070, R-
 
 ### Q-SIG-506 · The preview says always that it counts only what the reader may read
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-131; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: since Q-SIG-504 the preview counts only the items the caller reads. A configurator without a read sees "0 of 0 artifacts pass",
 one with a path grant a smaller count than the repository holds; either may read it as the repository's whole content and switch on a gate
@@ -9042,7 +9042,7 @@ Code: `gate-scope` of [repository-signatures.ts](../../web/src/app/features/repo
 
 ### Q-SIG-507 · A restore and a copy write their signing work at once
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-134; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: the work a retirement writes skips an item in the trash (`SigningNPMItemsOf`; an attestation's row ends at once with nothing to
 sign), discovery reads live items only, and a restore wrote no work: a restored npm version carried no served signature, and `npm audit
@@ -9067,7 +9067,7 @@ closes the window. The rows carry the reason and priority of a commit (`upload`,
 
 ### Q-SIG-508 · An attestation names the bytes its item holds; an overwrite makes it again
 
-Status: **Decided by the development agent on 2026-12-15** in building package LO-134; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15**; it stands until the owner objects.
 
 Context: an overwrite in place (a `PUT` over a generic file, a copy with overwrite) keeps the item's id and so its row of
 `signing_attestations`. The commit writes the item's work, but the job kept an attestation by the current identity whose malware state
@@ -9093,7 +9093,7 @@ in [attest/attest.go](../../internal/signing/attest/attest.go), `SigningAttestat
 
 ### Q-SIG-509 · A virtual repository's preview reads no member for a caller its gate refuses
 
-Status: **Decided by the development agent on 2026-12-16** in building package LO-148; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16**; it stands until the owner objects.
 
 Context: the preview of a virtual repository asks per item whether the caller reads the path of a member through it
 (`Files.ReadsThrough`, Q-SIG-502). That question is decided on the member; the gate of the virtual repository itself (authorization.md
@@ -9113,7 +9113,7 @@ member was shown that the caller could not read in that member directly. **Appli
 
 ### Q-SIG-510 · An RPM package's header signature is checked over its header, with the payload held to the header's digests
 
-Status: **Decided by the development agent on 2026-12-17** in building package RPM-10; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17**; it stands until the owner objects. Built:
 `rpmHeader` of [rpm.go](../../internal/signatures/scheme/openpgp/rpm.go), the detector of
 [formats/rpm/signatures.go](../../internal/formats/rpm/signatures.go).
 
@@ -9133,7 +9133,7 @@ verifies. The gate passes a package by its signature (R-SIG-063).
 
 ### Q-SIG-512 · An apk package's signature is checked over its control member, with the data held to its datahash
 
-Status: **Decided by the development agent on 2026-12-18** in building package APK-7; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 [apkrsa.go](../../internal/signatures/scheme/apkrsa/apkrsa.go), the detector of [formats/apk/signatures.go](../../internal/formats/apk/signatures.go).
 
 Context: `abuild-sign` signs the compressed control member of a v2 package, not the file; the control member's `.PKGINFO` names the data
@@ -9153,7 +9153,7 @@ R-SIG-005, R-SIG-006; [formats/alpine.md](formats/alpine.md) R-APK-024; [artifac
 
 ### Q-SIG-513 · A public-key anchor holds up to 32 keys
 
-Status: **Decided by the development agent on 2026-12-18** in building package APK-7; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 `maxPublicKeys` of [material.go](../../internal/signatures/anchors/material.go), the API's and the chart's schemas.
 
 Context: Alpine signs with 18 keys, one set per architecture, all in `/usr/share/apk/keys` [V: `internal/formats/apk/alpinekeys`]; a
@@ -9168,7 +9168,7 @@ Context: Alpine signs with 18 keys, one set per architecture, all in `/usr/share
 
 ### Q-SIG-515 · An RPM or apk remote's upstream keys check its packages' signatures and are no anchor
 
-Status: **Decided by the development agent on 2026-12-18** in building package SIG-UK; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 `SignatureUpstreamKeys` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `armoredKeys` and `pemKeys`
 of [settings_keys.go](../../internal/signatures/store/settings_keys.go).
 
@@ -9199,7 +9199,7 @@ R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-030, [formats/alpine.md](forma
 
 ### Q-SIG-516 · The RPM presets' release keys are shipped as anchors
 
-Status: **Decided by the development agent on 2026-12-18** in building package SIG-UK; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 `anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), from the leaf
 [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go).
 
@@ -9229,7 +9229,7 @@ CentOS's key page says the same of every stable package [V-doc: [centos.org/keys
 
 ### Q-SIG-517 · openSUSE's key is shipped as an anchor
 
-Status: **Decided by the development agent on 2026-12-18** in building package PGP-V3; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 `anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), the key
 [opensuse.asc](../../internal/formats/rpm/keys/opensuse.asc) of the leaf [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go).
 Tests: `TestR_SIG_017_EveryShippedDocumentParses` (Go unit, milliseconds), the count of shipped anchors of
@@ -9256,7 +9256,7 @@ read once on 2026-12-18 [V-live]:
 
 ### Q-SIG-519 · SUSE's package keys are shipped as their own anchor
 
-Status: **Decided by the development agent on 2026-12-18** in building package SUSE-KEYS; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built:
 `anchorsOf` of [release.go](../../internal/signatures/shipped/release.go), `SUSE` of the leaf
 [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go). Tests: `TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys`
 (Go unit, five packets of Leap's packages, milliseconds), `TestR_SIG_017_EveryShippedDocumentParses`, `TestR_RPM_017_TheKeysOfThePresets`
@@ -9291,7 +9291,7 @@ Enterprise itself, and SUSE publishes two reserve keys (`A1BFC02BD588DC46`, `C7B
 
 ### Q-SIG-520 · openSUSE's Backports keys join openSUSE's anchor
 
-Status: **Decided by the development agent on 2026-12-18** in building package SUSE-KEYS; it stands until the owner objects. Built: `OpenSUSE`
+Status: **Decided by the development agent on 2026-12-18**; it stands until the owner objects. Built: `OpenSUSE`
 of the leaf [internal/formats/rpm/keys](../../internal/formats/rpm/keys/keys.go). Tests: those of Q-SIG-519.
 
 Context: the count of Q-SIG-519 found a third signer: openSUSE's build service signs the Backports for SUSE Linux Enterprise 15 SP6 and
@@ -9308,7 +9308,7 @@ Signing Key.
 
 ### Q-SIG-521 · A run reads the next waiting row's time with its last due rows
 
-Status: **Decided by the development agent on 2026-12-19** in building package SIG-WAKE; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19**; it stands until the owner objects. Built:
 `DueWork` of [store/work.go](../../internal/signing/store/work.go), `work` of [job/job.go](../../internal/signing/job/job.go). Tests:
 `TestR_SIG_053_ARowWhoseTimeComesWhileTheJobReadsGetsTheJobsWake`.
 
@@ -9327,7 +9327,7 @@ checks, lost the second's attestation so (CI run 50522742629; with the gap widen
 
 ### Q-SIG-522 · A key that does not open fails the run, and the job's back-off tries it again
 
-Status: **Decided by the development agent on 2026-12-19** in building package SIG-FOLLOW; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19**; it stands until the owner objects. Built:
 `current` of [job/job.go](../../internal/signing/job/job.go), `Holder.For` of [job/holder.go](../../internal/signing/job/holder.go).
 Tests: `TestR_SIG_049_AKeyThatFailsToOpenIsTriedAgainAfterTheJobsBackOff`.
 
@@ -9348,7 +9348,7 @@ ends `superseded`); an announce period that ends while the key fails is switched
 
 ### Q-SIG-523 · A worker without the key of the files leaves the run to another while attempts are left
 
-Status: **Decided by the development agent on 2026-12-19** in building package SIG-HELD; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19**; it stands until the owner objects. Built:
 `current` of [job/job.go](../../internal/signing/job/job.go), `SigningKind` of [job/kinds.go](../../internal/signing/job/kinds.go)
 (declared since [Q-ARCH-1392](architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)),
 `jobs.Job.LastAttempt`. Tests: `TestR_SIG_049_AWorkerWithoutTheKeyOfTheFilesLeavesTheRunToOneThatHoldsIt`,
@@ -9379,7 +9379,7 @@ The wake-ups' `KindSpec` carries the 3 attempts, so a woken job's last attempt c
 
 ### Q-SIG-530 · A registry's signature alone never reads as "No signature" above it
 
-Status: **Decided by the development agent on 2026-12-21** in building package SIG-WORDS; it stands until the owner objects. **Superseded
+Status: **Decided by the development agent on 2026-12-21**; it stands until the owner objects. **Superseded
 in part by [Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)**: a file's fact
 names a registry's signature its details list. Built:
 `knownKindsSentence` and `noPublisherSignature` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), `factWord`
@@ -9410,7 +9410,7 @@ R-SIG-009, R-SIG-002, Q-SIG-235.
 
 ### Q-SIG-536 · The root's age counts from the last refresh that confirmed it
 
-Status: **Decided by the owner on 2026-12-21** — option (a), as recommended. Built (package SIG-ROOT-AGE): the column
+Status: **Decided by the owner on 2026-12-21** — option (a), as recommended. Built: the column
 `signature_settings.trust_root_checked_at` (migration `…_signature_trust_root_checked`), set by `SignatureTrustRootSucceeded` on every
 success; `gaugesOf` of [job.go](../../internal/signatures/job/job.go); the fact **Checked** of
 [signature-settings.html](../../web/src/app/features/settings/signature-settings.html); `checkedAt` of `SignatureTrustRoot` in the API.
@@ -9432,7 +9432,7 @@ The owner's words: "Ja, SIG-ROOT-AGE einplanen: Option A".
 
 ### Q-SIG-537 · The signer a data port hands out holds the key in a closure
 
-Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-21**; it stands until the owner objects. Built:
 `Opaque` and `OpenRSASigner` of [repokeys/signer.go](../../internal/repokeys/signer.go), apk's `Signers` of
 [formatdata/apk/index.go](../../internal/formatdata/apk/index.go). Tests: `TestR_REPO_080_AnOpenedKeyIsHandedOutAsASignerThatIsNoKeyType`,
 `TestR_REPO_080_OpenRSASignerReadsTheSecretAndClearsIt`, `TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid`.
@@ -9452,7 +9452,7 @@ the port hands the format must sign without giving the key up.
 
 ### Q-SIG-538 · The check refuses key types, the custody and a signer from a port, by type and name
 
-Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-21**; it stands until the owner objects. Built:
 `CheckFormatKeys` and `FormatSignersAllowed` of [archtest/formatkeys.go](../../internal/archtest/formatkeys.go), its fixture
 `testdata/formatkeys`. Tests: `TestR_REPO_080_NoFormatHoldsAPrivateKey`.
 
@@ -9472,7 +9472,7 @@ same. **Applied in the spec:** [repositories-and-proxy.md](repositories-and-prox
 
 ### Q-SIG-539 · Hex's port signs only with the key the ETag named
 
-Status: **Decided by the development agent on 2026-12-21** in building package SIGN-PORT; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-21**; it stands until the owner objects. Built:
 `SignRegistry` of [formatdata/hex/store.go](../../internal/formatdata/hex/store.go), `signFile` of
 [formats/hex/render.go](../../internal/formats/hex/render.go). Tests: `TestR_HEX_006_ThePortSignsARegistryResourceAsTheKeyDid`,
 `TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing`.
@@ -9491,7 +9491,7 @@ Context: a Hex registry file's `ETag` names the primary key's PEM, read before t
 
 ### Q-SIG-540 · A signature whose text the row cannot hold is malformed
 
-Status: **Decided by the development agent on 2026-12-23** in building package SRF-TEXT-1; it stands until the owner objects. Built: `held`
+Status: **Decided by the development agent on 2026-12-23**; it stands until the owner objects. Built: `held`
 of [scheme/all/held.go](../../internal/signatures/scheme/all/held.go). Tests: `TestR_SIG_013_AResultTheRowCannotHoldIsMalformed`,
 `TestR_SIG_013_AHostileBundleIsMalformedBeforeItsRow`.
 
@@ -9511,7 +9511,7 @@ always. **Applied in the spec:** R-SIG-005, R-SIG-013.
 
 ### Q-SIG-68640 · A signature the tables cannot hold is left out, and its artifact is stored
 
-Status: **Decided by the development agent on 2027-01-01** in building package SRF-TEXT-3; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2027-01-01**; it stands until the owner objects. Built:
 `bounded` and `unstorable` of [store.go](../../internal/signatures/store/store.go). Tests:
 `TestR_SIG_003_ASignatureTheTablesCannotHoldIsLeftOut`, `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow`.
 
@@ -9531,7 +9531,7 @@ location's is in bytes, since it stands in a key. **Applied in the spec:** R-SIG
 
 ### Q-SIG-541 · A verdict the database refuses is a check that could not run
 
-Status: **Decided by the development agent on 2026-12-23** in building package SRF-TEXT-1; it stands until the owner objects. Built: `one`
+Status: **Decided by the development agent on 2026-12-23**; it stands until the owner objects. Built: `one`
 of [job.go](../../internal/signatures/job/job.go), `Discover` of [discover.go](../../internal/formathost/discover.go), `Refused` of
 [store.go](../../internal/signatures/store/store.go). Tests: `TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun`,
 `TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses`, `TestR_SIG_011_ASignatureWithUnusualTextNeverStopsTheOthers`.
@@ -9548,7 +9548,7 @@ row as well. **Applied in the spec:** R-SIG-011.
 
 ### Q-SIG-542 · A weak algorithm is said in its own words, and the gate's sentence names it as a cause
 
-Status: **Decided by the development agent on 2026-12-24** in building package SRF-GEMSHA1-1; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-24**; it stands until the owner objects. Built:
 `unsupportedWords` and `entrySentence` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), `factWord` of
 [file-view.ts](../../web/src/app/views/files/file-view.ts), `reasonText` of [gate.go](../../internal/signatures/gate/gate.go),
 `gateReasonSentence` of [gate-words.ts](../../web/src/app/views/signatures/gate-words.ts) and the two banners of
@@ -9587,7 +9587,7 @@ in the spec:** R-SIG-003, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068, [api-and-u
 
 ### Q-SIG-620 · The trust root says what a Sigstore bundle must prove
 
-Status: **Decided by the development agent on 2026-12-24** in building package SRL-SIGSTORE-1; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-24**; it stands until the owner objects. Built:
 `Judge` of [judge.go](../../internal/signatures/scheme/sigstore/judge.go); unit `TestR_SIG_008_TheTrustRootSaysWhatABundleMustProve`,
 `TestR_SIG_080_SampleprojectsProvenanceIsValidUnderThePublicRootAtItsLogTime` (a real bundle with both proofs).
 
@@ -9615,7 +9615,7 @@ R-SIG-008.
 
 ### Q-SIG-1250 · An OpenPGP signature with a critical notation is not read
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-283) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 Context: a signer can put a notation into a signature and mark it critical: a condition, which a reader that does not know the notation
@@ -9637,7 +9637,7 @@ R-SIG-006; [formats/debian.md](formats/debian.md) R-DEB-020. Tests: `TestR_DEB_0
 
 ### Q-SIG-1251 · The signed text of an inline signature is the message the object itself is
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-285) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 Context: the check read an object that is not one clean cleartext message a second time, with a reader that skips what stands before the
@@ -9656,7 +9656,7 @@ rule before they are stored. **Applied in the spec:** R-SIG-006; [formats/oci.md
 
 ### Q-SIG-1252 · A NuGet signature's content type is id-data, and its attribute says so
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-284) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 Context: a CMS signature declares the type of its content twice: beside the content, which no signature covers, and in the signed
@@ -9684,7 +9684,7 @@ their verdicts. **Applied in the spec:** R-SIG-006, Q-SIG-116. Code: `parse` of
 
 ### Q-SIG-610 · A change of an Ansible version's signatures asks the collection's ownership in its transaction
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-ANSSIG-1, SR-081) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. **Built:** `signatureOwnership` of [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go), `lockForSignature`
 of [signatures_store.go](../../internal/formatdata/ansible/signatures_store.go).
 
@@ -9702,7 +9702,7 @@ collection needs `manage` or a place among its owners. **Applied in the spec:** 
 
 ### Q-SIG-2080 · The accepted anchors are told to who reads the repository's configuration, and an anchor's count to who reads the installation's settings
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGVIEW-1, SR-314, SR-315) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects.
 
 Context: two answers told a reader more than the page they belong to. The signatures of an artifact named the trust anchors the
@@ -9733,7 +9733,7 @@ signatures of the whole installation each installation anchor knows.
 
 ### Q-SIG-2200 · A refresh of the public root never goes back behind what Quader verified
 
-Status: **Decided by the development agent on 2026-12-23** (package SRL-TUF-1, SR-148) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until
 the owner objects.
 
 Context: every refresh started at the TUF root sigstore-go embeds, two root versions behind the release's, and kept nothing of what it
@@ -9756,7 +9756,7 @@ snapshot is a fourth such row, and a kept version counts while its document veri
 
 ### Q-SIG-4040 · A kept version counts while its document verifies
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-ROOTTUF-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-SIG-2200 holds a refresh to the versions Quader verified before. When the Sigstore project replaces a key, what was signed with
@@ -9784,7 +9784,7 @@ next refresh. Gap:
 
 ### Q-SIG-36110 · A check that failed is a state of its own, without a badge
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `BadgeCheckFailed` of [badge.go](../../internal/signatures/badge.go), `signatureStateWord` and `entrySentence` of
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts). Tests:
 `TestR_SIG_009_TheBadgeIsTheBestCountingSignature`, the cases R-SIG-009 of
@@ -9807,7 +9807,7 @@ not be checked** and that Quader tries again every day (R-SIG-011). A gate refus
 
 ### Q-SIG-68440 · A signature's check reads a signed document and a package's repository by exact names
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TWINNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `manifestFile`, `listedFiles` and `readCollectionFile` of
 [ansible.go](../../internal/signatures/scheme/openpgp/ansible.go), `RepositoryURL` of
 [repository.go](../../internal/formats/npm/manifest/repository.go), `repositoryOf` and `urlOf` of
@@ -9828,7 +9828,7 @@ are passed over. **Applied in the spec:** R-SIG-031, R-SIG-084, Q-ARCH-1587.
 
 ### Q-SIG-68460 · Every RSA key entered to verify with has 2048 to 8192 bits
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-RSAMAX-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. Built: `keyReason` of [ca.go](../../internal/signatures/anchors/ca.go), `rootKeysFit` of
 [sigstore.go](../../internal/signatures/anchors/sigstore.go), `checkSigning` of [certs.go](../../internal/openpgp/certs.go),
 `ParsePublicKeys` of [keys.go](../../internal/formats/apk/adb/keys.go), [validate_hex.go](../../internal/repository/validate_hex.go) and
@@ -9856,7 +9856,7 @@ import, also where Quader checks its own signature again. **Applied in the spec:
 
 ### Q-SIG-125110 · The value of a block holds every key identifier of a signature, in bytes
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: a block names its signer as a signature does, and a key identifier of a signature has at most 2,048 bytes (`signatures.MaxKeyID`).
@@ -9971,8 +9971,7 @@ identity has no RSA key. It was the development agent's of 2026-12-09.
 
 ### Q-SIG-427 · A key of another type is refused with the list of the accepted ones
 
-Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53; it stands until the owner objects. **Amended on 2026-12-25**
-(package SRL-SIGNKEY-1, SR-145): the sentence, and a PKCS#1 block.
+Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53; it stands until the owner objects. **Amended on 2026-12-25**: the sentence, and a PKCS#1 block.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10001,7 +10000,7 @@ development agent's of 2026-12-09 and amended [ha-and-helm.md](ha-and-helm.md) Q
 
 ### Q-SIG-2201 · A stored identity with an RSA key is not carried over
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SIGNKEY-1, SR-145) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: between 2026-12-09 and 2026-12-23 an identity could have an RSA key ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-npm-signs-with-p-256-only)).
@@ -10021,7 +10020,7 @@ R-SIG-045; [artifact-signatures.md](../security/artifact-signatures.md).
 
 ### Q-SIG-2202 · An RSA key from the Helm values: the chart's member fails the render, a Secret's key is refused by the worker
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SIGNKEY-1, SR-145, SR-146) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. It replaces [Q-SIG-428](#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default).
 
 | Option | What it means | For | Against |
@@ -10055,7 +10054,7 @@ R-API-058; [bastion.md](bastion.md) R-BAS-106; [formats/maven.md](formats/maven.
 
 ### Q-SIG-2241 · A service account counts as a person of the company
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10067,7 +10066,7 @@ the owner objects.
 
 ### Q-SIG-2242 · Private CI is what `Subject.Internal()` calls internal
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10079,7 +10078,7 @@ the owner objects.
 
 ### Q-SIG-2243 · The audience test is `edge.InternalCaller`
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10092,7 +10091,7 @@ the owner objects.
 
 ### Q-SIG-2244 · A request through a Bastion never reads who uploaded
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10104,7 +10103,7 @@ the owner objects.
 
 ### Q-SIG-2245 · A withheld member is null, not absent
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10117,7 +10116,7 @@ the owner objects.
 
 ### Q-SIG-2246 · The receipt states the kind of account as `origin.principalKind`
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10131,7 +10130,7 @@ the owner objects.
 
 ### Q-SIG-2247 · The predicate stays receipt v1
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10143,7 +10142,7 @@ the owner objects.
 
 ### Q-SIG-2248 · A receipt signed before keeps what it states
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10157,7 +10156,7 @@ R-SIG-051.
 
 ### Q-SIG-2249 · The page of an outside caller says "Uploaded", without the kind of account
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10169,7 +10168,7 @@ the owner objects.
 
 ### Q-SIG-2250 · The answer of a deploy follows the rule of the description
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10182,7 +10181,7 @@ the owner objects.
 
 ### Q-SIG-2251 · A format gives a member that names who uploaded a second time, without the name
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: two formats name accounts of this installation in a version's metadata: Maven, who deployed each earlier build of a snapshot
@@ -10199,7 +10198,7 @@ Context: two formats name accounts of this installation in a version's metadata:
 
 ### Q-SIG-2252 · `createdBy` of an Ansible import task is null for an outside caller
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10212,7 +10211,7 @@ the owner objects.
 
 ### Q-SIG-2253 · What a publisher signed, what an upstream states and a package's own name stay for every reader
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10224,7 +10223,7 @@ the owner objects.
 
 ### Q-SIG-2254 · The Bastion's strip stays as a second hold
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 | Option | What it means | For | Against |
@@ -10237,7 +10236,7 @@ leaves it out at its source. **Applied in the spec:** [bastion.md](bastion.md) R
 
 ### Q-SIG-3440 · A weak key is called weak in every trust anchor, and a weak signature's words name no algorithm
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-WEAKKEYKINDS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: an RSA key below 2048 bits answered `public_key` or `certificate` in a CA certificate, a PEM public key and an apk remote's
@@ -10406,7 +10405,7 @@ its number. The hold gets no column. **Applied in the spec:** R-SIG-039, R-SIG-0
 
 ### Q-SIG-55600 · A release built after the refresh a restore holds for ends the hold, whatever its number
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TRUSTRENUMBER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: a hold ends where the held version is reached (Q-SIG-45710). An update repository can start the numbers of its snapshot again when
@@ -10435,7 +10434,7 @@ documents stay out of use, which is the safe side. The development agent would r
 
 ### Q-SIG-66850 · An anchor a restore suspended is marked until somebody decides about it
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-ANCHORMARK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects.
 
 Context: the replay switches off an anchor whose restored material cannot be compared with a later change (R-SIG-041) and prints both. The
@@ -10461,7 +10460,7 @@ page is where somebody switches it on again, perhaps weeks later and not the one
 
 ### Q-SIG-80740 · A line of the replay names the anchor with its scope or project and prints the journaled state without a certificate or a key
 
-Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the
 owner objects.
 
 Context: an anchor's key is unique in its scope and project alone. Its material holds up to a megabyte of certificates and keys, and who reads
@@ -10478,7 +10477,7 @@ the line compares it with the anchor's page (R-SIG-041).
 
 ### Q-SIG-80750 · The replay keeps the switch of a shipped anchor, found by its key
 
-Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the
 owner objects.
 
 Context: title, kind and material of a shipped anchor are the release's, and `quader migrate` stores it, under an ID of that database. Only the
@@ -10498,7 +10497,7 @@ Test: `TestR_SIG_041_AShippedAnchorStaysSwitchedOff`.
 
 ### Q-SIG-66870 · A blocked signature and an anchor of the installation say only what is known
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-BLOCKEDUNKNOWNKEY-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects.
 
 Context: a block names a fingerprint, a key ID or an identity, so it also meets a signature whose key Quader does not have (`no_key`) and
@@ -10515,7 +10514,7 @@ Sigstore anchor by its issuer.
 
 ### Q-SIG-66880 · A private Sigstore's trusted root has at most 512 KiB
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-ANCHORSIZEFORM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects.
 
 Context: the save counts the bytes of the JSON it is given, the row's check those of PostgreSQL's text of the `jsonb`, which has a blank after
@@ -10531,7 +10530,7 @@ every colon and comma. With one number for both, a document a little under it pa
 
 ### Q-SIG-77920 · A signature past a bound, or of an unread version, says so
 
-Status: **Decided by the development agent** (package SRF-SCHEMEWORDS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner
 objects.
 
 Context: **Scheme not supported** blames the scheme. `limits_exceeded` and `version_unsupported` are reasons of schemes Quader reads, and a
@@ -10551,7 +10550,7 @@ R-SIG-009, R-SIG-035. Code: `unsupportedWords`, `entrySentence` and `receiptInte
 
 ### Q-SIG-77930 · A domain component and an e-mail address of a certificate's name have their words
 
-Status: **Decided by the development agent** (package SRF-SIGNERNAME-1) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: Go's library has words for nine attributes of a name and writes any other by its number, so a signer named by domain components
 read "CN=jane,0.9.2342.19200300.100.1.25=example,…".
@@ -10569,7 +10568,7 @@ taken from them. A signature keeps the text of its last check. **Applied in the 
 
 ### Q-SIG-66270 · A remote of every format whose signatures are fetched on their own says what the fetch switched off refuses
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-FETCHOFFWARN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: the gate on and the fetch off refuse a file whose signature no client brought (R-SIG-067), at every format of R-SIG-026's fetch.
@@ -10588,7 +10587,7 @@ revisit this with (c) if a second screen needed the set.
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
 RSA keys of every size within R-SIG-013, and Ed25519 keys added later.
 
@@ -10624,7 +10623,7 @@ only. **Applied in the spec:** R-SIG-006. Code:
 
 ### Q-SIG-8751 · A key Quader does not read is named, not called weak
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
 the Sigstore family refuses no RSA key for its size within R-SIG-013; and by [Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone):
 a key that verifies wins over a named key Quader does not read.
@@ -10645,7 +10644,7 @@ named key Quader does not read. A key no hint names is passed over. A certificat
 
 ### Q-SIG-14380 · A key gives a Sigstore signature one answer wherever it is known
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RSASIZES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: a key is known to the check, or added later to the installation or to a project. The check and the trust step held a Sigstore
@@ -10700,7 +10699,7 @@ R-SIG-006, R-SIG-008, R-SIG-012,
 
 ### Q-SIG-20770 · Every role that holds the gate binds the classification to the format host it builds
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GATECLASSIFYAPI-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands
 until the owner objects.
 
 Context: every role builds the gate, and a gate without a classification judges every stored file as an artifact. The binding was written
@@ -10794,7 +10793,7 @@ read saw. A virtual repository's document needs nothing: its fingerprint covers 
 
 ### Q-SIG-80720 · A change of a remote's upstream keys has its signatures checked again
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-UPSTREAMKEYSRECHECK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects.
 
 Context: the integrity check of a stored package's signature reads `upstreamKeys` of the remotes that attach it (Q-SIG-515, Q-VSX-9660). The
@@ -10827,7 +10826,7 @@ and the signature is checked again. **Applied in the spec:** R-SIG-006, Q-SIG-51
 
 ### Q-SIG-80730 · Keys a remote stores with other content have its signatures checked again
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-STOREDKEYSRECHECK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects.
 
 Context: an npm registry announces its keys in a document of its own, a Terraform registry in every platform's download answer (Q-SIG-499).
@@ -10855,7 +10854,7 @@ stored keys afterwards (`KeysInForce`); the store of a VS Code extension's key d
 
 ### Q-SIG-81550 · A first attachment in a remote with upstream keys has the signature checked again
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-ATTACHKEYSRECHECK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects.
 
 Context: a signature is stored once for all repositories (Q-SIG-21), and its check reads the keys of the remotes that attach it.
@@ -10881,7 +10880,7 @@ Context: a signature is stored once for all repositories (Q-SIG-21), and its che
 
 ### Q-SIG-95510 · The event of an anchor's change says whether it narrows
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-ANCHORFEED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: a Bastion drops the answers it keeps for the gated repositories when trust narrows, and learns that from the event of the change.
@@ -10907,7 +10906,7 @@ a part of them, so then neither state shows any. **Applied in the spec:** R-SIG-
 
 ### Q-SIG-95520 · A hint orders the keys and never decides alone
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SIGHINTSAME-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: a Sigstore bundle signed with a key may carry a hint, which its specification calls optional and unauthenticated. The keys that
@@ -10944,7 +10943,7 @@ that verified it, so a block of either matches. **Applied in the spec:** R-SIG-0
 
 ### Q-SIG-96210 · Under an image's config the bytes of the layers tell an attachment
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-ATTACHEDIMAGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects.
 
 Context: cosign's older layout and a build's attestation manifest carry an image's config. They must pass the gate and the scanning
@@ -10977,7 +10976,7 @@ by digest carries neither a tag nor a subject.
 
 ### Q-SIG-109500 · An upgrade's change of the shipped trust is recorded, and journaled only for the public root and npm's keys
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-TRUSTRELEASEEVENT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects.
 
 Context: an upgrade changes what an installation trusts in two places: the two documents of the public root and npm's keys (Q-SIG-433), and the
@@ -11010,7 +11009,7 @@ Q-SIG-433; R-BAS-015 ([bastion.md](bastion.md)); R-HA-054 ([ha-and-helm.md](ha-a
 
 ### Q-SIG-109510 · A held root's refresh is asked for every hour
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-TRUSTREFRESHRETRY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects.
 
 Context: a refresh ends the hold of a restore (Q-SIG-8430). One that fails ends its run without an error, and the task's schedule is daily.
@@ -11031,7 +11030,7 @@ a day, stay. **Applied in the spec:** R-SIG-011, R-SIG-017, R-SIG-034, R-SIG-036
 
 ### Q-SIG-124350 · A project that starts to reach signatures has its rows computed, none forgotten
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-MEMBERTRUST-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects.
 
 Context: a project's own anchors judge what the project reaches (R-SIG-008). A virtual repository that lists a further repository of
@@ -11056,7 +11055,7 @@ or removes a row of the project. **Applied in the spec:** R-SIG-008, R-SIG-012, 
 
 ### Q-SIG-110100 · The key of a signature holds the SHA-256 of its publisher statement
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-PUBLISHERKEY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: a signature is one row per publisher statement (Q-SIG-457). An entry of a PostgreSQL index holds at most 2,704 bytes, a statement up to
@@ -11141,7 +11140,7 @@ time an authority proved. **Applied in the spec:** R-SIG-015, R-SIG-036, R-SIG-0
 
 ### Q-SIG-138360 · Why a signer is blocked is told to an internal caller only
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-BLOCKREASON-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: a block's reason is an administrator's free text and can name a supplier, a ticket or an incident. It stands at every signature of
@@ -11162,7 +11161,7 @@ R-BAS-106 ([bastion.md](bastion.md)). Code: `sigBlockRef` of [signatures_views.g
 
 ### Q-SIG-139600 · The words and names in the signature settings are told to an internal caller only
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-ANCHORNOTE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects.
 
 Context: `settings:read` can be held by an external auditor or administrator. An anchor's note is a person's free text, and the anchors, the

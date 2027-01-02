@@ -8221,7 +8221,7 @@ already, the subject needs `roles:write` ([Q-AUTHZ-550](authorization.md#q-authz
 
 ### Q-AUTH-680 · A download grant ranks between Authorization and the session cookie
 
-Status: **Decided by the development agent on 2026-12-10**, building package TF-2; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
 
 Context: [endpoints.md](endpoints.md) R-EP-021 makes a download grant in the query a credential where `Authorization` is absent. Its
 place among the sources, its method name and its answer on a route that does not declare it were open.
@@ -8279,7 +8279,7 @@ Status: **Decided by the development agent on 2026-12-11** — selected from the
 
 ### Q-AUTH-684 · An Ollama key's row keeps the line the user pasted
 
-Status: **Decided by the development agent on 2026-12-12**, building package OL-P2 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the
 owner objects.
 
 | Option | What it means | For | Against |
@@ -8292,7 +8292,7 @@ owner objects.
 
 ### Q-AUTH-685 · The token lists show an Ollama key only when its type is asked for
 
-Status: **Decided by the development agent on 2026-12-12**, building package OL-P2 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the
 owner objects.
 
 | Option | What it means | For | Against |
@@ -8305,7 +8305,7 @@ owner objects.
 
 ### Q-AUTH-686 · whoami states a session's end without another request
 
-Status: **Decided by the development agent on 2026-12-14**, building package RS-20 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `ExpiresAt` of `session.Info` ([store.go](../../internal/auth/session/store.go) `expiresAt`), passed by the stage
 as the credential's `ExpiresAt` to [sessions_api.go](../../internal/api/v1/sessions_api.go).
 
@@ -8323,7 +8323,7 @@ than the session's real end. **Applied in the spec:** R-AUTH-028.
 
 ### Q-AUTH-687 · The status names the local administrator and its lockout rule
 
-Status: **Decided by the development agent on 2026-12-14**, building package RS-20 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go).
 
 [api-and-ui.md](api-and-ui.md) R-UI-032 shows the local administrator's lockout state and threshold with **Unlock**, which is
@@ -8339,7 +8339,7 @@ owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api
 
 ### Q-AUTH-688 · A Terraform login's token is a PAT that reads every Terraform repository of the person
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `TerraformScope` of [code.go](../../internal/auth/clilogin/code.go), `ViaTerraformLogin` of
 [token/service.go](../../internal/auth/token/service.go).
 
@@ -8358,7 +8358,7 @@ the repository bound to it.
 
 ### Q-AUTH-689 · A Terraform login's code is 256 random bits in place of the poll secret, and a wrong exchange spends it
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `issueCode` of [decide.go](../../internal/auth/clilogin/decide.go), `ExchangeCode` of
 [code.go](../../internal/auth/clilogin/code.go).
 
@@ -8376,7 +8376,7 @@ column whose hash finds it under a lock and whose consumption mints exactly one 
 
 ### Q-AUTH-690 · A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `CheckRedirect` and `StartCode` of [code.go](../../internal/auth/clilogin/code.go).
 
 Both clients listen on `127.0.0.1` on a free port of the announced range and send `http://localhost:<port>/login` (their
@@ -8393,7 +8393,7 @@ spec:** R-AUTH-036, [api-and-ui.md](api-and-ui.md) R-UI-004.
 
 ### Q-AUTH-691 · The settings' status carries the Bastion token's lifetime
 
-Status: **Decided by the development agent on 2026-12-14**, building package SW-6a — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go).
 
 The token dialog of a Bastion starts with the installation's default lifetime and is bounded by its maximum
@@ -8473,7 +8473,7 @@ flowchart LR
 
 ### Q-AUTH-695 · No caller changes the local administrator through the user operations
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `UpdateUser`, `enableUserTx`, `memberRef` and `PatchUserGroups` of
 [manager.go](../../internal/auth/principal/manager.go), the trigger `user_identity_not_break_glass` (SQLSTATE `AI013`).
 
@@ -8492,7 +8492,7 @@ to it and sign in as it wherever the account was on and no security key was decl
 
 ### Q-AUTH-696 · A login that resolves to the local administrator fails with a reason of its own
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `signInOnce` of [provisioner.go](../../internal/auth/principal/provisioner.go), `refusalReason` of
 [flow.go](../../internal/auth/oidc/flow.go).
 
@@ -8509,7 +8509,7 @@ rollback gives back a pending link the login had claimed. **Applied in the spec:
 
 ### Q-AUTH-697 · A session's method and its principal agree, or the session is none
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `entryFrom` and `Create` of [store.go](../../internal/auth/session/store.go).
 
 Context: a session read the kind of its principal from the user's row alone, so an `oidc` session of the local administrator acted as
@@ -8530,7 +8530,7 @@ principal's lock. **Applied in the spec:** R-AUTH-010, R-AUTH-014.
 
 ### Q-AUTH-698 · The local administrator bounds no CI job
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `triggeringUser` of [exchange_derived.go](../../internal/ci/exchange_derived.go).
 
 Context: the exchange resolves the user who triggered a job by the same (issuer, subject)
@@ -8546,7 +8546,7 @@ counts; the exchange froze it all the same.
 
 ### Q-AUTH-699 · The owner filter answers a missing account as a foreign one
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-213) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `listOwner` of [tokens_api.go](../../internal/api/v1/tokens_api.go).
 
 Context: `GET /api/v1/tokens?owner=sa:<ref>` of a caller without `tokens:read` answered its own tokens for an account it does not
@@ -8562,7 +8562,7 @@ R-AUTH-028.
 
 ### Q-AUTH-700 · A shared session read copies the row's part of the entry whole
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-006) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner
 objects. Built: `entryRow` and `copyForRequest` of [store.go](../../internal/auth/session/store.go).
 
 Context: the requests that share one read of a session row (R-AUTH-023) each get a copy of the entry. The copy listed its fields by hand
@@ -8579,7 +8579,7 @@ longer declared was admitted once no key was declared.
 
 ### Q-AUTH-701 · Withdrawing a person's credentials ends the command-line logins the person approved
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-068) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `CLILoginWithdraw` and `CLILoginWithdrawAll` of [login.sql](../../internal/meta/postgres/queries/login.sql), run by
 `RevokeAll` ([revoke.go](../../internal/auth/token/revoke.go)), `EndForPrincipal`, `EndOne`, `EndExcept` and `EndAll`
 ([end.go](../../internal/auth/session/end.go)) and `disableUserTx` ([manager.go](../../internal/auth/principal/manager.go)).
@@ -8606,7 +8606,7 @@ its login the same way. What it does not reach is
 
 ### Q-AUTH-702 · A connect starts only from a page of Quader's own origin
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-065) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `HandleConnectStart` of [connect.go](../../internal/api/login/connect.go).
 
 Context: `GET /auth/connect/{provider}/start` begins a connect for the session of the cookie, which travels with any link a person
@@ -8634,7 +8634,7 @@ What browsers send, run on 2026-12-24 with the UI, a provider double and Playwri
 
 ### Q-AUTH-703 · `email_verified` vouches only for the claim `email`
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-067) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `emailVerified` of [claims.go](../../internal/auth/oidc/claims.go), `validateClaims` of
 [login.go](../../internal/config/login.go).
 
@@ -8654,7 +8654,7 @@ Q-AUTH-667.
 
 ### Q-AUTH-704 · Rejected credentials and CI token exchanges count an IPv6 client per `/64`
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-066) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `NewAddressThrottle` and `AddressBucket` of [limiter.go](../../internal/auth/limiter.go), `throttle` of
 [stage.go](../../internal/auth/stage.go) and `CheckAddress` of [exchange_service.go](../../internal/ci/exchange_service.go).
 
@@ -8672,7 +8672,7 @@ fold, so a list may name one host of a `/64`. **Applied in the spec:** R-AUTH-03
 
 ### Q-AUTH-810 · A claim set names each member once
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-261) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `decodeClaims` of [idtoken.go](../../internal/auth/oidc/idtoken.go), `DecodeObject` of
 [parse.go](../../internal/auth/jws/parse.go).
 
@@ -8689,7 +8689,7 @@ steps 7 and 8.
 
 ### Q-AUTH-811 · A signed token request is verified only against a configured address
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-262) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `Stage.signedOrigin` of [stage.go](../../internal/auth/stage.go), `signedOrigin` of
 [wire_identity.go](../../internal/app/wire_identity.go).
 
@@ -8708,7 +8708,7 @@ checked, and a count would lock a developer's other clients out. Its metric reas
 
 ### Q-AUTH-812 · A return address with a dot segment becomes `/ui/`
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-263) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `SafeReturnTo` of [service.go](../../internal/auth/oidc/service.go).
 
 Context: the redirect after a sign-in cleans its path and a browser resolves `.` and `..`, also percent-encoded, so a `return_to` below
@@ -8724,7 +8724,7 @@ The connect flow of R-AUTH-047 takes the same function. **Applied in the spec:**
 
 ### Q-AUTH-813 · A number of seconds is bounded before it becomes a duration
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-264) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `duration` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go), `checkOverlap` of
 [rotate.go](../../internal/auth/token/rotate.go).
 
@@ -8740,7 +8740,7 @@ stored in place of the refusal.
 
 ### Q-AUTH-750 · An RSA security key stays admitted, as a stated exception
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-069) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 The local administrator's key may be an RSA key of 2048 to 8192 bits (RS256), beside P-256 (ES256) and Ed25519 (EdDSA).
@@ -8756,7 +8756,7 @@ ES256 or EdDSA keys only. **Applied in the spec:** R-AUTH-048.
 
 ### Q-AUTH-900 · The domain of a pending link's address ignores the case of ASCII letters only
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-PENDINGLINK-1, SR-307) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects.
 
 Context: the domains were compared after Quader's Unicode case fold, which makes one letter of the two forms of the small sigma. In a
@@ -8774,7 +8774,7 @@ corrects the stored address or links the account by its subject. **Applied in th
 
 ### Q-AUTH-1290 · A closed endpoint keeps its sign-in open
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGNINOPEN-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Amended by [Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
 the start of a browser login is open where the endpoint offers the login, not where it holds `ui`; everything else here stands.
 
@@ -8805,7 +8805,7 @@ further endpoint, which cannot hold `ui`. The default endpoint is the address th
 
 ### Q-AUTH-3980 · An endpoint offers a browser login where it takes its token, and the login's start then needs no credential
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-TFLOGINCLOSED-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands
 until the owner objects. It amends Q-AUTH-1290 and [Q-EP-113](endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login).
 
 Context: with `auth.anonymous: false` the discovery document and both code endpoints answered 401, so `terraform login` and `tofu login`
@@ -8846,7 +8846,7 @@ Where npm's login and the device grant start:
 
 ### Q-AUTH-8170 · On a route of npm's login the Authorization header is no credential
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. It amends Q-AUTH-645 and Q-AUTH-3980.
 
 Context: npm sends the token line it holds for a registry with every request to it, its login and its logout included. A token that no
@@ -8872,7 +8872,7 @@ longer authenticated was refused there, so a person whose 30 days were over coul
 
 ### Q-AUTH-8180 · The approval of npm's web login checks the address, the start does not
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. Built: `registryKnown` of [decide.go](../../internal/auth/clilogin/decide.go), `findsNpmRegistry` of
 [cli_login_api.go](../../internal/api/v1/cli_login_api.go), the page's state of
 [cli-login.html](../../web/src/app/features/cli-login/cli-login.html).
@@ -8895,7 +8895,7 @@ integration `login`. **Applied in the spec:** R-AUTH-034; [api-and-ui.md](api-an
 
 ### Q-AUTH-1360 · A token of the SCIM connector carries the empty scope, and no policy names the connector
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SCIM-1, SR-184) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Built: `connectorScope`, `scopeForAccount` of [scim.go](../../internal/auth/token/scim.go),
 [00358_scim_connector_policies.sql](../../internal/meta/postgres/migrations/00358_scim_connector_policies.sql),
 `scimConnectorNotGrantable` of [store.go](../../internal/authz/store.go).
@@ -8917,11 +8917,11 @@ Q-AUTH-660, [authorization.md](authorization.md) R-AUTHZ-021 and R-AUTHZ-022.
 
 ### Q-AUTH-2030 · A project holds at most 1,000 service accounts
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRI-ACCOUNTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the
 owner objects. Built: `checkProjectAccounts` of [serviceaccounts.go](../../internal/auth/principal/serviceaccounts.go).
 
 Context: an Owner creates service accounts of the project and of its repositories, with a token too, and nothing counted them. The rights
-of a repository's account are part of the authorization index, which every replica holds for every project (SR-316).
+of a repository's account are part of the authorization index, which every replica holds for every project.
 
 | Option | For | Against |
 |---|---|---|
@@ -8936,7 +8936,7 @@ are the accounts of the instance and of the SCIM connector. A repository that mo
 
 ### Q-AUTH-13850 · A login is not stopped by the credential it replaces
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-TFLOGINSTALE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. It amends Q-AUTH-3980.
 
 Context: `terraform login` and `tofu login` read the discovery document first and send it the token they hold for the host. Once that
@@ -9079,7 +9079,7 @@ reported once.
 
 ### Q-AUTH-27980 · A restore marks who a group had made external and brings no membership back
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-1b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Code: [journal_external.go](../../internal/auth/principal/journal_external.go). Tests: `journal_external_test.go` (unit),
 `TestR_AUTH_044_WhoBecameExternalThroughAGroupStaysExternalAfterARestore` (integration area `backup`).
 
@@ -9102,7 +9102,7 @@ person as well.
 
 ### Q-AUTH-72710 · A disabled or external account younger than the backup is created disabled by the replay
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-LATEACCOUNT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. Code: [journal_younger.go](../../internal/auth/principal/journal_younger.go). Tests: `journal_younger_test.go` (unit),
 `TestR_HA_054_AnAccountYoungerThanTheBackupComesBackDisabled` (integration area `backup`), `TestR_HA_054_AReplayKnowsTheConfigurationItRunsWith`
 (`cmd/quader`).
@@ -9149,7 +9149,7 @@ client ID or the client secret in Quader does not match the provider's.
 
 ### Q-AUTH-36550 · A credential refused without a lookup is no failed credential
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-THROTTLEREPEAT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-AUTH-038. It revises what [Q-AUTH-20](#q-auth-20--where-the-failed-credential-throttle-trips) counted. The throttle bounds the
@@ -9171,7 +9171,7 @@ Tests: `TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing`, `TestR_AU
 
 ### Q-AUTH-36551 · A rejected token is remembered for a minute, read once and counted once
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-THROTTLEREPEAT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-AUTH-023, R-AUTH-038. The replica remembered accepted tokens only, so each repeat of a rejected one was read and counted again.
@@ -9204,7 +9204,7 @@ the SCIM tests (`identity`), integration.
 
 ### Q-AUTH-45840 · The cleanup locks a technical token and looks at its secrets again
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-TOKENCLEANUPRACE-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects.
 
 Context: `token-cleanup` deletes a technical token whose last secret row is gone. A statement judges "has no secret" on its snapshot, which
@@ -9229,7 +9229,7 @@ answered `404`, as after the cleanup; the SCIM secrets and the command line crea
 
 ### Q-AUTH-58710 · A connect starts only at the address its session was given
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-READMEAUTH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. Built: `StartPath` and `StartKeyFits` of [start.go](../../internal/ci/account/start.go), `HandleConnectStart` of
 [connect.go](../../internal/api/login/connect.go), `CiConnect` of [ci-connect.ts](../../web/src/app/shared/ci-connect.ts). Tests (unit):
 `TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages`, `TestR_AUTH_047_AStartsKeyIsOfOneSessionAndOneConnection`,
@@ -9311,7 +9311,7 @@ Any site a signed-in user opens can also start a sign-in or a re-authentication,
 silently, the user's own browser gets a new session with a new sign-in time, and the old one ends, its connected CI accounts with it.
 The site gains no request of its own: the guarded writes keep their CSRF check (R-AUTH-012). A check of the origin on
 `purpose=reauth` alone would close nothing, since a plain start ends in a new session as well, and a refusal of every start from
-another site would break the tile of an IdP's portal that links to it (SR-256, decided by the development agent on 2026-12-24).
+another site would break the tile of an IdP's portal that links to it (decided by the development agent on 2026-12-24).
 
 *Not built, decided on 2026-12-02 by the development agent (decision #24):* the IdP decides the authentication strength of its Quader
 client, as every enterprise IdP can, and a requirement of `acr` per provider would be a setting nobody asked for. The manual's provider

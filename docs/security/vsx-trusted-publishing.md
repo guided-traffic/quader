@@ -1,6 +1,6 @@
 # VS Code extensions: trusted publishing
 
-Status: built (2026-12-21, package VSX-TRUST; the token out of the URL 2026-12-22, package VSX-TOKENURL). ovsx 1.5.0 publishes to a
+Status: built (2026-12-21, package VSX-TRUST; the token out of the URL 2026-12-22). ovsx 1.5.0 publishes to a
 local VS Code extension repository, or through a virtual one, from a CI job without a stored token: the job's ID token becomes a token
 for one extension in one repository. The requirement is
 [R-VSX-027](../spec/formats/vsx.md#r-vsx-027--a-local-repository-takes-ovsx-publish); the exchange it runs is the CI exchange of

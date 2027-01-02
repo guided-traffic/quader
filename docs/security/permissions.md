@@ -56,7 +56,7 @@ the same key is not covered by the old key selector (the policy reports `inert`)
 
 ## Path patterns on the protocol routes
 
-A grant's `paths` dimension is only as good as the path the decision point is given. Until 2026-11-08 (finding F-82) the
+A grant's `paths` dimension is only as good as the path the decision point is given. Until 2026-11-08 the
 npm and NuGet handlers authorized a package without a path, the dispatcher's coarse check is repository-level, and
 `globSet.match` let a coordinate without a path pass a path set that had no include list. A grant or a token scope with
 `read` (and `deploy`) and `paths.exclude: ["acme.secret/**"]` therefore:

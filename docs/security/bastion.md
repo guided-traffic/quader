@@ -1117,7 +1117,7 @@ Q-BAS-464 (a) stands.
 ### H-2370 · A Bastion token takes a counted document's download out of the count
 
 Stage: R-BAS-059, [Q-BAS-482](../spec/bastion.md#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)
-(package W34-E19, built on 2026-11-26). Subject: the main installation's download count, statistics and `artifact.downloaded` of the
+(built on 2026-11-26). Subject: the main installation's download count, statistics and `artifact.downloaded` of the
 documents it counts when it serves them: an OCI tag's manifest (Q-OCI-222), Debian's index files, the documents the item store serves.
 Live on every main installation with a Bastion since interface version 9. Whoever holds a Bastion token can send
 `Quader-Bastion-For-Head: true` on a forwarded `GET` of such a document, and the main installation then records no download for it and

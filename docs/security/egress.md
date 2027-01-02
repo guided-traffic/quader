@@ -441,7 +441,7 @@ What makes it real: such a caller and an installation whose cluster restricts no
 a passed test is never returned, at most 64 KiB are read, and the messages never repeat the URL's query; the status and the timing are the
 channel, and since [Q-REPO-489](../spec/repositories-and-proxy.md#q-repo-489--the-upstream-tests-answer-names-what-it-asked-and-what-came-back)
 (2026-11-25) the text of an answer too: since [Q-REPO-628](../spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages)
-(package CT-2) a failed stage carries its answer's head and first KiB, for an error status and for a `200` the format's hint refuses, so
+a failed stage carries its answer's head and first KiB, for an error status and for a `200` the format's hint refuses, so
 an internal service's error page (a stack trace, a version, an internal host name) or the start of a page that is no registry's is read
 by the test's caller. What
 the cache never returns, the test now does for an error status; the caller could point a repository at the same address and read its
