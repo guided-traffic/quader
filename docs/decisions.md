@@ -22280,10 +22280,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-105 questions on [spec/formats/hex.md](spec/formats/hex.md).
+106 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 105 questions</summary>
+<summary>Q-HEX: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22392,6 +22392,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-170](spec/formats/hex.md#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it) | A read of a registry file charges what it unpacks to and what is decoded of it | Decided by the development agent on 2026-12-24 | (a) The reader charges what it holds: the file, the room its unpacked bytes grow into before it grows, and 96 bytes and the copied texts per field of a message that is decoded whole; an entry handed on one by one charges nothing | — |
 | [Q-HEX-600](spec/formats/hex.md#q-hex-600--metadataconfig-may-take-1-mib-its-list-of-files-most-of-it) | `metadata.config` may take 1 MiB, its list of files most of it | Decided by the development agent on 2026-12-25 | (a) 1 MiB for the file, 128 KiB for what is not its list of files | — |
 | [Q-HEX-8120](spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms) | A Bastion answers below `api/` in Erlang terms | Decided by the development agent on 2026-12-28 | (b) A shape `erlang-term`: the term below `<repository>/api/`, the text line elsewhere | [ADR-936](#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term) |
+| [Q-HEX-23620](spec/formats/hex.md#q-hex-23620--an-app-is-one-word-and-a-remote-leaves-another-one-out) | An `app` is one word, and a remote leaves another one out | Decided by the development agent on 2027-01-02 (package SRF-HEXAPPNAME-1) | (b) One word: a letter, then letters, digits, `_`, `-`, `.`, `@`, at most 255 bytes, an atom's length | — |
 
 </details>
 

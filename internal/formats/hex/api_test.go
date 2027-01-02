@@ -149,6 +149,47 @@ func TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate(t *testing.T) {
 	}
 }
 
+// TestR_HEX_015_TheSnippetsNameTheApplicationAsAnAtom: an application named like the package is not named beside it, one of another name is,
+// in quotes where Elixir or Erlang needs them, and a row's app that is no application's name is left out. Microseconds.
+func TestR_HEX_015_TheSnippetsNameTheApplicationAsAnAtom(t *testing.T) {
+	const plainMix, plainRebar = `{:acme_tiny, "~> 0.1.0"}`, `{acme_tiny, "0.1.0"}`
+	for _, c := range []struct{ app, mix, rebar string }{
+		{"", plainMix, plainRebar},
+		{"acme_tiny", plainMix, plainRebar},
+		{"tinyApp", `{:tinyApp, "~> 0.1.0", hex: :acme_tiny}`, `{tinyApp, "0.1.0", {pkg, acme_tiny}}`},
+		{"TinyApp", `{:"TinyApp", "~> 0.1.0", hex: :acme_tiny}`, `{'TinyApp', "0.1.0", {pkg, acme_tiny}}`},
+		{"tiny-app", `{:"tiny-app", "~> 0.1.0", hex: :acme_tiny}`, `{'tiny-app', "0.1.0", {pkg, acme_tiny}}`},
+		{"tiny app", plainMix, plainRebar},
+	} {
+		d := rows.Detail{Version: "0.1.0", Meta: rows.Meta{App: c.app}}
+		m := configs("acme_tiny", d)
+		if s, _ := m.Binary("mix.exs"); s != c.mix {
+			t.Errorf("app %q: mix.exs %s, want %s", c.app, s, c.mix)
+		}
+		if s, _ := m.Binary("rebar.config"); s != c.rebar {
+			t.Errorf("app %q: rebar.config %s, want %s", c.app, s, c.rebar)
+		}
+	}
+}
+
+// TestR_HEX_015_EveryReleasesInformationIsAnswered: a dependency a release names twice stands once in its information, the first, and a path
+// that ends before the release's version is no path of the API. Under 0.1 s, one tarball of about 5 KB.
+func TestR_HEX_015_EveryReleasesInformationIsAnswered(t *testing.T) {
+	h := seeded(t, hextest.Spec{Name: "acme_tiny", Version: "0.1.0", Requirements: []string{"acme_base ~> 1.0"}})
+	tw := h.FormatData(ID).(*twin)
+	r := &tw.releases[tw.find(h.Ref().ID, "acme_tiny", "0.1.0")]
+	r.Requirements = append(r.Requirements, rows.Requirement{Name: "acme_base", Requirement: "~> 2.0"})
+	deps := mapOf(t, term(t, apiCall(t, h, http.MethodGet, "api/packages/acme_tiny/releases/0.1.0", nil)), "requirements")
+	if q, _ := mapOf(t, deps, "acme_base").Binary("requirement"); len(deps) != 1 || q != "~> 1.0" {
+		t.Errorf("requirements %v, want acme_base ~> 1.0 alone", deps)
+	}
+	for _, p := range []string{"packages/acme_tiny/releases", "packages/acme_tiny/releases/", "packages/acme_tiny/other"} {
+		if l := parseAPI(p); l.kind == kindAPIRelease || l.version != "" {
+			t.Errorf("%s reads as %+v", p, l)
+		}
+	}
+}
+
 // TestR_HEX_014_ARetirementsBodyIsHeldToHexsRules: the reason is one of Hex's five and the message 3 to 140 characters or none, each
 // refusal 422 with its field; a body that is no map 400, one past 64 KiB 413 with its bound; a release the repository does not hold
 // 404. Under 0.1 s.

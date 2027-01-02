@@ -68,8 +68,9 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 }
 
 // plainMeta is the metadata with its texts as a row can hold them: an old tarball's may hold anything, and no text of it decides anything.
+// An app that is no application's name is left out (R-HEX-003).
 func plainMeta(m rows.Meta) rows.Meta {
-	m.App, m.Description, m.Elixir = plainText(m.App), plainText(m.Description), plainText(m.Elixir)
+	m.App, m.Description, m.Elixir = appName(m.App), plainText(m.Description), plainText(m.Elixir)
 	for i := range m.Licenses {
 		m.Licenses[i] = plainText(m.Licenses[i])
 	}

@@ -278,6 +278,23 @@ func TestR_HEX_003_NamesByHexPmsRule(t *testing.T) {
 	}
 }
 
+// R-HEX-003: the application's names Mix 1.20 and rebar3 build, and PlainApp for those both languages read without quotes. Microseconds.
+func TestR_HEX_003_AnApplicationsNameIsOneWord(t *testing.T) {
+	for app, plain := range map[string]bool{
+		"jason": true, "a": true, "wax_": true, "yEnc": true, "x" + strings.Repeat("y", 254): true,
+		"MyApp": false, "my-app": false, "my.app": false, "my@app": false,
+	} {
+		if err := ValidApp(app); err != nil || PlainApp(app) != plain {
+			t.Errorf("%q: %v, plain %v, want %v", app, err, PlainApp(app), plain)
+		}
+	}
+	for _, app := range []string{"", "1app", "_app", "my app", "my,app", `my"app`, "my'app", "my{app", "my]app", "my#app", "my\\app", "my\napp", "jäson", "x" + strings.Repeat("y", 255)} {
+		if err := ValidApp(app); !errors.Is(err, ErrApp) || PlainApp(app) && len(app) < 256 {
+			t.Errorf("%q: %v, want ErrApp", app, err)
+		}
+	}
+}
+
 // hexpmReserved are the groups of @reserved_names of hex.pm's lib/hexpm/repository/package.ex at 288b29d6f772, as written there.
 var hexpmReserved = []string{
 	"eex elixir elixirc ex_unit iex logger mix",

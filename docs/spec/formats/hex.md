@@ -180,6 +180,9 @@ of a publish and a deploy and the `404` of a route are package HEX-6's).
 - **A name already published** may be of hex.pm's older rule, upper-case letters and a `_` at the end included (`addressBook`, `wax_`;
   17 of hex.pm's 23,947 names [V-live 2026-12-21]): a route and a remote read `[a-z][a-zA-Z0-9_]*` of 2 to 63 bytes (Q-HEX-53); a route
   with another name answers `404`. Names are compared as written.
+- **An application's name** (`app` of a release and of each dependency, Q-HEX-23620) is 1 to 255 bytes: a letter, then letters, digits, `_`,
+  `-`, `.` and `@`. Without an `app` the application has the package's name. A publish or a deploy of a tarball with another `app`, its
+  own or a dependency's, answers `422` with a sentence that names the field; a remote leaves such an `app` out and lists the release.
 - **A version** is a Semantic Version 2.0 as Elixir's `Version` reads it ([package_metadata.md](https://github.com/hexpm/specifications/blob/main/package_metadata.md)):
   `<major>.<minor>.<patch>` of at most 14 digits each, an optional pre-release after `-` and build metadata after `+`. Versions are
   ordered by Elixir's `Version.compare`: the three numbers, a pre-release before its release, pre-release identifiers one by one, a
@@ -262,7 +265,7 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   pairs or a map; `build_tools`, when the file names none, guessed from the files at the root as hex_core guesses them (`mix.exs`,
   `rebar.config`, `rebar`, `Makefile`, `Makefile.win`). A field of another type than Hex writes is refused. The name and version must be
   those of the tarball's path and of R-HEX-003 (a name of the older rule too, Q-HEX-53); every requirement names a valid name, once, and a
-  requirement of R-HEX-003.
+  requirement of R-HEX-003; every `app` is an application's name of R-HEX-003.
 - **`contents.tar.gz`** is walked in a stream within bounds and nothing of it is written to a disk: at most 10,000 entries, at most
   100:1 over the whole stream beyond 64 MiB (Q-ARCH-219290), an entry the client's extraction refuses (a path or a link that leaves the directory) refused, and
   so are one a client would write through a link of the archive (Q-ARCH-1597), a hard link and a device (Q-HEX-54). An entry with two
@@ -571,12 +574,13 @@ Status: **Built** (2026-12-21, packages HEX-7, HEX-8 and HEX-10) for every class
   | `meta` | `description`, `licenses`, `links` of the newest release that is no pre-release, else of the newest |
   | `releases` | the releases the caller may read, newest first: `version`, `url`, `inserted_at` (`nil` where the upstream named no publication time, Q-HEX-111), `has_docs` |
   | `retirements` | version → `{reason, message}` |
-  | `configs` | `mix.exs`: `{:<name>, "~> <version>"}`, `rebar.config`: `{<name>, "<version>"}`, of the release `meta` is of; with an OTP application of another name `{:<app>, "~> <version>", hex: :<name>}` and `{<app>, "<version>", {pkg, <name>}}` |
+  | `configs` | `mix.exs`: `{:<name>, "~> <version>"}`, `rebar.config`: `{<name>, "<version>"}`, of the release `meta` is of; with an OTP application of another name `{:<app>, "~> <version>", hex: :<name>}` and `{<app>, "<version>", {pkg, <name>}}`, `<app>` in quotes where it is no plain atom (Q-HEX-23620) |
   | `downloads` | `{}`: Quader counts downloads on its own pages, not here |
 
 - **`GET <api>/packages/<name>/releases/<version>`** (Q-HEX-64), what `mix hex.info <name> <version>` prints: `version`, `checksum` (the
   outer one), `inserted_at` (`nil` as above), `updated_at`, `has_docs`, `retirement` (always there, `nil` for none), `url`, `html_url`, `requirements`,
-  `configs`, `meta` (`app`, `build_tools`, `elixir`).
+  `configs`, `meta` (`app`, `build_tools`, `elixir`). `requirements` is a map by name: a dependency an upstream's release names twice stands
+  once, as its first entry says.
 - **`GET <api>/users/me`**: `{"username", "email", "organizations": []}` of the caller; anonymous `401`. An empty organization list keeps
   Mix from asking whom to publish for [V-doc]. A service account is `sa:<name>`, a CI identity `ci:<name>`, both without an address
   (Q-HEX-68).
@@ -612,6 +616,7 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
   the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502`
   `hex_upstream_unverified` (Q-HEX-75), whose sentence names the file, what is wrong and what helps (R-UI-299), and stores nothing;
   the remote keeps serving what it held (R-REPO-026). A file past a bound of Quader's is `502` `upstream_item_too_large` with the bound.
+- **An `app` that is no application's name** (R-HEX-003) is left out of the release's row, of a dependency and of the tarball's metadata alike.
 - **What a read costs a replica** (R-ARCH-005): every read of an upstream's registry file (a fill, a mirror's pass, the search, the lookup of
   a package, the connection test) charges the memory guard what it holds while it holds it: the file, what it unpacks to while it unpacks,
   before any signature is checked, and what is decoded of it. A replica without room answers `503` `server_busy`, never the upstream's
@@ -2753,6 +2758,29 @@ own refusal of a write that reaches it through a Bastion was one line of text an
 
 **Applied in the spec:** R-HEX-001, R-HEX-008, R-HEX-026, [bastion.md](../bastion.md) R-BAS-095. Code:
 [erlangterm.go](../../../internal/errs/erlangterm.go), [shape.go](../../../internal/bastion/engine/shape.go).
+
+### Q-HEX-23620 · An `app` is one word, and a remote leaves another one out
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-HEXAPPNAME-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the `app` of a release names its OTP application, and Mix's snippet of a package (R-HEX-015) writes it into a line for `mix.exs`
+and one for `rebar.config`. `mix new` of Elixir 1.20.5 makes names of `[a-z][a-z0-9_]*` of any length, one letter and a `_` at the end
+included; `mix compile` builds an application of any atom, `MyApp` and `my-app` too; an application `rebar3 new` makes compiles only
+under a name Erlang reads without quotes [V-run]. Which names hex.pm admits is not known [NV].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rule of a package's name | One rule | Refuses `a` and `MyApp`, which Mix builds |
+| (b) One word: a letter, then letters, digits, `_`, `-`, `.`, `@`, at most 255 bytes, an atom's length (chosen) | Every name a tool makes; in a line it stands alone or between quotes | A rule of its own beside the package's |
+| (c) Any atom | Nothing to refuse | A snippet would need an escape for two languages |
+
+**Choice:** (b). A publish answers `422`; a remote keeps the release and leaves the `app` out, since an upstream's other releases must
+stay installable. `configs` writes an `app` by this rule only, in quotes where it is no plain atom.
+
+**Applied in the spec:** R-HEX-003, R-HEX-005, R-HEX-015, R-HEX-016. Code: `ValidApp` and `PlainApp` of
+[name.go](../../../internal/formats/hex/hexver/name.go), `Metadata.Check` of
+[metadata.go](../../../internal/formats/hex/tarball/metadata.go), `configs` of [info.go](../../../internal/formats/hex/info.go).
 
 ## What this does not cover
 

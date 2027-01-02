@@ -16630,3 +16630,14 @@ Measured on the development machines beside other runs (`darwin/arm64`) [V].
 | Dialog states | `shadowing-dialog-withheld`, `shadowing-dialog-withheld-none`, in English and in German | 1.3 s each | literals | `ui-layout-fixtures` the same |
 
 With 25 formats the same: the check is every format's.
+
+## 1134. What the rule for an application's name adds to the Hex format (SRF-HEXAPPNAME-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `hexver` and `tarball` | `TestR_HEX_003_AnApplicationsNameIsOneWord`; three cases more of the metadata's check | microseconds | names of at most 256 bytes | none measurable |
+| Unit, `hex` | `TestR_HEX_015_TheSnippetsNameTheApplicationAsAnAtom`, `TestR_HEX_015_EveryReleasesInformationIsAnswered`, `TestR_HEX_016_AReleaseKeepsItsPlaceWithoutAnAppThatIsNoName`; one refusal more of a publish | below 0.1 s | two tarballs of about 5 KB | none measurable |
+
+With 25 formats the same: the rule is Hex's alone.

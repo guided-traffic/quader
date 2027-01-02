@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 )
 
 // remoteHost is a remote of the kit's upstream, its Package filled.
@@ -348,6 +349,24 @@ func TestR_HEX_017_ATarballIsHeldToItsRelease(t *testing.T) {
 	_, err = inspect(hextest.Tarball(strings.Repeat("% a comment\n", 1<<18), nil))
 	refusedAs(t, "a tarball whose metadata.config is past its bound", err, errs.CodeUpstreamItemTooLarge, path, errs.BoundHexTarballMemberBytes)
 	refusedAs(t, "the sentences of its answer", err, errs.CodeUpstreamItemTooLarge, ". It was not stored.", errs.BoundHexTarballMemberBytes)
+}
+
+// TestR_HEX_016_AReleaseKeepsItsPlaceWithoutAnAppThatIsNoName: an app of a release's dependency and of its tarball is kept when it is an
+// application's name and left out when it is not; nothing else of the release changes. Microseconds.
+func TestR_HEX_016_AReleaseKeepsItsPlaceWithoutAnAppThatIsNoName(t *testing.T) {
+	sum := make([]byte, 32)
+	for app, want := range map[string]string{"": "", "decimal": "decimal", "decimal-core": "decimal-core", "two words": "", "a\x00b": ""} {
+		row, ok := upstreamRelease(&registry.Release{
+			Version: "1.0.0", InnerChecksum: sum, OuterChecksum: sum,
+			Dependencies: []registry.Dependency{{Package: "decimal", Requirement: "~> 2.0", App: app}},
+		})
+		if !ok || len(row.Requirements) != 1 || row.Requirements[0].App != want || row.Requirements[0].Name != "decimal" {
+			t.Errorf("the dependency's app %q: %+v %v, want %q", app, row, ok, want)
+		}
+		if got := plainMeta(rows.Meta{App: app, Elixir: "~> 1.18"}); got.App != want || got.Elixir != "~> 1.18" {
+			t.Errorf("the tarball's app %q: %+v, want %q", app, got, want)
+		}
+	}
 }
 
 // TestR_REPO_065_WhatAProbeOfHexIs: a HEAD of a remote's tarball tells the host of a probe of its release; a GET of it, the package's

@@ -6,6 +6,7 @@ package hextest
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"crypto/sha256"
 	"fmt"
@@ -23,6 +24,8 @@ type Spec struct {
 	Note string
 	// Description is the package's description, "A tiny package." when empty.
 	Description string
+	// App is the package's OTP application, its name when empty.
+	App string
 }
 
 // Build is the tarball of a spec.
@@ -32,7 +35,7 @@ func Build(s Spec) []byte {
 		desc = "A tiny package."
 	}
 	var md strings.Builder
-	fmt.Fprintf(&md, "{<<\"app\">>,<<\"%s\">>}.\n", s.Name)
+	fmt.Fprintf(&md, "{<<\"app\">>,<<\"%s\">>}.\n", cmp.Or(s.App, s.Name))
 	fmt.Fprintf(&md, "{<<\"build_tools\">>,[<<\"mix\">>]}.\n")
 	fmt.Fprintf(&md, "{<<\"description\">>,<<\"%s\">>}.\n", desc)
 	fmt.Fprintf(&md, "{<<\"elixir\">>,<<\"~> 1.18\">>}.\n")

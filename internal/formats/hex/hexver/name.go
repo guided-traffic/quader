@@ -48,6 +48,44 @@ func ValidLegacyName(name string) error {
 	return nil
 }
 
+// MaxAppBytes bounds an OTP application's name: an atom holds at most 255 characters.
+const MaxAppBytes = 255
+
+// ValidApp reports the name of an OTP application a release or a requirement may state (R-HEX-003): 1 to 255 bytes, a letter, then
+// letters, digits and "_", "-", "." and "@". It is wider than the name of a package, since Mix builds an application of any atom, and
+// what it admits stands in a line of mix.exs or rebar.config as one word ([PlainApp]) or between quotes.
+func ValidApp(app string) error {
+	switch {
+	case app == "" || len(app) > MaxAppBytes:
+		return fmt.Errorf("%w: %q is not 1 to %d bytes", ErrApp, short(app), MaxAppBytes)
+	case !letter(app[0]):
+		return fmt.Errorf("%w: %q does not begin with a letter", ErrApp, short(app))
+	}
+	for i := 1; i < len(app); i++ {
+		if c := app[i]; !word(c) && c != '-' && c != '.' && c != '@' {
+			return fmt.Errorf(`%w: %q holds a character other than letters, digits, "_", "-", "." and "@"`, ErrApp, short(app))
+		}
+	}
+	return nil
+}
+
+// PlainApp reports an application's name that Elixir and Erlang both read as an atom without quotes.
+func PlainApp(app string) bool {
+	if app == "" || app[0] < 'a' || app[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(app); i++ {
+		if !word(app[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func letter(c byte) bool { return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' }
+
+func word(c byte) bool { return letter(c) || '0' <= c && c <= '9' || c == '_' }
+
 // CheckNewName is the rule a publish applies to the name of a package (Q-HEX-52): [ValidName] and none of hex.pm's reserved
 // names.
 func CheckNewName(name string) error {

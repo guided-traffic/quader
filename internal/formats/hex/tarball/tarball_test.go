@@ -512,6 +512,9 @@ func TestR_HEX_005_MetadataIsHeldToItsPathAndToHexsRules(t *testing.T) {
 		{"a name hex.pm never read", func(m *Metadata) { m.Name = "Acme" }, hexver.ErrName, false},
 		{"a dependency with no valid name", func(m *Metadata) { m.Requirements[0].Name = "d" }, hexver.ErrName, false},
 		{"a requirement Hex does not read", func(m *Metadata) { m.Requirements[0].Requirement = "!= 2.0.0" }, hexver.ErrRequirement, false},
+		{"an application of another name", func(m *Metadata) { m.App, m.Requirements[0].App = "TinyApp", "decimal-core" }, nil, false},
+		{"an app that is no application's name", func(m *Metadata) { m.App = "acme tiny" }, hexver.ErrApp, false},
+		{"a dependency's app that is no application's name", func(m *Metadata) { m.Requirements[0].App = "decimal core" }, hexver.ErrApp, false},
 		{"a dependency twice", func(m *Metadata) { m.Requirements = append(m.Requirements, m.Requirements[0]) }, ErrMetadata, false},
 	}
 	for _, c := range cases {

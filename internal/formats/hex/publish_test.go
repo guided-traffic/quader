@@ -93,6 +93,10 @@ func TestR_HEX_010_APublishIsStoredOnceAndRefusalsNameTheirField(t *testing.T) {
 			errs.CodeHexWrongPath, fieldName,
 		},
 		{"a reserved name", "elixir", hextest.Build(hextest.Spec{Name: "elixir", Version: "0.1.0"}), errs.CodeHexInvalidPackage, fieldName},
+		{
+			"an app that is no application's name", "acme_tiny", hextest.Build(hextest.Spec{Name: "acme_tiny", Version: "0.3.0", App: "acme tiny"}),
+			errs.CodeHexInvalidPackage, fieldMetadata,
+		},
 		{"no tarball", "acme_tiny", []byte("not a tarball"), errs.CodeHexInvalidPackage, fieldTarball},
 	}
 	for _, c := range cases {

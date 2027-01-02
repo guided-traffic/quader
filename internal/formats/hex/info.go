@@ -77,8 +77,12 @@ func (f *Format) handleReleaseInfo(ctx context.Context, rq *formats.Request, w h
 		if d.Version != l.version {
 			continue
 		}
-		requirements := make(etf.Map, 0, len(d.Requirements))
+		requirements, named := make(etf.Map, 0, len(d.Requirements)), make(map[string]bool, len(d.Requirements))
 		for _, r := range d.Requirements {
+			if named[r.Name] {
+				continue // an upstream's release that names a dependency twice: a map holds it once, the first
+			}
+			named[r.Name] = true
 			app := r.App
 			if app == "" {
 				app = r.Name
@@ -140,12 +144,17 @@ func newestOf(ds []rows.Detail) rows.Detail {
 }
 
 // configs are the lines a project's configuration takes for a release: mix.exs's and rebar.config's, naming the package beside its OTP
-// application where the two differ.
+// application where the two differ. An app that is no application's name is not written (R-HEX-003); one that is no plain atom stands in
+// quotes.
 func configs(name string, d rows.Detail) etf.Map {
 	app := d.Meta.App
 	mix, rebar := "{:"+name+`, "~> `+d.Version+`"}`, "{"+name+`, "`+d.Version+`"}`
-	if app != "" && app != name {
-		mix, rebar = "{:"+app+`, "~> `+d.Version+`", hex: :`+name+"}", "{"+app+`, "`+d.Version+`", {pkg, `+name+"}}"
+	if app != name && hexver.ValidApp(app) == nil {
+		mixApp, rebarApp := app, app
+		if !hexver.PlainApp(app) {
+			mixApp, rebarApp = `"`+app+`"`, "'"+app+"'"
+		}
+		mix, rebar = "{:"+mixApp+`, "~> `+d.Version+`", hex: :`+name+"}", "{"+rebarApp+`, "`+d.Version+`", {pkg, `+name+"}}"
 	}
 	return etf.Map{{Key: "mix.exs", Value: mix}, {Key: "rebar.config", Value: rebar}}
 }

@@ -18,6 +18,8 @@ import "errors"
 var (
 	// ErrName is returned for a name outside hex.pm's rule and for a reserved name.
 	ErrName = errors.New("the name is no Hex package name")
+	// ErrApp is returned for an app outside the rule of ValidApp.
+	ErrApp = errors.New("the name is no OTP application's name")
 	// ErrVersion is returned for a string that is no version Elixir's Version reads, and for a release's version outside
 	// hex.pm's rule.
 	ErrVersion = errors.New("the version is no Hex version")

@@ -364,12 +364,13 @@ func upstreamRelease(r *registry.Release) (rows.UpstreamRelease, bool) {
 		return rows.UpstreamRelease{}, false
 	}
 	for _, d := range r.Dependencies {
-		if !validName(d.Package) || !isText(d.Requirement) || !isText(d.App) {
+		if !validName(d.Package) || !isText(d.Requirement) {
 			return rows.UpstreamRelease{}, false
 		}
-		// The requirement stays as written, one Hex does not read included: the client reads it (R-HEX-016).
+		// The requirement stays as written, one Hex does not read included: the client reads it (R-HEX-016). An app that is no
+		// application's name is left out, and the release keeps its place.
 		out.Requirements = append(out.Requirements, rows.Requirement{
-			Name: d.Package, Requirement: d.Requirement, Optional: d.Optional, App: d.App, Unknown: d.Unknown,
+			Name: d.Package, Requirement: d.Requirement, Optional: d.Optional, App: appName(d.App), Unknown: d.Unknown,
 		})
 	}
 	if r.Retired != nil {
@@ -390,6 +391,14 @@ func publishedAt(t *registry.Timestamp) time.Time {
 		return time.Unix(0, 0)
 	}
 	return time.Unix(t.Seconds, int64(t.Nanos))
+}
+
+// appName is an upstream's app, "" for one that is no application's name (R-HEX-003).
+func appName(app string) string {
+	if hexver.ValidApp(app) != nil {
+		return ""
+	}
+	return app
 }
 
 // isText reports a text a row can hold: UTF-8 without a zero character.

@@ -146,7 +146,7 @@ func parseAPI(rest string) location {
 	switch {
 	case len(parts) == 1:
 		l.kind = kindAPIPackage
-	case parts[1] != "releases" || len(parts) > 4 || !validVersion(parts[2]):
+	case parts[1] != "releases" || len(parts) < 3 || len(parts) > 4 || !validVersion(parts[2]):
 		return location{}
 	case len(parts) == 3:
 		l.kind, l.version = kindAPIRelease, parts[2]

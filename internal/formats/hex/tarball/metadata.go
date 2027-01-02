@@ -284,7 +284,7 @@ func (f *fields) buildTools(m etf.Map, files []string) []string {
 
 // Check holds the metadata to the name and version of the tarball's path and to R-HEX-003: the name one hex.pm reads (a legacy name
 // too; a new package's name is the caller's to hold to hexver.CheckNewName), the version a release's, every requirement a valid
-// name, named once, and a requirement Hex reads. The error is a refusal with ErrMetadata and the hexver error as its causes.
+// name, named once, and a requirement Hex reads, every app an application's name. The error is a refusal with ErrMetadata and the hexver error as its causes.
 func (md *Metadata) Check(name, version string) error {
 	switch {
 	case md.Name != name:
@@ -299,6 +299,9 @@ func (md *Metadata) Check(name, version string) error {
 	if _, err := hexver.CheckRelease(md.Version); err != nil {
 		return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "The tarball's version is not a release's: "+err.Error()+".")
 	}
+	if err := checkApp(md.App); err != nil {
+		return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "The app of the tarball's metadata is no application's name: "+err.Error()+".")
+	}
 	named := make(map[string]bool, len(md.Requirements))
 	for _, r := range md.Requirements {
 		if named[r.Name] {
@@ -308,10 +311,22 @@ func (md *Metadata) Check(name, version string) error {
 		if err := hexver.ValidLegacyName(r.Name); err != nil {
 			return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "A dependency's name is not one Hex reads: "+err.Error()+".")
 		}
+		if err := checkApp(r.App); err != nil {
+			return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), fmt.Sprintf("The app of the dependency %q is no application's name: %s.",
+				short(r.Name), err.Error()))
+		}
 		if _, err := hexver.ParseRequirement(r.Requirement); err != nil {
 			return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), fmt.Sprintf("The requirement of %q is not one Hex reads: %s.",
 				short(r.Name), err.Error()))
 		}
 	}
 	return nil
+}
+
+// checkApp holds an app to R-HEX-003; none is right, the application then has the package's name.
+func checkApp(app string) error {
+	if app == "" {
+		return nil
+	}
+	return hexver.ValidApp(app)
 }
