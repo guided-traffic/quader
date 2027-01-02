@@ -63,8 +63,7 @@ publish step. The search finds a name with one slip too. With **Hide repositorie
 
 A package's scripts are shown as the package carries them, and so are its changelog, its license file, a chart's `values.yaml`, a
 model's texts and an image's commands, build history and environment. An address of the main installation in them is replaced by `[internal address]`;
-above a text the page says how many were. Of a version with several package files the page shows the scripts of one and names it. Scripts
-and lists that do not fit the Bastion's catalogue are shown by the main installation; the page says so.
+above a text the page says how many were.
 
 The top bar switches the language, and between light and dark. Without a choice the pages follow the visitor's system; a choice stays in
 their browser.
@@ -83,8 +82,6 @@ last copy, a repository made private included; downloads are still decided by th
 A package that cannot be brought up to date says so on its page: its vulnerability grades are missing, or after an hour the whole page.
 Downloads are not affected, and Quader tries again by itself.
 
-A signature's end date shows within about an hour after it has passed; a gate decides at the date itself.
-
 ## Kept or lost across a restart
 
 | Cache | The copy survives a new pod |
@@ -102,15 +99,9 @@ The catalogue takes a share of the cache, [`bastion.gui.max_bytes`](../reference
 the interface is on. Nothing evicts it: above its share it stays whole and `QuaderBastionCatalogueOverBound` fires. The default holds
 about 290,000 public versions *(derived from about 15 KiB per version)*.
 
-### The memory of the documentation search
-
-Each replica keeps the documentation of every public package's newest version in memory, for the search across packages.
-
-| Setting | Default | Above it |
-|---|---|---|
-| [`bastion.gui.docs_index_max_bytes`](../reference/configuration.md#bastion) | `128MiB` | The search and the sitemap miss the packages with the largest documentation, and `QuaderBastionDocsIndexCut` fires. Their own pages stay complete |
-
-Raise the pod's memory limit (`resources`) with it.
+Each replica keeps the documentation of every public package's newest version in memory for the search, up to
+[`bastion.gui.docs_index_max_bytes`](../reference/configuration.md#bastion) (`128MiB`). Above it the search misses the packages with the
+largest documentation, and `QuaderBastionDocsIndexCut` fires; raise it together with the pod's memory limit (`resources`).
 
 ## Search engines
 

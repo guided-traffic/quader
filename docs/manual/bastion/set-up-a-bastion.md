@@ -61,7 +61,7 @@ kubectl -n quader-bastion create secret generic quader-bastion-token \
 
 A registration holds at most three unrevoked tokens by default
 ([`auth.tokens.max_active_per_principal.bst`](../reference/configuration.md#auth)), enough for a renewal with an overlap
-([Renew the token](run-a-bastion.md#renew-the-token)). Bastion tokens show only on the card, never on the Tokens screen.
+([Renew the token](run-a-bastion.md#renew-the-token)).
 
 ## Make the signing key
 
@@ -117,8 +117,7 @@ config:
 The entry equals the Bastion's `config.server.base_url` (scheme, host, port). With it the main installation writes every address for
 the Bastion on its host, and **Set up client** offers the Bastion; without it the Bastion refuses to serve.
 
-To follow one request through both logs no setting is needed; for one trace ID in both see
-[Follow one request](../operate/diagnose.md#follow-one-request).
+One request in both logs: [Follow one request](../operate/diagnose.md#follow-one-request).
 
 ## Choose what it distributes
 
@@ -270,14 +269,13 @@ Bastions may share one Valkey: each writes under its base URL's host.
 Deployments in several clusters may share one registration and token, each with its own `config.server.base_url`, cache, Valkey and
 Ingress. List every base URL in `additional_base_urls` and every network they connect from on the card. Those heard from there within
 three minutes share the anonymous ceiling, slots and throughput equally
-([Limits and blocking](limits-and-blocking.md#several-deployments)). Of two pods with one name the card shows the one
-from a listed network.
+([Limits and blocking](limits-and-blocking.md#several-deployments)).
 
 ## A Docker Engine mirror through a Bastion
 
 A Bastion serves a Docker Engine mirror ([on a bound host](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)) when
 its base URL is a host of `endpoints.default.hostRoots` of the chart `quader`, such as `{mirror.example.com: web/docker-hub}`
-*(example)*, one bound host per release. A rollout binding the host elsewhere reaches the Bastion within a minute of its end.
+*(example)*, one bound host per release.
 
 ## Verify
 

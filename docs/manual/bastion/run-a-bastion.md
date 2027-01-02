@@ -78,10 +78,7 @@ secrets:
 
 ## While the main installation is unreachable
 
-A replica sees it so when its handshake or its poll for revocations got no answer for `bastion.main.unreachable_after` (10 seconds),
-and at once when its token or its version is refused. One slow answer changes nothing.
-
-It serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
+A Bastion serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
 (`bastion.answers.period`, `bastion.answers.grace_period` in [configuration](../reference/configuration.md#bastion)). A token it has not
 seen, and anything not cached, gets `503` with `Retry-After: 30`; one that was rejected before keeps its `401`. After both periods every
 read answers `503`.
@@ -111,7 +108,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionCatalogueStale` | warning | Its catalogue is older than `bastion.gui.stale_after` | As for an unreachable main installation |
 | `QuaderBastionCatalogueMissing` | warning | A replica holds no catalogue for 15 minutes | Its pages answer **Not available right now** ([why](web-interface.md#kept-or-lost-across-a-restart)) |
 | `QuaderBastionCatalogueOverBound` | warning | The catalogue is above `bastion.gui.max_bytes` | Raise it and `bastion.cache.max_bytes` |
-| `QuaderBastionDocsIndexCut` | warning | The documentation search misses the packages with the largest documentation | [Raise its bound](web-interface.md#the-memory-of-the-documentation-search), or accept it |
+| `QuaderBastionDocsIndexCut` | warning | The documentation search misses the packages with the largest documentation | [Raise its bound](web-interface.md#kept-or-lost-across-a-restart), or accept it |
 | `QuaderBastionValkeyUnavailable` | warning | Its Valkey does not answer; silent while the next fires | Restore it; limits are per replica meanwhile |
 | `QuaderBastionValkeyRefused` | critical | Its Valkey is the main installation's | Give it its own; find why that one admits it |
 | `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check issuer and mounted Secret; a renewed file loads without a restart |
@@ -144,10 +141,6 @@ credentials used through it. The two kinds below are warnings and close 24 hours
 or switches off anything.
 
 **Acknowledge** a sign once you know the cause (`endpoints:write`): the alert ends until the next time.
-
-API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
-`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the `firstAt` you read, `{"firstAt": "…"}`, acknowledges one.
-`409 sign_reopened`: read it again.
 
 ### It behaves unusually
 
@@ -184,7 +177,6 @@ Do not disable it first, that locks out every client: look at **Blocked addresse
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer and address: `listed`, `unlisted`, or `none` without a list |
 | `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its refused requests. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `method` or `path` an upgrade or a changed host. If those two go on, or at any `credential`, look at who uses its token |
 | `quader_bastion_catalogue_failed_units_total{bastion, reason}` | Main installation | Packages of its web pages not updated |
-| `quader_bastion_catalogue_lists_left_out_total{bastion}` | Main installation | Lists above 16 MiB, left out of them |
 | `quader_bastion_sign_open{bastion, reason, kind}` | Main installation | 1 while a [sign](#when-a-bastion-does-what-no-bastion-does) is open; `reason` names it |
 | `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above one Bastion's share of a replica's memory; it retries. If it stays, look at who uses its token |
 | `quader_bastion_fill_bytes_total{source, class}` | Bastion | Bytes that filled the cache from `main` or `store` |
@@ -193,8 +185,6 @@ Do not disable it first, that locks out every client: look at **Blocked addresse
 | `quader_bastion_throughput_refused_total{class, reason}` | Bastion | Downloads refused at the cap (`busy`) or for a used-up hour (`hour`) |
 | `quader_bastion_cache_no_room_total{area}` | Bastion | Files not kept: rising for long, the cache churns; raise `bastion.cache.max_bytes` |
 | `quader_bastion_cache_errors_total{op="spool"}` | Bastion | Files not kept for want of temporary storage; raise `bastion.cache.spool_max_bytes` |
-
-Its bandwidth: `sum by (class) (rate(quader_bastion_forwarded_bytes_total{bastion="partners"}[5m]))` *(example)*.
 
 ## Renew the token
 

@@ -89,17 +89,13 @@ listed on the card, only deployments from them count: list all. `quader_bastion_
 
 A refusal of the Bastion's own limits, a block or the timeout after failed sign-ins answers `429` with `Retry-After` and the whole
 wait in words, on the ClamAV definitions `503`. NuGet, Ansible and Conan clients are told at most 30 seconds
-at a time. The ingress's own `429` names no wait and no code. Keep its figure above what your largest build sends in a second.
+at a time. The ingress's own `429` names no wait and no code.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
 `docker login` too, also after you re-enable its owner. Meanwhile it counts as one failed
 sign-in, however many requests a build sends. A missing or mistyped token, or
 an account password, does not count.
-With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, within a
-minute while it reaches the main installation. That is no failed sign-in, and sent as `Bearer` the token works.
 
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
 "This address is read-only: it serves downloads and accepts no uploads." An upstream's failure
-reaches the client as "The package could not be fetched right now." without the remote's name. A request body without a length is
-held in memory, at most four times `bastion.main.max_forwarded_body` per replica, then `503`. Codes:
-[Error codes](../reference/error-codes.md).
+reaches the client as "The package could not be fetched right now." without the remote's name. Codes: [Error codes](../reference/error-codes.md).
