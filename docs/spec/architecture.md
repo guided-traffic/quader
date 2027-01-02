@@ -4443,7 +4443,7 @@ Normative rules:
   normalization of advisory names and versions, the format's version order). `CapabilitiesOf` finds
   it when the format registers, as a field of `Capabilities` (R-ARCH-025; no other code asserts to an
   interface of the contract, Q-ARCH-254), so the frozen methods above and `ContractVersion` stay as
-  they are; its addition is an ADR like every change of the frozen contract (ADR-141). A format
+  they are; it is an addition to the frozen contract (ADR-141, ADR-150). A format
   without it is `not_covered` (Q-VULN-15).
 - **What each format can do** ([Q-ARCH-1405](#q-arch-1405--what-each-format-can-do-is-a-generated-page)). `make generate`
   writes [format-capabilities.md](../developer/format-capabilities.md) from the registered formats; every field of `Capabilities`,

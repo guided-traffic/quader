@@ -52,9 +52,9 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   with a `folder` callback that answers a route's `404` with the `301` to a virtual repository's folder (R-GENERIC-029). Tier (c) of a
   virtual repository fills a remote member of such a format through that format's route, with a request made for the member
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
-- **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
-  exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 48; its comment in
+- **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): an addition to its
+  exported surface is a decision block (`Q-`) of the specification or an ADR, a breaking change is an ADR, and
+  [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 48; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR or its decision.
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()` with `formats.LoadReading`: the key is the document's digest, the weight the bytes the reading holds, the budget
@@ -1315,8 +1315,8 @@ Q-SIG-156): a future format whose clients check a registry's signature reads the
 
 ## Changing the contract
 
-The contract is frozen since the end of M3 (E3.3; version 1, and version 2 since the project model, ADR-156, [ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): it only grows,
-and every change of its exported surface is an ADR (R-ARCH-025, Q-ARCH-256, Q-ARCH-280). Ordered steps for a new behaviour:
+The contract is frozen since the end of M3 (E3.3; version 1, and version 2 since the project model, ADR-156, [ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): it only grows.
+An addition is a decision block (`Q-`) of the specification or an ADR; a breaking change is an ADR (R-ARCH-025, Q-ARCH-256, Q-ARCH-280). Ordered steps for a new behaviour:
 
 The additions of [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)
 show the three kinds: `Host.Uploads()` and `Ingestor.Link` are services (the production host implements both over `internal/uploads` and

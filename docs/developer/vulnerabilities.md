@@ -128,8 +128,9 @@ composition root from `vulnerabilities.enabled`, never derived from which ports 
 
 The frozen contract's surface file [internal/formats/testdata/contract.txt](../../internal/formats/testdata/contract.txt) records, besides `formats` and `catalog`, the types of the two leaves the
 contract speaks in: `internal/vuln/advisory` (types, fields, methods and constants) and `internal/vuln/match` (types, fields, methods; not its functions or `MatcherVersion`). A field added to
-`advisory.Advisory` or `match.Result` therefore fails `TestR_ARCH_025` like a change of the contract, and is an ADR-150 amendment. Regenerate with
-`go test ./internal/formats -run TestR_ARCH_025 -update-contract` after the ADR and the spec block of R-ARCH-008 are updated.
+`advisory.Advisory` or `match.Result` therefore fails `TestR_ARCH_025` like a change of the contract, and is decided like one: an addition in a decision block (`Q-`) of the
+specification or an ADR, a breaking change in an ADR. Regenerate with
+`go test ./internal/formats -run TestR_ARCH_025 -update-contract` after the decision and the spec block of R-ARCH-008 are updated.
 
 ### Debian: keys instead of names (Q-DEB-149)
 
