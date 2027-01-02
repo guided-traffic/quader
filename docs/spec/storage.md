@@ -4897,7 +4897,7 @@ storage:
 Acceptance criteria:
 
 - `quader admin storage check` passes against SeaweedFS (local profile, every change) and against
-  MinIO (every change) and AWS S3 (once an AWS account exists); against a bucket without `s3:DeleteObject` it reports exactly that
+  Silo (every change, Q-HA-282) and AWS S3 (once an AWS account exists); against a bucket without `s3:DeleteObject` it reports exactly that
   failure.
 - A replica started with a wrong bucket name exits with a non-zero status and a log line naming
   the bucket.

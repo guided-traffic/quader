@@ -196,7 +196,7 @@ Acceptance criteria:
 ### R-HA-002 · Role split into api, packages and worker Deployments
 Priority: **MVP** · Covers: HA-015
 
-The split is no longer optional: it is an owner constraint since 2026-10-28, and the task areas `api`, `packages` and
+The split is an owner constraint (2026-10-28), and the task areas `api`, `packages` and
 `worker` are the owner's cut of 2026-11-04 (INV-2,
 [ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries),
 [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools)).
@@ -1123,7 +1123,7 @@ Acceptance criteria:
 ### R-HA-004 · Cross-replica invalidation through the change log and Valkey
 Priority: **MVP** · Covers: HA-006
 
-Since 2026-10-28 Quader issues no `LISTEN` and no `NOTIFY`,
+Quader issues no `LISTEN` and no `NOTIFY`,
 and no replica holds a coordination session for invalidations ([architecture.md](architecture.md)
 R-ARCH-018, Q-ARCH-15). A change reaches the other replicas through a change log in PostgreSQL,
 which carries correctness, and through a Valkey Pub/Sub message, which carries speed. The writing
@@ -1353,7 +1353,7 @@ names every lock (ADR-077). This page uses two of its categories and keeps the r
 | `classid` | Category | Key (`objid`) | Used by |
 |---|---|---|---|
 | 1 | `lease` | registered lease number of the task (`internal/cluster/locks.go`; `scheduler` = 1) | singleton leases of this requirement and R-HA-005 |
-| 2 | `fetch` (retired, reserved) | — | Nothing since 2026-10-28: the fetch lock lives in Valkey ([architecture.md](architecture.md) R-ARCH-033, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026). The number stays reserved and is never reused |
+| 2 | `fetch` (retired, reserved) | — | Nothing: the fetch lock lives in Valkey ([architecture.md](architecture.md) R-ARCH-033, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026). The number stays reserved and is never reused |
 | 3 | `migration` | 0 | schema migration, exclusive (R-HA-019); the database phase of a backup, shared (R-HA-060) |
 
 Configuration:
@@ -2716,7 +2716,7 @@ next handshake without a restart; a failed read keeps the material that works an
 Valkey holds Quader's shared ephemeral state (INV-3); [architecture.md](architecture.md) R-ARCH-030
 decides what goes there, and R-ARCH-031 specifies the client. This requirement owns the `valkey`
 configuration keys, the supported topologies, the server settings and what the chart wires.
-Valkey with Sentinel is an owner constraint (INV-12); since 2026-12-06 a managed Valkey whose primary endpoint follows a
+Valkey with Sentinel is an owner constraint (INV-12); a managed Valkey whose primary endpoint follows a
 failover is a production topology beside it (the owner's [Q-HA-540](#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)).
 
 Three settings weaken the connection and are refused unless named: `valkey.sentinel.tls: false`
@@ -2833,7 +2833,7 @@ plus the cluster's DNS cache, plus at most `valkey.health_check_interval` until 
   ([architecture.md](architecture.md) R-ARCH-030). The one exception is the installation mark `quader:installation:v1`
   ([bastion.md](bastion.md) R-BAS-136).
 - There is no `valkey.database`: every Quader process uses database 0, where a Bastion reads the mark
-  (*amended on 2026-11-28*, [bastion.md](bastion.md) [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)).
+  ([bastion.md](bastion.md) [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)).
 - Each connection carries the client name `quader:<pod name>:<purpose>` (`CLIENT SETNAME`), so
   `CLIENT LIST` attributes it, like `application_name` in PostgreSQL (R-HA-015). A replica holds at
   most six Valkey connections, whatever its request load (R-ARCH-031).
@@ -3033,7 +3033,7 @@ its statements, and `requiredSchema` is the highest migration number the binary 
 `compat` is switched off, while a migration file on `main` is still never edited (R-ARCH-026). The runner, the checksum check, the gate and
 the contract guard of a step that declares itself a contract step stay on, as described below.
 
-**Status.** `GET /api/v1/system/migrations` is built (`getMigrationStatus`, finding F-59 closed on 2026-11-06): the `api` role
+**Status.** `GET /api/v1/system/migrations` is built (`getMigrationStatus`): the `api` role
 answers it with the report of `quader migrate status`, from the same code on the replica's pool, and the background migrations of
 [Q-HA-114](#q-ha-114--which-background-migrations-the-migration-report-lists-before-r-ha-022s-table-exists). Tested by
 `TestGetMigrationStatus` ([migrations_api_test.go](../../internal/api/v1/migrations_api_test.go)), `TestMigrationStatus`
@@ -6708,7 +6708,7 @@ selecting its pods by the selector labels of R-HA-028, with `policyTypes: [Ingre
   Sentinels MUST be reachable only from Quader's serving pods (`api`, `packages`, `worker`, `web`), from each other and from
   their own operator. The chart renders no Valkey (R-HA-028), so this ingress policy belongs to
   whoever runs Valkey. A Bastion's pods are never among those it admits: a Bastion has a Valkey of its own and refuses this one by
-  its mark (*amended on 2026-11-28*, [bastion.md](bastion.md) R-BAS-136, R-BAS-047). With Valkey in the release namespace the
+  its mark ([bastion.md](bastion.md) R-BAS-136, R-BAS-047). With Valkey in the release namespace the
   policy selects Quader's pods by their labels:
 
   ```yaml
@@ -6866,10 +6866,9 @@ Valkey, three failovers, PostgreSQL fenced for three minutes, a role scaled belo
 interval at a minute, and the scenario "Maintenance stays quiet" (Q-HA-264). The object store stopped is not among them: `QuaderObjectStoreUnreachable`
 is tested by its rule tests only. The production example values render the ServiceMonitor and the PrometheusRule with every alert but the two on base backups, because they declare no recovery window (`TestR_HA_045_ProductionExample`).
 
-MVP since 2026-10-28. INV-12 requires that a Valkey outage is alerted on, the backup alerts of
+MVP: INV-12 requires that a Valkey outage is alerted on, the backup alerts of
 [backup-and-restore.md](backup-and-restore.md) R-BAK-014 are MVP, and MVP acceptance criteria
-(R-HA-010, R-HA-057) expect these alerts to fire. The ServiceMonitor and the PrometheusRule are
-templates over metrics the MVP already exports, so the change adds no backend work.
+(R-HA-010, R-HA-057) expect these alerts to fire.
 
 - **Logs.** Quader writes JSON lines to stdout only (INV-16). The cluster's log collector ships them.
   The chart renders no logging sidecars. A sidecar that needs to (e.g. a SIEM forwarder) goes into
@@ -7074,7 +7073,7 @@ Priority: **P1** · Covers: HA-056
 
   An attestation states what the build claims. It is not a signature, so it does not show who made the
   claim. Nothing is signed (the owner's standard, ADR-130): the digest in the chart names the image, and the chart itself is trusted
-  as the chart repository serves it (H-79 closed on 2026-12-03).
+  as the chart repository serves it.
 - **Air-gapped.** Mirror the chart (`helm pull quader/quader --version <v>`) and the image by digest
   (`crane copy`, `skopeo copy --all`) into the internal registry, then set `global.imageRegistry`. The digest is what is pulled; copy
   the tag along only for people who look into the mirror.
@@ -7335,12 +7334,9 @@ kubectl -n quader port-forward svc/quader-api 8080:8080   # phase 6a; svc/quader
 - **MinIO.** The MinIO community repository was archived on 2026-04-25 and is distributed as
   source only, without prebuilt binaries or images ([repository](https://github.com/minio/minio)).
   MinIO stays a supported production target as long as it passes R-STOR-035's conformance check.
-  The MinIO leg of that check is the job `s3-conformance` of
-  [Test and Release](../../.github/workflows/release.yml). It builds MinIO from that source at the
-  commit `MINIO_COMMIT` of [tools/versions.env](../../tools/versions.env), serves it over TLS only, and
-  runs on every change (owner decision of 2026-10-29; the leg ran nightly before). The build receives
-  no security fixes, and the job runs on the organisation's self-hosted runners like every other job;
-  [H-80](#h-80--self-hosted-runners-build-the-code-of-every-pull-request) records what that means.
+  The job `s3-conformance` of [Test and Release](../../.github/workflows/release.yml) runs that check on every change against
+  Silo, a maintained fork of the MinIO server, from the image `SILO_IMAGE` of [tools/versions.env](../../tools/versions.env), over TLS only
+  ([Q-HA-282](#q-ha-282--the-conformance-leg-runs-against-silo-instead-of-minio)).
 - **AWS S3.** The AWS S3 leg is not in the pipeline. It needs an AWS account and a CI role, which the
   repository does not have. Until the owner provides them, no job runs R-STOR-035 against AWS S3, and
   no run reports AWS S3 as passed ([Q-HA-25](#q-ha-25--aws-leg-of-the-nightly-run-when-no-aws-account-is-configured)).
@@ -7628,15 +7624,15 @@ lists object versioning as not implemented, so the restore drill (R-HA-025) coul
 | (d) RustFS | Apache-2.0 store whose README lists bucket versioning as available; 1.0 line released in September 2026 | Operates much like MinIO | Weeks of release history; versioning in a single-drive dev deployment not verified |
 | (e) SeaweedFS per change, MinIO and AWS S3 nightly | (b) for the profile and per-change CI; the nightly matrix adds a MinIO job built at a pinned commit and an AWS S3 job as the reference | A maintained default for every developer and pull request, plus evidence for the stores installations run | Three stores to keep green |
 
-**Choice:** (e) — SeaweedFS runs in the local profile and per-change CI; MinIO (pinned source build) runs on
-every change, and AWS S3 once an AWS account exists (owner decision of 2026-10-29, below).
+**Choice:** (e) — SeaweedFS runs in the local profile and per-change CI; the MinIO leg runs on
+every change, against Silo ([Q-HA-282](#q-ha-282--the-conformance-leg-runs-against-silo-instead-of-minio)), and AWS S3 once an AWS
+account exists (owner decision of 2026-10-29, below).
 
 **Rationale:** The profile has to exercise versioning, because the restore drill and
 `restore-versions` depend on it; that rules out Garage and leaves SeaweedFS as the maintained store
 with documented versioning that fits a laptop. The missing lifecycle support costs nothing, since
 the orphan sweep is the primary cleanup (R-HA-012) and the lifecycle rule only a second line.
-Keeping MinIO nightly protects installations that run it without exposing per-change runners to an
-unpatched build. AWS S3 stays the reference for consistency claims (R-STOR-035). The AWS job needs
+A MinIO leg protects installations that run it. AWS S3 stays the reference for consistency claims (R-STOR-035). The AWS job needs
 an AWS account and a CI role, which the repository does not have yet. The development agent
 revisits this if SeaweedFS fails `quader admin storage check` or the restore drill; RustFS (d) is
 then the next candidate.
@@ -7649,11 +7645,9 @@ and R-HA-052: criteria refer to the local profile's S3 store instead of MinIO. T
 names SeaweedFS, and the `force_path_style` comment in R-HA-031 lists it.
 
 **Owner decision (2026-10-29).** The MinIO leg runs in [Test and Release](../../.github/workflows/release.yml)
-(job `s3-conformance`) on every change, not nightly, at the commit of `MINIO_COMMIT`. No nightly
-workflow exists. The AWS S3 leg does not run until an AWS account and a CI role exist
+(job `s3-conformance`) on every change, not nightly. The AWS S3 leg does not run until an AWS account and a CI role exist
 ([Q-HA-25](#q-ha-25--aws-leg-of-the-nightly-run-when-no-aws-account-is-configured)). Choice (e) stands
-for the rest: SeaweedFS is the store of the local profile and of the integration tier. The rationale above rests on
-MinIO running on isolated runners, which is no longer the case; see [H-80](#h-80--self-hosted-runners-build-the-code-of-every-pull-request).
+for the rest: SeaweedFS is the store of the local profile and of the integration tier.
 
 ### Q-HA-4 · Reserve `/v2/` on the client listener for OCI
 
@@ -8639,7 +8633,7 @@ reaches through `kubectl exec`, which runs through the API server while a node i
 |---|---|---|
 | The k6 rate and mix | (a) the npm rows at their own rates: 120 requests/s, documents and tarballs 5 to 3; (b) 150 requests/s of npm alone, 62.5 % documents and 37.5 % tarballs; (c) 150 requests/s with NuGet's share as `GET /api/v1/system/ping` | (a). (b) is a mix the spec does not name, with 25 % more large tarballs than its load; (c) adds requests the load table does not name, which make the warm-up's p99 smaller and the latency condition easier |
 | The fixtures | (a) built at test time: nine versions of a package with 1 to 5 MiB of random bytes in `npm-local` for k6's tarballs (128 to 640 KiB since [Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)); a lockfile resolved through `npm-all` from corpus roots whose closure has at least 397 names plus three `npm-local` packages; (b) committed fixtures | (a): the lockfile locks 475 packages (472 through `npm-remote`, 3 from `npm-local`), and its `npm install` fills Quader's cache, so the loops start warm; nothing to keep in step with the corpus |
-| Tokens | (a) one per load source; (b) two per `npm ci` loop, alternated per command, three for k6 taken in turn, one for the publisher | (b). A loop asks for 475 tarballs every 2.5 s; on one token per loop four in ten commands met the `package_read` budget of 1,000 in 5 s (measured: `429`, then npm's retry after 10 s), so the load measured the limiter more than the drain. k6's 120 requests/s are spread over three tokens since 2026-11-01: a PostgreSQL switchover held the replicas for 19 s, the edge queued the load and handed it on at once, and one token met its burst (48 answers `429` in Actions run 41249697928). 20 tokens, all an account may hold |
+| Tokens | (a) one per load source; (b) two per `npm ci` loop, alternated per command, three for k6 taken in turn, one for the publisher | (b). A loop asks for 475 tarballs every 2.5 s; on one token per loop four in ten commands met the `package_read` budget of 1,000 in 5 s (measured: `429`, then npm's retry after 10 s), so the load measured the limiter more than the drain. k6's 120 requests/s are spread over three tokens: a PostgreSQL switchover held the replicas for 19 s, the edge queued the load and handed it on at once, and one token met its burst (48 answers `429` in Actions run 41249697928). 20 tokens, all an account may hold |
 | How a command is counted | (a) a shell loop per load source detached in its client pod (`setsid`), one record per command with its exit status, the output of a failed one kept, stopped through a file; (b) one `kubectl exec` per command from the test; (c) a Go client that sends npm's requests | (a): the exit status is the client's own, and an exec that breaks during a fault is never a failed command. (b) cannot tell a broken exec stream's status from npm's; (c) is not npm, whose retries and timeouts the criterion names. A loop that writes no record fails `loopsSpan` |
 
 **Choice:** k6 at the npm rows' own rate of 120 requests/s, fixtures built at test time, two tokens per `npm ci` loop and three for k6, and every command counted by a shell loop detached in its client pod.
@@ -8701,7 +8695,7 @@ leg `npm-ha` the longest job of Test and Release (48 minutes, 22 of them the pod
 
 Its entry in the decision log: [ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard).
 
-**Amended by the owner later on 2026-11-01:** the legs under faults leave the per-change pipeline altogether. Performance,
+**By the owner, later on 2026-11-01:** the legs under faults leave the per-change pipeline altogether. Performance,
 failover and similar long tests run occasionally: locally (`make e2e SET=failover|npm-ha|npm-ha-crash|npm-ha-soak`) and in a
 separate CI run, the workflow HA and Performance ([performance.yml](../../.github/workflows/performance.yml), every night and on
 dispatch), with the jobs `e2e` (set `failover`), `e2e-npm` (set `npm-ha`), `npm-ha-soak` and `latency`. Test and Release keeps
@@ -9317,7 +9311,7 @@ Context: the login secrets belong to the api pods and, in the bridge, the web po
 
 ### Q-HA-94 · The load of the drain per role
 
-Status: **Decided by the owner on 2026-11-05** — option (c), on finding F-49.
+Status: **Decided by the owner on 2026-11-05** — option (c).
 
 Context: R-HA-059 "A drain per role" asked for the load of the acceptance test's table plus a loop of a browser journey, and for
 a full advisory sync started before the first eviction of the pool `vuln` that ends on another worker from its checkpoint. The
@@ -9596,7 +9590,7 @@ revisits this if the owner wants the count restricted to the interval of the dra
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the leg `nuget-ha` (job `e2e-nuget` of the nightly workflow) runs `TestNuGetHA`, which carries the whole load of R-HA-059's table for
-both clients. The job ran on GitHub-hosted `ubuntu-24.04` with 4 vCPUs since 2026-11-05, because the kind legs that load the NuGet clients image
+both clients. The job ran on GitHub-hosted `ubuntu-24.04` with 4 vCPUs, because the kind legs that load the NuGet clients image
 were evicted from `large` for disk (`kind load` copied the 2.3 GB image into four nodes). Measured on the local profile
 ([e2e.md](../developer/e2e.md#drain-and-failover-under-nuget-load)): the load used 16.1 cores on average over the drain (peak 17.1), 10.3 of
 them on the control-plane node that hosts the client pods and the edge, 5.0 on the workers, 0.8 in k6; Docker had 20 CPUs, and two runs
@@ -9659,7 +9653,7 @@ with the `503`. That is the loss of a dependency's operator, which the PostgreSQ
 
 **Rationale:** R-HA-052's rows are single failures. The development agent would revisit it if the local profile runs its operators with two replicas.
 
-**Applied in the spec:** R-HA-052, the node-loss row. The way the node is found was changed by [Q-HA-106](#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for); the precondition is the same.
+**Applied in the spec:** R-HA-052, the node-loss row. How the node is found is [Q-HA-106](#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for)'s; the precondition is the same.
 
 ### Q-HA-105 · What the npm loops may see of a lost node
 
@@ -9716,7 +9710,7 @@ only costs Quader its pods.
 its operators with two replicas.
 
 **Applied in the spec:** R-HA-052, the node-loss row (unchanged text: the node still hosts no primary and no operator). The order of
-the clearance was changed by [Q-HA-126](#q-ha-126--the-node-clearance-moves-the-primaries-before-the-cordon-and-failoversh-waits-for-what-a-switchover-needs):
+the clearance is [Q-HA-126](#q-ha-126--the-node-clearance-moves-the-primaries-before-the-cordon-and-failoversh-waits-for-what-a-switchover-needs)'s:
 the primaries are moved before the node is cordoned.
 
 ### Q-HA-110 · How the drain test measures the edge's endpoint-removal time
@@ -9857,9 +9851,9 @@ Context: the report of R-HA-018 (`GET /api/v1/system/migrations`, `quader migrat
 R-HA-022's table `background_migration`; R-HA-020's verification ("the expected background migrations") and step 4 of R-HA-021 read
 it. Neither the table nor its pause and resume operations are built. When this was decided, one background migration ran: the
 recomputation of NuGet's SemVer 2 flag (`data_migration_nuget_semver2`, Q-NUGET-93), which recorded its completion in the
-`system_state` key `nuget_semver2_recomputed` and its progress in its job rows. It is gone, and since 2026-12-09 the binary declares
-no background migration (R-HA-022), so the report lists none. The table needed a migration step and would have moved the state of a
-migration that installations had already run (finding F-59 is the endpoint, not the table).
+`system_state` key `nuget_semver2_recomputed` and its progress in its job rows. The binary declares no background migration now
+(R-HA-022), so the report lists none. The table needed a migration step and would have moved the state of a
+migration that installations had already run.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10333,7 +10327,7 @@ next occurrence name itself. The development agent would revisit this when the c
 edge's limit (then the cause is elsewhere) or when a client waits longer than 90 s between attempts.
 
 **Applied:** `deploy/dev/haproxy-values.yaml` (`timeout-keep-alive: 90s`), `test/e2e/clients/fwd/main.go` (closing line, tests in `main_test.go`),
-[developer/e2e.md](../developer/e2e.md) (forwarder); finding F-70. No requirement text changed.
+[developer/e2e.md](../developer/e2e.md) (forwarder). No requirement text changed.
 
 ### Q-HA-162 · A quarantined journal row is a critical alert that stays for an hour
 
@@ -10576,9 +10570,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) The producer's entry is the object | The entry carries `v`, `id`, `at`, `event` itself | One level | Every producer would have to repeat the four envelope members and could get one wrong; the entries in the code (`internal/auth/token`, `internal/auth/principal`, `internal/project`, `internal/formatdata/*`) are already shaped by their owners without them |
 | (b) `{"v", "id", "at", "event", "entry"}` with the producer's object verbatim in `entry` (chosen) | `journal.NewObject` builds it from the `revocation_outbox` row; the shipper never interprets `entry` | The envelope is one function; the same row always produces the same bytes (a repeated shipment is harmless); a new producer needs no change here | The examples of this requirement showed `subject` and `before`/`after` at the top level, and change |
 
-**Choice:** (b).
-
-**Amended:** the envelope is signed and carries the installation's ID since 2026-12-23
+**Choice:** (b). The envelope is signed and carries the installation's ID
 ([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 
 **Rationale:** The audit writer already stores the producer's entry in `revocation_outbox.entry`, and the outbox row has the other four values. Wrapping them keeps the producers independent of the journal's format and gives the reader a version to refuse (`ErrUnknownVersion`). The development agent would revisit this if an entry needs a value that the outbox row does not have.
@@ -12094,8 +12086,7 @@ leg's `evidence/kept-pod-logs/` and the events; the run rows were not read (they
 
 **Choice:** (a). The base is a property of the harness (`variantDrain.BackupBase`), set by E5.9 only: the vulnerability blocks run variant E without the
 large files, and their Job copies the whole installation as before (set `vuln-long` of run 44067104691: Complete with 2 pods).
-The runner losses that Q-HA-245 suspected of a full disk came before the runners' disk limit was removed on 2026-11-09; the base writes the 1 GiB file into
-the target once.
+The base writes the 1 GiB file into the target once.
 
 **Diagnostics:** every pod of the variant's Jobs (base and slowed) has its log streamed by `kubectl logs -f` into `drain-variant-E-<pod>.log` of the
 artifacts, from its start to its SIGTERM line (the evidence recorder of Q-HA-300 copies every 2 s and lost the last lines of both pods); and `verifyE` logs
@@ -12261,9 +12252,7 @@ not the node loss's. The recorder's helper runs from the kind nodes' image (bash
 `QUADER_E2E_EVIDENCE_MAX_SECONDS` like the other loops.
 
 **Rationale:** the stall family (H-795, F-119, F-124, the stall of the set `push`) kept its cause open because the recordings could not separate
-the leg from its neighbours; with the CPU time per cgroup that is one subtraction (the family's runs before 2026-11-18, which no
-recorder of the CPU time covered, were closed on 2026-11-23, and what opens a stall again is in
-[e2e.md](../developer/e2e.md#reading-a-stall)). The cgroup layout on the runner is the owner's
+the leg from its neighbours; with the CPU time per cgroup that is one subtraction ([e2e.md](../developer/e2e.md#reading-a-stall)). The cgroup layout on the runner is the owner's
 (the runner definitions are not in this repository): what it means for the runner classes is recorded
 here with the measurements above.
 
@@ -12890,7 +12879,7 @@ primary's container was paused with `docker pause`, so it accepted connections a
 `internal/cluster` started at once with the production defaults of the retry (`connect_timeout` 2 s, `sentinel_query_timeout` 0.3 s,
 `reconnect.max_backoff` 5 s). It had no start-up error, got its first answer 6.1 s after its start from the promoted replica and was
 bound to it: a fifth of the bound, and below the 18.5 s computed above for the slowest failover measured on a cluster (a primary pod
-force-deleted, 10 s, with `down-after-milliseconds` 5 s where the stack had 3 s; it has 30 s since 2026-12-16). One run; the election's random delay makes the next one differ by a second or two.
+force-deleted, 10 s, with `down-after-milliseconds` 5 s where the stack had 3 s; it has 30 s now). One run; the election's random delay makes the next one differ by a second or two.
 It was not kept as a test: the failover took seconds, but returning the stack to its initial layout (the old primary back as a replica,
 the Sentinels' view of it, a failover back) took another 31 s, 38 s in all, and the flow it would hold is held in milliseconds by
 `TestR_HA_008_StartDuringASentinelFailoverWaitsForTheNewPrimary` (unit, `internal/cluster`, a stand-in Sentinel that first names a
@@ -13113,8 +13102,7 @@ rule does not exist. The
 development agent would revisit this when an operator needs a key the Certificate template does not offer (a subject, a CA bundle of
 trust-manager for the links).
 
-**Amended on 2026-12-24 by the development agent** (SRL-CHARTKEYS-1; it stands until the owner objects): the key's algorithm is no value.
-A later change had added RSA from 2048 bits to `tls.certManager.privateKey`, with sizes the schema did not hold to the algorithm.
+**The key's algorithm is no value** (decided by the development agent on 2026-12-24; it stands until the owner objects).
 
 | Option | For | Against |
 |---|---|---|
@@ -13457,9 +13445,9 @@ R-MAL-006. Code: [link_tls.go](../../internal/httpserver/link_tls.go), [wire_sca
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The task is the
 owner's, with [Q-HA-373](#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool): the chart checks the
-length of the names it builds. Amended on 2026-11-21: the updater's Service `<fullname>-malware-updater-freshclam` (R-HA-069) is now the longest name, 26 characters more, so the bound is a `<fullname>` of at most 37 characters; the rule stands. Amended on 2026-11-26: the malware scanners' headless Service `<fullname>-malware-scanner-clamav-pods` ([Q-HA-500](#q-ha-500--the-malware-scanners-service-is-headless-under-a-name-of-its-own)) is now the longest, 28 characters more, so the bound is 35 characters (a release name of at most 28, or 35 if it contains `quader`); the rule stands.
+length of the names it builds. The longest is the malware scanners' headless Service `<fullname>-malware-scanner-clamav-pods` ([Q-HA-500](#q-ha-500--the-malware-scanners-service-is-headless-under-a-name-of-its-own)), 28 characters more than `<fullname>`, so the bound is a `<fullname>` of at most 35 characters (a release name of at most 28, or 35 if it contains `quader`).
 
-Context: `quader.fullname` cut at 50 characters "so that every derived name stays a valid DNS label". Since Q-HA-372 the longest name
+Context: `quader.fullname` cut at 50 characters "so that every derived name stays a valid DNS label". When this was decided, the longest name
 built from `<fullname>` alone is the Service `<fullname>-malware-scanner-clamav`, 23 characters more, a DNS label only for a `<fullname>` of
 at most 40; a release name between that and the cut rendered and failed at the API server, not at the render. The names that carry a
 value of the installation (a path pool, an endpoint and its pool) were checked already, each with its value (R-HA-029, R-HA-062), and so was
@@ -13474,13 +13462,12 @@ the backup CronJob's limit of 52.
 
 **Choice:** (a) ([_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl) `quader.validateNames`, [_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl)
 `quader.fullname`). The names checked: the Service and the certificate name `<fullname>-<kind>` of every kind of the table, whether the
-release renders it or not, so that switching a kind on never fails for its name; the Services `<fullname>-ops` and
-`<fullname>-packages-scan`; the Jobs `<fullname>-migrate`, `<fullname>-restore` and `<fullname>-post-restore-<8 hex>`, whose names are label
-values of their pods (63 each); the CronJob `<fullname>-backup` (52). With today's table `<fullname>` has at most 40 characters: a release
-name of at most 33 (`<release>-quader`), one of at most 40 that contains `quader`, or a `fullnameOverride` of at most 40. The CronJob's own
-check became a row of this one: every `<fullname>` it accepts leaves `<fullname>-backup` at 47 at most. Certificates and Secrets
+release renders it or not, so that switching a kind on never fails for its name; the Services `<fullname>-ops`,
+`<fullname>-packages-scan` and `<fullname>-malware-scanner-clamav-pods`; the Jobs `<fullname>-migrate`, `<fullname>-restore` and `<fullname>-post-restore-<8 hex>`, whose names are label
+values of their pods (63 each); the CronJobs `<fullname>-backup` and `<fullname>-backup-verify` (52 each). `<fullname>` has at most 35 characters: a release
+name of at most 28 (`<release>-quader`), one of at most 35 that contains `quader`, or a `fullnameOverride` of at most 35. Certificates and Secrets
 (`<fullname>-tls-<kind>`), ConfigMaps, NetworkPolicies, disruption budgets and autoscalers are DNS subdomains of up to 253 characters and
-are not checked. The chart test renders the boundary: 40 renders, 41 fails, a release name of 33 renders and one of 34 fails, and the bound
+are not checked. The chart test renders the boundary: 35 renders, 36 fails, a release name of 28 renders and one of 29 fails, and the bound
 holds with both scannings off. **Applied in the spec:** R-HA-028, R-HA-029, Q-HA-372's consequence.
 
 
@@ -13680,11 +13667,11 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Mounted into every replica, as the key ring is | | One mount rule | The key in `api` and `packages`, which never sign |
 | (c) The existing Secret only; cert-manager left to the operator | | Less to render | Every operator writes the same `Certificate`, and the usages and the key type are easy to get wrong |
 
-**Choice:** (a). **Applied in the spec:** R-HA-071; [signatures.md](signatures.md) R-SIG-046. **Amended on 2026-12-09** by
-[signatures.md](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default) Q-SIG-428 after Q-SIG-53 (b): the key of the rendered `Certificate` is
-`signing.identity.certManager.privateKey`, ECDSA 256 by default. **Amended on 2026-12-25** by
-[Q-SIG-2202](signatures.md#q-sig-2202--an-rsa-key-from-the-helm-values-the-charts-member-fails-the-render-a-secrets-key-is-refused-by-the-worker): the values choose the size alone, 256 or 384, and an RSA
-key fails the render or is refused by the worker.
+**Choice:** (a). **Applied in the spec:** R-HA-071; [signatures.md](signatures.md) R-SIG-046. The key of the rendered `Certificate` is
+`signing.identity.certManager.privateKey`, ECDSA 256 by default
+([Q-SIG-428](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default)); the values choose the size alone,
+256 or 384, and an RSA key fails the render or is refused by the worker
+([Q-SIG-2202](signatures.md#q-sig-2202--an-rsa-key-from-the-helm-values-the-charts-member-fails-the-render-a-secrets-key-is-refused-by-the-worker)).
 
 ### Q-HA-386 · The platform matrix loads no analyser image: its release with the image scanning on starts no pod, so it reads the init container back from the API server
 
@@ -13726,7 +13713,7 @@ which would now pull the analyser's image from Docker Hub on the kind nodes.
 | (b) Load `TRIVY_IMAGE` into the cluster for the restore drills too | The image scanning on | The restored installation as a default installation | A pull or a load and two pods for no assertion |
 
 **Choice:** (a). **Rationale:** Q-HA-382's rule, that only the legs whose tests read a scanner run one. The malware scanning of that
-installation is not this decision's (it was on by the chart's default before this change and stays so).
+installation is not this decision's: it is on by the chart's default.
 
 **Applied in the spec:** Q-HA-382; [values-restore.yaml](../../deploy/dev/values-restore.yaml).
 
@@ -13988,8 +13975,8 @@ retired, and the command refuses such a connection ([storage.md](storage.md) R-S
 | (b) Refuse the whole replay | A suspicious entry stops the restore | Nothing applied from a journal that holds a forgery | Whoever can write a journal object can block every restore, and the revocations of the same journal are not applied either |
 | (c) Apply everything as Q-HA-416 first stood | No check | Simplest | A forged entry destroys the keys of a live connection, and its blobs are lost |
 
-**Amended:** since 2026-12-23 only a holder of the key ring can write an entry the replay applies
-([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). The rule stays for an entry that is older than the
+Only a holder of the key ring can write an entry the replay applies
+([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), so the rule is for an entry that is older than the
 configuration.
 
 **Choice:** (a). `skipped` is the replay's word for an entry it does not apply (R-HA-054 "Replay run"); the entry's note carries the
@@ -15007,7 +14994,7 @@ Status: **Decided by the development agent on 2026-11-28** — selected from the
 2Gi since [Q-HA-43040](#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi).
 
 Context: the heap gate of R-ARCH-005 closes at 0.8 and opens below 0.7 of the Go limit `L`. A replica whose full caches and own memory
-stay at or above 0.7 × `L` never opens it again and answers every request `503` while `/readyz` stays `200` (since 2026-12-27 it is
+stay at or above 0.7 × `L` never opens it again and answers every request `503` while `/readyz` stays `200` (it is
 restarted, [Q-ARCH-40700](architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)). The chart's defaults reached it on `api`: 648 MiB of cache budgets plus the replica's own 64 MiB
 (746,586,112 bytes) against 0.7 × 0.85 × 1 GiB = 638,876,385 bytes. A refusal at that threshold would have refused the defaults.
 
@@ -15319,7 +15306,7 @@ Status: **Decided by the development agent on 2026-12-21** — selected from the
 owner objects.
 
 Context: each slot holds memory while it runs, and a worker above its limit is killed with every run it holds. Measured once on 2026-12-21
-([test-cost.md](../developer/test-cost.md), the live heap at its peak): 46 MiB for a slot of `downloads` or `index` (Fedora's
+([the measured peaks](../developer/test-cost.md#what-a-workers-slots-and-model-checks-hold)): 46 MiB for a slot of `downloads` or `index` (Fedora's
 `primary.xml`, 77,664 packages; Debian's `Packages` of 68,829 needs 22 MiB; a file is spooled and holds 1 MiB), 32 MiB for a slot of `mirror`, 70 MiB for a
 slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for a usual package).
 
@@ -15329,11 +15316,11 @@ slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for
 | (b) The worker warns at its start | Works without the chart | A warning in the log of a pod that is killed an hour later; nobody reads it in time |
 | (c) The worker lowers its slots by itself | Never above the limit | The number on the screen is not the number in the chart, for a reason nobody sees |
 
-**Choice:** (a), `quader.validateWorkerMemory`. The slots of the defaults need 684 MiB, which a limit of 1Gi held (870 MiB). With the model
-checks of the queue `malware`, counted since 2026-12-25
+**Choice:** (a), `quader.validateWorkerMemory`. The slots of the defaults need 684 MiB. With the model
+checks of the queue `malware`
 ([Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet),
 [Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)) and the builder of the Bastions' public
-catalogues, counted since 2027-01-01 where a worker claims the queue `default`
+catalogues where a worker claims the queue `default`
 ([Q-BAS-166520](bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)), the defaults need 1,432
 of the 1,523 MiB that the limit of 1792Mi holds. What the check does not count: the detection of the image
 scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
@@ -15596,9 +15583,7 @@ either.
 
 [release.yml](../../.github/workflows/release.yml) runs every job on the organisation's self-hosted runners, on every push and
 every pull request to `main` (`runs-on: self-hosted` and `runs-on: large`), except the kind legs that load the NuGet clients
-image, which run on GitHub-hosted runners (owner, 2026-11-05, [releasing.md](../developer/releasing.md#ci)). The MinIO leg of R-STOR-035 builds MinIO from source on those runners (job `s3-conformance`). R-HA-051
-and Q-HA-3 had described that build on isolated runners, so the isolation those pages describe is not in the
-design.
+image, which run on GitHub-hosted runners (owner, 2026-11-05, [releasing.md](../developer/releasing.md#ci)).
 
 - **Component and subject:** the self-hosted runners and the pipeline. The subject is the organisation's secrets
   that the jobs of a pull request receive, and the host and network of a runner while a job runs.
@@ -15608,17 +15593,17 @@ design.
   repository and are not verified here. For the jobs on GitHub-hosted runners the host-and-network part is dormant (a fresh
   virtual machine per job that GitHub discards afterwards); their secret part stays live.
   The job `sbom-generator` pulls public images anonymously and holds no secret.
-- **Narrowed on 2026-12-01:** the jobs of [release.yml](../../.github/workflows/release.yml) and
+- **What a test job does not hold:** the jobs of [release.yml](../../.github/workflows/release.yml) and
   [performance.yml](../../.github/workflows/performance.yml) log in to Docker Hub with `secrets.DOCKERHUB_READ_TOKEN`, a token
   that reads public repositories only (the owner's, a secret of this repository). `secrets.DOCKERHUB_PAT`, which publishes
   the images, is named in the two jobs of [build.yml](../../.github/workflows/build.yml) that push them, which a published release starts
   (`TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`). Code that a pull request brings into a test job (a changed
   test, a dependency of an update) finds the read-only token in that job and no other.
-- **Narrowed on 2026-12-24:** nothing a test job writes reaches a release unchecked by way of a shared cache or an artifact. A job that
+- **What does not travel:** nothing a test job writes reaches a release unchecked by way of a shared cache or an artifact. A job that
   publishes restores no shared cache, and the job that publishes the evidence record reads the named files of its artifact and follows no
   link ([Q-ARCH-1682](architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)).
 - **What makes it real:** a pull request can change the workflow file of its own branch, and the changed file can name any
-  secret GitHub passes to the run. Whoever can push a branch to this repository can therefore still read `DOCKERHUB_PAT` and
+  secret GitHub passes to the run. Whoever can push a branch to this repository can therefore read `DOCKERHUB_PAT` and
   the GitHub App's key from a job, by writing them into a workflow. A job's own code cannot push such a branch: the workflows
   run with `contents: read`. Secrets bound to a GitHub environment that only `main` and release tags may use would close it;
   that is a setting of the repository and the organisation, not a file here, and the owner decided on 2026-12-01 to leave it
@@ -15776,9 +15761,9 @@ Images released before keep their old tags; none is tagged again.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-**Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml). Since 2026-12-26 it logs in to Docker Hub before the
-scans, as the jobs did that ran them before: with the action's own `dockerhub-*` inputs alone the images were pulled without the account, and
-the report of v0.402.0 failed on the limit of the runners' shared address.
+**Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml). It logs in to Docker Hub before the
+scans: with the action's own `dockerhub-*` inputs alone the images are pulled without the account and meet the limit of the runners'
+shared address.
 
 Context: the scans were the last steps of the two jobs that push the images. The action downloads its scan tool at every step; for
 v0.400.0 that download failed (504, three times), so the image job failed after everything was published, the chart job was skipped, and the
@@ -15809,7 +15794,7 @@ and `quader.workerMemory` of [_validate_roles.tpl](../../deploy/helm/quader/temp
 
 Context: the worker that holds the queue `malware` checks model files for every malware scanner: one beside each call and as many again that
 outlast theirs ([malware-scanning.md](malware-scanning.md) R-MAL-038). Their number follows the scanners' replicas, and the check of the
-worker's memory left them out. Measured once on 2026-12-25 ([test-cost.md](../developer/test-cost.md), section 279): a check without a place
+worker's memory left them out. Measured once on 2026-12-25 ([the measured peaks](../developer/test-cost.md#what-a-workers-slots-and-model-checks-hold)): a check without a place
 among the heavy ones ([Q-MAL-168](malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns)) holds 19.1 MiB at its peak.
 
 | Malware scanners × 2 slots | Checks at once | Counted | A worker with the default slots needs | The smallest limit |
@@ -15882,7 +15867,7 @@ stands until the owner objects. Extends
 Context: two model checks of a worker at a time may hold much memory
 ([Q-MAL-168](malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns)), and the chart counted them as the others. The
 owner wants the check to take the worst case (2026-12-21, [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)),
-and a slot of `contents` is counted that way. Measured once on 2026-12-25 ([test-cost.md](../developer/test-cost.md), section 292), each
+and a slot of `contents` is counted that way. Measured once on 2026-12-25 ([the measured peaks](../developer/test-cost.md#what-a-workers-slots-and-model-checks-hold)), each
 peak rounded up to ten:
 
 | Model check | Measured peak | Counted |
@@ -15898,9 +15883,8 @@ The scanner a rollout runs beside the others counts too (`maxSurge`), since the 
 | 4 + 1 (`medium`) | 20 | 860 MiB | 1,672 MiB | 1968Mi | 2Gi |
 | 6 + 1 (`large`) | 28 | 1,100 MiB | 1,912 MiB | 2250Mi | 2304Mi |
 
-The needs hold the 128 MiB of the catalogues' builder since 2027-01-01
-([Q-BAS-166520](bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)); until then the
-default needed 1,304 MiB and its limit was 1536Mi.
+The needs hold the 128 MiB of the catalogues' builder
+([Q-BAS-166520](bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)).
 
 | Option | For | Against |
 |---|---|---|
@@ -16108,7 +16092,7 @@ replica's own 64 MiB they are 880,803,840 bytes. At 1280Mi the heap gate's low-w
 
 **Choice:** (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in
 `ci/endpoints-pool.yaml`. A pool or a values file with a smaller limit is refused with the least limit that passes; lowering
-`config.cache.reading_bytes` keeps the smaller limit. Since 2026-12-31 the check counts the 288 MiB of the caches without a setting too
+`config.cache.reading_bytes` keeps the smaller limit. The check counts the 288 MiB of the caches without a setting too
 (Q-ARCH-243): the defaults need 1,896 MiB, and 2Gi leaves 90 MiB of room below the mark.
 
 **Applied in the spec:** R-HA-029, R-HA-036, R-HA-050, the values reference. Tests: `TestChart` (the cases of R-HA-029),
