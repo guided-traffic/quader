@@ -1307,8 +1307,8 @@ released by the next push.
 
 - **A job failed:** `gh run list --branch main --limit 3`, then for the newest commit's run
   `gh run view <id>` and `gh run rerun <id> --failed`. Nothing re-runs by itself.
-- **A run stays queued and no job is offered to the runners:** `gh run cancel <id>`, then `gh run rerun <id>`; what is known of it is a
-  row of [Failures seen once](build-and-test.md#failures-seen-once).
+- **A run stays queued and no job is offered to the runners:** `gh run cancel <id>`, then `gh run rerun <id>`. Seen once
+  (2026-11-21); its cause is not known.
 - **A commit was pushed while the run was in progress, with `[skip ci]` in its message:** that push starts
   no run and cancels none, so the running run passes, but Semantic Release then finds `main` ahead of its
   commit ("The local branch main is behind the remote one") and publishes nothing. GitHub reads the marker

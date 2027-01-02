@@ -149,7 +149,7 @@ belongs to the checkout removes the question whatever caused it, and goes with t
 What it costs, measured on the development machine on 2026-11-27 at a load average of about 25 with a render run beside it: the
 first run of a checkout with an empty cache took 9 min 12 s of linting, the next 3.6 s; the cache held 62 MB. In CI the checkout's
 `.out/` is new in every job: cold, the lint took 2.2 to 2.6 minutes in November and 15 minutes and more on the small runners of
-2026-12-13, where it ran past the job's 25 minutes (run 49170736868). So the lint job restores the newest cache of its golangci-lint
+2026-12-13, where it ran past the job's 25 minutes. So the lint job restores the newest cache of its golangci-lint
 and Go from the Actions cache and saves it once a day, under a key that moves with the day
 ([Q-ARCH-1271](../spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)). That cache alone does not make a run
 warm: golangci-lint loads the packages through the go command's build cache, and with that cold a lint of the tree took 105 s on the
@@ -314,7 +314,7 @@ load of 25 to 45 on 20 cores, so the times are rough):
 | 2 | 5.0 GB | 214 s |
 | 3 | 6.1 GB | 119 s |
 | 4 | 7.8 GB | 81 s |
-| 8, the pipeline's count until then | killed at an 8 GiB limit; the pod's 10 GiB lost the runner of run 50418944804 | – |
+| 8 | killed at an 8 GiB limit; a pod of 10 GiB lost its runner (2026-12-19) | – |
 
 So a unit-test run costs 2.25 GiB and 1.5 GiB a worker: 3 workers in a 10 GiB pod, the cores less one (19) on the development
 machine. The lander's gate ([gate.sh](../../hack/lander/gate.sh)) runs the unit tests with `WEB_TEST_MEMORY=10Gi`, the pipeline's 3
@@ -346,7 +346,7 @@ it, each green alone; the rows from `TestR_ANS_039` on are from 2026-12-03, at a
 | `TestR_ARCH_027_*` (`querybudget`) | a window of the database's log counted the readiness check's `GetSystemState` as a download's | the statements that ran with the request's ID ([Q-ARCH-700](../spec/architecture.md#q-arch-700--a-statement-budget-counts-the-statements-that-ran-with-the-requests-id-not-the-databases-log-of-a-window)) |
 | `TestR_CI_003_*` (`ci`) | reads of the key set counted from the table's statistics, published up to 1.5 s late; a second as the bound of a lock wait; 4 s for a change to propagate | the replica's own reads counted by a tracer; `FOR SHARE NOWAIT` and an answer while the lock is held; one change-log poll (`PollNow`) |
 | `TestJobs`, 100 coalesced enqueues (`coordination`) | a rebuild of a fixed 1.5 s against a burst that took 2.6 s | the rebuild lasts until the burst has returned |
-| `TestR_BAS_039_TheDrainSpoolsTheBufferDuringAnOutageAndAnotherReplicaDeliversIt`, `…TheDrainSendsTheBufferWhenTheMainInstallationIsUp` (`internal/bastion/server`, unit) | the test added its events once the link said `Handshaken`; the link says so before its watchers pass `recordDownloads` on to the download buffer, so on a loaded runner the buffer discarded the events and the wait for a gauge of 3 ran out after 20 s (Test and Release 45211254958) | the test waits until the buffer records (`downloads.Reporter.Enabled`); the gauge is then 3 at once, since a failed flush removes nothing |
+| `TestR_BAS_039_TheDrainSpoolsTheBufferDuringAnOutageAndAnotherReplicaDeliversIt`, `…TheDrainSendsTheBufferWhenTheMainInstallationIsUp` (`internal/bastion/server`, unit) | the test added its events once the link said `Handshaken`; the link says so before its watchers pass `recordDownloads` on to the download buffer, so on a loaded runner the buffer discarded the events and the wait for a gauge of 3 ran out after 20 s | the test waits until the buffer records (`downloads.Reporter.Enabled`); the gauge is then 3 at once, since a failed flush removes nothing |
 | `TestR_STOR_017_ADeployHoldsEveryAncestorOfItsPath` (`files`) | the deadlock check picked the test's DELETE when it waited later than a second after the deploy | the test's transaction retries a deadlock as a client does; three rounds for one that shows the recreation |
 | `TestR_CI_003_StaleAndUnreachable` (`ci`) | 1.2 s and 6 s of sleep so that a copy of the key set passes `max_stale` and a fetch's throttle passes | the test sets `fetched_at` from its own clock, the replicas' clock, and waits until that instant plus `max_stale`, and until its last fetch plus `unknown_kid_refresh_interval`; a re-read of the stored set fetches nothing from the issuer (12.6 s to 4.1 s) |
 | `TestR_CI_017_ARevocationReadsOnlyTheUnexpiredRecords` (`ci`) | the table's statistics read after waits of 2.5 s, against an idle window as long as the revocation | the revocation's transaction reads its own counts (`pg_stat_xact_user_tables`): 1 and 5 tuples where a scan reads 3,001 (16.5 s to 1.5 s) |
@@ -370,7 +370,7 @@ it, each green alone; the rows from `TestR_ANS_039` on are from 2026-12-03, at a
 | `TestR_BAS_136_AMarkThatAppearsLaterClosesTheBastionsClient` (`internal/cluster`, unit) | counts taken when `Refused()` turned true and 600 ms later: the client's close still sent ten commands (`UNSUBSCRIBE`, `PUNSUBSCRIBE`, `SUNSUBSCRIBE`, `DISCARD` of the Pub/Sub connection, the closing `PING`s), on a starved host after the first count | a defect of the product: the refusal cuts the connections before it counts (`wires.cut`); the test waits until the server has seen every connection close and finds no command after the `GET` that found the mark |
 | `TestR_NPM_007_ASlowPublishIsStreamed` (`npm`) | the growth of `HeapAlloc` during a streamed 200 MiB publish, 177 and 184 MiB against 160 MiB at a load of 50 to 62: it counted the garbage a starved collector had not reclaimed | the live heap after a forced collection, a few times a second; 64 MiB, at most 40 MiB more. A publish that holds the body or the tarball shows 110 and 158 MiB, a streamed one 5 to 23 MiB, also with the collector off and with `GOMAXPROCS=1` beside a burner per core |
 | `TestGarbageCollection`, the grace period (`blob`) | `gcFast`'s hand-over delay of 1.2 s left a claim 1.05 s to reach its delete; at a load of 60 the run handed the blob over (Candidates 1, Deleted 0) | `gcFast` leaves 9.85 s; the two tests that wait for a hand-over set `gcHandover` (1.2 s) and retry their runs; the grace test stalls 1.1 s between claim and delete, which fails against the old window |
-| `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` (`ansiblelocal`) | the test wrote a signature's verdict as a due row under the anchor epoch 1; the run of `signature-verify` a new database's first scheduler tick queues waits behind `signature-trust-root`'s fetch of the Sigstore root, which ended 3 s into the test (Test and Release 47257457654), read the three bytes as malformed and dropped the trust row between two reads | the fixture is a settled verdict (not due, judged under the current epoch), the stack fetches no Sigstore root, whose store would raise the epoch, and the test runs `signature-verify` itself after the fixture, so a fixture the job decides again fails at once |
+| `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` (`ansiblelocal`) | the test wrote a signature's verdict as a due row under the anchor epoch 1; the run of `signature-verify` a new database's first scheduler tick queues waits behind `signature-trust-root`'s fetch of the Sigstore root, which ended 3 s into the test, read the three bytes as malformed and dropped the trust row between two reads | the fixture is a settled verdict (not due, judged under the current epoch), the stack fetches no Sigstore root, whose store would raise the epoch, and the test runs `signature-verify` itself after the fixture, so a fixture the job decides again fails at once |
 | `TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself` (`deblocal`) | the scheduler's run of `describe` on the new database could still read the files between the test's delete of `deb_contents` and its read of `pending` (locally it ended 1 s before the delete) | the test waits until no run of `describe` is queued or running before it deletes |
 | Every component test that chooses a person (`choosePrincipal` of [testing/screen.ts](../../web/src/app/testing/screen.ts): `policy-editor.spec.ts`, `project-screens.spec.ts`, `ci-editor-screens.spec.ts` and nine more) and the field's own spec (web, unit) | a fixed 320 ms for the search's pause of 250 ms and the answer; at a load of 53 to 120 the answer came later and the test found no match | the field's list is `aria-busy` from the pause until the lookup answers, and the test waits until no list is busy (`waitUntil`, `principalSearchAnswered`); the specs passed under `taskpolicy -c background` |
 | `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI`, `TestR_SIG_061_TheGateIsARepositorySettingAnOwnerMayNarrow` (`signatures`) | the tests counted the rows of `revocation_outbox`; since the shipper has a queue of its own ([Q-HA-544](../spec/ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)) the stack's worker ships an entry within `ship_interval` (5 s) and deletes its row, so the first withdrawal had left the outbox when the second was counted (1 of 2) | the journal's entries wherever they stand, the outbox and then the objects of the journal (`Stack.Journal`); nothing waits. With the shipper dropping rows unshipped, or the block's entry naming another repository, the count is 1 again |
@@ -382,7 +382,7 @@ it, each green alone; the rows from `TestR_ANS_039` on are from 2026-12-03, at a
 | The last 8 fixed pauses of the web specs, in 7 files: the policy editor's preview, the Debian index's poll, the interceptors' retries, the served build's reload, the client command menu, two states (web, unit and states) | each stood for a component's timer with a margin (the preview's 500 ms and 80 more, the index's reads every 10 ms counted after 40 and 60 ms, a retry after a `Retry-After` of 0) or guessed how long a state takes (the menu's panel, the preview's spinner, the disclosure's region); halved, removed or lengthened, no pause failed a test | each pause stepped by its constant, from both sides: `PREVIEW_DEBOUNCE_MS`, `DEB_INDEX_POLL_INTERVAL_MS` and then `LIVE_SLOW_MS`, a `Retry-After` of 2 and 3 s on the test's clock (the retry's RxJS `timer` runs on `setInterval`); a state is waited for (`drawUntil` of [testing/screen.ts](../../web/src/app/testing/screen.ts), `quiet` of the states). The other 23 sites are 0 ms yields, where a turn is what the test means. `make web-test`: 32.6 s to 32.5 s (Vitest 14.4 s to 14.3 s; medians of five runs each, alternated, at a load of 8 to 47, 2026-12-10), the same within the runs' spread |
 | `package-version.spec.ts`, the Debian files' filter (web, unit) | every timer faked and stepped by a literal 300 ms against the filter's own 250 ms, so a pause that was missing or up to 300 ms long passed | the filter waits `SEARCH_DEBOUNCE_MS`, the search fields' pause; the test steps it 1 ms short (no query) and then on time (one query); halving or doubling the pause fails it |
 | `repository-files.spec.ts`, the two upload tests (web, unit) | the checksum before an upload is the host's work (`crypto.subtle.digest`), not a timer: the act's answer on the test's clock came before it, and at a load of 14 the refusal still showed "computing checksum" | the tests wait for the state they assert (`waitUntil`); with the checksum slowed by 300 ms the old tests fail and these pass |
-| `TestValkeyClientFollowsASentinelFailover` (`smoke`), `failover` of the area `valkey` | a failover started once the Sentinel that fails over listed a replica it would promote; another Sentinel's last look still found that replica the primary it had been before the previous failover, it turned the promoted replica back 0.6 s after the promotion (`+convert-to-slave`), and the failover aborted at its timeout: "the primary is still … after 60s" (CI run 47547099617). The test had started every second failover in that state; load decides only whether that Sentinel's next look (every 10 s) falls before the new configuration reaches it | Sentinel's work is a precondition, waited for within bounds read from the Sentinels' own settings (`testenv.SentinelBoundsOf`): before a failover no Sentinel's last look found the replica a primary (`testenv.WaitFailoverReady`), and after it the old primary is a replica before the client's write is judged, since a write it still took was lost at its resync. A failover fired under the old precondition just before such a look aborts as in CI; a client without Sentinel discovery fails at "never reached the new primary". The test takes 33 s where it took 25 s: the 8 s are the wait for the stale Sentinel's next look. The area `valkey` waits for the same before each failover and pays for it with fewer failovers: a test no longer fails back (every test asks for the current primary, and TestMain returns the stack to its initial layout, `testenv.RestoreValkeyLayout`), and the two cases of `TestFlightLockFailover` share one failover. Ten failovers became six, and the area took 129 s where it took 160 s. Since the two clients of `TestFailover` watch the same failovers there are four ([below](#the-slowest-integration-areas)). Since 2026-12-16 every test that fails over returns the stack to its initial layout when it ends (`testenv.KeepValkeyLayout`, [below](#an-instance-whose-valkey-roles-a-failover-swapped-is-recreated)), which TestMain alone did before: the wait for the Sentinels moved from the next test's precondition into the restore, and the area took 108 s against 109 s (one run each, 2026-12-16) |
+| `TestValkeyClientFollowsASentinelFailover` (`smoke`), `failover` of the area `valkey` | a failover started once the Sentinel that fails over listed a replica it would promote; another Sentinel's last look still found that replica the primary it had been before the previous failover, it turned the promoted replica back 0.6 s after the promotion (`+convert-to-slave`), and the failover aborted at its timeout: "the primary is still … after 60s" (2026-12-05). The test had started every second failover in that state; load decides only whether that Sentinel's next look (every 10 s) falls before the new configuration reaches it | Sentinel's work is a precondition, waited for within bounds read from the Sentinels' own settings (`testenv.SentinelBoundsOf`): before a failover no Sentinel's last look found the replica a primary (`testenv.WaitFailoverReady`), and after it the old primary is a replica before the client's write is judged, since a write it still took was lost at its resync. A failover fired under the old precondition just before such a look aborts as in CI; a client without Sentinel discovery fails at "never reached the new primary". The test takes 33 s where it took 25 s: the 8 s are the wait for the stale Sentinel's next look. The area `valkey` waits for the same before each failover and pays for it with fewer failovers: a test no longer fails back (every test asks for the current primary, and TestMain returns the stack to its initial layout, `testenv.RestoreValkeyLayout`), and the two cases of `TestFlightLockFailover` share one failover. Ten failovers became six, and the area took 129 s where it took 160 s. Since the two clients of `TestFailover` watch the same failovers there are four ([below](#the-slowest-integration-areas)). Since 2026-12-16 every test that fails over returns the stack to its initial layout when it ends (`testenv.KeepValkeyLayout`, [below](#an-instance-whose-valkey-roles-a-failover-swapped-is-recreated)), which TestMain alone did before: the wait for the Sentinels moved from the next test's precondition into the restore, and the area took 108 s against 109 s (one run each, 2026-12-16) |
 | `TestR_VULN_021_ADebianRepositoryWhoseSuitesNameNoReleaseIsNotCovered` (`deblocal`); the first key of every test of `deblocal` and `debvirtual` | the setup's first request to a fresh replica, the generation of the repository's first signing key, answered 503 `handler_timeout` after 9.4 s: 4.4 s passed before the handler's bound started, 5 s in it, at a load of 40 to 48 while every object-store check of the replica timed out at 200 ms (2026-12-16). The key is not where the time went: its EdDSA generation takes 0.1 ms (median of 50), and the whole request on a fresh replica 12 to 98 ms at a load of 10 to 19, 17 to 34 ms with `GOMAXPROCS=1` under `taskpolicy -c background` at 20 (six replicas each) | a setup request the bound cuts is asked again, up to three times (`Stack.DoSetup`, `CutByBound`); a conflict with the key a cut attempt stored or promoted (`409 signing_key_state`) is that attempt's work done. Not a product issue: a user's request has `api.handler_timeout` of 25 s |
 | `TestListenerTLSWiring`, a rotation that does not load (`internal/app`, unit) | the refused pair's counter read 1.5 s after the write against a reload interval of 1 s; on a loaded host the pass had not run yet | the test reads the metrics until the count of 1 appears (guard `startGuard`), then the old pair on `/readyz`; with a pass every 3 s the old test fails and this passes |
 | `TestR_TFP_007_ADestroyWaitsForItsJob`, the wait ends first (`internal/tfprovider`, unit) | a wait of 50 ms that the job's read had to beat; on a loaded host the read met the deadline ("was not read") | a wait of 45 minutes, never spent: the sleep after the read "running" ends at once, as at the deadline, and the test checks the deadline the wait set; with the stub's answer slowed by 100 ms the old test fails and this passes |
@@ -436,18 +436,17 @@ for those the search of the test tree for the changed field or code stays the ru
 
 A change of *when* a transaction writes a row (from its body into a pre-commit step, or a hook's order) changes no answer, and
 `apiareas` names nothing for it. It also runs the areas of every reader of that row in the same transaction: such a reader sees the row
-before the change and no longer after it. 1e2436435 moved the automatic name claim into the commit step; its gate ran the claim's
-areas and missed the vulnerability evaluation that reads the claims in the publish's body, and `TestR_VULN_001` failed in shard d of
-Test and Release 48535761976. Search the tree for the readers of the table before choosing the areas.
+before the change and not after it. Example: the automatic name claim moved into the commit step (1e2436435, 2026-12-10); the claim's
+areas were green, and `TestR_VULN_001` failed in CI, because the vulnerability evaluation reads the claims in the publish's body. Search the tree for the readers of the table before choosing the areas.
 
 ### The unit run's time
 
 `make test` runs every package under the race detector with the coverage of the whole module (`-coverpkg=./...`), eight
 packages at a time on the CI runner (`GOMAXPROCS: 8`). Go ends a test binary after `-timeout`, 10 minutes by default; the
 Makefile sets `UNIT_TIMEOUT` to 20 minutes. The job is bound by the runner's eight CPUs: when the slowest packages started
-first (Test and Release 48979027687) they slowed each other and the job took as long as before. The changes below halved the run's
+first (2026-12-12) they slowed each other and the job took as long as before. The changes below halved the run's
 CPU seconds locally; the job's median on the runners moved from 15.7 to 15.3 minutes
-([test-cost.md](test-cost.md#51-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §51). What a test costs the job is
+(measured on 2026-12-16). What a test costs the job is
 its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
 nothing unless it does less work. The slowest packages in that mode on a workstation after the changes below (2026-12-12,
 `GOMAXPROCS=8`, a warm build cache, other builders' load; the whole run 256 to 336 s and 1,195 to 1,266 CPU seconds, against 449 to
@@ -499,7 +498,7 @@ module with types belongs in `internal/archtest`, on the tree `realTyped` shares
 ([memory-peak.sh](../../.github/scripts/memory-peak.sh)): read the number that cannot be given back. `memory.peak` counts the page cache
 of the linked binaries too and stood at the limit in each run measured.
 
-Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
+Why `internal/api/v1` cost ten minutes in the unit job of 2026-11-21 (585 s, from its
 `go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
 They waited on parsing the OpenAPI document (1.1 MB of YAML), not on
 what they checked. A test that built a response validator (`apitest.New`: kin-openapi loads and validates the document) paid
@@ -529,8 +528,8 @@ the server holds. The package's tests do not run in parallel (`t.Parallel`), bec
 running them in parallel is a change of its own, test by test.
 
 **The job is bound by its runner's CPUs, not by the order of its packages.** `go test` starts the packages in the order it is
-given them, eight at a time. Given `./...`, the slowest started where the alphabet put them, and in Test and Release 48964953064
-`internal/tools/coverage` ran the last 137 s alone. Given the slowest first (48979027687, 2026-12-12), no package ran alone at
+given them, eight at a time. Given `./...`, the slowest started where the alphabet put them, and in a run of 2026-12-12
+`internal/tools/coverage` ran the last 137 s alone. Given the slowest first (another run of the same day), no package ran alone at
 the end, but the heavy ones ran at once and slowed each other; the tests' window stayed the same:
 
 | Run | Tests' window | 8 binaries running | 1 running | Package seconds | `formattest` |
@@ -554,8 +553,8 @@ the accept, TLS and the request's headers: a call that waited before it has a sh
 backend stopped for 20 s under a held call logged it with 35 ms. A walk that holds a call open to picture a busy state holds it with `holdCalls` of
 [routes.ts](../../web/e2e/renders/routes.ts), which `settle` leaves out; held by a promise of the walk's own, every wait of the
 state runs out its 15 s. A walk that routes a read the screen polls (a job's progress) keeps the route until the run ends it: a poll
-after an unroute reaches the server, which answers 404 for an invented job and fails the screen (`registryCacheWalk`, CI run
-49022972770). Three alternating runs on the development machine (`renders.sh --grep`, instance 7, other builders' load), seconds of
+after an unroute reaches the server, which answers 404 for an invented job and fails the screen (`registryCacheWalk`,
+2026-12-12). Three alternating runs on the development machine (`renders.sh --grep`, instance 7, other builders' load), seconds of
 the screen as one test:
 
 | Screen | Before | After | Pictures and checks |
@@ -584,7 +583,7 @@ other builders' load of 30 to 90; three alternating runs before and after each, 
 #### The layout checks' fixtures' time
 
 The step "Check the layout checks on their fixture pages" of `ui-layout-fixtures` (`make ui-layout-test`, bound at 5 minutes) took 2:48
-to 3:26 when green and was cut three times at 5 minutes (Test and Release 49001166612, 49027831456 and 49044184574, the last on main
+to 3:26 when green and was cut three times at 5 minutes (2026-12-12 and 2026-12-13, the last on main
 without overload). Its time was the browsers' new pages,
 not the checks: each of the 145 cases of an engine opened a page of its own, which cost 45 to 60 ms in Chromium, 160 to 730 ms in
 Firefox and about 200 ms in WebKit, against 20 to 40 ms for a case's document and checks. Now each worker keeps one browser and one
@@ -606,9 +605,9 @@ their local time, give the runner's step (derived; with two workers the step too
 
 | Job of Test and Release | Summed time of layout-checks.spec.ts on the runner: Chromium, Firefox, WebKit | Step, cases first to last | Derived after |
 |---|---|---|---|
-| 150602499838 (2026-12-12, green) | 38.0, 101.2, 61.0 s | 116 s | layout-checks about 45 s summed, the step about 45 to 55 s |
-| 150804464897 (2026-12-12, cut) | 87.5, 313.7 s; WebKit 113.8 s for 65 of 145 cases | cut at 5 min | about 135 s summed, the step about 1.5 to 2 min |
-| 150857450313 (main at e8d1294e6, 2026-12-13, cut) | 71.0, 218.6 s; WebKit 248.6 s for 138 of 145, the last 2 to 6.3 s each | cut at 5 min | about 113 s summed, the step about 1.3 to 1.7 min |
+| 2026-12-12, green | 38.0, 101.2, 61.0 s | 116 s | layout-checks about 45 s summed, the step about 45 to 55 s |
+| 2026-12-12, cut | 87.5, 313.7 s; WebKit 113.8 s for 65 of 145 cases | cut at 5 min | about 135 s summed, the step about 1.5 to 2 min |
+| 2026-12-13, main at e8d1294e6, cut | 71.0, 218.6 s; WebKit 248.6 s for 138 of 145, the last 2 to 6.3 s each | cut at 5 min | about 113 s summed, the step about 1.3 to 1.7 min |
 
 None of the after times has been seen on a runner yet.
 
@@ -640,7 +639,7 @@ grew its window in the same 62 rounds by the same pixels.
 
 The records did not change. In all six runs every picture had the same sideways overflow, offender, regions (those of the window's
 first height among them), findings and allowed findings: 201 pictures with 51 regions. One run each of `all-repositories` and
-`repositories-upstream` as admin (48 pictures, three allowed findings) agreed too. No picture in the five reports of run 49034072626
+`repositories-upstream` as admin (48 pictures, three allowed findings) agreed too. No picture in the five reports of a run of 2026-12-12
 records a region of the first height, so that field was compared only as empty.
 
 A leg of that run rendered 1,955 to 2,365 pictures in three workers, in 27 to 32 minutes. At the 0.25 to 0.39 s a picture these
@@ -659,7 +658,7 @@ document, every timer of the document due within 500 ms and every idle callback,
 animation ran at a look of that wait or still runs after it, all of it once more, at most five looks: what its end begins is the act's.
 An animation that ended during the frames is no longer listed after them, and its end event comes a frame later, so only the next
 look's frames show what the event began. Asking only whether one still runs after the frames answered `frames` for the dialog below
-in WebKit on a loaded runner (run 49354245641).
+in WebKit on a loaded runner (2026-12-14).
 
 ```mermaid
 flowchart LR
@@ -705,7 +704,7 @@ alternating pairs of `renders.sh --grep` (instance 7, load 31 to 42), five scree
 About 20 ms an act; a leg's 700 acts in three workers, about 5 s (derived, not seen on a runner).
 
 Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 26 to 64): the slowest screens of the tables above and of
-the parts of Test and Release 49045599019. Seconds of the act waits and of the screen as one test:
+the parts of a push of 2026-12-13. Seconds of the act waits and of the screen as one test:
 
 | Screen (acts) | Act waits before | After | Screen before | After |
 |---|---|---|---|---|
@@ -747,7 +746,7 @@ second to a second and a half each, no stack):
 | A page that does not watch its calls | as `settle` |
 
 Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 18 to 37): the screens of the acts' table, and the slowest
-of each part of Test and Release 49082680793. Seconds of the three load waits and of the screen as one test:
+of each part of a push of 2026-12-13. Seconds of the three load waits and of the screen as one test:
 
 | Screen | Load waits before | After | Screen before | After |
 |---|---|---|---|---|
@@ -794,7 +793,7 @@ The waits of a state in [render.spec.ts](../../web/e2e/renders/render.spec.ts), 
 | none | the shrink after a grown state's pictures | nothing of its own: the next state's `settleAct` or the next width's `settleLoad` waits for what it began |
 
 On 2026-12-10 a grown state waited five times: for the state, then a grow and a shrink for light and again for dark. The dark picture
-in light's window ([test-cost.md](test-cost.md#35e-the-longest-screens-of-the-renders-2026-12-12)) took two of them, and the resizes
+in light's window took two of them, and the resizes
 wait for frames since [above](#the-render-walks-resizes). The shrink's wait was the one left to cut: every picture follows a `settleAct`
 or a `settleLoad`, and a walk's act between waits for its element as Playwright's acts do.
 
@@ -903,7 +902,7 @@ About 3.7 s of case time more, about 2 s of the job `UI layout checks (fixtures 
 
 #### A timer a starved page runs late
 
-The case of the chain of twenty calls ended after 15 of them once more, in Firefox (CI run 50170593259). The quiet of `settle` passes by
+The case of the chain of twenty calls ended after 15 of them once more, in Firefox on a runner. The quiet of `settle` passes by
 the test's clock, and each look waits for the page's thread: on a loaded runner the page was starved, so a timer the chain set between
 two calls ran late, or was set late, after a look that found no call begun and none open, while the 400 ms had passed. Since then the
 quiet ends only when no timer of the document is due within `SOON_MS` (500 ms) or overdue and no idle callback waits, as the frames'
@@ -971,7 +970,7 @@ copy's test.
 
 #### The slowest integration areas
 
-The slowest tests of the integration shards of Test and Release 49082680793 were `TestFailover` of `valkey` (77 s), `TestCollapse`
+The slowest tests of the integration shards of a push of 2026-12-13 were `TestFailover` of `valkey` (77 s), `TestCollapse`
 of `proxy` (54 s) and the three scale tests of `vulnapi` (24 to 33 s). Their time went to waits and seeds, not to what they assert.
 Three alternating runs of `test/integration/run.sh -count=1 -run …` (load 12 to 51), in seconds of each test:
 
@@ -989,7 +988,7 @@ cancelled mid-body. Together they are about 23 of its 35 to 43 s.
 
 Two alternating runs of each whole area (`run.sh -count=1 ./test/integration/<area>/`, load 15 to 37), in seconds of the package:
 
-| Area | Before | After | Test and Release 49082680793 | Derived for its shard |
+| Area | Before | After | In CI, 2026-12-13 | Derived for its shard |
 |---|---|---|---|---|
 | `valkey` | 133.0, 140.4 | 87.6, 88.1 | 130.9 (shard c) | about 45 s less |
 | `proxy` | 613.7, 483.4 | 175.5, 201.2 | 352.1 (shard a) | about 230 s less, about a third of its time left |
@@ -1016,7 +1015,7 @@ Three tests of `audit` keep a database migrated for them (`newMigratedEnv`): the
 Three alternating runs of each
 whole area (`run.sh -count=1 ./test/integration/<area>/`, load 17 to 76), in seconds of the package:
 
-| Area | Before | After | Test and Release 49097373643 (shard) | Derived for it |
+| Area | Before | After | In CI, 2026-12-13 (shard) | Derived for it |
 |---|---|---|---|---|
 | `virtual` | 22.8, 60.6, 50.4 | 10.0, 12.0, 7.5 | 17.9 (d) | about 15 s less |
 | `upstream` | 21.3, 35.7, 35.0 | 13.4, 12.3, 14.1 | 20.2 (d) | about 10 s less |
@@ -1038,7 +1037,7 @@ One test waited longer than what it waits for:
 |---|---|---|---|
 | `TestR_DEB_025_UnchangedInputsPublishNothingNew` (`debvirtual`) | 16.3, 21.6, 25.0 | 14.1, 12.1, 14.3 | It slept 4 s after the refresh and then compared the generations. It waits for the refresh's build to end now (`buildsEnded`) and asserts that one ended after the refresh: a refresh that enqueues nothing passed the sleep, since the generation stays as well. |
 
-In Test and Release 49097373643 it took 15.4 s of shard a, of which the change saves at most the 4 s it slept there.
+In a push of 2026-12-13 it took 15.4 s of shard a, of which the change saves at most the 4 s it slept there.
 
 The slowest areas left in that run took their time where it is asserted:
 
@@ -1089,8 +1088,8 @@ Seconds of each test, three alternating runs (`run.sh`'s lock, the test binaries
 | `TestR_BAK_021_Resumption` (`backup`, load 16 to 28) | 69.1, 46.0, 57.3 | 17.7, 21.8, 24.4 |
 
 The whole areas, in seconds of the package: `bastion` 231.6 before, 215.8 after (load 18 and 16); `backup` 593.1 and 464.0
-before (the first beside a compile), 401.0 and 426.6 after (load 11 to 28). Scaled by the share left locally, Test and Release
-49097373643 gains about 17 s of shard c (`bastion`) and about 40 s of shard a (the resumption's 64 s there); derived, not seen on
+before (the first beside a compile), 401.0 and 426.6 after (load 11 to 28). Scaled by the share left locally, a push of
+2026-12-13 gains about 17 s of shard c (`bastion`) and about 40 s of shard a (the resumption's 64 s there); derived, not seen on
 a runner.
 
 Each still fails on what it holds, checked by planting it in the product: a change that enqueues no catalogue run fails
@@ -1109,7 +1108,7 @@ that applies its fix-ups again fails the points `step8` and `step9`.
   facts' image one at a time; they go eight at a time now (`pooled` of [seed.ts](../../web/e2e/renders/seed.ts)), the same bytes,
   while the versions and tags whose order a screen shows stay one after the other.
 
-Where a leg's time went in Test and Release 49115068446 (the six legs took 19 to 25 minutes):
+Where a leg's time went in a push of 2026-12-13 (the six legs took 19 to 25 minutes):
 
 | Phase | Seconds per leg | What changed |
 |---|---|---|
@@ -1136,12 +1135,12 @@ Seconds measured locally (load 25 to 58, an empty instance each time):
 | `seedContent` of the seed | 99.9, 96.0 | 43.0, 50.3 (the second the run of the mutation below that leaves out one icon) |
 | The whole seed | 197.5, 194.5 | 127.4, 137.5 |
 
-Derived for CI, not seen on a runner: shard a (`backup`) about 15 s less, the kills' share of the 37.8 s of 49115068446 scaled by
-the share left locally. Seen on the runners: from Quader's start to the first screen a leg took 381 to 599 s in Test and Release
-49122528434, and 243 to 452 s in 49145918810 and 49148441397. Quader's build beside the dev server took 60 to 90 s on one of the
+Derived for CI, not seen on a runner: shard a (`backup`) about 15 s less, the kills' share of the 37.8 s of that push scaled by
+the share left locally. Seen on the runners: from Quader's start to the first screen a leg took 381 to 599 s before the change
+and 243 to 452 s in two pushes after it (2026-12-13). Quader's build beside the dev server took 60 to 90 s on one of the
 runners' two nodes and 149 to 236 s on the other (92 to 133 s alone before). The eight uploads at once slow no neighbour: the
-integration shards kept the pace of 49122528434 (0.6 to 1.4 times its seconds per three minutes) while the legs seeded, also in
-49151232121, where four legs seeded on one node beside shard a. That node starved from 19:26 to 19:31 UTC, two minutes after those
+integration shards kept the pace of the push before the change (0.6 to 1.4 times its seconds per three minutes) while the legs seeded, also in
+a push where four legs seeded on one node beside shard a. That node starved from 19:26 to 19:31 UTC, two minutes after those
 seeds ended, while five of the six legs rendered on it: shard a took 4.5 times its seconds, five legs failed on timeouts, and the
 shards on the other node kept their pace. A small runner requests no CPU, so nothing keeps the scheduler from placing five legs on
 one node.
@@ -1162,8 +1161,8 @@ empty. Measured locally, alternating, before and after back to back (binaries bu
 | `backup`, the area's 123 tests | 359.6, 370.1 | 256.1, 282.9 |
 | Of it, the 55 tests that build installations or journal twins | 209.7, 195.9 | 108.3, 109.1 |
 
-Derived for CI, not seen on a runner: shard a about 135 s less (the 55 tests took 294.2 s of `backup`'s 629.3 s in Test and Release
-49122528434, scaled by the share left locally).
+Derived for CI, not seen on a runner: shard a about 135 s less (the 55 tests took 294.2 s of `backup`'s 629.3 s in a push of
+2026-12-13, scaled by the share left locally).
 
 Each still fails on what it holds: a grant step that leaves the backup login INSERT on `audit_event` fails
 `TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`, an export that leaves out the table `items` fails
@@ -1194,8 +1193,8 @@ Every picture of the screen had the same recorded fields before and after (sidew
 findings and size), 240 pictures in English and 240 in German.
 
 Derived for CI, not seen on a runner: each layout leg's seed about 15 s less, the mean of the flush's 0 to 30 s; the whole seeds
-above vary more with the load. Each of the screen's three walks about 25 to 40 s less: they took 186 to 210 s in Test and Release
-49122528434, four to five times their local time.
+above vary more with the load. Each of the screen's three walks about 25 to 40 s less: they took 186 to 210 s in a push of
+2026-12-13, four to five times their local time.
 
 Each still fails on what it holds: a seed whose link is used once fails at the seed's end ("the downloads through the link were not
 counted within 90 s"); a query taken in place without the event the router reads fails the walk at `lookup` (the package's rows not
@@ -1209,17 +1208,17 @@ Three alternating runs of each through prebuilt test binaries (2026-12-13, load 
 
 | Test (area) | What failed or cost | Now | Before | After |
 |---|---|---|---|---|
-| `TestR_VULN_034_APushedImageIsScannedWhenItsScanDelayEndsWithoutTheSchedule` (`vulnimage`) | 4 s from the push, the scan delay itself, for the report to say queued; in shard b of 49151232121 the end-of-life sync held the vuln queue's one slot with its request to the stack's `.invalid` host for 4.2 s, so the push's run was not claimed in time | the scanner's ready row first, then the push's run followed until it has discovered the image (`Stack.WaitJob`), then one read; the area's advisory sources are all off | 7.45, 6.68, 6.60 | 7.60, 7.45, 7.32 |
+| `TestR_VULN_034_APushedImageIsScannedWhenItsScanDelayEndsWithoutTheSchedule` (`vulnimage`) | 4 s from the push, the scan delay itself, for the report to say queued; in a shard of 2026-12-13 the end-of-life sync held the vuln queue's one slot with its request to the stack's `.invalid` host for 4.2 s, so the push's run was not claimed in time | the scanner's ready row first, then the push's run followed until it has discovered the image (`Stack.WaitJob`), then one read; the area's advisory sources are all off | 7.45, 6.68, 6.60 | 7.60, 7.45, 7.32 |
 | `TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` (`oci`) | 30 and 60 s for the description and the runs of `describe`, whatever their state | each run followed by its job's ID until it succeeds; its result says how many `oci-describe` it queued (1, then 0) | 5.32, 5.07, 4.96 | 7.76, 5.16, 4.09 |
 | `TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer`, `…ARestoreMakesABastionBeforeItStartAgain` (`bastion`) | 20 s for the reset counter, 3 s of sleep for "it settles" | the replica's reads of the feed, recorded by the test's front: the counter once a read begun after the change was answered and applied (without a reset by then the wait fails at once); two answered reads after the reset instead of the sleep | 5.30, 5.17, 4.62; 6.83, 6.65, 10.25 | 5.42, 6.07, 5.35; 6.80, 6.73, 7.72 |
 | `TestR_BAK_026_TargetSSE` + `TestR_BAK_002_TargetAdapterConformance` (`backup`) | the target's own five attempts at SeaweedFS's 500 to an SSE-S3 write, in both tests | the refusal, a store that ignores the headers and one that encrypts at the unit tier (`TestR_BAK_026_ThePreflightReportsTheEncryptionOrNamesTheMode`, the refusal a 501, which the client does not retry); the area asks the store once with one attempt (`probeSSE`) | 22.0, 18.6, 34.3 | 0.87, 5.88, 0.82 |
-| `TestMemoryAdmission` (`overload`) | admitted downloads queued for the five connections of the harness's pool past its retry bound of 3 s and answered 503 `database_unavailable` (37 in shard b of 49044184574; 187 in the second run before here, at a load of 29 to 52) | the product's `database.retry.max_elapsed` of 30 s, as `TestBurstBesideEmptyCaches` | 10.71, failed (39.1), 9.19 | 10.67, 14.97, 8.96 |
+| `TestMemoryAdmission` (`overload`) | admitted downloads queued for the five connections of the harness's pool past its retry bound of 3 s and answered 503 `database_unavailable` (37 in a shard of 2026-12-13; 187 in the second run before here, at a load of 29 to 52) | the product's `database.retry.max_elapsed` of 30 s, as `TestBurstBesideEmptyCaches` | 10.71, failed (39.1), 9.19 | 10.67, 14.97, 8.96 |
 
 `TestR_VULN_034` after took about 0.7 s longer in each pair: the scanner's ready row comes before the push now, where the old
 wait overlapped it. The second run of `TestMemoryAdmission` before is the CI failure itself (187 of 417 admitted
 downloads answered 503 `database_unavailable`); every run after passed. Derived for CI, not seen on a runner: shard a (`backup`,
-513 s in 49151232121) about 15 to 20 s less: `TargetSSE` took 12.6 s in CI
-([test-cost.md](test-cost.md#41-the-backup-areas-time-2026-12-12)), and the conformance's probe paid the same five attempts once
+513 s on 2026-12-13) about 15 to 20 s less: `TargetSSE` took 12.6 s in CI
+(2026-12-12), and the conformance's probe paid the same five attempts once
 more. The other four gain no time; they stop failing a shard on a loaded runner. Each test after also passed with `GOMAXPROCS=1`
 under `taskpolicy -c background` (load 13 to 23); `TestMemoryAdmission` before passed that way too, so its failure above is the
 evidence of the race, not that run.
@@ -1238,7 +1237,7 @@ Each still fails on what it holds, planted in the product or the test (before an
 | `Probe` does not name `backup.target.sse.mode`, or drops the SSE that `HeadObject` reports (unit) | | the refusing or the encrypting case fails |
 
 **The stack's advisory sources.** A worker's first scheduler tick queues one sync of each advisory source on the vuln queue's one
-slot. Their default URLs named hosts in `.invalid`, which a runner's resolver did not answer: in shard b of 49151232121 the end-of-life
+slot. Their default URLs named hosts in `.invalid`, which a runner's resolver did not answer: in a shard of 2026-12-13 the end-of-life
 sync's request was still open after 4244 ms when the test stopped the worker. They name `closedAddr` (`127.0.0.1:1`) now ([Q-ARCH-1270](../spec/architecture.md#q-arch-1270--the-harnesss-advisory-sources-name-a-closed-port-on-the-loopback-address)): the default
 egress policy refuses it before a connection, and in an area that admits the loopback for its stub the port refuses it; both at once and
 without a lookup. The areas that wait for a job of that queue beside such a sync: `vulnimage` (`TestR_ARCH_036_…`), `malware`
@@ -1559,8 +1558,7 @@ instance 1. [instance.sh](../../test/integration/instance.sh) derives every name
 | Lock | `.dev/integration.lock` | `.dev/integration-<n>.lock` |
 | Host ports | the table below | instance 1's plus `(n - 1) * 100` |
 
-Instance 1 is the stack as it was before instances existed: its compose configuration resolves to the same values, so its
-containers keep their configuration hash and `make integration-up` does not recreate them. Each instance has its own CA. Start
+Each instance has its own CA. Start
 every instance in the main checkout: `run.sh` looks for env files there only, and a second checkout that starts the same
 instance number would take the same container names and ports.
 
@@ -1640,7 +1638,7 @@ its first run after the change lands in the main checkout. The pipeline is not a
 
 A failover of the stack's Valkey leaves the replica's container the primary until another failover undoes it. The stack's health
 check holds the second node to be a replica, so the container turns unhealthy a minute later and `locked.sh` skipped the instance as
-not serving: instance 2 was skipped for three days until 2026-12-15, and again for hours on 2026-12-16. Two things leave the roles
+not serving. Two things leave the roles
 so:
 
 - **A test that forces a failover and does not undo it.** Every test that forces one registers `testenv.KeepValkeyLayout(t)`
@@ -1858,9 +1856,17 @@ a trigger (`failAudit` in the repository suite), which is how a test shows that 
 record without a double of the recorder. The scheduler of a real worker enqueues a task's first run on its own, so a
 test that triggers a task by hand accepts the `409` that names the scheduled run.
 
-## Known gaps
+## Failures seen once
 
-- The CI workflow [release.yml](../../.github/workflows/release.yml) calls these targets; it has not run on
-  GitHub yet. See [releasing.md](releasing.md#not-in-place-yet).
-- `make lint` reports findings in packages that other work packages own (`internal/tools/coverage`);
-  they are not hidden by an exclusion.
+A test that failed once on a loaded machine, was green when it ran again, and whose cause is not known. Search this table by the text when a
+run is red. A second occurrence takes the row out and is worked on.
+
+| Test | Text to search for | What is known |
+|---|---|---|
+| the render `repository-npm-upstream-readme` | the README not visible within 15 s; `egress_denied` | 2026-12-18 in CI, as power at 1,024 px: neither the walk's route nor the server answered the lookup of `lodash` for 15 s ([H-4189](../spec/api-and-ui.md#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known)) |
+| the render `repository-quota-notice` | a timeout on the storage-quota answer (`answerWith`) | 2026-12-15 in the nightly, as admin at 1,024 px: after the walk's second reload the page showed the unchanged answer. The same walk passed at 1,440 px, and four local runs were green |
+| the render `package-nuget-widest-row` | `needs 0 px more for one line` | 2026-12-16, as plain, English, 1,440 px, light: the grade "1,145 vulnerabilities · 112 fixable" stood in two lines, short by under a pixel, on a host at full load. A second time is the rounding of the check `cramped` or the column's width under load |
+| the render `admin-dashboard` | `GET /api/v1/users/me` answered 503 | 2026-12-16, English, at a load of about 30: the storage overview and the upstream downloads' summary answered 503 too, and the verification mark never showed. Alone on the same tree it passed |
+| `TestEndpointFailover` (area `valkey`) | `the client to meet the replica behind the endpoint` | 2026-12-16, at a load of about 29: not met within 15 s. 13 runs alone and two of the whole area on the same tree passed |
+| `TestDrainLoadPooler` (set `drain-load-pooler`) | `R-HA-059: p99 from the first eviction until 2 minutes after the drain is` | 2026-12-15 in the nightly, on a host that was not full: 157 ms against twice 76 ms. The slow seconds came with the eviction and with the end of the four 400 MiB upload probes, when `quader-s3` rose from 1.0 to 2.7 cores. A second time is the upload's commit on a single S3 pod |
+| `TestBastion_R_BAS_049_ColdAndWarmCache/volume`, `TestBastion_R_BAS_049_RoutingByPath` | `a path the npm clients filled over HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)` | 2026-12-17 in CI: the Bastion with two replicas on volumes served a warm `npm ci`, pnpm, Yarn 4 and `dotnet restore` partly from the main installation; the Bastion on a bucket passed in the same run, and the rerun passed |
