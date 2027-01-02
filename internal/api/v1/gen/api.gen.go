@@ -370,6 +370,7 @@ const (
 	AnswerUnreadable BastionCatalogueFailureReason = "answer_unreadable"
 	DatabaseTimeout  BastionCatalogueFailureReason = "database_timeout"
 	StoreFailed      BastionCatalogueFailureReason = "store_failed"
+	WorkerEnded      BastionCatalogueFailureReason = "worker_ended"
 )
 
 // Valid indicates whether the value is a known member of the BastionCatalogueFailureReason enum.
@@ -382,6 +383,8 @@ func (e BastionCatalogueFailureReason) Valid() bool {
 	case DatabaseTimeout:
 		return true
 	case StoreFailed:
+		return true
+	case WorkerEnded:
 		return true
 	default:
 		return false
@@ -17282,12 +17285,12 @@ type BastionCatalogueFailure struct {
 	// Code The code of its problem; null where it had none.
 	Code *string `json:"code"`
 
-	// NextAt The next attempt; a change of the package is rendered without waiting for it.
+	// NextAt The next attempt; a change of the package is rendered without waiting for it, except after `worker_ended`.
 	NextAt time.Time `json:"nextAt"`
 
 	// Reason `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
 	// failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
-	// written.
+	// written. `worker_ended`: the worker that rendered it ended before it was done.
 	Reason BastionCatalogueFailureReason `json:"reason"`
 
 	// Since Since when it stands as `state` says.
@@ -17331,7 +17334,7 @@ type BastionCatalogueFailure struct {
 
 // BastionCatalogueFailureReason `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
 // failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
-// written.
+// written. `worker_ended`: the worker that rendered it ended before it was done.
 type BastionCatalogueFailureReason string
 
 // BastionCatalogueFailureState `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.

@@ -127,7 +127,7 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 		}, []string{"bastion", "reason"}),
 		CatalogueFailedUnits: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricCatalogueFailedUnits,
-			Help: "Units (packages, file repositories, documentation of Terraform versions) of a Bastion's public catalogue that a run did not render whole, by registration and reason (database_timeout, answer_failed, answer_unreadable, store_failed, overtaken, run_ended) (R-BAS-105).",
+			Help: "Units (packages, file repositories, documentation of Terraform versions) of a Bastion's public catalogue that a run did not render whole, by registration and reason (database_timeout, answer_failed, answer_unreadable, store_failed, worker_ended, overtaken, run_ended) (R-BAS-105).",
 		}, []string{"bastion", "reason"}),
 		CatalogueListsLeftOut: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MetricCatalogueListsLeftOut,

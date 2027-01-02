@@ -142,16 +142,17 @@ func anonymousRefused(cfg *config.Config) bool {
 
 // registerBastionCatalogueJobs registers the job and its task (R-BAS-105): one run at a time in the installation (Coalesce: a change
 // during a run waits as the one job behind it), on the default queue, the reconciliation every hour. A run that leaves units whose render
-// failed asks for the next one at the time the first of them is due (Q-BAS-182335); a trigger moves that job earlier.
+// failed asks for the next one at the time the first of them is due (Q-BAS-182335); a trigger moves that job earlier. The checkpoint names the
+// units in hand (Q-BAS-182340), which a job that waits takes over: the builder compares each with its fingerprint.
 func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 	r.RegisterKind(KindBastionCatalogue, jobs.KindSpec{
-		Queue: "default", DedupMode: jobs.Coalesce, MaxAttempts: 3,
+		Queue: "default", DedupMode: jobs.Coalesce, HandsOver: true, MaxAttempts: 3,
 		Handler: a.catalogue.handler("the public catalogue's builder", func(ctx context.Context, c catalogueRuntime, run *jobs.Run) error {
 			regs, err := c.regs(ctx)
 			if err != nil {
 				return err
 			}
-			rep, err := c.builder.Run(ctx, regs)
+			rep, err := c.builder.Run(ctx, regs, run)
 			if !rep.Next.IsZero() && ctx.Err() == nil {
 				err = errors.Join(err, c.again(ctx, max(time.Until(rep.Next), catalogueDebounce)))
 			}

@@ -7825,7 +7825,7 @@ Priority: **P1** · Covers: quader-only
 
 - **The job.** `bastion-catalogue`, on the queue `default`, in the Coalesce mode with one key: one run at a time in the installation, and
   the changes that arrive during a run wait as the one job behind it. A replica that claims jobs (`worker`, `all`) runs it; it renders the
-  packages of a registration with four workers in parallel.
+  packages of a registration with four workers in parallel. Its checkpoint names the units in hand, and the job behind it takes it over.
 - **Triggers.** A run starts 5 s after a change that can change a catalogue (the debounce: one publish arrives as several signals and change
   areas): the signals `metadata_changed`, `malware_verdict`, `signature_verdict` and `vuln_findings` (a write of findings: an evaluation,
   an image scan's detection, a triage, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-054; until 2026-12-01 such a change
@@ -7901,17 +7901,21 @@ Priority: **P1** · Covers: quader-only
   the lists, the indexes and the state of the run before. With its first write a unit loses its fingerprint and gets the new one with the
   last, so a unit whose render ended in between is rendered again at the next run, whatever its facts are then. A writer that finds the
   unit written by another one since it read it writes its rows and leaves the unit without a fingerprint; the run counts the unit as
-  failed, and the next one renders it from fresh rows.
+  failed, and the next one renders it from fresh rows. A list is read page by page; its rows are held while the document they make is
+  within the bound of a document, and a list above it is left out, with every version's or file's own document written.
 - **A unit whose render fails** ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)) is `reduced` while only its open findings cannot be read, `kept` as it was while
   another read or the write fails, and `withheld` an hour after the first render that left its content behind; a unit that never stood
   whole is withheld at once. It is tried again after 1, 5 and 15 minutes and then every hour, and in the run that sees a change of its
   fingerprint; the job asks for the run of the earliest attempt itself. An attempt begins with the read that failed last and ends there
   when it fails again. After three attempts in a row that end alike the run leaves the others to the next one, a minute later: no attempt
-  is counted for them, and their hour goes on. `bastion_catalogue_unit` keeps the failure until the unit stands whole; the job's result counts `reduced`,
-  `withheld` and `waiting` beside `failed`.
+  is counted for them, and their hour goes on. A unit that was in hand when an attempt of the job ended without returning is not rendered
+  by the next one: it fails at their steps alone
+  ([Q-BAS-182340](#q-bas-182340--a-unit-that-ended-a-worker-is-left-out-by-the-next-attempt-and-tried-again-alone)). A worker that is
+  stopped, by a rollout or a node drain, names no unit. `bastion_catalogue_unit` keeps the failure until the unit stands whole; the job's
+  result counts `reduced`, `withheld` and `waiting` beside `failed`.
 - **Losses are counted.** The worker counts a unit that was tried and is not whole in
   `quader_bastion_catalogue_failed_units_total{bastion, reason}` (`database_timeout`, `answer_failed`, `answer_unreadable`,
-  `store_failed`; `overtaken` and `run_ended`, of which no failure is kept), a list left out in
+  `store_failed`, `worker_ended`; `overtaken` and `run_ended`, of which no failure is kept), a list left out in
   `quader_bastion_catalogue_lists_left_out_total{bastion}`; the alert `QuaderBastionCatalogueFailing`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-045) fires when units fail run after run ([Q-BAS-166521](#q-bas-166521--what-the-builder-loses-is-counted-per-registration)).
 
@@ -7973,6 +7977,10 @@ Acceptance criteria:
   `TestR_BAS_105_AReducedPackageThatIsDueIsRenderedWhole`,
   `TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther`,
   `TestR_MAL_042_AReadThatFailedIsNotAScanningThatIsOff`, milliseconds;
+  ([list_test.go](../../internal/bastionmain/catalogue/list_test.go)) `TestR_BAS_105_AListIsHeldWithinTheBoundOfADocument`;
+  ([hand_test.go](../../internal/bastionmain/catalogue/hand_test.go)) `TestR_BAS_105_AUnitThatEndedAWorkerIsLeftOut` (the run after it
+  writes the indexes), `TestR_BAS_105_UnitsThatEndedAWorkerAreTriedOneAtATime`, `TestR_BAS_105_AStoppedWorkerLeavesNoUnitOut`,
+  milliseconds;
   ([catalogue_memory_test.go](../../internal/app/catalogue_memory_test.go)) `TestR_BAS_105_TheChartCountsTheCatalogueBuilder`;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
@@ -22772,8 +22780,9 @@ content. A worker that renders a unit has a memory limit, which other jobs share
 **Choice:** (a). One worker holds at most the document in hand, 16 MiB, with its compressed copy or the piece it does not fit: 32 MiB, four
 times that for the builder. The chart counts these 128 MiB in the memory of a worker that claims the queue `default`
 ([Q-HA-584](ha-and-helm.md#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)), and the default limit of a worker is
-1792Mi. Not counted: what reading an answer or a list takes (a list is read whole before its bound is
-applied), a unit's paths and compressed lists, and the index and the fingerprints of a run, which grow with the content. The fingerprint goes with
+1792Mi. Not counted: what reading an answer or a page of a list takes, the names of a list's rows,
+a unit's paths and compressed lists, and the index and the fingerprints of a run, which grow with the content. The rows of a list are held
+while the document they make is within the bound of a document, 16 MiB. The fingerprint goes with
 the first piece: kept, it would call a half-written unit finished as soon as its facts were the earlier ones again. Two builders can meet in one unit, when a
 worker that lost its lease still ends a statement: the writer compares the highest number of the unit's rows with the one it knows, under
 the registration's state row, which every writer takes. **Applied in the
@@ -22949,3 +22958,31 @@ the rest is written: with that write a package that is no longer public leaves t
 end, so that no repository is named without its set-up and its index (Q-BAS-167280). **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-105. Code:
 [failure.go](../../internal/bastionmain/catalogue/failure.go), `lose` and `finish` of the unit's writer, migration
 `00446_bastion_catalogue_failures`, [package-state.ts](../../web/src/bastion/data/package-state.ts).
+
+### Q-BAS-182340 · A unit that ended a worker is left out by the next attempt and tried again alone
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-CATALOGUELISTREAD-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-105, [Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all).
+A worker can end while it renders units, and what it had in hand may be why. The run is to end whatever one unit does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job's checkpoint names the units in hand (chosen) | The queue keeps it from attempt to attempt and keeps a stopped worker's job apart; a write on one row per unit | Lost with a job whose attempts are used up; the next job then meets the unit once more |
+| (b) A mark in the unit's own row | Outlives the job | A row before a unit's first render, and a mark to clear at each of its writes |
+| (c) The job's attempt number alone: a later attempt renders nothing that failed | No write | It does not know which unit it was |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| What becomes of the unit? | It fails as any other, with the reason `worker_ended`: the same record, hour, steps and card |
+| Up to four were in hand; which one was it? | Each is left out, and tried again after all other units with nothing else in hand, so one that ends the worker again is the only one named |
+| Is a change of it tried at once? | No, at its step: an attempt may cost the worker's other jobs theirs |
+| What of a worker that is stopped? | Its run returns and takes its units out of the checkpoint before the job is released; the next attempt renders them |
+| And a job that waits behind it? | It takes the checkpoint over. A unit whose render was done is known by its fingerprint |
+
+What is no unit, the index of a registration and its set-ups, has no such mark
+([H-5301](../security/bastion.md#h-5301--the-public-catalogue-has-no-bound-over-all)). **Applied in the spec:** R-BAS-105. Code:
+[hand.go](../../internal/bastionmain/catalogue/hand.go), `turn` of [failure.go](../../internal/bastionmain/catalogue/failure.go).

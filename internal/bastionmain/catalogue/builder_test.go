@@ -347,7 +347,7 @@ func reg(gui, docs bool) catalogue.Registration {
 
 func run(t *testing.T, b *catalogue.Builder, regs ...catalogue.Registration) catalogue.Report {
 	t.Helper()
-	rep, err := b.Run(context.Background(), regs)
+	rep, err := b.Run(context.Background(), regs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

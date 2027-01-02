@@ -197,9 +197,11 @@ type Report struct {
 }
 
 // Run builds the catalogue of every registration whose web interface is on and drops the catalogue of every other one that holds
-// one. A registration whose build fails is reported in the error and does not stop the others.
-func (b *Builder) Run(ctx context.Context, regs []Registration) (Report, error) {
+// one. A registration whose build fails is reported in the error and does not stop the others. cp is where an attempt of the run leaves the
+// units it has in hand to the next one (hand); nil for a run that has one attempt alone.
+func (b *Builder) Run(ctx context.Context, regs []Registration, cp Checkpoint) (Report, error) {
 	var rep Report
+	h := takeUp(cp, b.o.Log)
 	held, err := b.o.Store.Held(ctx)
 	if err != nil {
 		return rep, err
@@ -219,7 +221,7 @@ func (b *Builder) Run(ctx context.Context, regs []Registration) (Report, error) 
 			rep.Stopped = append(rep.Stopped, reg.Name)
 			continue
 		}
-		later, err := b.build(ctx, reg, &rep)
+		later, err := b.build(ctx, reg, h, &rep)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -364,6 +366,7 @@ type run struct {
 	formatsDoc []byte
 	salt       []byte
 	rep        *Report
+	hand       *hand
 	mu         sync.Mutex
 	changed    bool
 	// failed and leftOut are the units not rendered whole, by reason, and the lists left out at the bound of a document since the last call
@@ -396,7 +399,7 @@ func (r *run) tell() {
 
 // build renders what changed of a registration's catalogue and keeps its state. It answers what is left to do after it: the versions'
 // states that only take the time of a newer check for vulnerabilities (renderStates), which is no change of the catalogue's own time.
-func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (statesLeft, error) {
+func (b *Builder) build(ctx context.Context, reg Registration, h *hand, rep *Report) (statesLeft, error) {
 	st, ok, err := b.o.Store.State(ctx, reg.ID)
 	if err != nil {
 		return statesLeft{}, err
@@ -406,7 +409,7 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (sta
 			return statesLeft{}, err
 		}
 	}
-	r := &run{b: b, reg: reg, rd: reader{r: b.o.Renderer, bastion: reg.ID, base: reg.BaseURL}, rep: rep}
+	r := &run{b: b, reg: reg, rd: reader{r: b.o.Renderer, bastion: reg.ID, base: reg.BaseURL}, rep: rep, hand: h}
 	defer r.tell()
 	r.rw = Rewrite{Base: reg.BaseURL, Main: b.o.Main, PublicRegistries: map[string]bool{}}
 	var fl struct {
@@ -501,32 +504,43 @@ func (p repo) name() string { return p.project + "/" + p.key }
 // description the anonymous caller reads of it, its links rewritten as a document's text is (R-BAS-107, R-BAS-130).
 func (r *run) publicSet(ctx context.Context) (iface.CataloguePublic, []repo, error) {
 	pub := iface.CataloguePublic{Projects: []iface.CatalogueProject{}, Repositories: []iface.CatalogueRepository{}}
-	projects, _, err := r.rd.list(ctx, "/api/v1/projects", listPage)
+	var repos []repo
+	_, err := r.rd.list(ctx, "/api/v1/projects", listPage, func(rows []json.RawMessage) error {
+		for _, raw := range rows {
+			// The project as the anonymous caller reads it: its key, and the display name and the description it reads of it (R-BAS-128).
+			// Their links are rewritten as a document's text is (R-BAS-107): an origin of the main installation in a description becomes
+			// the Bastion's.
+			var p iface.CatalogueProject
+			if json.Unmarshal(raw, &p) != nil || p.Key == "" {
+				continue
+			}
+			if p.DisplayName == "" {
+				p.DisplayName = p.Key
+			}
+			p.DisplayName, p.Description = r.rw.text(p.DisplayName), r.rw.text(p.Description)
+			if err := r.publicRepositories(ctx, p, &pub, &repos); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return pub, nil, err
 	}
-	var repos []repo
-	for _, raw := range projects {
-		// The project as the anonymous caller reads it: its key, and the display name and the description it reads of it (R-BAS-128).
-		// Their links are rewritten as a document's text is (R-BAS-107): an origin of the main installation in a description becomes
-		// the Bastion's.
-		var p iface.CatalogueProject
-		if json.Unmarshal(raw, &p) != nil || p.Key == "" {
-			continue
+	sort.Slice(pub.Projects, func(i, j int) bool { return pub.Projects[i].Key < pub.Projects[j].Key })
+	sort.Slice(pub.Repositories, func(i, j int) bool { return pub.Repositories[i].Name < pub.Repositories[j].Name })
+	sort.Slice(repos, func(i, j int) bool { return repos[i].name() < repos[j].name() })
+	return pub, repos, nil
+}
+
+// publicRepositories adds a project's public repositories to the public set, and the project where it has one.
+func (r *run) publicRepositories(ctx context.Context, p iface.CatalogueProject, pub *iface.CataloguePublic, repos *[]repo) error {
+	named := false
+	_, err := r.rd.list(ctx, "/api/v1/projects/"+esc(p.Key)+"/repositories", listPage, func(rows []json.RawMessage) error {
+		if !named && len(rows) > 0 {
+			named, pub.Projects = true, append(pub.Projects, p)
 		}
-		if p.DisplayName == "" {
-			p.DisplayName = p.Key
-		}
-		p.DisplayName, p.Description = r.rw.text(p.DisplayName), r.rw.text(p.Description)
-		items, ok, err := r.rd.list(ctx, "/api/v1/projects/"+esc(p.Key)+"/repositories", listPage)
-		if err != nil {
-			return pub, nil, err
-		}
-		if !ok || len(items) == 0 {
-			continue
-		}
-		pub.Projects = append(pub.Projects, p)
-		for _, raw := range items {
+		for _, raw := range rows {
 			var rr struct {
 				Key         string `json:"key"`
 				Format      string `json:"format"`
@@ -545,23 +559,21 @@ func (r *run) publicSet(ctx context.Context) (iface.CataloguePublic, []repo, err
 			}
 			x := repo{project: p.Key, key: rr.Key, format: rr.Format, class: rr.Class}
 			if listed, err := r.listed(ctx, x); err != nil {
-				return pub, nil, err
+				return err
 			} else if !listed {
 				// The anonymous caller reads files of the repository by their paths and lists none (unlisted, formats/generic.md
 				// R-GENERIC-018): no page, no sitemap entry and no listing names it.
 				continue
 			}
 			x.wiki = rr.Visibility != nil && rr.Visibility.Wiki == "public"
-			repos = append(repos, x)
+			*repos = append(*repos, x)
 			pub.Repositories = append(pub.Repositories, iface.CatalogueRepository{
 				Name: x.name(), Format: x.format, Class: x.class, Description: r.rw.text(rr.Description), Wiki: x.wiki,
 			})
 		}
-	}
-	sort.Slice(pub.Projects, func(i, j int) bool { return pub.Projects[i].Key < pub.Projects[j].Key })
-	sort.Slice(pub.Repositories, func(i, j int) bool { return pub.Repositories[i].Name < pub.Repositories[j].Name })
-	sort.Slice(repos, func(i, j int) bool { return repos[i].name() < repos[j].name() })
-	return pub, repos, nil
+		return nil
+	})
+	return err
 }
 
 // listed reports whether the anonymous caller may list the files of a repository whose format the catalogue shows as files (a pattern
@@ -586,7 +598,7 @@ type entry struct {
 	Key string `json:"key"`
 	// Repositories are the public repositories that hold it, `<project>/<key>`.
 	Repositories []string `json:"repositories"`
-	raw          []byte   // the stripped summary, part of the package's fingerprint
+	summary      string   // the SHA-256 of the stripped row, part of the package's fingerprint
 }
 
 // stored is the name the store keeps the package's facts under.
@@ -645,7 +657,7 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	for _, e := range entries {
 		want[e.ID] = true
 		f := facts[PackageKey{Format: e.Format, Name: e.stored()}]
-		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks, r.b.checked(e.Format, f, syncs))
+		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, e.summary), f.Checks, r.b.checked(e.Format, f, syncs))
 		what, retry := r.planned(kept, e.ID, fp)
 		subject := e.subject(SubjectPackage, "")
 		switch what {
@@ -668,7 +680,7 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		for version, content := range tfDocs[e.stored()] {
 			unit := "tfdocs/" + e.ID + "/" + version
 			want[unit] = true
-			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "", "")
+			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), e.summary, content), "", "")
 			if what, retry := r.planned(kept, unit, fp); what != renderNone {
 				subject := e.subject(SubjectDocumentation, version)
 				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, subject: subject, retry: retry, do: func(ctx context.Context, w *pieces) error {
@@ -707,10 +719,21 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		return statesLeft{}, err
 	}
 
+	tasks, alone, ended := r.apart(tasks)
+	docTasks, aloneDocs, endedDocs := r.apart(docTasks)
+	stateTasks, _, endedStates := r.apart(stateTasks) // the next attempt on a unit that ended a worker is a whole render (turn)
+	if err := r.leftBehind(ctx, slices.Concat(ended, endedDocs, endedStates), kept, refs); err != nil {
+		return statesLeft{}, err
+	}
+
 	// The units, in parallel: the documentation of Terraform versions after the packages, so that a page a package held before
-	// catalogue/8 is the documentation unit's before that unit writes it, and the package's render deletes none of its rows.
-	for _, batch := range [][]task{tasks, docTasks} {
-		if err := r.runUnits(ctx, batch, kept, refs); err != nil {
+	// catalogue/8 is the documentation unit's before that unit writes it, and the package's render deletes none of its rows. Those that
+	// ended a worker come after them, one at a time.
+	for _, batch := range []struct {
+		tasks   []task
+		workers int
+	}{{tasks, r.b.o.Workers}, {docTasks, r.b.o.Workers}, {slices.Concat(alone, aloneDocs), 1}} {
+		if err := r.runUnits(ctx, batch.tasks, batch.workers, kept, refs); err != nil {
 			return statesLeft{}, err
 		}
 	}
@@ -722,7 +745,7 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	}
 	return statesLeft{tasks: stateTasks, run: func(ctx context.Context, some []task) error {
 		defer r.tell()
-		return r.runUnits(ctx, some, kept, refs)
+		return r.runUnits(ctx, some, r.b.o.Workers, kept, refs)
 	}}, r.writeGlobal(ctx, global)
 }
 
@@ -835,21 +858,25 @@ func (r *run) unit(ctx context.Context, t task, kept map[string]Unit) ([]string,
 	return refs, w.failure, err
 }
 
-// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails stands as fail
+// runUnits renders the tasks with so many workers and records each unit's signature objects in refs. A unit that fails stands as fail
 // leaves it; the error of a run whose context ended is answered.
-func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, refs map[string][]string) error {
+func (r *run) runUnits(ctx context.Context, tasks []task, workers int, kept map[string]Unit, refs map[string][]string) error {
 	var (
 		wg   sync.WaitGroup
 		next = make(chan task)
 		errM sync.Mutex
 		errs []error
 	)
-	for range r.b.o.Workers {
+	for range min(workers, len(tasks)) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for t := range next {
-				if err := r.work(ctx, t, kept, refs); err != nil {
+				u := unitRef{r.reg.ID, t.unit}
+				r.hand.take(ctx, u)
+				err := r.work(ctx, t, kept, refs)
+				r.hand.put(u)
+				if err != nil {
 					errM.Lock()
 					errs = append(errs, err)
 					errM.Unlock()
@@ -867,6 +894,9 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 	}
 	close(next)
 	wg.Wait()
+	if len(tasks) > 0 {
+		r.hand.rest(ctx)
+	}
 	return errors.Join(errs...)
 }
 
@@ -1031,38 +1061,37 @@ func renderOf(kept map[string]Unit, unit string, fp []byte) render {
 	return renderNone
 }
 
+// entryOf reads a row of the index; ok is false for one that names no package.
+func entryOf(raw json.RawMessage) (e entry, ok bool) {
+	ok = json.Unmarshal(raw, &e) == nil && e.ID != ""
+	return e, ok
+}
+
 // index reads the index of public packages in pages of indexPage (index/<n>), which global holds, and answers the packages they list.
 func (r *run) index(ctx context.Context, global *pieces) ([]entry, error) {
-	items, err := r.indexPages(ctx, global, "/api/v1/packages?include=vulnerabilities", func(i int) iface.CataloguePath {
-		return iface.CataloguePath{Kind: iface.CatalogueIndex, Index: i}
-	})
-	if err != nil {
-		return nil, err
-	}
 	var entries []entry
-	for _, raw := range items {
-		var e entry
-		if json.Unmarshal(raw, &e) != nil || e.ID == "" {
-			continue
+	err := r.indexPages(ctx, global, "/api/v1/packages?include=vulnerabilities", func(i int) iface.CataloguePath {
+		return iface.CataloguePath{Kind: iface.CatalogueIndex, Index: i}
+	}, func(raw json.RawMessage) error {
+		e, ok := entryOf(raw)
+		if !ok {
+			return nil
 		}
 		sp, err := Prepare(raw, "application/json", r.rw)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		e.raw = sp.Body
+		e.summary = hex.EncodeToString(digest(string(sp.Body)))
 		entries = append(entries, e)
-	}
-	return entries, nil
+		return nil
+	})
+	return entries, err
 }
 
 // indexPages reads a list of packages and renders it in pages of at most indexPage rows at the paths at names, page 0 also for an empty
-// list (`"items":[]`); global holds them, and it answers the list's items. A page above the bound of a document is halved, so that a
-// Bastion, which reads the pages up to the first it does not hold, reads them all; a row above it alone is left out and counted.
-func (r *run) indexPages(ctx context.Context, global *pieces, target string, at func(int) iface.CataloguePath) ([]json.RawMessage, error) {
-	items, _, err := r.rd.list(ctx, target, indexPage)
-	if err != nil {
-		return nil, err
-	}
+// list (`"items":[]`); global holds them, and each, where it is set, takes every row. A page above the bound of a document is halved, so
+// that a Bastion, which reads the pages up to the first it does not hold, reads them all; a row above it alone is left out and counted.
+func (r *run) indexPages(ctx context.Context, global *pieces, target string, at func(int) iface.CataloguePath, each func(json.RawMessage) error) error {
 	n := 0
 	var hold func(rows []json.RawMessage) error
 	hold = func(rows []json.RawMessage) error {
@@ -1089,15 +1118,30 @@ func (r *run) indexPages(ctx context.Context, global *pieces, target string, at 
 		}
 		return hold(rows[half:])
 	}
-	for rows := range slices.Chunk(items, indexPage) {
-		if err := hold(rows); err != nil {
-			return nil, err
+	rest := []json.RawMessage{} // less than a page of the index
+	_, err := r.rd.list(ctx, target, indexPage, func(rows []json.RawMessage) error {
+		for _, raw := range rows {
+			if each != nil {
+				if err := each(raw); err != nil {
+					return err
+				}
+			}
+			if rest = append(rest, raw); len(rest) == indexPage {
+				if err := hold(rest); err != nil {
+					return err
+				}
+				rest = rest[:0]
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	if n == 0 {
-		return items, hold([]json.RawMessage{})
+	if len(rest) > 0 || n == 0 {
+		return hold(rest)
 	}
-	return items, nil
+	return nil
 }
 
 // leaveOut logs and counts a list above the bound of a document, which no Bastion reads, or the row of an index that is above it alone.
@@ -1130,11 +1174,11 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 			r.stays(global, errUntried{}, at.String(), stay)
 			return nil
 		}
-		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", scope, name), func(i int) iface.CataloguePath {
+		if err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", scope, name), func(i int) iface.CataloguePath {
 			page := at
 			page.Index = i
 			return page
-		}); err != nil {
+		}, nil); err != nil {
 			return r.unread(ctx, global, err, at.String(), stay)
 		}
 		global.inARow = 0
@@ -1270,20 +1314,24 @@ func (r *run) pkg(ctx context.Context, w *pieces, e entry, repos []repo) error {
 // commits their refs, their date and their declared size (formats/huggingface.md R-HF-014, Q-HF-91), a gem's versions their platforms
 // (formats/rubygems.md R-GEMS-024), which a format without them answers as none.
 func (r *run) versions(ctx context.Context, w *pieces, e entry) ([]string, bool, error) {
-	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize&include=platforms", listPage)
+	var names []string
+	doc := r.listDoc(w, iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID})
+	target := "/api/v1/packages/" + esc(e.ID) + "/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize&include=platforms"
+	ok, err := r.rd.list(ctx, target, listPage, func(rows []json.RawMessage) error {
+		for _, raw := range rows {
+			var v struct {
+				Version string `json:"version"`
+			}
+			if json.Unmarshal(raw, &v) == nil && v.Version != "" {
+				names = append(names, v.Version)
+			}
+		}
+		return doc.add(rows)
+	})
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	names := make([]string, 0, len(items))
-	for _, raw := range items {
-		var v struct {
-			Version string `json:"version"`
-		}
-		if json.Unmarshal(raw, &v) == nil && v.Version != "" {
-			names = append(names, v.Version)
-		}
-	}
-	return names, true, r.list(w, iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}, items)
+	return names, true, doc.close()
 }
 
 // lists renders what of a package carries its files' checks (renderLists): its versions, for an image its list by content, and every
@@ -1443,24 +1491,6 @@ func (r *run) kept(ctx context.Context, paths []string) (map[string][]byte, erro
 	return out, nil
 }
 
-// list renders a list's document at path, its rows as a page, each with its check's time and set (PrepareList); w holds it until the
-// documents its rows name are written. A list above the bound of a document, which no Bastion reads, is left out, logged and counted.
-func (r *run) list(w *pieces, path iface.CataloguePath, items []json.RawMessage) error {
-	b, err := json.Marshal(page{Items: items})
-	if err != nil {
-		return err
-	}
-	p, err := PrepareList(b, r.rw)
-	if err != nil {
-		return err
-	}
-	if len(p.Body) > r.b.o.DocumentBytes {
-		r.leaveOut(w, path, len(items), len(p.Body))
-		return nil
-	}
-	return w.hold(&rendered{path: path.String(), body: p.Body})
-}
-
 // listsByContent reports whether a format's lists of versions are lists by content (api-and-ui.md Q-API-432): OCI's, whose versions
 // name an image's manifest. The web interface's rule is the same (listsByContent of views/packages/image-tags.ts).
 func listsByContent(f format) bool { return f.Name == "oci" }
@@ -1468,11 +1498,12 @@ func listsByContent(f format) bool { return f.Name == "oci" }
 // images renders an image's list by content (R-BAS-130, Q-BAS-501): the main installation's anonymous answer of the package's versions
 // with group=content, one entry per manifest led by its highest tag, the leading tag and the order the server's (Q-UI-1130, Q-API-432).
 func (r *run) images(ctx context.Context, w *pieces, e entry) error {
-	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?group=content&include=kind", listPage)
+	doc := r.listDoc(w, iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID})
+	ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?group=content&include=kind", listPage, doc.add)
 	if err != nil || !ok {
 		return err
 	}
-	return r.list(w, iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID}, items)
+	return doc.close()
 }
 
 // version renders the documents of one version, the version's own after those it announces, and answers the public repositories that hold it.
@@ -2110,30 +2141,34 @@ func (r *run) files(ctx context.Context, w *pieces, rp repo, whole bool) error {
 		if _, err := iface.ParseCataloguePath(fp.String()); err != nil {
 			continue
 		}
-		items, ok, err := r.rd.list(ctx, withQuery(at+"/children", "path", folder), listPage)
+		doc := r.listDoc(w, fp)
+		var files, below []string
+		checks := map[string]string{} // without whole: each file's check as its row has it now
+		ok, err := r.rd.list(ctx, withQuery(at+"/children", "path", folder), listPage, func(rows []json.RawMessage) error {
+			for _, raw := range rows {
+				it, ok := folderRow(raw)
+				switch path := childPath(folder, it.Path); {
+				case !ok:
+				case it.Kind == "folder":
+					below = append(below, path)
+				case whole:
+					files = append(files, path)
+				default:
+					checks[path] = it.check()
+				}
+			}
+			return doc.add(rows)
+		})
 		if err != nil {
 			return err
 		}
 		if !ok {
 			continue
 		}
-		if err := r.list(w, fp, items); err != nil {
+		if err := doc.close(); err != nil {
 			return err
 		}
-		var files []string
-		checks := map[string]string{} // without whole: each file's check as its row has it now
-		for _, raw := range items {
-			it, ok := folderRow(raw)
-			if !ok {
-				continue
-			}
-			path := childPath(folder, it.Path)
-			if it.Kind == "folder" {
-				folders = append(folders, path)
-				continue
-			}
-			files, checks[path] = append(files, path), it.check()
-		}
+		folders = append(folders, below...)
 		if !whole {
 			if files, err = r.movedFiles(ctx, fp.String(), folder, checks); err != nil {
 				return err

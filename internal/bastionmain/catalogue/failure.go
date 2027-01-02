@@ -36,6 +36,8 @@ const (
 	ReasonAnswerUnreadable = "answer_unreadable"
 	// ReasonStoreFailed: the catalogue's own rows could not be read or written.
 	ReasonStoreFailed = "store_failed"
+	// ReasonWorkerEnded: the worker that rendered the unit ended before it was done (hand).
+	ReasonWorkerEnded = "worker_ended"
 	// reasonOvertaken and reasonRunEnded are losses a unit keeps no failure of: another run wrote it at the same time, or the run ended.
 	reasonOvertaken = "overtaken"
 	reasonRunEnded  = "run_ended"
@@ -43,7 +45,7 @@ const (
 
 // LossReasons are the reasons a unit not rendered whole is counted under (Options.Losses).
 func LossReasons() []string {
-	return []string{ReasonDatabaseTimeout, ReasonAnswerFailed, ReasonAnswerUnreadable, ReasonStoreFailed, reasonOvertaken, reasonRunEnded}
+	return []string{ReasonDatabaseTimeout, ReasonAnswerFailed, ReasonAnswerUnreadable, ReasonStoreFailed, ReasonWorkerEnded, reasonOvertaken, reasonRunEnded}
 }
 
 const (
@@ -119,7 +121,8 @@ func retryAfter(attempts int) time.Duration {
 
 // turn answers what a run does with a unit, and whether it starts with the read that failed last (attempt). A unit that stands whole is
 // rendered by its fingerprint (renderOf). Of a failing one a change is rendered at once, and without a change it waits for its next
-// attempt, which is a whole render. What is current of a reduced unit is not held back by the part it lacks: its changes are rendered as a
+// attempt, which is a whole render. So does a change of one that ended a worker: an attempt on it may cost the other jobs of the worker
+// theirs. What is current of a reduced unit is not held back by the part it lacks: its changes are rendered as a
 // whole unit's are.
 func turn(kept map[string]Unit, unit string, fp []byte, now time.Time) (what render, attempt, waits bool) {
 	f := kept[unit].Failure
@@ -132,7 +135,7 @@ func turn(kept map[string]Unit, unit string, fp []byte, now time.Time) (what ren
 			what = renderAll // the attempt that is due; it writes what changed too
 		}
 		return what, false, false
-	case f.State != StandsReduced && !bytes.Equal(f.Print, fp), !now.Before(f.Next()):
+	case f.State != StandsReduced && f.Reason != ReasonWorkerEnded && !bytes.Equal(f.Print, fp), !now.Before(f.Next()):
 		return renderAll, true, false
 	}
 	return renderNone, false, true
@@ -299,6 +302,8 @@ func reasonOf(err error) string {
 	switch {
 	case errors.Is(err, errOvertaken):
 		return reasonOvertaken
+	case errors.Is(err, errWorkerEnded):
+		return ReasonWorkerEnded
 	case isRead && e.unreadable:
 		return ReasonAnswerUnreadable
 	case isRead && e.code == errs.CodeDatabaseTimeout, ok && known.Code == errs.CodeDatabaseTimeout:

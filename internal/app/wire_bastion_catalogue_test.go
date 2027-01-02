@@ -226,3 +226,19 @@ func TestR_BAS_105_TheTriggerReadsNothingTheWiringStillWrites(t *testing.T) {
 		}
 	}
 }
+
+// TestR_BAS_105_TheWaitingRunTakesTheUnitsInHandOver: the job hands its checkpoint to the one that waits behind it, so that a unit an
+// attempt ended at is left out by whichever run comes next. Unit, about 10 ms, no data.
+func TestR_BAS_105_TheWaitingRunTakesTheUnitsInHandOver(t *testing.T) {
+	sub, err := SubsystemsFor(config.RoleAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := (&App{cfg: defaultConfig(t), sub: sub}).jobRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec, ok := reg.Kind(KindBastionCatalogue); !ok || !spec.HandsOver {
+		t.Errorf("registered %v, hands over %v", ok, spec.HandsOver)
+	}
+}

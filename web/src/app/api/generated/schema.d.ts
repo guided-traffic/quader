@@ -25570,10 +25570,10 @@ export interface components {
             /**
              * @description `database_timeout`: the database took longer than its limit. `answer_failed`: the management API answered the read with a
              *     failure. `answer_unreadable`: the builder could not read the answer. `store_failed`: the catalogue could not be read or
-             *     written.
+             *     written. `worker_ended`: the worker that rendered it ended before it was done.
              * @enum {string}
              */
-            reason: "database_timeout" | "answer_failed" | "answer_unreadable" | "store_failed";
+            reason: "database_timeout" | "answer_failed" | "answer_unreadable" | "store_failed" | "worker_ended";
             /**
              * Format: date-time
              * @description The last attempt.
@@ -25581,7 +25581,7 @@ export interface components {
             triedAt: string;
             /**
              * Format: date-time
-             * @description The next attempt; a change of the package is rendered without waiting for it.
+             * @description The next attempt; a change of the package is rendered without waiting for it, except after `worker_ended`.
              */
             nextAt: string;
             attempts: number;

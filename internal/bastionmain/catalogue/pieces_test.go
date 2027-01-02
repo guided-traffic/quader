@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,11 +42,23 @@ func (a *versionsAPI) Get(ctx context.Context, bastion, base, target string) (ca
 		return catalogue.Answer{}, errors.New("refused")
 	}
 	if strings.HasPrefix(target, "/api/v1/packages/"+pkgID+"/versions?") && !strings.Contains(target, "group=") {
-		rows := make([]string, a.n)
-		for i := range rows {
-			rows[i] = `{"version":"1.0.` + strconv.Itoa(i) + `"}`
+		u, err := url.Parse(target)
+		if err != nil {
+			return catalogue.Answer{}, err
 		}
-		return catalogue.Answer{Status: http.StatusOK, ContentType: "application/json", Body: []byte(`{"items":[` + strings.Join(rows, ",") + `]}`)}, nil
+		from, _ := strconv.Atoi(u.Query().Get("cursor")) // the first page has none
+		limit, _ := strconv.Atoi(u.Query().Get("limit"))
+		to, next := min(from+limit, a.n), "null"
+		if to < a.n {
+			next = `"` + strconv.Itoa(to) + `"`
+		}
+		var rows []string
+		for i := from; i < to; i++ {
+			rows = append(rows, `{"version":"1.0.`+strconv.Itoa(i)+`"}`)
+		}
+		return catalogue.Answer{
+			Status: http.StatusOK, ContentType: "application/json", Body: []byte(`{"items":[` + strings.Join(rows, ",") + `],"nextCursor":` + next + `}`),
+		}, nil
 	}
 	at := "/api/v1/packages/" + pkgID + "/versions/"
 	if rest, ok := strings.CutPrefix(target, at); ok {
@@ -214,7 +227,7 @@ func TestR_BAS_105_LossesAreCounted(t *testing.T) {
 		list   bool
 	}{
 		{"nothing", 1, "", loss{}, true},
-		{"a list above the bound", 200, "", loss{lists: 1}, false},
+		{"a list of several pages above the bound", 250, "", loss{lists: 1}, false},
 		{"a unit that fails", 1, "/versions/1.0.0/signatures", loss{failed: 1}, false},
 	} {
 		store := cataloguetest.New()
@@ -243,8 +256,10 @@ func TestR_BAS_105_LossesAreCounted(t *testing.T) {
 		if _, ok := docs["packages/"+pkgID+"/versions"]; ok != c.list {
 			t.Errorf("%s: the list of versions is held: %v, want %v", c.name, ok, c.list)
 		}
-		if _, ok := docs["packages/"+pkgID+"/versions/1.0."+strconv.Itoa(c.n-1)]; ok == (c.refuse != "") {
-			t.Errorf("%s: the last version is held: %v", c.name, ok)
+		for v := range c.n {
+			if _, ok := docs["packages/"+pkgID+"/versions/1.0."+strconv.Itoa(v)]; ok == (c.refuse != "") {
+				t.Errorf("%s: the version %d is held: %v", c.name, v, ok)
+			}
 		}
 	}
 }
@@ -380,7 +395,7 @@ func TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst(t *testing.T
 			set, paths = publicOf(t, store), keys(store.Raw(regID))
 			store.refuse = true
 		}
-		if _, err := b.Run(t.Context(), []catalogue.Registration{reg(true, true)}); err == nil {
+		if _, err := b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil); err == nil {
 			t.Fatalf("%s: the run whose writes are refused ended well", c.name)
 		}
 		if after := publicOf(t, store); set != c.first || after != c.first {

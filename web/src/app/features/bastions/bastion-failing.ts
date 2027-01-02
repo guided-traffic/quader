@@ -38,12 +38,15 @@ export function failureReason(f: CatalogueFailure): string {
       return $localize`:@@bastion.failing.reason.answer-unreadable:The builder could not read Quader's answer.`;
     case 'store_failed':
       return $localize`:@@bastion.failing.reason.store-failed:The catalogue could not be read or written.`;
+    case 'worker_ended':
+      return $localize`:@@bastion.failing.reason.worker-ended:Quader's worker ended before this one was built.`;
   }
 }
 
-/** When it is tried again: at the next attempt, or already due, and at every change. */
+/** When it is tried again: at the next attempt, or already due, and at every change, except of one that ended a worker. */
 export function failureHelp(f: CatalogueFailure, now: number): string {
   if (Date.parse(f.nextAt) <= now) return $localize`:@@bastion.failing.again-due:Quader is about to try again.`;
+  if (f.reason === 'worker_ended') return $localize`:@@bastion.failing.again-only:Quader tries again ${moment(f.nextAt, now)}:moment:.`;
   return f.subject.kind === 'files'
     ? $localize`:@@bastion.failing.again-files:Quader tries again ${moment(f.nextAt, now)}:moment: and when a file changes.`
     : $localize`:@@bastion.failing.again:Quader tries again ${moment(f.nextAt, now)}:moment: and when the package changes.`;

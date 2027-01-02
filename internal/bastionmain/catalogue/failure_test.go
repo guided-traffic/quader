@@ -355,7 +355,7 @@ func TestR_BAS_105_AWithholdingThatCannotBeWrittenIsTriedAgainAtOnce(t *testing.
 	}
 	f.now = f.now.Add(39 * time.Minute)
 	f.store.refuse = true
-	rep, _ := f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}) // the registration's own documents cannot be written either
+	rep, _ := f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil) // the registration's own documents cannot be written either
 	if rep.Withheld != 0 || rep.Failed != 1 || !rep.Next.Equal(f.now.Add(time.Minute)) || f.doc(pkgDoc) == "" {
 		t.Errorf("a deletion that failed: %+v, want none withheld and the next run at %s", rep, f.now.Add(time.Minute))
 	}
@@ -484,7 +484,7 @@ func TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther(t *
 	f.run(t, 0)
 	f.api.disabled = false
 	f.api.broken = map[string]catalogue.Answer{"/repositories/npm-local/client-setup": problem(http.StatusInternalServerError, "internal_error")}
-	if _, err := f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}); err == nil || publicOf(t, f.store) != "acme/files" {
+	if _, err := f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil); err == nil || publicOf(t, f.store) != "acme/files" {
 		t.Errorf("a new repository without its set-up: %v, the public set is %q", err, publicOf(t, f.store))
 	}
 	f.api.broken = nil
@@ -496,7 +496,7 @@ func TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther(t *
 	slow := problem(http.StatusServiceUnavailable, "database_timeout")
 	f.api.broken = map[string]catalogue.Answer{"/client-setup": slow, "/signing/trusted-root.json": slow, "/signing/chain.pem": slow}
 	f.api.paths = nil
-	_, _ = f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}) // it fails for the anchors, which the catalogue never held
+	_, _ = f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil) // it fails for the anchors, which the catalogue never held
 	indexes := len(slices.DeleteFunc(slices.Clone(f.api.paths), func(p string) bool { return p != "/api/v1/packages" }))
 	if !slices.Contains(f.api.paths, "/api/v1/signing/trusted-root.json") || slices.Contains(f.api.paths, "/api/v1/signing/chain.pem") || indexes != 4 {
 		t.Errorf("asked: %q", f.api.paths)

@@ -17,8 +17,8 @@ const (
 	pieceBytes = 8 << 20
 	// WorkerMaxBytes is what one of the builder's workers holds of a unit's documents at most: the document in hand, and either its
 	// compressed copy or the piece it does not fit (gzip adds a few bytes to what it cannot shrink). The chart counts it for every worker
-	// (Q-HA-584). What reading an answer or a list takes, the compressed lists and the paths of the unit, and the index of the run come
-	// on top.
+	// (Q-HA-584). What reading an answer or a page of a list takes, the names of a list's rows, the compressed lists and the paths of the
+	// unit, and the index of the run come on top.
 	WorkerMaxBytes = 2 * cataloguebounds.DocumentMaxBytes
 )
 

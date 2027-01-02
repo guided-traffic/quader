@@ -1213,7 +1213,7 @@ function failingUnits(): NonNullable<NonNullable<Bastion['catalogue']>['failing'
       ),
       unit(
         { kind: 'files', format: 'generic', name: null, key: null, repository: 'platform/downloads' },
-        { state: 'kept', since: minutes(-2), until: minutes(58), reason: 'store_failed', attempts: 1, triedAt: minutes(-2), nextAt: minutes(1), status: null, code: null, target: null },
+        { state: 'kept', since: minutes(-2), until: minutes(58), reason: 'worker_ended', attempts: 1, triedAt: minutes(-2), nextAt: minutes(1), status: null, code: null, target: null },
       ),
     ],
   };

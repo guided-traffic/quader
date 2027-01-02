@@ -8823,17 +8823,33 @@
         <source>The catalogue could not be read or written.</source>
       </segment>
     </unit>
+    <unit id="bastion.failing.reason.worker-ended">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:42</note>
+      </notes>
+      <segment>
+        <source>Quader&apos;s worker ended before this one was built.</source>
+      </segment>
+    </unit>
     <unit id="bastion.failing.again-due">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:46</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:48</note>
       </notes>
       <segment>
         <source>Quader is about to try again.</source>
       </segment>
     </unit>
+    <unit id="bastion.failing.again-only">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:49</note>
+      </notes>
+      <segment>
+        <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/>.</source>
+      </segment>
+    </unit>
     <unit id="bastion.failing.again-files">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:48</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:51</note>
       </notes>
       <segment>
         <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/> and when a file changes.</source>
@@ -8841,7 +8857,7 @@
     </unit>
     <unit id="bastion.failing.again">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:49</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:52</note>
       </notes>
       <segment>
         <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/> and when the package changes.</source>
@@ -8849,7 +8865,7 @@
     </unit>
     <unit id="bastion.failing.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:74</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:77</note>
       </notes>
       <segment>
         <source>Which, and why</source>
@@ -8857,7 +8873,7 @@
     </unit>
     <unit id="bastion.failing.request">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:93,94</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:96,97</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -8865,7 +8881,7 @@
     </unit>
     <unit id="bastion.failing.answer">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:97,98</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:100,101</note>
       </notes>
       <segment>
         <source>Answer</source>
@@ -8873,7 +8889,7 @@
     </unit>
     <unit id="bastion.failing.attempts">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:100,101</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:103,104</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -8881,7 +8897,7 @@
     </unit>
     <unit id="bastion.failing.tried">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:102,103</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:105,106</note>
       </notes>
       <segment>
         <source>Last attempt</source>
@@ -8889,7 +8905,7 @@
     </unit>
     <unit id="bastion.failing.files-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:162</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:165</note>
       </notes>
       <segment>
         <source>The files of a repository are not up to date on this Bastion since <ph id="0" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -8897,7 +8913,7 @@
     </unit>
     <unit id="bastion.failing.parts">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:163</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:166</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> packages and repositories are not up to date on this Bastion, the first since <ph id="1" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -8905,7 +8921,7 @@
     </unit>
     <unit id="bastion.failing.one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:166</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:169</note>
       </notes>
       <segment>
         <source>1 package is not up to date on this Bastion since <ph id="0" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -8913,7 +8929,7 @@
     </unit>
     <unit id="bastion.failing.many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:167</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:170</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> packages are not up to date on this Bastion, the first since <ph id="1" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -8921,7 +8937,7 @@
     </unit>
     <unit id="bastion.failing.more">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:189</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:192</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="formatCount(more, this.locale)"/> more, which failed later.</source>
@@ -8929,7 +8945,7 @@
     </unit>
     <unit id="bastion.failing.files">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:195</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:198</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -8937,7 +8953,7 @@
     </unit>
     <unit id="bastion.failing.documentation">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:196</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:199</note>
       </notes>
       <segment>
         <source>Documentation of <ph id="0" equiv="version" disp="s.version ?? &apos;&apos;"/></source>

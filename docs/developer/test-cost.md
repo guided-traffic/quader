@@ -16505,7 +16505,19 @@ other runs [V].
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | `TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender` | under 0.01 s | none | none measurable |
 | Web unit | the four cases of [bastion-failing.spec.ts](../../web/src/app/features/bastions/bastion-failing.spec.ts), one with axe | 2.5 s with the file's start | answers of a few hundred bytes | the job `web`: 2.5 s |
-| Integration, `bastion` | one read more in the step of §12530, one list in its subtest | not measurable | 21 rows | none |
+| Integration, `bastion` | one read more in the step of §1122, one list in its subtest | not measurable | 21 rows | none |
 | Render | `admin-bastions-failing`, four states, three widths | 9.2 s, German 9.4 s | answers in the browser | one leg of the renders: 9.2 s |
 
 With 25 formats the same: the card knows no format.
+
+## 1124. What a list within its bound and a unit that ended a worker add (SRF-CATALOGUELISTREAD-1, 2027-01-02)
+
+The builder's lists and its units in hand (spec/bastion.md R-BAS-105, Q-BAS-182340). Measured on the development machine beside other runs.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_AListIsHeldWithinTheBoundOfADocument`, the three tests of [hand_test.go](../../internal/bastionmain/catalogue/hand_test.go), 50 rows more in `TestR_BAS_105_LossesAreCounted` | 0.1 s | lists of up to 4 KiB, documents of bytes | the job `unit tests`: 0.1 s |
+| Unit, `internal/app` | `TestR_BAS_105_TheWaitingRunTakesTheUnitsInHandOver` | 0.01 s | none | none measurable |
+| Web unit, render | one reason more in the cases of §1123 | unchanged | none | none |
+
+With 25 formats the same: a list and a unit in hand know no format.

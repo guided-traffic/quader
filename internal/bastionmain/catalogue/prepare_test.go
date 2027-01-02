@@ -63,7 +63,7 @@ func TestR_BAS_108_ACatalogueBuiltAgainAnswersReset(t *testing.T) {
 	if err := store.Begin(ctx, regID, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Run(ctx, []catalogue.Registration{reg(true, false)}); err != nil {
+	if _, err := b.Run(ctx, []catalogue.Registration{reg(true, false)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	cursor := store.Seq(regID)
@@ -76,7 +76,7 @@ func TestR_BAS_108_ACatalogueBuiltAgainAnswersReset(t *testing.T) {
 	if c, _ := store.Changes(ctx, regID, cursor, 10); !c.Reset || c.Cursor != 0 {
 		t.Fatalf("a dropped catalogue: %+v", c)
 	}
-	if _, err := b.Run(ctx, []catalogue.Registration{reg(true, false)}); err != nil {
+	if _, err := b.Run(ctx, []catalogue.Registration{reg(true, false)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	c, _ := store.Changes(ctx, regID, cursor, 1000)

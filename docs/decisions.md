@@ -19845,10 +19845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-575 questions on [spec/bastion.md](spec/bastion.md).
+576 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 575 questions</summary>
+<summary>Q-BAS: 576 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20425,6 +20425,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-167280](spec/bastion.md#q-bas-167280--what-the-public-set-lost-is-stored-at-the-start-of-a-run-what-it-gained-at-its-end) | What the public set lost is stored at the start of a run, what it gained at its end | Decided by the development agent on 2027-01-02 (package SRF-PUBLICSETFIRST-1) | (a) The start stores what the old and the new set share, the end stores the new one | — |
 | [Q-BAS-182330](spec/bastion.md#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up) | The caller that leads a fill pays every byte it reads, and none starts for a caller whose byte figure is used up | Decided by the development agent on 2027-01-01 (package SRF-FILLPAYER-1) | (a) The leader pays the bytes the fill reads, as it reads them; the byte figures are asked before the fill starts | — |
 | [Q-BAS-182335](spec/bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all) | A package whose render fails is shown without what failed, for at most an hour as it was, and then not at all | Decided by the development agent on 2027-01-02 (package SRF-CATALOGUEFAILED-1) | (c) The package without the part that failed, or, where another read fails, the documents of before for at most an hour and then none, (a) where the open findings of a package and of a version alone may fail on their own, and (c) tried again after a growing time and at once when its fingerprint changed, without an end. | — |
+| [Q-BAS-182340](spec/bastion.md#q-bas-182340--a-unit-that-ended-a-worker-is-left-out-by-the-next-attempt-and-tried-again-alone) | A unit that ended a worker is left out by the next attempt and tried again alone | Decided by the development agent on 2027-01-02 (package SRF-CATALOGUELISTREAD-1) | (a) The job's checkpoint names the units in hand | — |
 | [Q-BAS-182390](spec/bastion.md#q-bas-182390--a-bastion-at-an-address-its-registration-does-not-list-is-served-and-a-sign-says-so) | A Bastion at an address its registration does not list is served, and a sign says so | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-BAS-182400](spec/bastion.md#q-bas-182400--an-attack-that-passes-through-a-bastion-is-a-kind-of-its-own) | An attack that passes through a Bastion is a kind of its own | Decided by the development agent on 2027-01-02 | (a). | — |
 

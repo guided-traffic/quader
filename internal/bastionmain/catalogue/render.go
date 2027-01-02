@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // Answer is the management API's answer to one read.
@@ -95,9 +97,9 @@ type page struct {
 	NextCursor *string           `json:"nextCursor"`
 }
 
-// list reads every page of a list (limit per page) and answers the pages' items.
-func (rd reader) list(ctx context.Context, target string, limit int) ([]json.RawMessage, bool, error) {
-	var items []json.RawMessage
+// list reads a list page by page (limit rows each) and hands the rows of every page to take, in their order; it holds one page at a time.
+// found is as get's, of every page: the rows handed on before a page that was not found are no whole list.
+func (rd reader) list(ctx context.Context, target string, limit int, take func(rows []json.RawMessage) error) (found bool, _ error) {
 	cursor := ""
 	for {
 		t := withQuery(target, "limit", strconv.Itoa(limit))
@@ -105,16 +107,81 @@ func (rd reader) list(ctx context.Context, target string, limit int) ([]json.Raw
 			t = withQuery(t, "cursor", cursor)
 		}
 		var p page
-		_, ok, err := rd.json(ctx, t, &p)
-		if err != nil || !ok {
-			return nil, ok, err
+		if _, ok, err := rd.json(ctx, t, &p); err != nil || !ok {
+			return ok, err
 		}
-		items = append(items, p.Items...)
+		if err := take(p.Items); err != nil {
+			return false, err
+		}
 		if p.NextCursor == nil || *p.NextCursor == "" {
-			return items, true, nil
+			return true, nil
 		}
 		cursor = *p.NextCursor
 	}
+}
+
+// listDoc is a list's document in the making, its rows as a page, each with its check's time and set (PrepareList). It holds the rows
+// while the document they make is within the bound of a document, and their number and size alone once it is above.
+type listDoc struct {
+	w    *pieces
+	path iface.CataloguePath
+	// pages are the prepared rows of every page read, without the document's frame; size is the whole document's.
+	pages      [][]byte
+	rows, size int
+}
+
+// The frame of a list's document.
+const listHead, listTail = `{"items":[`, `]}`
+
+// listDoc begins the document of a list.
+func (r *run) listDoc(w *pieces, path iface.CataloguePath) *listDoc {
+	return &listDoc{w: w, path: path, size: len(listHead) + len(listTail)}
+}
+
+// add takes the rows of a page of the list.
+func (d *listDoc) add(rows []json.RawMessage) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(page{Items: rows})
+	if err != nil {
+		return err
+	}
+	p, err := PrepareList(b, d.w.r.rw)
+	if err != nil {
+		return err
+	}
+	if d.rows > 0 {
+		d.size++ // the comma between two pages
+	}
+	d.rows, d.size = d.rows+len(rows), d.size+len(p.Body)-len(listHead)-len(listTail)
+	if d.above() {
+		d.pages = nil
+		return nil
+	}
+	d.pages = append(d.pages, p.Body[len(listHead):len(p.Body)-len(listTail)])
+	return nil
+}
+
+// above reports whether the document is above the bound of one, so that no Bastion reads it.
+func (d *listDoc) above() bool { return d.size > d.w.r.b.o.DocumentBytes }
+
+// close hands the document to the unit's writer, which holds it until the documents its rows name are written. One above the bound is left
+// out, logged and counted.
+func (d *listDoc) close() error {
+	if d.above() {
+		d.w.r.leaveOut(d.w, d.path, d.rows, d.size)
+		return nil
+	}
+	body := append(make([]byte, 0, d.size), listHead...)
+	for i, p := range d.pages {
+		if i > 0 {
+			body = append(body, ',')
+		}
+		body = append(body, p...)
+	}
+	body, d.pages = append(body, listTail...), nil
+	return d.w.hold(&rendered{path: d.path.String(), body: body})
 }
 
 // withQuery adds one query parameter to a target.

@@ -52,8 +52,8 @@ describe("What a Bastion's web interface does not show up to date (R-UI-240)", (
     const findings = failure({ state: 'reduced', until: null, target: '/api/v1/packages/pkg_1/versions/1.0.0/vulnerabilities' });
     const words = (): string[] => [
       ...[grades, findings, failure(), failure({ until: null }), failure({ state: 'withheld', until: null })].map((f) => failureStands(f, NOW)),
-      ...[failure(), failure({ reason: 'answer_failed', status: 500 }), failure({ reason: 'answer_failed', status: null }), failure({ reason: 'answer_unreadable' }), failure({ reason: 'store_failed' })].map(failureReason),
-      ...[failure(), failure({ subject: { ...failure().subject, kind: 'files' } }), failure({ nextAt: clock('14:09') })].map((f) => failureHelp(f, NOW)),
+      ...[failure(), failure({ reason: 'answer_failed', status: 500 }), failure({ reason: 'answer_failed', status: null }), failure({ reason: 'answer_unreadable' }), failure({ reason: 'store_failed' }), failure({ reason: 'worker_ended' })].map(failureReason),
+      ...[failure(), failure({ subject: { ...failure().subject, kind: 'files' } }), failure({ reason: 'worker_ended' }), failure({ nextAt: clock('14:09') })].map((f) => failureHelp(f, NOW)),
     ];
     expect(words()).toEqual([
       'Shown without its vulnerability grades since 14:05.',
@@ -66,8 +66,10 @@ describe("What a Bastion's web interface does not show up to date (R-UI-240)", (
       "Quader's own answer failed.",
       "The builder could not read Quader's answer.",
       'The catalogue could not be read or written.',
+      "Quader's worker ended before this one was built.",
       'Quader tries again at 14:20 and when the package changes.',
       'Quader tries again at 14:20 and when a file changes.',
+      'Quader tries again at 14:20.',
       'Quader is about to try again.',
     ]);
     loadTranslations(germanTranslations());
