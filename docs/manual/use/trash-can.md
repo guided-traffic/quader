@@ -4,10 +4,10 @@ Restore a deleted file, folder, version or image from its repository's trash can
 
 ![A repository's trash can: one row per deletion with who deleted it, its size and the days it is kept](../shots/trash-can.light.webp)
 
-**Who:** whoever may publish into the repository and delete from it restores; whoever may delete or manage it removes for good.
-A package that has owners is restored and removed for good by its owners and by whoever manages the repository. Every repository's trash
-can is the administrators'.
-**Where:** a local repository's **More actions** › **Trash can**; **Admin area › Trash can** for every repository.
+- **Who:** whoever may publish into the repository and delete from it restores; whoever may delete or manage it removes for good.
+  A package that has owners is restored and removed for good by its owners and by whoever manages the repository. Every repository's trash
+  can is the administrators'.
+- **Where:** a local repository's **More actions** › **Trash can**; **Admin area › Trash can** for every repository.
 
 ## Restore a deletion
 

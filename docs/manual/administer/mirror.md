@@ -2,9 +2,9 @@
 
 Store an upstream's packages before anyone asks for them: what a mirror copies, its bounds, its passes and its state.
 
-**Who:** holders of `repositories:write-config`; without it, the project's Owner may pause a mirror or turn it off
-**Where:** the settings of a [remote repository](remote-repositories.md), section **Mirror**
-**Formats:** those with a mirror in [What works with which format](../reference/formats.md#remote-repositories)
+- **Who:** holders of `repositories:write-config`; without it, the project's Owner may pause a mirror or turn it off
+- **Where:** the settings of a [remote repository](remote-repositories.md), section **Mirror**
+- **Formats:** those with a mirror in [What works with which format](../reference/formats.md#remote-repositories)
 
 A remote repository in the mode **Pull-through**, the default, stores what clients ask for. In the mode **Mirror** it also stores, in
 background passes, every package the remote's [delivery rules](../security/remote-curation.md) deliver and the bounds below admit. To

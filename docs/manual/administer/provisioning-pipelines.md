@@ -124,10 +124,10 @@ refused. To change a choice, remove it and choose again.
 
 ## A pipeline for one project
 
-An Owner of a project chooses a pipeline that administers that project alone, on an issuer available to projects.
-
 **Who:** an Owner of the project, signed in recently
 **Where:** the project's **CI identity** page, **Pipelines that administer the project**
+
+An Owner of a project chooses a pipeline that administers that project alone, on an issuer available to projects.
 
 1. **Choose a pipeline**, the CI issuer, then **Pick from GitHub…** *(example)* as above.
 2. **Choose**. **More settings** holds the name, the project's Terraform repositories it also reads, the lifetime and a description.

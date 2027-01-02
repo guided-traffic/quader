@@ -119,7 +119,7 @@ kubectl -n quader exec deploy/quader-api -- /usr/local/bin/quader admin break-gl
 | `admin break-glass status`, `unlock`, `end-sessions` | The local administrator's state, its lockout, its sessions |
 | `admin sessions end --user <name>` or `--all` | Ends browser sessions |
 | `admin service-account create <name> [--admin]` | A service account, with the administrator role when asked |
-| `admin token create --service-account <name> [--ttl 15m] [--scope-file <file>]` | Prints a new token once, for a script |
+| `admin token create --service-account <name>`, also `--ttl 15m`, `--scope-file <file>` | Prints a new token once, for a script |
 | `admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token |
 | `admin user disable <name> [--keep-tokens]` | Disables a user and ends the sessions |
 

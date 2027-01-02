@@ -14,8 +14,8 @@ flowchart LR
   F["Remote cache fill"] -->|"never checked, counts"| S
 ```
 
-**Who:** an administrator (`limits:write`) sets a project's quota; the project's Owner sets a local repository's.
-**Where:** the project's **Settings › Storage quota**; a local repository's settings, **Storage quota** in the advanced part.
+- **Who:** an administrator (`limits:write`) sets a project's quota; the project's Owner sets a local repository's.
+- **Where:** the project's **Settings › Storage quota**; a local repository's settings, **Storage quota** in the advanced part.
 
 | Quota | Counts | Empty |
 |---|---|---|

@@ -77,12 +77,12 @@ Enter one plain address, such as `registry-contact@example.com` *(example)*; emp
 
 ## Stop every remote at once
 
+**Who:** holders of `settings:read` see the state; `settings:write` switches it, also in read-only maintenance, never with a CI token
+**Where:** **Admin area › Settings › Storage**, the section **Offline**
+
 In an incident, such as a compromised upstream, stop every remote repository from contacting its upstream with one switch. Stored
 content stays served; anything else answers `404 not_cached_offline`, mirrors fetch nothing and **Test connection** answers offline.
 Vulnerability data and the sign-in keys of identity providers and CI systems are still fetched.
-
-**Who:** holders of `settings:read` see the state; `settings:write` switches it, also in read-only maintenance, never with a CI token
-**Where:** **Admin area › Settings › Storage**, the section **Offline**
 
 | Part | What it does |
 |---|---|

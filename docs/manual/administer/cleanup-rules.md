@@ -4,9 +4,9 @@ Delete old versions by rules, once or on a schedule, at once or after a schedule
 
 ![A repository's tab Cleanup: its rules, the versions they scheduled for deletion with Keep, and their runs](../shots/cleanup-tab.light.webp)
 
-**Who:** holders of `manage` see a repository's rules; `manage` and `delete` write and run them. Instance-wide rules are the role `admin`'s.
-**Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**. The tab also lists the
-instance-wide rules that reach the repository, with what they scheduled in it; their runs are for administrators.
+- **Who:** holders of `manage` see a repository's rules; `manage` and `delete` write and run them. Instance-wide rules are the role `admin`'s.
+- **Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**. The tab also lists the
+  instance-wide rules that reach the repository, with what they scheduled in it; their runs are for administrators.
 
 ## Write a rule
 

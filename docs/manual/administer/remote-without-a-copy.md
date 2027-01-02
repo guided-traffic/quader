@@ -13,8 +13,8 @@ flowchart LR
   V --> P["Passed to the client,<br/>nothing stored"]
 ```
 
-**Who:** the project's Owner, and holders of `repositories:write-config`
-**Where:** the remote's settings, section **Cache**, **Keep a copy of every downloaded artifact**, checked by default
+- **Who:** the project's Owner, and holders of `repositories:write-config`
+- **Where:** the remote's settings, section **Cache**, **Keep a copy of every downloaded artifact**, checked by default
 
 Clear the box when another cache already keeps the upstream's artifacts, such as another Quader installation in front of the same
 upstream. Each download is then fetched from the upstream again; metadata such as package lists and a tag's manifest is still kept for

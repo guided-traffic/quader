@@ -17,8 +17,8 @@ flowchart LR
   K -->|"plan, apply"| A["Management API"]
 ```
 
-**Who:** whoever writes the pipeline's code; the role `admin` chooses the [provisioning pipeline](provisioning-pipelines.md).
-**Needs:** a local Terraform repository the release publishes into, and Terraform 1.11 or OpenTofu 1.11 or newer.
+- **Who:** whoever writes the pipeline's code; the role `admin` chooses the [provisioning pipeline](provisioning-pipelines.md).
+- **Needs:** a local Terraform repository the release publishes into, and Terraform 1.11 or OpenTofu 1.11 or newer.
 
 ## The provider's address
 

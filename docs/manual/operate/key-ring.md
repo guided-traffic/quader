@@ -2,8 +2,8 @@
 
 The key ring seals the secrets stored in PostgreSQL and signs the revocation journal, which a restore repeats.
 
-**Who:** whoever runs the Helm release; the status needs `settings:read`
-**Where:** `secrets.encryption` of the Helm values; **Admin area › System › System status**, **Stored-secret keys**; `quader admin secrets status`
+- **Who:** whoever runs the Helm release; the status needs `settings:read`
+- **Where:** `secrets.encryption` of the Helm values; **Admin area › System › System status**, **Stored-secret keys**; `quader admin secrets status`
 
 ```mermaid
 flowchart LR
