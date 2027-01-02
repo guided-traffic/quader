@@ -16251,5 +16251,8 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/limits` | two cases of `TestR_LIM_024_ParallelTransfers`: a waiting download asks again before its unsent drop was sent, and while a flush sends it | under 0.01 s | none | none measurable |
+| Unit, `internal/limits` | ten tests of the places ended transfers hand on ([places_test.go](../../internal/limits/places_test.go)): their order, the 5 s, the lease a flush holds, 200 transfers on two replicas at a figure of 8 in simulated time, the take that decides, a fetch, a link | under 0.1 s together with the race detector | none | none measurable |
+| Unit, `internal/proxy` | a leader that leaves at its check while its fetch goes on | 0.03 s with the race detector | 256 KiB from a loopback upstream | none measurable |
+| Integration, `valkey` | one more take in the test of a flush of 1,000 ended downloads | one round trip | one set member | none measurable |
 
 With 25 formats the same: no format is in it.

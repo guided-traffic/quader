@@ -13,7 +13,8 @@ import (
 
 // TestR_LIM_017_AFlushOfAThousandEndedDownloadsIsOneRoundTrip: the flush of a replica that ended a thousand downloads in
 // an interval drops their thousand leases in its one batch; a batch was bounded to 255 operations, and the flush of a
-// busy replica failed and left every lease in Valkey for its full minute (R-LIM-017, R-LIM-024).
+// busy replica failed and left every lease in Valkey for its full minute (R-LIM-017, R-LIM-024). A take under a name the
+// set holds is no further place.
 func TestR_LIM_017_AFlushOfAThousandEndedDownloadsIsOneRoundTrip(t *testing.T) {
 	c := newClient(t, stackConfig(t, 2*time.Second))
 	waitAvailable(t, c)
@@ -29,6 +30,10 @@ func TestR_LIM_017_AFlushOfAThousandEndedDownloadsIsOneRoundTrip(t *testing.T) {
 	res, err := counters.Run(t.Context(), &take)
 	if err != nil || res[999].Count != 1000 {
 		t.Fatalf("a batch of 1,000 lease takes: %v, the last counted %v", err, res)
+	}
+	// A take under a name the set holds counts no place more: a download takes over the lease of one that ended (Q-LIM-316).
+	if res, err = counters.Run(t.Context(), &kv.LimitBatch{Ops: take.Ops[:1]}); err != nil || res[0].Count != 1000 {
+		t.Fatalf("a second take under the first name: %v, counted %v, want 1,000", err, res)
 	}
 	if _, err := counters.Run(t.Context(), &drop); err != nil {
 		t.Fatalf("a batch of 1,000 lease drops: %v", err)

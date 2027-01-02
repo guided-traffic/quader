@@ -30,6 +30,7 @@ type Charge struct {
 	// download counts one in background_fetches, the one Resume makes on the worker none.
 	bg bool
 
+	// id names the charge's lease; under mu.
 	id      uint64
 	started time.Time
 
@@ -50,6 +51,8 @@ type Charge struct {
 	holds     atomic.Int32
 	streaming atomic.Int32
 	finished  atomic.Bool
+	// linked marks a transfer another serves: a signed link's or a Bastion's (ChargeLink).
+	linked atomic.Bool
 
 	// The deltas the next flush takes.
 	pendCached   atomic.Int64
@@ -113,15 +116,16 @@ func (c *Charge) takeSlot(keep bool) bool {
 	return fits
 }
 
-// finish marks the request as ended and gives its transfer back to the subject's share.
+// finish marks the request as ended, gives its transfer back to the subject's share and hands its lease on.
 func (c *Charge) finish() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.finished.Store(true)
 	if c.slot != "" {
 		c.gate.give(c.slot)
 		c.slot = ""
 	}
+	c.mu.Unlock()
+	c.handOn()
 }
 
 type event struct {
@@ -129,10 +133,12 @@ type event struct {
 	mode   Mode
 }
 
-// lease is a parallel lease of a budget key: member <replica>:<download ID>, held until the request ends (R-LIM-024).
+// lease is a parallel lease of a budget key: member <replica>:<download ID>, held until the request ends and then handed on or dropped
+// (R-LIM-024).
 type lease struct {
-	key     string
-	member  string
+	key    string
+	member string
+	// taken is the first take under the name; renewed the last take or renewal.
 	taken   time.Time
 	renewed time.Time
 }
@@ -441,10 +447,11 @@ func (c *Charge) Hold() {
 	}
 }
 
-// Release ends a Hold.
+// Release ends a Hold. The last one after the request's end hands the lease on.
 func (c *Charge) Release() {
 	if c != nil {
 		c.holds.Add(-1)
+		c.handOn()
 	}
 }
 

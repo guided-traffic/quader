@@ -88,8 +88,8 @@ client received a link, and a long link life.
 ### H-1276 · The limit of parallel transfers does not see a link's transfer, and the byte windows count its size at issuance
 
 Component: the download limits ([usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-040). Subject: every budget key, a speed limit
-or none (Q-LIM-99). Dormant: live once the switch is on. The parallel lease ends with the `307`, so `parallelTransfers` bounds how many links a caller
-receives at once, not how many transfers run; a caller can start many transfers from the store within the links' lives. The hour and day
+or none (Q-LIM-99). Dormant: live once the switch is on. The parallel lease ends with the flush after the `307` and is not handed on before
+it, so `parallelTransfers` bounds how many links a caller receives at once, not how many transfers run; a caller can start many transfers from the store within the links' lives. The hour and day
 windows count the item's size once at issuance: a link fetched several times within its life is charged once, a link never fetched is
 charged in full. What makes it real: a caller that requests links faster than it fetches them, or fetches one link many times.
 

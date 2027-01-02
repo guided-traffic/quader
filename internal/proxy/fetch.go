@@ -235,7 +235,12 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 	case rq.background():
 		f.charge = e.o.Limits.System(rem.id)
 		defer f.charge.Done()
-	default:
+	}
+	// The fetch charges its leader's budget key also after the leader's client left (a detached fetch, Q-LIM-5), and holds the
+	// leader's place until it has ended, from step 9a on (R-LIM-024).
+	f.charge.Hold()
+	defer f.charge.Release()
+	if !rq.background() {
 		adm, err := f.charge.MayFetch(ctx, rem.id, rq.Kind == Artifact && f.st.get)
 		if err != nil {
 			f.st.budget = err
@@ -243,9 +248,6 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		}
 		f.admitted = adm
 	}
-	// The fetch charges its leader's budget key also after the leader's client left (a detached fetch, Q-LIM-5).
-	f.charge.Hold()
-	defer f.charge.Release()
 	cl, err := e.o.Clients.For(ctx, rem.Repo, rem.Settings)
 	if err != nil {
 		f.admitted.NotSent(ctx)

@@ -978,8 +978,8 @@ so the family's longest time to live is 48 hours.
 | The end of a download, the bytes, refused requests | none on the request: the replica's buffer carries them to the next flush |
 
 Per replica, independent of the request rate: one round trip per `limits.flush_interval` (1 s) that carries every byte and refused
-charge of the interval as `INCRBY`, the `ZREM` of the downloads that ended, the lease renewals of downloads older than 20 s, the
-`ZCARD` of the keys being paced, and the block markers that a flush found due. A replica that drains goes on with it until it stops
+charge of the interval as `INCRBY`, the `ZREM` of the places of ended downloads that no download took over, the lease renewals of
+downloads older than 20 s, the `ZCARD` of the keys being paced, and the block markers that a flush found due. A replica that drains goes on with it until it stops
 ([Q-LIM-24840](#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped)). PostgreSQL: no statement per request; one batch per
 replica every `limits.usage.flush_interval` (10 s, R-LIM-028).
 
@@ -1248,8 +1248,17 @@ Priority: **MVP** · Covers: BEYOND-030
   progress (R-LIM-041). A transfer that fetches through a remote also takes its turn among its caller's fetches on the replica
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040), whatever the figure.
 - **Waiting** ([Q-LIM-14](#q-lim-14--a-further-download-waits-up-to-10-seconds-then-429)): the download asks again once per second,
-  up to `limits.parallel.wait` (10 s), holding its request slot of step 4; then 429 `too_many_parallel_transfers`. A client that
-  leaves stops waiting.
+  up to `limits.parallel.wait` (10 s), holding its request slot of step 4; then 429 `too_many_parallel_transfers`. It also starts when
+  a transfer of its budget key ends on its replica, in the order in which the downloads began to wait, and keeps its turn while it
+  asks. A client that leaves stops waiting.
+- **A place is handed on** ([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)):
+  a transfer that ends gives its lease to the next transfer of the same budget key on its replica, a waiting one first. That transfer
+  takes the lease over under its name, in the `MULTI` of a new lease: Valkey, or the replica's share, counts and decides it as every
+  other, by the figure and the mode of the transfer that takes it. A take that is refused drops the lease. A lease is handed on for at
+  most 5 s after it was first taken. Then, and when no transfer takes it, the next flush drops it. From there the place goes to the
+  transfer of the budget key that asks first, on any replica: a transfer on another replica can get it and is not promised it. A transfer
+  that leads a fetch hands its place on when the fetch has ended too. A transfer answered by a signed link or handed to a Bastion keeps
+  its place until the flush that charges its size (R-LIM-040). The end of a transfer costs no round trip.
 - **The share of waiting downloads** (the owner's decision 21, F-163;
   [Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots)): on each replica, the downloads that
   wait hold at most a quarter of the request slots of the endpoint they came through (`server.max_in_flight`, or the endpoint's own
@@ -1262,7 +1271,8 @@ Priority: **MVP** · Covers: BEYOND-030
   default 4,096, 512 of a further endpoint's 1,024. It counts the subject's transfers whatever rule applies to each, and a subject
   without a figure too. A transfer beyond it waits as one beyond `parallelTransfers` does, and the refusal names the share as its
   `limit`. System work is not counted. The share is a constant (`limits.SubjectShare`), and it needs no round trip.
-- The replica renews the leases of its downloads older than 20 s in the flush and removes ended ones there.
+- The replica renews the leases of its downloads older than 20 s in the flush, and removes there the leases of ended transfers that no
+  transfer took over.
 - **A lease is given up in both places it may be held** ([Q-LIM-95](#q-lim-95--a-lease-is-given-up-in-both-places-it-may-be-held-and-a-drop-valkey-did-not-take-is-sent-again-until-the-leases-end)):
   on the replica's share at once, and in Valkey by the drop of the flush or of a refusal. A drop that did not reach Valkey (the batch
   ran on the share) is sent again with every flush until one reaches Valkey or the lease has ended there, its last renewal plus
@@ -1279,6 +1289,9 @@ Acceptance criteria:
 - An endpoint with 8 request slots, a subject at `parallelTransfers` 1,000 or without the figure: its fifth transfer waits and is then
   refused with `limit` 4; another subject's is served, and so is the subject's next once one ended. In `audit` the fifth goes on and is
   recorded as `would_limit:parallelTransfers`.
+- 64 transfers of a caller at the figure 64 end; the 65th begins before the next flush and is admitted, by one round trip. A transfer that
+  waits starts when one of its budget key ends on its replica.
+- A place first taken 5 s ago is not handed on: after the replica's flush a transfer on another replica that asks next is admitted.
 - The capacity test of R-ARCH-027 (`TestNPMPerf`, twenty technical tokens of the profile Technical in `enforce`, without a rule of
   their own) answers every request with 200 or the replica's own 503 `server_busy`.
 
@@ -1297,7 +1310,7 @@ its bytes, and no lease can last as long as it does. What each figure does with 
 | `requestsPerSecond`, `requestsBurst`, `requestsPerHour`, the block | unchanged: the `307` is a request at stage 7 like every other |
 | `cachedBytesPerSecond` | **no condition**: a budget key that has it set gets links as every other, in `enforce` and in `audit` alike; the transfer by a link is not paced, since Quader writes none of its bytes, and a streamed download of the same caller is paced as before (R-LIM-023) ([security/download-links.md](../security/download-links.md) H-1352) |
 | `cachedBytesPerHour`, `bytesPerDay` | checked before the link as before a stream (R-LIM-021, `Admit`); the item's size is charged in full as cached bytes when the link is issued, and reaches the windows at the next flush |
-| `parallelTransfers` | checked before the link (`Admit` takes the lease and may wait); the lease ends with the `307`, so the figure bounds issuances, not transfers ([security/download-links.md](../security/download-links.md) H-1276) |
+| `parallelTransfers` | checked before the link (`Admit` takes the lease and may wait); the lease is dropped by the flush after the `307`, the one that carries the link's size to the windows, and is not handed on before (R-LIM-024): no more links than the figure are issued against windows that do not hold them yet. The figure bounds issuances, not transfers ([security/download-links.md](../security/download-links.md) H-1276) |
 | `uncachedBytesPerSecond`, `uncachedBytesPerHour`, `upstreamRequestsPerHour`, the ceilings | unchanged: a link is only ever a stored item's (a remote's miss is streamed by the leader, R-REPO-041) |
 
 - **No figure is a condition of a link**; the built-in profiles' `cachedBytesPerSecond` (R-LIM-010) keeps no caller from links, so on a new
@@ -2769,6 +2782,9 @@ the waiting downloads kept their slots while the replica shed every new request)
 Revisit if the 10 s wait turns out to hold leases longer than the clients wait (a client's own timeout below 10 s).
 **Applied in the spec:** R-LIM-024.
 
+*Changed on 2027-01-02 ([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)):*
+a waiting transfer also starts when a transfer of its budget key ends on its replica, in its turn.
+
 ### Q-LIM-15 · A block holds one budget key for 15 minutes, and only requests charged to it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -3694,6 +3710,9 @@ lines 125 to 159), and a lease is given up when its request ends ([engine.go](..
 
 **Choice:** (a). **Applied in the spec:** R-LIM-040, [storage.md](storage.md) R-STOR-073.
 
+*Changed on 2027-01-02 ([Q-LIM-316](#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica)):*
+the lease is dropped by the flush after the `307`, the one that carries the size to the windows, and is not handed on before.
+
 ### Q-LIM-99 · A speed limit does not stop a link; the budgets are charged at the issue
 
 Status: **Decided by the development agent on 2026-11-22, after the owner left the open questions to it** ("ich gehe davon aus, dass du
@@ -3937,8 +3956,8 @@ Kubernetes node) is taken from the client.
 **Choice:** (a): Anonymous 64, Standard 250, Technical 1,000, Restricted 64. Technical holds the twenty CI jobs of R-LIM-010 for every
 measured client with a bound (npm 300, pnpm 10 and 11 1,000, Yarn 4 640, podman 120; pnpm 12 on runners of 20 cores 1,280, of which 280
 wait a moment), 66 jobs running npm, or 333 hosts pulling with docker. A client without a bound (`dotnet restore`, `ctr`) opens one
-transfer per package or layer; what is beyond the figure waits up to 10 s for a place. A finished transfer gives its place back with the
-replica's next flush (`limits.flush_interval`, 1 s), so a figure of 64 passes at most 64 transfers a second of one caller (H-2261).
+transfer per package or layer; what is beyond the figure waits up to 10 s for a place, and takes the place of a transfer of the caller
+that ends on its replica (Q-LIM-316, H-2261).
 
 **What a replica keeps** (the limit protects a replica's connections and bandwidth): a transfer holds one of the endpoint's request
 slots (`server.max_in_flight`, 4,096 by default) for as long as it runs, and the transfers that wait hold at most a quarter of them
@@ -4369,6 +4388,33 @@ the probe's queue row carries it, `limits.Engine.Resume` and the flush count it 
 `TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`, `TestR_LIM_006_EveryExchangeOfABackgroundRequestIsCountedOnce`
 (`internal/proxy`), `TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
 
+### Q-LIM-316 · A finished transfer's place is handed to the caller's next transfer on its replica
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-PLACEBACK-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-LIM-017 lets the end of a transfer cost no round trip, so an ended lease leaves Valkey with a flush. A caller that opens more
+transfers than its figure, as a large `dotnet restore` does, should pass them as fast as they end, not as often as a replica flushes.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The replica hands the lease to the budget key's next transfer, a waiting one first; that one's take decides (chosen) | The next transfer takes the lease over under its name, for at most 5 s after it was first taken | Places turn over as fast as the transfers end; no round trip more, and fewer where transfers wait | A replica serves its own transfers first: a transfer on another replica gets a place when it asks first after a flush dropped one, at the earliest 5 s after the place was first taken |
+| (b) Reuse the lease without waking a waiting transfer | Only a transfer that begins gets it | Smaller | The waiting ones move once a second |
+| (c) `ZREM` at the end of each transfer | Every replica sees the place at once | Exact across replicas | A round trip per download, also when nobody waits, against R-LIM-017 |
+| (d) Flush early while a transfer waits | | Nothing changes when nobody waits | The questions grow with the waiting transfers, and a transfer that begins right after the ends is refused |
+
+**Choice:** (a). The count stays Valkey's: the lease is taken over by the take of a new one, so a lowered figure, a lost set and an
+unreachable Valkey are decided as for every transfer. A place passed on without a take would stay uncounted while its chain runs. The
+development agent would revisit it if one replica refuses a caller's transfers while another hands the places on
+(`quader_limits_decisions_total{figure="parallelTransfers",outcome="limited"}` by replica).
+
+**Applied in the spec:** R-LIM-017, R-LIM-024, R-LIM-040, Q-LIM-14, Q-LIM-98, Q-LIM-294, Q-LIM-15190, H-2261. Code:
+[places.go](../../internal/limits/places.go), `Charge.finish` and `Charge.Release` in [charge.go](../../internal/limits/charge.go),
+`Engine.addLease` and `Engine.parallel` in [engine.go](../../internal/limits/engine.go), `Engine.Flush` in
+[flush.go](../../internal/limits/flush.go), `fetcher.run` in [fetch.go](../../internal/proxy/fetch.go). Tests (unit, in memory):
+[places_test.go](../../internal/limits/places_test.go), [held_place_test.go](../../internal/proxy/held_place_test.go). Not run with a
+client.
+
 ### Q-LIM-660 · An Owner names in a rule only the tokens and CI projects its project knows
 
 Status: **Decided by the development agent on 2026-12-25** (SR-085) — selected from the options below; it stands until the owner objects.
@@ -4754,9 +4800,8 @@ What the clients meet in the request figures (derived; "an hour" is whole comman
 **Choice:** (a), with 2,000,000 for Technical. There the hour is the one figure on small answers that go on, and twice the promise is the
 figure normal use never reaches; the promised job meets the cached bytes first. Restricted takes Anonymous's three request figures: the
 profile exists to narrow, and Anonymous is the floor the order allows. The burst of 2,500 makes their window 50 s, the longest wait after a
-full burst. The parallel transfers stay: a place is given back with the replica's next flush
-([H-2261](#h-2261--a-client-without-a-bound-of-its-own-opens-one-transfer-per-package-or-layer)), and what one caller's transfers cost a
-replica is not weighed against its memory yet.
+full burst. The parallel transfers stay: what one caller's transfers cost a replica is not weighed against its memory yet
+([H-2261](#h-2261--a-client-without-a-bound-of-its-own-opens-one-transfer-per-package-or-layer)).
 
 What else bounds a caller keeps its figures: the bytes of downloads, the upstream requests, the refused requests and the parallel
 transfers. A document is counted in the bytes and not refused by them (R-LIM-007); the rate bounds it
@@ -4824,10 +4869,11 @@ upstream fetches (INV-11), not correctness.
 
 Component: the parallel transfers (R-LIM-024) and the clients of R-LIM-041 without a bound: `dotnet restore` (one transfer per package
 of the restore) and `ctr images pull` (one per layer). Subject: a caller whose restore or pull has more packages or layers than its
-figure. Live in `enforce`. What makes it real: the transfers beyond the figure wait up to `limits.parallel.wait` (10 s); a finished
-transfer gives its place back with the replica's next flush (`limits.flush_interval`, 1 s), so a figure of 64 passes at most 64 transfers a
-second of one caller, and a `dotnet restore` of more than a few hundred packages at once waits 10 s for some and gets `429` (derived, not
-run). Over a slow link, with large packages or with a low figure fewer pass. NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
+figure. Live in `enforce`. The transfers beyond the figure wait up to `limits.parallel.wait` (10 s). A finished transfer's place goes to the
+caller's next transfer on the replica at once (Q-LIM-316), so short transfers beyond the figure pass one after the other within the wait
+(unit, in memory; not run with a client). What makes it real: large packages, a slow link or a low figure, where those before take longer
+than the wait; the transfer then gets `429`. A place comes back only with a flush where it was freed on another replica than the waiting
+transfer's, after it was handed on for 5 s, and where its transfer was answered by a signed link or handed to a Bastion. NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
 measured once against a stub, not against Quader; ansible-galaxy, helm and a Kubernetes node were not measured. What a remote has not
 cached waits a second time, for its caller's part of the fetch slots ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040),
 up to `proxy.queue_timeout_seconds`.

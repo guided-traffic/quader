@@ -869,7 +869,7 @@ expired; the item; the format's check and the checks of R-SIG-069, `itemStore.Se
 [ingest.go](../../internal/formathost/ingest.go)); after it the download reads the object store only, and its statistics and audit
 event are buffered. A hold of the database therefore piles requests up in front of the admission, holding no place, while the downloads
 already admitted finish. At the release the pile reaches the admission together: 50 per token are admitted, and the rest wait for a
-place, asking once a second, up to `limits.parallel.wait` (10 s, `Engine.parallel`), before they answer `429`. So what refuses is not the
+place, asking once a second or taking the place of a transfer of their token that ends on their replica, up to `limits.parallel.wait` (10 s, `Engine.parallel`), before they answer `429`. So what refuses is not the
 length of the hold but whether the pile streams within those 10 s: the hold times the load's 45 tarballs a second (of 1 to 5 MiB then, 128 to 640 KiB since [Q-HA-563](../spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)), against
 what the cluster streams. A switchover held the requests 6 to 9 s (270 to 405 tarballs, about 0.8 to 1.2 GiB over the three tokens),
 which the cluster streams in 6 to 9 s at the rate it sustains under the load (45 tarballs of 3 MiB on average a second, about

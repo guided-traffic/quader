@@ -22545,10 +22545,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-104 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+105 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 104 questions</summary>
+<summary>Q-LIM: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22638,6 +22638,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-313](spec/usage-and-limits.md#q-lim-313--the-usage-overviews-place-filter-is-installation-or-bastionname) | The usage overview's place filter is installation or bastion:name | Decided by the development agent on 2026-11-26 | (a) `place=installation` reads every place but a Bastion's, `place=bastion:<name>` that registration's place (its key `bastion:<id>`), absent every place; a name that is no registration answers `404` | — |
 | [Q-LIM-314](spec/usage-and-limits.md#q-lim-314--a-bastions-usage-row-that-does-not-read-is-dropped-and-counted-never-refusing-the-batch) | A Bastion's usage row that does not read is dropped and counted, never refusing the batch | Decided by the development agent on 2026-11-26 | (a) A row whose subject key is no subject of R-LIM-001 a Bastion can name (the system's is not), whose subject key is longer than a CI project's (40 bytes and a claim of 1,024, R-CI-004), whose credential is longer than 64 bytes, whose rule is no rule ID, whose repository is no qualified name, or that is older than `bastions.downloads.max_age` is dropped; the number is logged with the registration; a repository that no longer exists is recorded without one | — |
 | [Q-LIM-315](spec/usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts) | A probe's background download is the system's work; the caller's step 9a only decides whether it starts | Decided by the development agent on 2026-12-04; revised the same day by the owner's answer "b" (the download counts in the remote's ceiling of the caller's class) | (a) The system pays; step 9a of the caller is checked and counts nothing | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
+| [Q-LIM-316](spec/usage-and-limits.md#q-lim-316--a-finished-transfers-place-is-handed-to-the-callers-next-transfer-on-its-replica) | A finished transfer's place is handed to the caller's next transfer on its replica | Decided by the development agent on 2027-01-02 (package SRF-PLACEBACK-1) | (a) The replica hands the lease to the budget key's next transfer, a waiting one first; that one's take decides | — |
 | [Q-LIM-660](spec/usage-and-limits.md#q-lim-660--an-owner-names-in-a-rule-only-the-tokens-and-ci-projects-its-project-knows) | An Owner names in a rule only the tokens and CI projects its project knows | Decided by the development agent on 2026-12-25 | (a) At the create, a caller without `limits:read` and `limits:write` names a technical token of the project's own accounts, or a token or CI project the project's usage of the last 30 days shows; anything else is one 404 | — |
 | [Q-LIM-661](spec/usage-and-limits.md#q-lim-661--a-project-and-its-repositories-hold-at-most-1000-rules) | A project and its repositories hold at most 1,000 rules | Decided by the development agent on 2026-12-25 | (a) 1,000 rules per project, its repositories' included, for every writer; no setting | — |
 | [Q-LIM-662](spec/usage-and-limits.md#q-lim-662--an-owner-opens-the-detail-of-a-subject-its-projects-usage-of-the-last-30-days-shows) | An Owner opens the detail of a subject its project's usage of the last 30 days shows | Decided by the development agent on 2026-12-25 | (a) Without `usage:read` a subject of any kind opens when the project's usage list can show it, its longest period included; everything else is one 404, the caller's own user excepted | — |

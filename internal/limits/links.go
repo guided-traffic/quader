@@ -9,7 +9,11 @@ package limits
 // ChargeLink charges a download handed to a link with the item's size when the link is issued (Q-LIM-98): as cached bytes of the
 // budget key, which reach the hour and day windows at the next flush, the usage store under the repository that served and
 // bytes_cached of the request log, as if the body had been written. A link fetched twice counts once, a link never fetched counts.
-// The parallel lease that Admit took ends with the request, the redirect.
+// The parallel lease that Admit took ends with the flush after the redirect, the one that carries the size to the windows, and is not
+// handed on before (R-LIM-024).
 func (c *Charge) ChargeLink(size int64) {
 	c.AddCached(int(size))
+	if c != nil {
+		c.linked.Store(true)
+	}
 }

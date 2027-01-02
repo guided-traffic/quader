@@ -2484,7 +2484,7 @@ as a link does (R-STOR-073, [usage-and-limits.md](usage-and-limits.md) R-LIM-040
 
 - one download in the statistics (R-STOR-015) and the repository's activity, and the note of `Quader-Bastion-Counted: download`
   ([bastion.md](bastion.md) Q-BAS-186), so that the Bastion reports what it serves of the blob afterwards (R-BAS-059);
-- the file's size as cached bytes of the budget key; the parallel lease ends with the answer;
+- the file's size as cached bytes of the budget key; the parallel lease ends with the flush that carries them;
 - `artifact.downloaded` under `audit.record_downloads` with `delivery: "handover"`, `bastion` (the registration's name), `connection`,
   `encrypted` and `linkExpiresAt` in `details`, beside `path` and `sha256`;
 - the request log: status `200`, `delivery` `handover` ([operations-and-observability.md](operations-and-observability.md) R-OPS-010),

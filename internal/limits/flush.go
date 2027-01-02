@@ -8,8 +8,9 @@ import (
 )
 
 // The replica's charge buffer (R-LIM-017): every limits.flush_interval one round trip carries the bytes and refused
-// requests of the interval as INCRBY, the end of the downloads that finished (ZREM), the renewal of the leases of downloads
-// older than 20 s, the counts of the leases of the keys being paced (ZCARD) and the block markers that are due.
+// requests of the interval as INCRBY, the places of ended downloads that no download took over (ZREM, places.go), the
+// renewal of the leases of downloads older than 20 s, the counts of the leases of the keys being paced (ZCARD) and the
+// block markers that are due.
 // The consumption goes on to the usage store's buffer. No request waits for it.
 
 // Start runs the flush loop until Stop or ctx ends. It returns at once.
@@ -179,6 +180,7 @@ func (e *Engine) Flush(ctx context.Context) {
 			e.mu.Unlock()
 		}
 	}
+	drops = append(drops, e.places.drain()...)
 	e.flushCounters(ctx, now, keys, ceilings, drops, renews, paced)
 	// The round has ended: what was counted before it began is where its round put it (Q-LIM-112). A test that waits for the bytes
 	// of a request reads the counter after the request and waits for two more rounds, since the first may have begun before.

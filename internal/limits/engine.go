@@ -147,6 +147,8 @@ type Engine struct {
 	// unsent are the lease drops that did not reach Valkey: every flush sends them again until one reaches Valkey, the lease has
 	// ended on its own, or its download took it again (R-LIM-024).
 	unsent map[unsentDrop]unsentState
+	// places hand the leases of ended transfers to the next ones (R-LIM-024).
+	places places
 
 	stop chan struct{}
 	done chan struct{}
@@ -200,7 +202,7 @@ func NewEngine(o Options) *Engine {
 	local.Now = o.Now
 	return &Engine{
 		o: o, local: local, m: o.Metrics, active: map[*Charge]struct{}{}, due: map[string]*dueBlock{},
-		wouldRefused: map[string]int64{}, pacers: map[string]*pacer{}, unsent: map[unsentDrop]unsentState{},
+		wouldRefused: map[string]int64{}, pacers: map[string]*pacer{}, unsent: map[unsentDrop]unsentState{}, places: newPlaces(),
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
@@ -686,21 +688,29 @@ func (e *Engine) addLease(b *kv.LimitBatch, c *Charge, now time.Time) int {
 	})
 }
 
-// leaseOf is the lease the request holds, or a new one.
+// leaseOf is the lease the request holds, one of its budget key that ended on the replica, or a new one, as taken now. It replaces the
+// charge's lease and never writes into it: a flush reads the one it took from the charge without the charge's lock.
 func (e *Engine) leaseOf(c *Charge, now time.Time) lease {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.lease == nil {
-		c.lease = &lease{key: c.Key, member: e.memberOf(c), taken: now, renewed: now}
+	var l lease
+	if c.lease != nil {
+		l = *c.lease
+	} else if handed, ok := e.places.take(c.Key, now); ok {
+		l = handed
+	} else {
+		l = lease{key: c.Key, member: e.memberOf(c), taken: now}
 	}
-	return *c.lease
+	l.renewed = now
+	c.lease = &l
+	return l
 }
 
 // parallel decides a transfer whose lease was taken with count leases in the key's set, 0 for a key without the figure
 // (R-LIM-024): admitted at most parallelTransfers, and within its subject's share of the endpoint's request slots (SubjectShare,
-// Q-LIM-17250); otherwise the download waits, asking once per second up to limits.parallel.wait, then 429. While the downloads
-// that wait on the endpoint hold their share of the slots (WaitingShare), the download does not wait and is refused at once
-// (Q-LIM-60). In audit the lease and the slot are kept and a would-limit recorded.
+// Q-LIM-17250); otherwise the download waits, asking once per second and with every lease it is handed (places), up to
+// limits.parallel.wait, then 429. While the downloads that wait on the endpoint hold their share of the slots (WaitingShare), the
+// download does not wait and is refused at once (Q-LIM-60). In audit the lease and the slot are kept and a would-limit recorded.
 func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local bool) error {
 	figure := c.Figures()[ParallelTransfers]
 	if c.Mode != ModeEnforce {
@@ -715,10 +725,12 @@ func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local boo
 	c.mu.Lock()
 	gate := c.gate
 	c.mu.Unlock()
-	// bound is what the transfer does not fit, 0 when it goes on.
+	// bound is what the transfer does not fit, 0 when it goes on; full says that it is the figure.
+	full := false
 	bound := func(count int64, local bool) int64 {
+		full = figure > 0 && count > e.scaledUp(figure, local)
 		switch {
-		case figure > 0 && count > e.scaledUp(figure, local):
+		case full:
 			return figure
 		case !c.takeSlot(false):
 			return gate.subjectMax
@@ -739,17 +751,24 @@ func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local boo
 		defer gate.leave()
 	}
 	deadline := e.now().Add(e.o.ParallelWait)
+	w := newWaiter(c.Key)
+	defer func() { e.places.leave(w, e.now()) }()
 	for {
 		e.dropLease(ctx, c)
-		if !e.now().Before(deadline) {
+		if now := e.now(); full && now.Before(deadline) {
+			e.places.wait(w, now)
+		}
+		handed, again, err := w.next(ctx, e, deadline)
+		if err != nil {
+			return err
+		}
+		if !again {
 			break
 		}
-		t := time.NewTimer(time.Second)
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return ctx.Err()
-		case <-t.C:
+		if handed != nil {
+			c.mu.Lock()
+			c.lease = handed
+			c.mu.Unlock()
 		}
 		var b kv.LimitBatch
 		op := -1
@@ -1137,7 +1156,7 @@ func (b *BudgetError) Error() string { return b.Err.Error() }
 // Unwrap returns the 429.
 func (b *BudgetError) Unwrap() error { return b.Err }
 
-// Finish ends a request: its lease is given up at the next flush, its deltas are flushed, and the request log learns the
+// Finish ends a request: its lease is handed on or given up at the next flush (places), its deltas are flushed, and the request log learns the
 // subject, the place, the rule and the outcome (R-LIM-030).
 func (e *Engine) Finish(c *Charge) {
 	if c != nil {
